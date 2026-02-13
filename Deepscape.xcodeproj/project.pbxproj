@@ -7,13 +7,13 @@
 	objects = {
 
 /* Begin PBXFileReference section */
-		6B33B14C2F3EDB2A00B4C3D8 /* Stratos.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Stratos.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		6B33B14C2F3EDB2A00B4C3D8 /* Deepscape.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Deepscape.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		6B33B14E2F3EDB2A00B4C3D8 /* Stratos */ = {
+		6B33B14E2F3EDB2A00B4C3D8 /* Deepscape */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = Stratos;
+			path = Deepscape;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -32,7 +32,7 @@
 		6B33B1432F3EDB2A00B4C3D8 = {
 			isa = PBXGroup;
 			children = (
-				6B33B14E2F3EDB2A00B4C3D8 /* Stratos */,
+				6B33B14E2F3EDB2A00B4C3D8 /* Deepscape */,
 				6B33B14D2F3EDB2A00B4C3D8 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -40,7 +40,7 @@
 		6B33B14D2F3EDB2A00B4C3D8 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				6B33B14C2F3EDB2A00B4C3D8 /* Stratos.app */,
+				6B33B14C2F3EDB2A00B4C3D8 /* Deepscape.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -48,9 +48,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		6B33B14B2F3EDB2A00B4C3D8 /* Stratos */ = {
+		6B33B14B2F3EDB2A00B4C3D8 /* Deepscape */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 6B33B1572F3EDB2F00B4C3D8 /* Build configuration list for PBXNativeTarget "Stratos" */;
+			buildConfigurationList = 6B33B1572F3EDB2F00B4C3D8 /* Build configuration list for PBXNativeTarget "Deepscape" */;
 			buildPhases = (
 				6B33B1482F3EDB2A00B4C3D8 /* Sources */,
 				6B33B1492F3EDB2A00B4C3D8 /* Frameworks */,
@@ -61,13 +61,13 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				6B33B14E2F3EDB2A00B4C3D8 /* Stratos */,
+				6B33B14E2F3EDB2A00B4C3D8 /* Deepscape */,
 			);
-			name = Stratos;
+			name = Deepscape;
 			packageProductDependencies = (
 			);
-			productName = Stratos;
-			productReference = 6B33B14C2F3EDB2A00B4C3D8 /* Stratos.app */;
+			productName = Deepscape;
+			productReference = 6B33B14C2F3EDB2A00B4C3D8 /* Deepscape.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -85,7 +85,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 6B33B1472F3EDB2A00B4C3D8 /* Build configuration list for PBXProject "Stratos" */;
+			buildConfigurationList = 6B33B1472F3EDB2A00B4C3D8 /* Build configuration list for PBXProject "Deepscape" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -99,7 +99,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				6B33B14B2F3EDB2A00B4C3D8 /* Stratos */,
+				6B33B14B2F3EDB2A00B4C3D8 /* Deepscape */,
 			);
 		};
 /* End PBXProject section */
@@ -250,7 +250,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = Stratos/Stratos.entitlements;
+				CODE_SIGN_ENTITLEMENTS = Deepscape/Deepscape.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
@@ -266,7 +266,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.ittylab.Stratos;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ittylab.Deepscape;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -283,7 +283,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = Stratos/Stratos.entitlements;
+				CODE_SIGN_ENTITLEMENTS = Deepscape/Deepscape.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
@@ -299,7 +299,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.ittylab.Stratos;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ittylab.Deepscape;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -314,7 +314,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		6B33B1472F3EDB2A00B4C3D8 /* Build configuration list for PBXProject "Stratos" */ = {
+		6B33B1472F3EDB2A00B4C3D8 /* Build configuration list for PBXProject "Deepscape" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				6B33B1552F3EDB2F00B4C3D8 /* Debug */,
@@ -323,7 +323,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		6B33B1572F3EDB2F00B4C3D8 /* Build configuration list for PBXNativeTarget "Stratos" */ = {
+		6B33B1572F3EDB2F00B4C3D8 /* Build configuration list for PBXNativeTarget "Deepscape" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				6B33B1582F3EDB2F00B4C3D8 /* Debug */,

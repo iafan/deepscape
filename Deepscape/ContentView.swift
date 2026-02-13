@@ -1,6 +1,6 @@
 //
 //  ContentView.swift
-//  Stratos
+//  Deepscape
 //
 //  Created by Igor Afanasyev on 2/12/26.
 //
@@ -124,6 +124,7 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
 
     @objc func toggleToolbar(_ sender: NSMenuItem) {
         guard let window else { return }
+        let frame = window.frame
         toolbarHidden.toggle()
         if toolbarHidden {
             window.toolbar?.isVisible = false
@@ -134,6 +135,7 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
             window.titlebarAppearsTransparent = false
             window.styleMask.remove(.fullSizeContentView)
         }
+        window.setFrame(frame, display: true)
     }
 
     @objc func toggleTrafficLights(_ sender: NSMenuItem) {

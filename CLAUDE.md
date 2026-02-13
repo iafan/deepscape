@@ -1,9 +1,9 @@
-# Stratos
+# Deepscape
 
 ## Build
 
 ```
-DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -scheme Stratos -configuration Debug build -project Stratos.xcodeproj
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -scheme Deepscape -configuration Debug build -project Deepscape.xcodeproj
 ```
 
 ## Rules
