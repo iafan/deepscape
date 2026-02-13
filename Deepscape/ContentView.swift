@@ -83,6 +83,12 @@ struct WebView: NSViewRepresentable {
     }
 }
 
+struct Tab: Identifiable, Hashable {
+    let id = UUID()
+    let title: String
+    let url: URL
+}
+
 enum Service: String, CaseIterable {
     case netflix = "Netflix"
     case primeVideo = "Prime Video"
@@ -96,23 +102,49 @@ enum Service: String, CaseIterable {
 }
 
 class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
-    var alwaysOnTop = false
+    @Published var tabs: [Tab] = Service.allCases.map { Tab(title: $0.rawValue, url: $0.url) }
+    @Published var selectedTabID: UUID?
     @Published var toolbarHidden = false
+    var alwaysOnTop = false
     var trafficLightsHidden = false
     weak var window: NSWindow?
     private var eventMonitor: Any?
+    private lazy var urlInputPanel = URLInputPanel()
+
+    override init() {
+        super.init()
+        selectedTabID = tabs.first?.id
+    }
+
+    private static let blankIcon: NSImage = {
+        let size = NSImage(systemSymbolName: "trash", accessibilityDescription: nil)?.size ?? NSSize(width: 16, height: 16)
+        let img = NSImage(size: size)
+        return img
+    }()
 
     lazy var menu: NSMenu = {
         let m = NSMenu()
         let alwaysOnTopItem = NSMenuItem(title: "Always on top", action: #selector(toggleAlwaysOnTop(_:)), keyEquivalent: "")
         alwaysOnTopItem.target = self
+        alwaysOnTopItem.image = Self.blankIcon
         m.addItem(alwaysOnTopItem)
         let toolbarItem = NSMenuItem(title: "Hide toolbar", action: #selector(toggleToolbar(_:)), keyEquivalent: "")
         toolbarItem.target = self
+        toolbarItem.image = Self.blankIcon
         m.addItem(toolbarItem)
         let trafficLightsItem = NSMenuItem(title: "Hide traffic lights", action: #selector(toggleTrafficLights(_:)), keyEquivalent: "")
         trafficLightsItem.target = self
+        trafficLightsItem.image = Self.blankIcon
         m.addItem(trafficLightsItem)
+        m.addItem(NSMenuItem.separator())
+        let enterURLItem = NSMenuItem(title: "Add tab\u{2026}", action: #selector(enterURL(_:)), keyEquivalent: "")
+        enterURLItem.target = self
+        enterURLItem.image = NSImage(systemSymbolName: "plus.capsule", accessibilityDescription: nil)
+        m.addItem(enterURLItem)
+        let removeCurrentTabItem = NSMenuItem(title: "Remove current tab", action: #selector(closeTab(_:)), keyEquivalent: "")
+        removeCurrentTabItem.target = self
+        removeCurrentTabItem.image = NSImage(systemSymbolName: "trash", accessibilityDescription: nil)
+        m.addItem(removeCurrentTabItem)
         m.delegate = self
         return m
     }()
@@ -146,10 +178,32 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
         }
     }
 
+    @objc func closeTab(_ sender: NSMenuItem) {
+        guard let index = tabs.firstIndex(where: { $0.id == selectedTabID }) else { return }
+        tabs.remove(at: index)
+        if tabs.isEmpty {
+            selectedTabID = nil
+        } else {
+            selectedTabID = tabs[min(index, tabs.count - 1)].id
+        }
+    }
+
+    @objc func enterURL(_ sender: NSMenuItem) {
+        guard let window else { return }
+        urlInputPanel.onSubmit = { [weak self] (url: URL, title: String) in
+            guard let self else { return }
+            let tab = Tab(title: title, url: url)
+            self.tabs.append(tab)
+            self.selectedTabID = tab.id
+        }
+        urlInputPanel.present(relativeTo: window)
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.items[0].state = alwaysOnTop ? .on : .off
         menu.items[1].title = toolbarHidden ? "Show toolbar" : "Hide toolbar"
         menu.items[2].title = trafficLightsHidden ? "Show traffic lights" : "Hide traffic lights"
+        menu.items[5].isEnabled = selectedTabID != nil
     }
 
     func install(on window: NSWindow) {
@@ -192,26 +246,29 @@ struct WindowAccessor: NSViewRepresentable {
 }
 
 struct ContentView: View {
-    @State private var selectedService: Service = .netflix
     @StateObject private var menuManager = ToolbarMenuManager()
 
     var body: some View {
-        WebView(url: selectedService.url)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .ignoresSafeArea(.container, edges: menuManager.toolbarHidden ? .top : [])
-            .preferredColorScheme(.dark)
-            .background(WindowAccessor(menuManager: menuManager))
-            .toolbar(removing: .title)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Picker("Service", selection: $selectedService) {
-                        ForEach(Service.allCases, id: \.self) { service in
-                            Text(service.rawValue).tag(service)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                }
+        Group {
+            if let tab = menuManager.tabs.first(where: { $0.id == menuManager.selectedTabID }) {
+                WebView(url: tab.url)
             }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ignoresSafeArea(.container, edges: menuManager.toolbarHidden ? .top : [])
+        .preferredColorScheme(.dark)
+        .background(WindowAccessor(menuManager: menuManager))
+        .toolbar(removing: .title)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Picker("Tab", selection: $menuManager.selectedTabID) {
+                    ForEach(menuManager.tabs) { tab in
+                        Text(tab.title).tag(Optional(tab.id))
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+        }
     }
 }
 
