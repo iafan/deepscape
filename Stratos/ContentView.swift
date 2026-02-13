@@ -17,6 +17,7 @@ struct WebView: NSViewRepresentable {
 
     func makeNSView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
+        config.preferences.isElementFullscreenEnabled = true
         let script = WKUserScript(
             source: """
                 (function() {
@@ -93,13 +94,77 @@ enum Service: String, CaseIterable {
     }
 }
 
+class ToolbarMenuManager: NSObject, NSMenuDelegate {
+    var alwaysOnTop = false
+    weak var window: NSWindow?
+    private var eventMonitor: Any?
+
+    lazy var menu: NSMenu = {
+        let m = NSMenu()
+        let item = NSMenuItem(title: "Always on top", action: #selector(toggleAlwaysOnTop(_:)), keyEquivalent: "")
+        item.target = self
+        m.addItem(item)
+        m.delegate = self
+        return m
+    }()
+
+    @objc func toggleAlwaysOnTop(_ sender: NSMenuItem) {
+        alwaysOnTop.toggle()
+        window?.level = alwaysOnTop ? .floating : .normal
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.items.first?.state = alwaysOnTop ? .on : .off
+    }
+
+    func install(on window: NSWindow) {
+        guard self.window == nil else { return }
+        self.window = window
+
+        eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown) { [weak self] event in
+            guard let self, let window = self.window, event.window === window else { return event }
+            let contentRect = window.contentLayoutRect
+            if event.locationInWindow.y > contentRect.maxY {
+                let point = window.contentView!.convert(event.locationInWindow, from: nil)
+                self.menu.popUp(positioning: nil, at: point, in: window.contentView!)
+                return nil
+            }
+            return event
+        }
+    }
+
+    deinit {
+        if let monitor = eventMonitor {
+            NSEvent.removeMonitor(monitor)
+        }
+    }
+}
+
+struct WindowAccessor: NSViewRepresentable {
+    let menuManager: ToolbarMenuManager
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        DispatchQueue.main.async {
+            if let window = view.window {
+                menuManager.install(on: window)
+            }
+        }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
+}
+
 struct ContentView: View {
     @State private var selectedService: Service = .netflix
+    @State private var menuManager = ToolbarMenuManager()
 
     var body: some View {
         WebView(url: selectedService.url)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .preferredColorScheme(.dark)
+            .background(WindowAccessor(menuManager: menuManager))
             .toolbar(removing: .title)
             .toolbar {
                 ToolbarItem(placement: .principal) {
