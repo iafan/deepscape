@@ -3,7 +3,6 @@ import AppKit
 class URLInputPanel: NSPanel, NSTextFieldDelegate {
     private let urlField = NSTextField()
     private let titleField = NSTextField()
-    private var titleManuallyEdited = false
     var onSubmit: ((URL, String) -> Void)?
 
     init() {
@@ -24,8 +23,14 @@ class URLInputPanel: NSPanel, NSTextFieldDelegate {
 
         urlField.placeholderString = "https://example.com"
         urlField.delegate = self
-        titleField.placeholderString = "example.com"
+        urlField.usesSingleLineMode = true
+        urlField.cell?.wraps = false
+        urlField.cell?.isScrollable = true
+        titleField.placeholderString = ""
         titleField.delegate = self
+        titleField.usesSingleLineMode = true
+        titleField.cell?.wraps = false
+        titleField.cell?.isScrollable = true
 
         let container = NSView()
         contentView = container
@@ -56,10 +61,21 @@ class URLInputPanel: NSPanel, NSTextFieldDelegate {
         ])
     }
 
+    private func titleFromURL(_ urlString: String) -> String {
+        var s = urlString
+        if !s.contains("://") { s = "https://" + s }
+        guard let url = URL(string: s), let host = url.host else { return "" }
+        return url.port != nil ? "\(host):\(url.port!)" : host
+    }
+
+    private func updateTitlePlaceholder() {
+        titleField.placeholderString = titleFromURL(urlField.stringValue)
+    }
+
     func present(relativeTo parentWindow: NSWindow, url: String = "", title: String = "") {
         urlField.stringValue = url
         titleField.stringValue = title
-        titleManuallyEdited = !title.isEmpty
+        updateTitlePlaceholder()
         parentWindow.beginSheet(self)
         makeFirstResponder(urlField)
     }
@@ -76,7 +92,7 @@ class URLInputPanel: NSPanel, NSTextFieldDelegate {
         }
         guard let url = URL(string: urlString) else { return }
         let title = titleField.stringValue.isEmpty
-            ? (url.host ?? urlString)
+            ? titleFromURL(urlString)
             : titleField.stringValue
         onSubmit?(url, title)
         dismiss()
@@ -96,9 +112,6 @@ class URLInputPanel: NSPanel, NSTextFieldDelegate {
                 dismiss()
             } else {
                 field.stringValue = ""
-                if field === titleField {
-                    titleManuallyEdited = false
-                }
             }
             return true
         }
@@ -106,18 +119,7 @@ class URLInputPanel: NSPanel, NSTextFieldDelegate {
     }
 
     func controlTextDidChange(_ obj: Notification) {
-        guard let field = obj.object as? NSTextField else { return }
-        if field === titleField {
-            titleManuallyEdited = true
-            return
-        }
-        guard field === urlField, !titleManuallyEdited else { return }
-        var s = field.stringValue
-        if !s.contains("://") { s = "https://" + s }
-        if let url = URL(string: s), let host = url.host {
-            titleField.stringValue = url.port != nil ? "\(host):\(url.port!)" : host
-        } else {
-            titleField.stringValue = ""
-        }
+        guard let field = obj.object as? NSTextField, field === urlField else { return }
+        updateTitlePlaceholder()
     }
 }
