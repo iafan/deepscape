@@ -56,10 +56,10 @@ class URLInputPanel: NSPanel, NSTextFieldDelegate {
         ])
     }
 
-    func present(relativeTo parentWindow: NSWindow) {
-        urlField.stringValue = ""
-        titleField.stringValue = ""
-        titleManuallyEdited = false
+    func present(relativeTo parentWindow: NSWindow, url: String = "", title: String = "") {
+        urlField.stringValue = url
+        titleField.stringValue = title
+        titleManuallyEdited = !title.isEmpty
         parentWindow.beginSheet(self)
         makeFirstResponder(urlField)
     }

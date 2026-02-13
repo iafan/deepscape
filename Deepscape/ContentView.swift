@@ -85,8 +85,8 @@ struct WebView: NSViewRepresentable {
 
 struct Tab: Identifiable, Hashable {
     let id = UUID()
-    let title: String
-    let url: URL
+    var title: String
+    var url: URL
 }
 
 enum Service: String, CaseIterable {
@@ -137,10 +137,15 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
         trafficLightsItem.image = Self.blankIcon
         m.addItem(trafficLightsItem)
         m.addItem(NSMenuItem.separator())
-        let enterURLItem = NSMenuItem(title: "Add tab\u{2026}", action: #selector(enterURL(_:)), keyEquivalent: "")
-        enterURLItem.target = self
-        enterURLItem.image = NSImage(systemSymbolName: "plus.capsule", accessibilityDescription: nil)
-        m.addItem(enterURLItem)
+        let editTabItem = NSMenuItem(title: "Edit current tab\u{2026}", action: #selector(editTab(_:)), keyEquivalent: "")
+        editTabItem.target = self
+        editTabItem.image = NSImage(systemSymbolName: "character.textbox", accessibilityDescription: nil)
+        m.addItem(editTabItem)
+        m.addItem(NSMenuItem.separator())
+        let addTabItem = NSMenuItem(title: "Add tab\u{2026}", action: #selector(addTab(_:)), keyEquivalent: "")
+        addTabItem.target = self
+        addTabItem.image = NSImage(systemSymbolName: "plus.capsule", accessibilityDescription: nil)
+        m.addItem(addTabItem)
         let removeCurrentTabItem = NSMenuItem(title: "Remove current tab", action: #selector(closeTab(_:)), keyEquivalent: "")
         removeCurrentTabItem.target = self
         removeCurrentTabItem.image = NSImage(systemSymbolName: "trash", accessibilityDescription: nil)
@@ -188,7 +193,19 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
         }
     }
 
-    @objc func enterURL(_ sender: NSMenuItem) {
+    @objc func editTab(_ sender: NSMenuItem) {
+        guard let window,
+              let index = tabs.firstIndex(where: { $0.id == selectedTabID }) else { return }
+        let tab = tabs[index]
+        urlInputPanel.onSubmit = { [weak self] (url: URL, title: String) in
+            guard let self else { return }
+            self.tabs[index].title = title
+            self.tabs[index].url = url
+        }
+        urlInputPanel.present(relativeTo: window, url: tab.url.absoluteString, title: tab.title)
+    }
+
+    @objc func addTab(_ sender: NSMenuItem) {
         guard let window else { return }
         urlInputPanel.onSubmit = { [weak self] (url: URL, title: String) in
             guard let self else { return }
@@ -203,7 +220,9 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
         menu.items[0].state = alwaysOnTop ? .on : .off
         menu.items[1].title = toolbarHidden ? "Show toolbar" : "Hide toolbar"
         menu.items[2].title = trafficLightsHidden ? "Show traffic lights" : "Hide traffic lights"
-        menu.items[5].isEnabled = selectedTabID != nil
+        let hasTab = selectedTabID != nil
+        menu.items[4].isEnabled = hasTab
+        menu.items[7].isEnabled = hasTab
     }
 
     func install(on window: NSWindow) {
