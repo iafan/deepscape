@@ -98,6 +98,7 @@ enum Service: String, CaseIterable {
 class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
     var alwaysOnTop = false
     @Published var toolbarHidden = false
+    var trafficLightsHidden = false
     weak var window: NSWindow?
     private var eventMonitor: Any?
 
@@ -109,6 +110,9 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
         let toolbarItem = NSMenuItem(title: "Hide toolbar", action: #selector(toggleToolbar(_:)), keyEquivalent: "")
         toolbarItem.target = self
         m.addItem(toolbarItem)
+        let trafficLightsItem = NSMenuItem(title: "Hide traffic lights", action: #selector(toggleTrafficLights(_:)), keyEquivalent: "")
+        trafficLightsItem.target = self
+        m.addItem(trafficLightsItem)
         m.delegate = self
         return m
     }()
@@ -132,9 +136,18 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
         }
     }
 
+    @objc func toggleTrafficLights(_ sender: NSMenuItem) {
+        guard let window else { return }
+        trafficLightsHidden.toggle()
+        for buttonType: NSWindow.ButtonType in [.closeButton, .miniaturizeButton, .zoomButton] {
+            window.standardWindowButton(buttonType)?.isHidden = trafficLightsHidden
+        }
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.items[0].state = alwaysOnTop ? .on : .off
         menu.items[1].title = toolbarHidden ? "Show toolbar" : "Hide toolbar"
+        menu.items[2].title = trafficLightsHidden ? "Show traffic lights" : "Hide traffic lights"
     }
 
     func install(on window: NSWindow) {
