@@ -11,8 +11,48 @@ import WebKit
 struct WebView: NSViewRepresentable {
     let url: URL
 
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
     func makeNSView(context: Context) -> WKWebView {
-        let webView = WKWebView()
+        let config = WKWebViewConfiguration()
+        let script = WKUserScript(
+            source: """
+                (function() {
+                    const levels = ['log', 'warn', 'error', 'info', 'debug'];
+                    levels.forEach(function(level) {
+                        const original = console[level];
+                        console[level] = function() {
+                            const args = Array.from(arguments).map(function(a) {
+                                try { return typeof a === 'object' ? JSON.stringify(a) : String(a); }
+                                catch(e) { return String(a); }
+                            });
+                            window.webkit.messageHandlers.logger.postMessage(level + ': ' + args.join(' '));
+                            original.apply(console, arguments);
+                        };
+                    });
+                    window.addEventListener('error', function(e) {
+                        window.webkit.messageHandlers.logger.postMessage(
+                            'uncaught: ' + e.message + ' at ' + e.filename + ':' + e.lineno + ':' + e.colno
+                        );
+                    });
+                    window.addEventListener('unhandledrejection', function(e) {
+                        window.webkit.messageHandlers.logger.postMessage(
+                            'unhandledrejection: ' + String(e.reason)
+                        );
+                    });
+                })();
+                """,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: false
+        )
+        config.userContentController.addUserScript(script)
+        config.userContentController.add(context.coordinator, name: "logger")
+
+        let webView = WKWebView(frame: .zero, configuration: config)
+        webView.customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Safari/605.1.15"
+        webView.navigationDelegate = context.coordinator
         webView.load(URLRequest(url: url))
         return webView
     }
@@ -22,25 +62,53 @@ struct WebView: NSViewRepresentable {
             nsView.load(URLRequest(url: url))
         }
     }
+
+    class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+        func userContentController(_ userContentController: WKUserContentController,
+                                   didReceive message: WKScriptMessage) {
+            NSLog("[WebView JS] %@", String(describing: message.body))
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!,
+                      withError error: Error) {
+            NSLog("[WebView Nav] %@", error.localizedDescription)
+        }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
+                      withError error: Error) {
+            NSLog("[WebView Nav] %@", error.localizedDescription)
+        }
+    }
+}
+
+enum Service: String, CaseIterable {
+    case netflix = "Netflix"
+    case primeVideo = "Prime Video"
+
+    var url: URL {
+        switch self {
+        case .netflix: URL(string: "https://netflix.com")!
+        case .primeVideo: URL(string: "https://www.amazon.com/gp/video/storefront/")!
+        }
+    }
 }
 
 struct ContentView: View {
-    @State private var currentURL = URL(string: "https://netflix.com")!
+    @State private var selectedService: Service = .netflix
 
     var body: some View {
-        WebView(url: currentURL)
+        WebView(url: selectedService.url)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .preferredColorScheme(.dark)
+            .toolbar(removing: .title)
             .toolbar {
-                ToolbarItem(placement: .automatic) {
-                    Button("Netflix") {
-                        currentURL = URL(string: "https://netflix.com")!
+                ToolbarItem(placement: .principal) {
+                    Picker("Service", selection: $selectedService) {
+                        ForEach(Service.allCases, id: \.self) { service in
+                            Text(service.rawValue).tag(service)
+                        }
                     }
-                }
-                ToolbarItem(placement: .automatic) {
-                    Button("Prime Video") {
-                        currentURL = URL(string: "https://www.amazon.com/gp/video/storefront/")!
-                    }
+                    .pickerStyle(.segmented)
                 }
             }
     }
