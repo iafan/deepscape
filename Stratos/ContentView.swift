@@ -5,6 +5,7 @@
 //  Created by Igor Afanasyev on 2/12/26.
 //
 
+import Combine
 import SwiftUI
 import WebKit
 
@@ -94,16 +95,20 @@ enum Service: String, CaseIterable {
     }
 }
 
-class ToolbarMenuManager: NSObject, NSMenuDelegate {
+class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
     var alwaysOnTop = false
+    @Published var toolbarHidden = false
     weak var window: NSWindow?
     private var eventMonitor: Any?
 
     lazy var menu: NSMenu = {
         let m = NSMenu()
-        let item = NSMenuItem(title: "Always on top", action: #selector(toggleAlwaysOnTop(_:)), keyEquivalent: "")
-        item.target = self
-        m.addItem(item)
+        let alwaysOnTopItem = NSMenuItem(title: "Always on top", action: #selector(toggleAlwaysOnTop(_:)), keyEquivalent: "")
+        alwaysOnTopItem.target = self
+        m.addItem(alwaysOnTopItem)
+        let toolbarItem = NSMenuItem(title: "Hide toolbar", action: #selector(toggleToolbar(_:)), keyEquivalent: "")
+        toolbarItem.target = self
+        m.addItem(toolbarItem)
         m.delegate = self
         return m
     }()
@@ -113,8 +118,23 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate {
         window?.level = alwaysOnTop ? .floating : .normal
     }
 
+    @objc func toggleToolbar(_ sender: NSMenuItem) {
+        guard let window else { return }
+        toolbarHidden.toggle()
+        if toolbarHidden {
+            window.toolbar?.isVisible = false
+            window.titlebarAppearsTransparent = true
+            window.styleMask.insert(.fullSizeContentView)
+        } else {
+            window.toolbar?.isVisible = true
+            window.titlebarAppearsTransparent = false
+            window.styleMask.remove(.fullSizeContentView)
+        }
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
-        menu.items.first?.state = alwaysOnTop ? .on : .off
+        menu.items[0].state = alwaysOnTop ? .on : .off
+        menu.items[1].title = toolbarHidden ? "Show toolbar" : "Hide toolbar"
     }
 
     func install(on window: NSWindow) {
@@ -158,11 +178,12 @@ struct WindowAccessor: NSViewRepresentable {
 
 struct ContentView: View {
     @State private var selectedService: Service = .netflix
-    @State private var menuManager = ToolbarMenuManager()
+    @StateObject private var menuManager = ToolbarMenuManager()
 
     var body: some View {
         WebView(url: selectedService.url)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .ignoresSafeArea(.container, edges: menuManager.toolbarHidden ? .top : [])
             .preferredColorScheme(.dark)
             .background(WindowAccessor(menuManager: menuManager))
             .toolbar(removing: .title)
