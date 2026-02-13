@@ -17,13 +17,32 @@ struct WebView: NSViewRepresentable {
         return webView
     }
 
-    func updateNSView(_ nsView: WKWebView, context: Context) {}
+    func updateNSView(_ nsView: WKWebView, context: Context) {
+        if nsView.url != url {
+            nsView.load(URLRequest(url: url))
+        }
+    }
 }
 
 struct ContentView: View {
+    @State private var currentURL = URL(string: "https://netflix.com")!
+
     var body: some View {
-        WebView(url: URL(string: "https://netflix.com")!)
+        WebView(url: currentURL)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .preferredColorScheme(.dark)
+            .toolbar {
+                ToolbarItem(placement: .automatic) {
+                    Button("Netflix") {
+                        currentURL = URL(string: "https://netflix.com")!
+                    }
+                }
+                ToolbarItem(placement: .automatic) {
+                    Button("Prime Video") {
+                        currentURL = URL(string: "https://www.amazon.com/gp/video/storefront/")!
+                    }
+                }
+            }
     }
 }
 
