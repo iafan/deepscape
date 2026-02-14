@@ -66,7 +66,7 @@ struct WebView: NSViewRepresentable {
         Coordinator()
     }
 
-    func makeNSView(context: Context) -> WKWebView {
+    func makeNSView(context: Context) -> NSView {
         let config = WKWebViewConfiguration()
         config.preferences.isElementFullscreenEnabled = true
         config.userContentController.addUserScript(Self.consoleLoggerScript)
@@ -78,16 +78,23 @@ struct WebView: NSViewRepresentable {
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
         webView.load(URLRequest(url: url))
-        return webView
+
+        let container = WebViewContainer()
+        container.addSubview(webView)
+        context.coordinator.wkWebView = webView
+        return container
     }
 
-    func updateNSView(_ nsView: WKWebView, context: Context) {
-        if nsView.url != url {
-            nsView.load(URLRequest(url: url))
+    func updateNSView(_ nsView: NSView, context: Context) {
+        guard let webView = context.coordinator.wkWebView else { return }
+        if webView.url != url {
+            webView.load(URLRequest(url: url))
         }
     }
 
     class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
+        weak var wkWebView: WKWebView?
+
         func userContentController(_ userContentController: WKUserContentController,
                                    didReceive message: WKScriptMessage) {
             NSLog("[WebView JS] %@", String(describing: message.body))
