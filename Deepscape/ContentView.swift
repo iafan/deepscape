@@ -336,12 +336,20 @@ struct ContentView: View {
         .toolbar(removing: .title)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Picker("Tab", selection: $menuManager.selectedTabID) {
-                    ForEach(menuManager.tabs) { tab in
-                        Text(tab.title).tag(Optional(tab.id))
+                if menuManager.tabs.isEmpty {
+                    Button(action: { menuManager.addTab(NSMenuItem()) }) {
+                        Image(systemName: "plus")
+                            .frame(minWidth: 40)
                     }
+                    .buttonStyle(.borderless)
+                } else {
+                    Picker("Tab", selection: $menuManager.selectedTabID) {
+                        ForEach(menuManager.tabs) { tab in
+                            Text(tab.title).tag(Optional(tab.id))
+                        }
+                    }
+                    .pickerStyle(.segmented)
                 }
-                .pickerStyle(.segmented)
             }
         }
     }
