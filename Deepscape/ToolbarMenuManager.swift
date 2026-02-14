@@ -38,7 +38,7 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
     private lazy var alwaysOnTopItem: NSMenuItem = {
         let item = NSMenuItem(title: "Always on top", action: #selector(toggleAlwaysOnTop(_:)), keyEquivalent: "")
         item.target = self
-        item.image = Self.blankIcon
+        item.image = NSImage(systemSymbolName: "pin", accessibilityDescription: "Always on top")
         return item
     }()
 
