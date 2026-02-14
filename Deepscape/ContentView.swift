@@ -118,38 +118,61 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
 
     private static let blankIcon: NSImage = {
         let size = NSImage(systemSymbolName: "trash", accessibilityDescription: nil)?.size ?? NSSize(width: 16, height: 16)
-        let img = NSImage(size: size)
-        return img
+        return NSImage(size: size)
+    }()
+
+    private lazy var alwaysOnTopItem: NSMenuItem = {
+        let item = NSMenuItem(title: "Always on top", action: #selector(toggleAlwaysOnTop(_:)), keyEquivalent: "")
+        item.target = self
+        item.image = Self.blankIcon
+        return item
+    }()
+
+    private lazy var toolbarItem: NSMenuItem = {
+        let item = NSMenuItem(title: "Hide toolbar", action: #selector(toggleToolbar(_:)), keyEquivalent: "")
+        item.target = self
+        item.image = Self.blankIcon
+        return item
+    }()
+
+    private lazy var trafficLightsItem: NSMenuItem = {
+        let item = NSMenuItem(title: "Hide traffic lights", action: #selector(toggleTrafficLights(_:)), keyEquivalent: "")
+        item.target = self
+        item.image = Self.blankIcon
+        return item
+    }()
+
+    private lazy var editTabItem: NSMenuItem = {
+        let item = NSMenuItem(title: "Edit current tab\u{2026}", action: #selector(editTab(_:)), keyEquivalent: "")
+        item.target = self
+        item.image = NSImage(systemSymbolName: "character.textbox", accessibilityDescription: nil)
+        return item
+    }()
+
+    private lazy var addTabItem: NSMenuItem = {
+        let item = NSMenuItem(title: "Add tab\u{2026}", action: #selector(addTab(_:)), keyEquivalent: "")
+        item.target = self
+        item.image = NSImage(systemSymbolName: "plus.capsule", accessibilityDescription: nil)
+        return item
+    }()
+
+    private lazy var removeTabItem: NSMenuItem = {
+        let item = NSMenuItem(title: "Remove current tab", action: #selector(closeTab(_:)), keyEquivalent: "")
+        item.target = self
+        item.image = NSImage(systemSymbolName: "trash", accessibilityDescription: nil)
+        return item
     }()
 
     lazy var menu: NSMenu = {
         let m = NSMenu()
-        let alwaysOnTopItem = NSMenuItem(title: "Always on top", action: #selector(toggleAlwaysOnTop(_:)), keyEquivalent: "")
-        alwaysOnTopItem.target = self
-        alwaysOnTopItem.image = Self.blankIcon
         m.addItem(alwaysOnTopItem)
-        let toolbarItem = NSMenuItem(title: "Hide toolbar", action: #selector(toggleToolbar(_:)), keyEquivalent: "")
-        toolbarItem.target = self
-        toolbarItem.image = Self.blankIcon
         m.addItem(toolbarItem)
-        let trafficLightsItem = NSMenuItem(title: "Hide traffic lights", action: #selector(toggleTrafficLights(_:)), keyEquivalent: "")
-        trafficLightsItem.target = self
-        trafficLightsItem.image = Self.blankIcon
         m.addItem(trafficLightsItem)
         m.addItem(NSMenuItem.separator())
-        let editTabItem = NSMenuItem(title: "Edit current tab\u{2026}", action: #selector(editTab(_:)), keyEquivalent: "")
-        editTabItem.target = self
-        editTabItem.image = NSImage(systemSymbolName: "character.textbox", accessibilityDescription: nil)
         m.addItem(editTabItem)
         m.addItem(NSMenuItem.separator())
-        let addTabItem = NSMenuItem(title: "Add tab\u{2026}", action: #selector(addTab(_:)), keyEquivalent: "")
-        addTabItem.target = self
-        addTabItem.image = NSImage(systemSymbolName: "plus.capsule", accessibilityDescription: nil)
         m.addItem(addTabItem)
-        let removeCurrentTabItem = NSMenuItem(title: "Remove current tab", action: #selector(closeTab(_:)), keyEquivalent: "")
-        removeCurrentTabItem.target = self
-        removeCurrentTabItem.image = NSImage(systemSymbolName: "trash", accessibilityDescription: nil)
-        m.addItem(removeCurrentTabItem)
+        m.addItem(removeTabItem)
         m.delegate = self
         return m
     }()
@@ -243,14 +266,13 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
             menu.insertItem(sep, at: tabs.count)
         }
 
-        // Update static items (find them after dynamic items)
-        let offset = menu.items.firstIndex { $0.tag != Self.tabMenuItemTag } ?? 0
-        menu.items[offset].state = alwaysOnTop ? .on : .off
-        menu.items[offset + 1].title = toolbarHidden ? "Show toolbar" : "Hide toolbar"
-        menu.items[offset + 2].title = trafficLightsHidden ? "Show traffic lights" : "Hide traffic lights"
+        // Update static items
+        alwaysOnTopItem.state = alwaysOnTop ? .on : .off
+        toolbarItem.title = toolbarHidden ? "Show toolbar" : "Hide toolbar"
+        trafficLightsItem.title = trafficLightsHidden ? "Show traffic lights" : "Hide traffic lights"
         let hasTab = selectedTabID != nil
-        menu.items[offset + 4].isEnabled = hasTab
-        menu.items[offset + 7].isEnabled = hasTab
+        editTabItem.isEnabled = hasTab
+        removeTabItem.isEnabled = hasTab
     }
 
     func install(on window: NSWindow) {
