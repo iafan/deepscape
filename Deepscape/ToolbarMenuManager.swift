@@ -24,6 +24,7 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
     private lazy var urlInputPanel = URLInputPanel()
 
     override init() {
+        compactToolbar = UserDefaults.standard.bool(forKey: "compactToolbar")
         super.init()
         Self.registry.add(self)
         selectedTabID = tabs.first?.id
@@ -205,6 +206,9 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
     func install(on window: NSWindow) {
         guard self.window == nil else { return }
         self.window = window
+        if compactToolbar {
+            window.toolbarStyle = .unifiedCompact
+        }
 
         eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown) { [weak self] event in
             guard let self, let window = self.window, event.window === window else { return event }

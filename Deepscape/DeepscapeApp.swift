@@ -197,5 +197,8 @@ struct DeepscapeApp: App {
             ContentView()
                 .modifier(NewWindowListener())
         }
+        Settings {
+            SettingsView()
+        }
     }
 }
