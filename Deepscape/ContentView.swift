@@ -110,18 +110,23 @@ struct Tab: Identifiable, Hashable {
 }
 
 class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
+    private static let registry = NSHashTable<ToolbarMenuManager>.weakObjects()
+    static var allManagers: [ToolbarMenuManager] { registry.allObjects }
+
     @Published var tabs: [Tab] = []
     @Published var selectedTabID: UUID?
     @Published var toolbarHidden = false
     var alwaysOnTop = false
     var compactToolbar = false
     var trafficLightsHidden = false
+    var configPath: String?
     weak var window: NSWindow?
     private var eventMonitor: Any?
     private lazy var urlInputPanel = URLInputPanel()
 
     override init() {
         super.init()
+        Self.registry.add(self)
         selectedTabID = tabs.first?.id
     }
 
@@ -426,21 +431,17 @@ struct ContentView: View {
                 }
             }
         }
-        .onAppear {
-            // New windows created by openWindow claim pending config here
-            guard let delegate = NSApp.delegate as? AppDelegate,
-                  let config = delegate.claimPendingConfig() else { return }
-            DispatchQueue.main.async {
-                menuManager.apply(config)
-            }
-        }
         .onReceive(NotificationCenter.default.publisher(for: .configureCurrentWindow)) { _ in
-            // Cold launch: URL arrives after the default window already appeared
-            guard let delegate = NSApp.delegate as? AppDelegate,
-                  let config = delegate.claimPendingConfig() else { return }
-            DispatchQueue.main.async {
-                menuManager.apply(config)
-            }
+            let isKey = menuManager.window?.isKeyWindow ?? true
+            NSLog("[Deepscape] configureCurrentWindow received, isKeyWindow=%@, pendingConfig=%@",
+                  isKey ? "true" : "false",
+                  AppDelegate.shared.pendingConfig != nil ? "set" : "nil")
+            guard isKey else { return }
+            let path = AppDelegate.shared.pendingConfigPath
+            guard let config = AppDelegate.shared.claimPendingConfig() else { return }
+            NSLog("[Deepscape] Applying config (%d tabs)", config.tabs?.count ?? 0)
+            menuManager.configPath = path
+            menuManager.apply(config)
         }
     }
 }
