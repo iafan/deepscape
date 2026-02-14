@@ -68,15 +68,24 @@ class URLInputPanel: NSPanel, NSTextFieldDelegate {
         )
     }
 
-    private func titleFromURL(_ urlString: String) -> String {
-        var s = urlString
+    private func resolveInput(_ input: String) -> (url: URL, defaultTitle: String)? {
+        var s = input
+        if s.hasPrefix("/") { s = "file://" + s }
+        if s.hasPrefix("file://") {
+            let path = String(s.dropFirst(7))
+            let filename = URL(fileURLWithPath: path).lastPathComponent
+            guard let url = URL(string: s) else { return nil }
+            return (url, filename.isEmpty ? "" : filename)
+        }
         if !s.contains("://") { s = "https://" + s }
-        guard let url = URL(string: s), let host = url.host else { return "" }
-        return url.port != nil ? "\(host):\(url.port!)" : host
+        guard let url = URL(string: s), let host = url.host else { return nil }
+        let title = url.port != nil ? "\(host):\(url.port!)" : host
+        return (url, title)
     }
 
     private func updateTitlePlaceholder() {
-        setPlaceholder(titleFromURL(urlField.stringValue), on: titleField)
+        let title = resolveInput(urlField.stringValue)?.defaultTitle ?? ""
+        setPlaceholder(title, on: titleField)
     }
 
     func present(relativeTo parentWindow: NSWindow, url: String = "", title: String = "") {
@@ -92,16 +101,12 @@ class URLInputPanel: NSPanel, NSTextFieldDelegate {
     }
 
     private func submit() {
-        var urlString = urlField.stringValue.trimmingCharacters(in: .whitespaces)
-        guard !urlString.isEmpty else { return }
-        if !urlString.contains("://") {
-            urlString = "https://" + urlString
-        }
-        guard let url = URL(string: urlString) else { return }
+        let input = urlField.stringValue.trimmingCharacters(in: .whitespaces)
+        guard !input.isEmpty, let resolved = resolveInput(input) else { return }
         let title = titleField.stringValue.isEmpty
-            ? titleFromURL(urlString)
+            ? resolved.defaultTitle
             : titleField.stringValue
-        onSubmit?(url, title)
+        onSubmit?(resolved.url, title)
         dismiss()
     }
 
