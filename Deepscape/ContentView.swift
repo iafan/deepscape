@@ -89,20 +89,8 @@ struct Tab: Identifiable, Hashable {
     var url: URL
 }
 
-enum Service: String, CaseIterable {
-    case netflix = "Netflix"
-    case primeVideo = "Prime Video"
-
-    var url: URL {
-        switch self {
-        case .netflix: URL(string: "https://netflix.com")!
-        case .primeVideo: URL(string: "https://www.amazon.com/gp/video/storefront/")!
-        }
-    }
-}
-
 class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
-    @Published var tabs: [Tab] = Service.allCases.map { Tab(title: $0.rawValue, url: $0.url) }
+    @Published var tabs: [Tab] = []
     @Published var selectedTabID: UUID?
     @Published var toolbarHidden = false
     var alwaysOnTop = false
@@ -317,12 +305,10 @@ struct WindowAccessor: NSViewRepresentable {
 struct ContentView: View {
     @StateObject private var menuManager = ToolbarMenuManager()
 
+    private static let blankURL = Bundle.main.url(forResource: "blank", withExtension: "html")!
+
     var body: some View {
-        Group {
-            if let tab = menuManager.tabs.first(where: { $0.id == menuManager.selectedTabID }) {
-                WebView(url: tab.url)
-            }
-        }
+        WebView(url: menuManager.tabs.first { $0.id == menuManager.selectedTabID }?.url ?? Self.blankURL)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea(.container, edges: menuManager.toolbarHidden ? .top : [])
         .preferredColorScheme(.dark)
