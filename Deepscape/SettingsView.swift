@@ -15,7 +15,7 @@ struct SettingsView: View {
             }
             .padding()
             .tabItem {
-                Label("General", systemImage: "gear")
+                Label("General", systemImage: "slider.vertical.3")
             }
         }
         .frame(width: 300)
