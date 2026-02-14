@@ -8,8 +8,59 @@
 import SwiftUI
 import WebKit
 
+private let customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Safari/605.1.15"
+
 struct WebView: NSViewRepresentable {
     let url: URL
+
+    private static let consoleLoggerScript = WKUserScript(
+        source: """
+            (function() {
+                const levels = ['log', 'warn', 'error', 'info', 'debug'];
+                levels.forEach(function(level) {
+                    const original = console[level];
+                    console[level] = function() {
+                        const args = Array.from(arguments).map(function(a) {
+                            try { return typeof a === 'object' ? JSON.stringify(a) : String(a); }
+                            catch(e) { return String(a); }
+                        });
+                        window.webkit.messageHandlers.logger.postMessage(level + ': ' + args.join(' '));
+                        original.apply(console, arguments);
+                    };
+                });
+                window.addEventListener('error', function(e) {
+                    window.webkit.messageHandlers.logger.postMessage(
+                        'uncaught: ' + e.message + ' at ' + e.filename + ':' + e.lineno + ':' + e.colno
+                    );
+                });
+                window.addEventListener('unhandledrejection', function(e) {
+                    window.webkit.messageHandlers.logger.postMessage(
+                        'unhandledrejection: ' + String(e.reason)
+                    );
+                });
+            })();
+            """,
+        injectionTime: .atDocumentStart,
+        forMainFrameOnly: false
+    )
+
+    private static let injectCSSScript: WKUserScript = {
+        let css = try! String(contentsOf: Bundle.main.url(forResource: "inject", withExtension: "css")!, encoding: .utf8)
+        let escaped = css.replacingOccurrences(of: "\\", with: "\\\\")
+                         .replacingOccurrences(of: "`", with: "\\`")
+                         .replacingOccurrences(of: "$", with: "\\$")
+        return WKUserScript(
+            source: """
+                (function() {
+                    const style = document.createElement('style');
+                    style.textContent = `\(escaped)`;
+                    (document.head || document.documentElement).appendChild(style);
+                })();
+                """,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: false
+        )
+    }()
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
@@ -18,60 +69,12 @@ struct WebView: NSViewRepresentable {
     func makeNSView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.preferences.isElementFullscreenEnabled = true
-        let script = WKUserScript(
-            source: """
-                (function() {
-                    const levels = ['log', 'warn', 'error', 'info', 'debug'];
-                    levels.forEach(function(level) {
-                        const original = console[level];
-                        console[level] = function() {
-                            const args = Array.from(arguments).map(function(a) {
-                                try { return typeof a === 'object' ? JSON.stringify(a) : String(a); }
-                                catch(e) { return String(a); }
-                            });
-                            window.webkit.messageHandlers.logger.postMessage(level + ': ' + args.join(' '));
-                            original.apply(console, arguments);
-                        };
-                    });
-                    window.addEventListener('error', function(e) {
-                        window.webkit.messageHandlers.logger.postMessage(
-                            'uncaught: ' + e.message + ' at ' + e.filename + ':' + e.lineno + ':' + e.colno
-                        );
-                    });
-                    window.addEventListener('unhandledrejection', function(e) {
-                        window.webkit.messageHandlers.logger.postMessage(
-                            'unhandledrejection: ' + String(e.reason)
-                        );
-                    });
-                })();
-                """,
-            injectionTime: .atDocumentStart,
-            forMainFrameOnly: false
-        )
-        config.userContentController.addUserScript(script)
+        config.userContentController.addUserScript(Self.consoleLoggerScript)
         config.userContentController.add(context.coordinator, name: "logger")
-
-        let scrollbarCSS = WKUserScript(
-            source: """
-                (function() {
-                    const style = document.createElement('style');
-                    style.textContent = `
-                        ::-webkit-scrollbar { width: 8px; height: 8px; }
-                        ::-webkit-scrollbar-track { background: #1e1e1e; }
-                        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 4px; }
-                        ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.3); }
-                        ::-webkit-scrollbar-corner { background: #1e1e1e; }
-                    `;
-                    (document.head || document.documentElement).appendChild(style);
-                })();
-                """,
-            injectionTime: .atDocumentStart,
-            forMainFrameOnly: false
-        )
-        config.userContentController.addUserScript(scrollbarCSS)
+        config.userContentController.addUserScript(Self.injectCSSScript)
 
         let webView = WKWebView(frame: .zero, configuration: config)
-        webView.customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Safari/605.1.15"
+        webView.customUserAgent = customUserAgent
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
         webView.load(URLRequest(url: url))
