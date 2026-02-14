@@ -216,13 +216,41 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
         urlInputPanel.present(relativeTo: window)
     }
 
+    private static let tabMenuItemTag = 999
+
+    @objc func selectTab(_ sender: NSMenuItem) {
+        let index = sender.representedObject as! Int
+        selectedTabID = tabs[index].id
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
-        menu.items[0].state = alwaysOnTop ? .on : .off
-        menu.items[1].title = toolbarHidden ? "Show toolbar" : "Hide toolbar"
-        menu.items[2].title = trafficLightsHidden ? "Show traffic lights" : "Hide traffic lights"
+        // Remove previous dynamic tab items
+        menu.items.filter { $0.tag == Self.tabMenuItemTag }.forEach { menu.removeItem($0) }
+
+        // Insert tab items at the top when toolbar is hidden
+        if toolbarHidden && !tabs.isEmpty {
+            for (i, tab) in tabs.enumerated().reversed() {
+                let item = NSMenuItem(title: tab.title, action: #selector(selectTab(_:)), keyEquivalent: "")
+                item.target = self
+                item.tag = Self.tabMenuItemTag
+                item.representedObject = i
+                item.state = tab.id == selectedTabID ? .on : .off
+                item.image = Self.blankIcon
+                menu.insertItem(item, at: 0)
+            }
+            let sep = NSMenuItem.separator()
+            sep.tag = Self.tabMenuItemTag
+            menu.insertItem(sep, at: tabs.count)
+        }
+
+        // Update static items (find them after dynamic items)
+        let offset = menu.items.firstIndex { $0.tag != Self.tabMenuItemTag } ?? 0
+        menu.items[offset].state = alwaysOnTop ? .on : .off
+        menu.items[offset + 1].title = toolbarHidden ? "Show toolbar" : "Hide toolbar"
+        menu.items[offset + 2].title = trafficLightsHidden ? "Show traffic lights" : "Hide traffic lights"
         let hasTab = selectedTabID != nil
-        menu.items[4].isEnabled = hasTab
-        menu.items[7].isEnabled = hasTab
+        menu.items[offset + 4].isEnabled = hasTab
+        menu.items[offset + 7].isEnabled = hasTab
     }
 
     func install(on window: NSWindow) {
