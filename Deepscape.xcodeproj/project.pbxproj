@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		6B33B1A92F3EDB2A00B4C3D8 /* ds */ = {isa = PBXBuildFile; fileRef = 6B33B1A02F3EDB2A00B4C3D8 /* ds */; };
+		6B33B1A92F3EDB2A00B4C3D8 /* ds in Embed ds CLI */ = {isa = PBXBuildFile; fileRef = 6B33B1A02F3EDB2A00B4C3D8 /* ds */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -27,7 +27,7 @@
 			dstPath = "";
 			dstSubfolderSpec = 6;
 			files = (
-				6B33B1A92F3EDB2A00B4C3D8 /* ds */,
+				6B33B1A92F3EDB2A00B4C3D8 /* ds in Embed ds CLI */,
 			);
 			name = "Embed ds CLI";
 			runOnlyForDeploymentPostprocessing = 0;
