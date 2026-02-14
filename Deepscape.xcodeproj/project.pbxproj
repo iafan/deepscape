@@ -6,20 +6,74 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		6B33B1A92F3EDB2A00B4C3D8 /* ds */ = {isa = PBXBuildFile; fileRef = 6B33B1A02F3EDB2A00B4C3D8 /* ds */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		6B33B1AB2F3EDB2A00B4C3D8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6B33B1442F3EDB2A00B4C3D8 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 6B33B1A12F3EDB2A00B4C3D8;
+			remoteInfo = ds;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		6B33B1A82F3EDB2A00B4C3D8 /* Embed ds CLI */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 6;
+			files = (
+				6B33B1A92F3EDB2A00B4C3D8 /* ds */,
+			);
+			name = "Embed ds CLI";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
 		6B33B14C2F3EDB2A00B4C3D8 /* Deepscape.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Deepscape.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		6B33B1A02F3EDB2A00B4C3D8 /* ds */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = ds; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		6B33B1852F4022B800B4C3D8 /* Exceptions for "Deepscape" folder in "Deepscape" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 6B33B14B2F3EDB2A00B4C3D8 /* Deepscape */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		6B33B14E2F3EDB2A00B4C3D8 /* Deepscape */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				6B33B1852F4022B800B4C3D8 /* Exceptions for "Deepscape" folder in "Deepscape" target */,
+			);
 			path = Deepscape;
+			sourceTree = "<group>";
+		};
+		6B33B1A42F3EDB2A00B4C3D8 /* ds */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ds;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		6B33B1492F3EDB2A00B4C3D8 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6B33B1A32F3EDB2A00B4C3D8 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -33,6 +87,7 @@
 			isa = PBXGroup;
 			children = (
 				6B33B14E2F3EDB2A00B4C3D8 /* Deepscape */,
+				6B33B1A42F3EDB2A00B4C3D8 /* ds */,
 				6B33B14D2F3EDB2A00B4C3D8 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -41,6 +96,7 @@
 			isa = PBXGroup;
 			children = (
 				6B33B14C2F3EDB2A00B4C3D8 /* Deepscape.app */,
+				6B33B1A02F3EDB2A00B4C3D8 /* ds */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -55,10 +111,12 @@
 				6B33B1482F3EDB2A00B4C3D8 /* Sources */,
 				6B33B1492F3EDB2A00B4C3D8 /* Frameworks */,
 				6B33B14A2F3EDB2A00B4C3D8 /* Resources */,
+				6B33B1A82F3EDB2A00B4C3D8 /* Embed ds CLI */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				6B33B1AA2F3EDB2A00B4C3D8 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				6B33B14E2F3EDB2A00B4C3D8 /* Deepscape */,
@@ -69,6 +127,25 @@
 			productName = Deepscape;
 			productReference = 6B33B14C2F3EDB2A00B4C3D8 /* Deepscape.app */;
 			productType = "com.apple.product-type.application";
+		};
+		6B33B1A12F3EDB2A00B4C3D8 /* ds */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6B33B1A72F3EDB2F00B4C3D8 /* Build configuration list for PBXNativeTarget "ds" */;
+			buildPhases = (
+				6B33B1A22F3EDB2A00B4C3D8 /* Sources */,
+				6B33B1A32F3EDB2A00B4C3D8 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				6B33B1A42F3EDB2A00B4C3D8 /* ds */,
+			);
+			name = ds;
+			productName = ds;
+			productReference = 6B33B1A02F3EDB2A00B4C3D8 /* ds */;
+			productType = "com.apple.product-type.tool";
 		};
 /* End PBXNativeTarget section */
 
@@ -81,6 +158,9 @@
 				LastUpgradeCheck = 2620;
 				TargetAttributes = {
 					6B33B14B2F3EDB2A00B4C3D8 = {
+						CreatedOnToolsVersion = 26.2;
+					};
+					6B33B1A12F3EDB2A00B4C3D8 = {
 						CreatedOnToolsVersion = 26.2;
 					};
 				};
@@ -100,6 +180,7 @@
 			projectRoot = "";
 			targets = (
 				6B33B14B2F3EDB2A00B4C3D8 /* Deepscape */,
+				6B33B1A12F3EDB2A00B4C3D8 /* ds */,
 			);
 		};
 /* End PBXProject section */
@@ -122,7 +203,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		6B33B1A22F3EDB2A00B4C3D8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		6B33B1AA2F3EDB2A00B4C3D8 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 6B33B1A12F3EDB2A00B4C3D8 /* ds */;
+			targetProxy = 6B33B1AB2F3EDB2A00B4C3D8 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		6B33B1552F3EDB2F00B4C3D8 /* Debug */ = {
@@ -255,11 +351,11 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 6B85G693M7;
-				ENABLE_APP_SANDBOX = YES;
+				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
-				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Deepscape/Info.plist;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -288,11 +384,11 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 6B85G693M7;
-				ENABLE_APP_SANDBOX = YES;
+				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
-				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Deepscape/Info.plist;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -307,6 +403,32 @@
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		6B33B1A52F3EDB2F00B4C3D8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 6B85G693M7;
+				ENABLE_HARDENED_RUNTIME = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		6B33B1A62F3EDB2F00B4C3D8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 6B85G693M7;
+				ENABLE_HARDENED_RUNTIME = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_VERSION = 5.0;
 			};
 			name = Release;
@@ -328,6 +450,15 @@
 			buildConfigurations = (
 				6B33B1582F3EDB2F00B4C3D8 /* Debug */,
 				6B33B1592F3EDB2F00B4C3D8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6B33B1A72F3EDB2F00B4C3D8 /* Build configuration list for PBXNativeTarget "ds" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6B33B1A52F3EDB2F00B4C3D8 /* Debug */,
+				6B33B1A62F3EDB2F00B4C3D8 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

@@ -314,6 +314,38 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
         }
     }
 
+    func apply(_ config: WindowConfig) {
+        if let tabConfigs = config.tabs {
+            tabs = tabConfigs.map { Tab(title: $0.title, url: $0.url) }
+            selectedTabID = tabs.first?.id
+        }
+        if let value = config.alwaysOnTop {
+            alwaysOnTop = value
+            window?.level = value ? .floating : .normal
+        }
+        if let value = config.compactToolbar {
+            compactToolbar = value
+            window?.toolbarStyle = value ? .unifiedCompact : .unified
+        }
+        if let value = config.toolbarHidden, value != toolbarHidden {
+            toggleToolbar(NSMenuItem())
+        }
+        if let value = config.trafficLightsHidden {
+            trafficLightsHidden = value
+            for buttonType: NSWindow.ButtonType in [.closeButton, .miniaturizeButton, .zoomButton] {
+                window?.standardWindowButton(buttonType)?.isHidden = value
+            }
+        }
+        if let frame = config.window, let window {
+            let current = window.frame
+            let x = frame.x ?? current.origin.x
+            let y = frame.y ?? current.origin.y
+            let w = frame.width ?? current.size.width
+            let h = frame.height ?? current.size.height
+            window.setFrame(NSRect(x: x, y: y, width: w, height: h), display: true)
+        }
+    }
+
     deinit {
         if let monitor = eventMonitor {
             NSEvent.removeMonitor(monitor)
@@ -392,6 +424,22 @@ struct ContentView: View {
                     }
                     .pickerStyle(.segmented)
                 }
+            }
+        }
+        .onAppear {
+            // New windows created by openWindow claim pending config here
+            guard let delegate = NSApp.delegate as? AppDelegate,
+                  let config = delegate.claimPendingConfig() else { return }
+            DispatchQueue.main.async {
+                menuManager.apply(config)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .configureCurrentWindow)) { _ in
+            // Cold launch: URL arrives after the default window already appeared
+            guard let delegate = NSApp.delegate as? AppDelegate,
+                  let config = delegate.claimPendingConfig() else { return }
+            DispatchQueue.main.async {
+                menuManager.apply(config)
             }
         }
     }
