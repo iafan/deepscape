@@ -114,6 +114,7 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
     @Published var selectedTabID: UUID?
     @Published var toolbarHidden = false
     var alwaysOnTop = false
+    var compactToolbar = false
     var trafficLightsHidden = false
     weak var window: NSWindow?
     private var eventMonitor: Any?
@@ -131,6 +132,13 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
 
     private lazy var alwaysOnTopItem: NSMenuItem = {
         let item = NSMenuItem(title: "Always on top", action: #selector(toggleAlwaysOnTop(_:)), keyEquivalent: "")
+        item.target = self
+        item.image = Self.blankIcon
+        return item
+    }()
+
+    private lazy var compactToolbarItem: NSMenuItem = {
+        let item = NSMenuItem(title: "Compact toolbar", action: #selector(toggleCompactToolbar(_:)), keyEquivalent: "")
         item.target = self
         item.image = Self.blankIcon
         return item
@@ -174,6 +182,7 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
     lazy var menu: NSMenu = {
         let m = NSMenu()
         m.addItem(alwaysOnTopItem)
+        m.addItem(compactToolbarItem)
         m.addItem(toolbarItem)
         m.addItem(trafficLightsItem)
         m.addItem(NSMenuItem.separator())
@@ -188,6 +197,11 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
     @objc func toggleAlwaysOnTop(_ sender: NSMenuItem) {
         alwaysOnTop.toggle()
         window?.level = alwaysOnTop ? .floating : .normal
+    }
+
+    @objc func toggleCompactToolbar(_ sender: NSMenuItem) {
+        compactToolbar.toggle()
+        window?.toolbarStyle = compactToolbar ? .unifiedCompact : .unified
     }
 
     @objc func toggleToolbar(_ sender: NSMenuItem) {
@@ -276,6 +290,7 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
 
         // Update static items
         alwaysOnTopItem.state = alwaysOnTop ? .on : .off
+        compactToolbarItem.state = compactToolbar ? .on : .off
         toolbarItem.title = toolbarHidden ? "Show toolbar" : "Hide toolbar"
         trafficLightsItem.title = trafficLightsHidden ? "Show traffic lights" : "Hide traffic lights"
         let hasTab = selectedTabID != nil
