@@ -21,12 +21,12 @@ class URLInputPanel: NSPanel, NSTextFieldDelegate {
         let urlLabel = NSTextField(labelWithString: "URL:")
         let titleLabel = NSTextField(labelWithString: "Title:")
 
-        urlField.placeholderString = "https://example.com"
+        setPlaceholder("https://example.com", on: urlField)
         urlField.delegate = self
         urlField.usesSingleLineMode = true
         urlField.cell?.wraps = false
         urlField.cell?.isScrollable = true
-        titleField.placeholderString = ""
+        setPlaceholder("", on: titleField)
         titleField.delegate = self
         titleField.usesSingleLineMode = true
         titleField.cell?.wraps = false
@@ -61,6 +61,13 @@ class URLInputPanel: NSPanel, NSTextFieldDelegate {
         ])
     }
 
+    private func setPlaceholder(_ string: String, on field: NSTextField) {
+        field.placeholderAttributedString = NSAttributedString(
+            string: string,
+            attributes: [.foregroundColor: NSColor.white.withAlphaComponent(0.3)]
+        )
+    }
+
     private func titleFromURL(_ urlString: String) -> String {
         var s = urlString
         if !s.contains("://") { s = "https://" + s }
@@ -69,7 +76,7 @@ class URLInputPanel: NSPanel, NSTextFieldDelegate {
     }
 
     private func updateTitlePlaceholder() {
-        titleField.placeholderString = titleFromURL(urlField.stringValue)
+        setPlaceholder(titleFromURL(urlField.stringValue), on: titleField)
     }
 
     func present(relativeTo parentWindow: NSWindow, url: String = "", title: String = "") {
