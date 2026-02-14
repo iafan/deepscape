@@ -168,7 +168,7 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
     private lazy var addTabItem: NSMenuItem = {
         let item = NSMenuItem(title: "Add tab\u{2026}", action: #selector(addTab(_:)), keyEquivalent: "")
         item.target = self
-        item.image = NSImage(systemSymbolName: "plus.capsule", accessibilityDescription: nil)
+        item.image = NSImage(systemSymbolName: "plus", accessibilityDescription: nil)
         return item
     }()
 
@@ -337,6 +337,26 @@ struct WindowAccessor: NSViewRepresentable {
     func updateNSView(_ nsView: NSView, context: Context) {}
 }
 
+class WindowDragView: NSView {
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .openHand)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        NSCursor.closedHand.set()
+        window?.performDrag(with: event)
+        resetCursorRects()
+    }
+}
+
+struct WindowDragStrip: NSViewRepresentable {
+    func makeNSView(context: Context) -> WindowDragView {
+        WindowDragView()
+    }
+
+    func updateNSView(_ nsView: WindowDragView, context: Context) {}
+}
+
 struct ContentView: View {
     @StateObject private var menuManager = ToolbarMenuManager()
 
@@ -346,6 +366,13 @@ struct ContentView: View {
         WebView(url: menuManager.tabs.first { $0.id == menuManager.selectedTabID }?.url ?? Self.blankURL)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea(.container, edges: menuManager.toolbarHidden ? .top : [])
+        .overlay(alignment: .top) {
+            if menuManager.toolbarHidden {
+                WindowDragStrip()
+                    .frame(height: 10)
+                    .ignoresSafeArea(.container, edges: .top)
+            }
+        }
         .preferredColorScheme(.dark)
         .background(WindowAccessor(menuManager: menuManager))
         .toolbar(removing: .title)
