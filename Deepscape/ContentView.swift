@@ -35,7 +35,17 @@ struct ContentView: View {
                     }
                     .buttonStyle(.borderless)
                 } else {
-                    Picker("Tab", selection: $menuManager.selectedTabID) {
+                    // Defer the binding write to the next run loop iteration.
+                    // A direct $menuManager.selectedTabID binding causes the Picker
+                    // to publish @Published changes during SwiftUI's view update,
+                    // triggering "Publishing changes from within view updates is not
+                    // allowed, this will cause undefined behavior."
+                    Picker("Tab", selection: Binding(
+                        get: { menuManager.selectedTabID },
+                        set: { newValue in
+                            DispatchQueue.main.async { menuManager.selectedTabID = newValue }
+                        }
+                    )) {
                         ForEach(menuManager.tabs) { tab in
                             Text(tab.title).tag(Optional(tab.id))
                         }
