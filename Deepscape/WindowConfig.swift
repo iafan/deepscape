@@ -25,7 +25,3 @@ struct WindowConfig: Codable {
     var toolbarHidden: Bool?
     var trafficLightsHidden: Bool?
 }
-
-extension Notification.Name {
-    static let configureCurrentWindow = Notification.Name("configureCurrentWindow")
-}

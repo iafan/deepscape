@@ -54,18 +54,6 @@ struct ContentView: View {
                 }
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .configureCurrentWindow)) { _ in
-            let isKey = menuManager.window?.isKeyWindow ?? true
-            NSLog("[Deepscape] configureCurrentWindow received, isKeyWindow=%@, pendingConfig=%@",
-                  isKey ? "true" : "false",
-                  AppDelegate.shared.pendingConfig != nil ? "set" : "nil")
-            guard isKey else { return }
-            let path = AppDelegate.shared.pendingConfigPath
-            guard let config = AppDelegate.shared.claimPendingConfig() else { return }
-            NSLog("[Deepscape] Applying config (%d tabs)", config.tabs?.count ?? 0)
-            menuManager.configPath = path
-            menuManager.apply(config)
-        }
     }
 }
 

@@ -61,4 +61,4 @@ When the toolbar is hidden, the web content fills the entire window. You can sti
 
 ## Preconfigured Windows
 
-You can define tabs, window size, position, and appearance options in a configuration file and open preconfigured windows from the terminal with the `ds` command. See [Configuration Files](configuration-files.md) for the full format.
+You can define tabs, window size, position, and appearance options in configuration files and open preconfigured windows from the terminal with the `ds` command. Each `.json` file in `.deepscape/` gets its own window, and changes to config files are applied automatically. See [Configuration Files](configuration-files.md) for the full format.

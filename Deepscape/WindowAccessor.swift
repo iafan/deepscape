@@ -15,6 +15,10 @@ struct WindowAccessor: NSViewRepresentable {
         DispatchQueue.main.async {
             if let window = view.window {
                 menuManager.install(on: window)
+                if let pending = ConfigSyncManager.shared.claimNextPendingConfig() {
+                    menuManager.configPath = pending.configPath
+                    menuManager.apply(pending.config)
+                }
             }
         }
         return view

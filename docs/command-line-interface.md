@@ -21,19 +21,27 @@ export PATH="$HOME/.local/bin:$PATH"
 ## Usage
 
 ```
-ds [config-path]
+ds [name | config-path]
 ```
 
-### Open a window using auto-discovered config
+### Open all configs in the current directory
 
 ```sh
 cd ~/my-project
 ds
 ```
 
-This looks for `.deepscape/config.json` in the current directory. If found, the window opens with that configuration. If not found, a default empty window opens.
+This enumerates every `*.json` file in `.deepscape/` and opens a window for each one. If `.deepscape/` doesn't exist or is empty, a default blank window opens.
 
-### Open a window with an explicit config file
+### Open a single config by name
+
+```sh
+ds app
+```
+
+This opens `.deepscape/app.json` in the current directory. Only that window is affected — other windows are left alone.
+
+### Open a specific config file
 
 ```sh
 ds /path/to/config.json
@@ -44,6 +52,8 @@ Both absolute and relative paths work. Relative paths are resolved against the c
 
 ## Behavior
 
-- **App not running:** `ds` launches Deepscape and applies the config to the initial window.
-- **App already running:** `ds` opens a new window with the config. Existing windows are not affected.
-- **No config found:** A default empty window opens (or the app activates with a blank window on cold launch).
+- **App not running:** `ds` launches Deepscape and opens a window for each config.
+- **App already running, same config:** The existing window is updated with the latest config and brought to front.
+- **App already running, new config:** A new window is created.
+- **No config found:** A default blank window opens (or the app activates with a blank window on cold launch).
+- **File watching:** After `ds` runs, config files are watched for changes. Edits update windows automatically. Adding or removing `.json` files in `.deepscape/` creates or closes windows accordingly.

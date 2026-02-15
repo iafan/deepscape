@@ -1,22 +1,26 @@
 # Configuration Files
 
-Deepscape can be configured using a JSON file that controls window layout, tabs, and appearance.
+Deepscape can be configured using JSON files that control window layout, tabs, and appearance. Each `.json` file in the `.deepscape/` directory opens its own window.
 
 ## Location
 
-Place a configuration file at `.deepscape/config.json` inside any directory. When you run `ds` from that directory, Deepscape will automatically pick it up.
+Place one or more `.json` files inside a `.deepscape/` directory in any project. When you run `ds` from that directory, Deepscape opens a window for each config file.
 
 ```
 my-project/
   .deepscape/
-    config.json
+    app.json
+    docs.json
   ...
 ```
 
-You can also pass an explicit path to a config file:
+Running `ds` in `my-project/` opens two windows — one configured by `app.json` and one by `docs.json`.
 
-```
-ds /path/to/config.json
+You can also target a single config by name or by explicit path:
+
+```sh
+ds app                    # opens .deepscape/app.json
+ds /path/to/config.json   # opens a specific file
 ```
 
 ## Format
@@ -89,6 +93,12 @@ Hide the toolbar entirely. When hidden, you can still drag the window by grabbin
 Type: `boolean`. Default: `false`.
 
 Hide the window traffic light buttons (close, minimize, zoom).
+
+## Live Reloading
+
+Config files are watched for changes. When you edit a config in your editor, the corresponding window updates automatically. If you add a new `.json` file to `.deepscape/`, a new window appears. If you delete one, the window closes.
+
+This works for both directory mode (`ds`) and single-file mode (`ds app` or `ds path.json`). Rapid saves are debounced so the window only updates once.
 
 ## Example
 
