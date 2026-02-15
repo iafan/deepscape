@@ -87,6 +87,20 @@ class ConfigSyncManager {
         }
     }
 
+    var defaultWindowConfig: WindowConfig {
+        func pct(_ key: String, fallback: Int) -> DimensionValue {
+            .percent(Double(UserDefaults.standard.object(forKey: key) as? Int ?? fallback))
+        }
+        return WindowConfig(
+            window: WindowConfig.WindowFrame(
+                x: pct("defaultWindowX", fallback: 25),
+                y: pct("defaultWindowY", fallback: 25),
+                width: pct("defaultWindowWidth", fallback: 50),
+                height: pct("defaultWindowHeight", fallback: 50)
+            )
+        )
+    }
+
     func claimNextPendingConfig() -> (config: WindowConfig, configPath: String)? {
         guard !pendingConfigs.isEmpty else { return nil }
         let entry = pendingConfigs.removeFirst()
