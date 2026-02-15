@@ -77,9 +77,11 @@ Controls the window position and size. All sub-fields are optional — omitted v
 | Field    | Type   | Description                          |
 |----------|--------|--------------------------------------|
 | `x`      | number | X position of the window (points)    |
-| `y`      | number | Y position of the window (points)    |
+| `y`      | number | Y position of the window (points, from the top of the screen) |
 | `width`  | number | Window width (points)                |
 | `height` | number | Window height (points)               |
+
+The coordinate system uses a **top-left origin**: `x: 0, y: 0` places the window at the top-left corner of the screen, with Y increasing downward.
 
 ### `alwaysOnTop`
 

@@ -251,10 +251,11 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
         }
         if let frame = config.window, let window {
             let current = window.frame
+            let screenHeight = window.screen?.frame.height ?? NSScreen.main?.frame.height ?? current.origin.y
             let x = frame.x ?? current.origin.x
-            let y = frame.y ?? current.origin.y
             let w = frame.width ?? current.size.width
             let h = frame.height ?? current.size.height
+            let y = frame.y.map { screenHeight - $0 - h } ?? current.origin.y
             window.setFrame(NSRect(x: x, y: y, width: w, height: h), display: true)
         }
     }
