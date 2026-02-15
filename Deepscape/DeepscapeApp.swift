@@ -10,58 +10,47 @@ import SwiftUI
 class AppDelegate: NSObject, NSApplicationDelegate {
     static private(set) var shared: AppDelegate!
 
-    var isRelaunch = false
+    /// Set to true once `application(_:open:)` fires (cold-start URL).
+    private var coldStartHandledURL = false
 
     override init() {
         super.init()
         Self.shared = self
-        UserDefaults.standard.set(false, forKey: "NSQuitAlwaysKeepsWindows")
-        // Clear saved window frames so SwiftUI's scene restoration can't override
-        // our Settings-based defaults on cold launch.
-        let frameKeys = UserDefaults.standard.dictionaryRepresentation().keys.filter { $0.hasPrefix("NSWindow Frame") }
-        debugLog("AppDelegate.init: found frame keys: \(frameKeys)")
-        for key in frameKeys {
-            debugLog("AppDelegate.init: removing \(key) = \(UserDefaults.standard.string(forKey: key) ?? "nil")")
-            UserDefaults.standard.removeObject(forKey: key)
-        }
-        let remaining = UserDefaults.standard.dictionaryRepresentation().keys.filter { $0.hasPrefix("NSWindow Frame") }
-        debugLog("AppDelegate.init: after cleanup, remaining frame keys: \(remaining)")
-    }
-
-    func applicationDidBecomeActive(_ notification: Notification) {
-        DispatchQueue.main.async {
-            if !self.isRelaunch {
-                self.isRelaunch = true
-                // Register Apple Event handler after cold start completes,
-                // so all subsequent (warm-start) URL events are intercepted
-                // before SwiftUI can auto-create windows for them
-                NSAppleEventManager.shared().setEventHandler(
-                    self,
-                    andSelector: #selector(self.handleGetURLEvent(_:withReply:)),
-                    forEventClass: AEEventClass(kInternetEventClass),
-                    andEventID: AEEventID(kAEGetURL)
-                )
-            }
-        }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSWindow.allowsAutomaticWindowTabbing = false
         installCLI()
+
+        // Register Apple Event handler for warm-start URL events
+        NSAppleEventManager.shared().setEventHandler(
+            self,
+            andSelector: #selector(handleGetURLEvent(_:withReply:)),
+            forEventClass: AEEventClass(kInternetEventClass),
+            andEventID: AEEventID(kAEGetURL)
+        )
+
+        // Defer blank window creation so `application(_:open:)` runs first
+        DispatchQueue.main.async {
+            if !self.coldStartHandledURL {
+                WindowManager.shared.createWindow()
+            }
+        }
     }
 
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
         false
     }
 
-    // Cold start — URL flows through normal NSApplication/SwiftUI processing
+    // Cold start — URL arrives before applicationDidFinishLaunching completes
     func application(_ application: NSApplication, open urls: [URL]) {
         guard let url = urls.first else { return }
         NSLog("[Deepscape] application(_:open:) URL: %@", url.absoluteString)
-        ConfigSyncManager.shared.handleURL(url, isInitialLaunch: true)
+        coldStartHandledURL = true
+        ConfigSyncManager.shared.handleURL(url)
     }
 
-    // Warm start — intercepted via Apple Event handler, SwiftUI never sees it
+    // Warm start — intercepted via Apple Event handler
     @objc func handleGetURLEvent(_ event: NSAppleEventDescriptor, withReply reply: NSAppleEventDescriptor) {
         guard let urlString = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue,
               let url = URL(string: urlString) else { return }
@@ -87,29 +76,22 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-struct NewWindowListener: ViewModifier {
-    @Environment(\.openWindow) private var openWindow
-
-    func body(content: Content) -> some View {
-        content
-            .onAppear {
-                ConfigSyncManager.shared.openWindowAction = openWindow
-            }
-    }
-}
-
 @main
 struct DeepscapeApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
     var body: some Scene {
-        WindowGroup(id: "main") {
-            ContentView()
-                .modifier(NewWindowListener())
-        }
-        .restorationBehavior(.disabled)
         Settings {
             SettingsView()
+        }
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("New Window") {
+                    WindowManager.shared.createWindow()
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+                .keyboardShortcut("n")
+            }
         }
     }
 }

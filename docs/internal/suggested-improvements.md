@@ -26,15 +26,7 @@ Separation of concerns issues identified in the codebase.
 
 **Better approach:** Create a central `AppDefaults` that defines all keys and default values in one place. Have `SettingsView`, `ToolbarMenuManager`, and `ConfigSyncManager` all read from it.
 
-## 4. WindowAccessor triggers configuration logic from UI lifecycle
-
-`WindowAccessor` (a UI component) calls `ConfigSyncManager.shared.claimNextPendingConfig()` and decides whether to apply a pending config or the default. This places config orchestration logic in the UI layer.
-
-**Files:** `WindowAccessor.swift`, `ConfigSyncManager.swift`
-
-**Better approach:** Have `WindowAccessor` simply notify when a window is ready (e.g. via a callback), and let the config layer decide what to apply.
-
-## 5. Window geometry calculation inlined in apply()
+## 4. Window geometry calculation inlined in apply()
 
 `ToolbarMenuManager.apply()` resolves `DimensionValue` objects to screen coordinates inline, mixed with tab setup, toolbar visibility, and traffic light logic.
 
@@ -42,7 +34,7 @@ Separation of concerns issues identified in the codebase.
 
 **Better approach:** Extract frame resolution into a method on `WindowConfig.WindowFrame` (e.g. `resolve(for screen: NSScreen) -> NSRect`) so geometry calculation is self-contained and testable independently.
 
-## 6. Event monitoring coupled to menu manager
+## 5. Event monitoring coupled to menu manager
 
 `ToolbarMenuManager.install()` sets up an `NSEvent.addLocalMonitorForEvents` to detect right-clicks in the title bar area. This window-level event handling is mixed into the menu/state manager.
 

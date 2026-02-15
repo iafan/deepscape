@@ -4,7 +4,7 @@
 //
 
 import CoreServices
-import SwiftUI
+import AppKit
 
 // FSEvents C callback — must be a non-capturing closure
 private let fsEventCallback: FSEventStreamCallback = { _, info, numEvents, eventPaths, _, _ in
@@ -28,15 +28,13 @@ private final class FSWatchHandler: @unchecked Sendable {
 class ConfigSyncManager {
     static let shared = ConfigSyncManager()
 
-    var openWindowAction: OpenWindowAction?
-    private(set) var pendingConfigs: [(config: WindowConfig, configPath: String)] = []
     private let debouncer = FSEventDebouncer()
     private var streams: [String: FSEventStreamRef] = [:]
     private var watchHandlers: [FSWatchHandler] = []
 
     // MARK: - URL Handling
 
-    func handleURL(_ url: URL, isInitialLaunch: Bool = false) {
+    func handleURL(_ url: URL) {
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               components.host == "open" else {
             NSLog("[Deepscape] Ignoring URL (not deepscape://open)")
@@ -64,13 +62,13 @@ class ConfigSyncManager {
             configs = enumerateConfigs(in: dir)
         }
 
-        syncWindows(directory: directory, configs: configs, isInitialLaunch: isInitialLaunch)
+        syncWindows(directory: directory, configs: configs)
 
-        if configs.isEmpty && !isInitialLaunch {
+        if configs.isEmpty {
             if let existing = ToolbarMenuManager.allManagers.first(where: { $0.window != nil }) {
                 existing.window?.makeKeyAndOrderFront(nil)
             } else {
-                openWindowAction?(id: "main")
+                WindowManager.shared.createWindow()
             }
         }
 
@@ -110,15 +108,6 @@ class ConfigSyncManager {
         config.window = frame
     }
 
-    func claimNextPendingConfig() -> (config: WindowConfig, configPath: String)? {
-        guard !pendingConfigs.isEmpty else { return nil }
-        let entry = pendingConfigs.removeFirst()
-        if !pendingConfigs.isEmpty {
-            openWindowAction?(id: "main")
-        }
-        return entry
-    }
-
     // MARK: - Config Loading
 
     private func loadConfig(at path: String) -> WindowConfig? {
@@ -151,15 +140,12 @@ class ConfigSyncManager {
 
     private func syncWindows(
         directory: String?,
-        configs: [(config: WindowConfig, configPath: String)],
-        isInitialLaunch: Bool
+        configs: [(config: WindowConfig, configPath: String)]
     ) {
-        let pendingPaths = Set(pendingConfigs.map(\.configPath))
         var unmatched: [(config: WindowConfig, configPath: String)] = []
 
         // 1. Update: matching windows by configPath
         for entry in configs {
-            if pendingPaths.contains(entry.configPath) { continue }
             if let manager = ToolbarMenuManager.allManagers.first(where: {
                 $0.window != nil && $0.configPath == entry.configPath
             }) {
@@ -172,7 +158,7 @@ class ConfigSyncManager {
 
         // 2. Close: windows from this directory not in config list
         if let directory {
-            let validPaths = Set(configs.map(\.configPath)).union(pendingPaths)
+            let validPaths = Set(configs.map(\.configPath))
             for manager in ToolbarMenuManager.allManagers {
                 guard let path = manager.configPath, let window = manager.window else { continue }
                 if (path as NSString).deletingLastPathComponent == directory && !validPaths.contains(path) {
@@ -196,13 +182,10 @@ class ConfigSyncManager {
             }
         }
 
-        // 4. Create: remaining configs via pendingConfigs + openWindowAction
-        if !remaining.isEmpty {
-            NSLog("[Deepscape] Queuing %d configs for new windows", remaining.count)
-            pendingConfigs.append(contentsOf: remaining)
-            if !isInitialLaunch {
-                openWindowAction?(id: "main")
-            }
+        // 4. Create: remaining configs via WindowManager
+        for entry in remaining {
+            NSLog("[Deepscape] Creating new window for %@", entry.configPath)
+            WindowManager.shared.createWindow(config: entry.config, configPath: entry.configPath)
         }
     }
 
@@ -231,7 +214,7 @@ class ConfigSyncManager {
             self.debouncer.debounce(path: directory) {
                 NSLog("[Deepscape] Directory change detected, re-syncing %@", directory)
                 let configs = self.enumerateConfigs(in: directory)
-                self.syncWindows(directory: directory, configs: configs, isInitialLaunch: false)
+                self.syncWindows(directory: directory, configs: configs)
             }
         }) else { return }
 
