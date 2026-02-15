@@ -35,7 +35,10 @@ private class WindowAccessorView: NSView {
         guard let window, !installed else { return }
         installed = true
         menuManager.install(on: window)
-        if let pending = ConfigSyncManager.shared.claimNextPendingConfig() {
+        if var pending = ConfigSyncManager.shared.claimNextPendingConfig() {
+            if pending.config.window == nil {
+                pending.config.window = ConfigSyncManager.shared.defaultWindowConfig.window
+            }
             menuManager.configPath = pending.configPath
             menuManager.apply(pending.config)
         } else {
