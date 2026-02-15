@@ -87,18 +87,27 @@ class ConfigSyncManager {
         }
     }
 
-    var defaultWindowConfig: WindowConfig {
+    private var defaultWindowFrame: WindowConfig.WindowFrame {
         func pct(_ key: String, fallback: Int) -> DimensionValue {
             .percent(Double(UserDefaults.standard.object(forKey: key) as? Int ?? fallback))
         }
-        return WindowConfig(
-            window: WindowConfig.WindowFrame(
-                x: pct("defaultWindowX", fallback: 25),
-                y: pct("defaultWindowY", fallback: 25),
-                width: pct("defaultWindowWidth", fallback: 50),
-                height: pct("defaultWindowHeight", fallback: 50)
-            )
+        return WindowConfig.WindowFrame(
+            x: pct("defaultWindowX", fallback: 25),
+            y: pct("defaultWindowY", fallback: 25),
+            width: pct("defaultWindowWidth", fallback: 50),
+            height: pct("defaultWindowHeight", fallback: 50)
         )
+    }
+
+    /// Fills in any missing window frame fields from the user's default geometry settings.
+    func applyDefaultWindowFrame(to config: inout WindowConfig) {
+        let defaults = defaultWindowFrame
+        var frame = config.window ?? WindowConfig.WindowFrame()
+        frame.x = frame.x ?? defaults.x
+        frame.y = frame.y ?? defaults.y
+        frame.width = frame.width ?? defaults.width
+        frame.height = frame.height ?? defaults.height
+        config.window = frame
     }
 
     func claimNextPendingConfig() -> (config: WindowConfig, configPath: String)? {

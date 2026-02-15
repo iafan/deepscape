@@ -36,13 +36,13 @@ private class WindowAccessorView: NSView {
         installed = true
         menuManager.install(on: window)
         if var pending = ConfigSyncManager.shared.claimNextPendingConfig() {
-            if pending.config.window == nil {
-                pending.config.window = ConfigSyncManager.shared.defaultWindowConfig.window
-            }
+            ConfigSyncManager.shared.applyDefaultWindowFrame(to: &pending.config)
             menuManager.configPath = pending.configPath
             menuManager.apply(pending.config)
         } else {
-            menuManager.apply(ConfigSyncManager.shared.defaultWindowConfig)
+            var config = WindowConfig()
+            ConfigSyncManager.shared.applyDefaultWindowFrame(to: &config)
+            menuManager.apply(config)
         }
     }
 }
