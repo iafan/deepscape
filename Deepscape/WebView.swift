@@ -12,6 +12,7 @@ private let customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) A
 
 struct WebView: NSViewRepresentable {
     let url: URL
+    var injectScripts: [URL] = []
 
     private static let consoleLoggerScript = WKUserScript(
         source: """
@@ -62,6 +63,33 @@ struct WebView: NSViewRepresentable {
         )
     }()
 
+    private static func userScript(for scriptURL: URL) -> WKUserScript {
+        if scriptURL.scheme == nil || scriptURL.scheme == "file" {
+            let contents = (try? String(contentsOf: scriptURL, encoding: .utf8)) ?? ""
+            return WKUserScript(source: contents, injectionTime: .atDocumentStart, forMainFrameOnly: false)
+        } else {
+            let escaped = scriptURL.absoluteString
+                .replacingOccurrences(of: "\\", with: "\\\\")
+                .replacingOccurrences(of: "'", with: "\\'")
+            let js = """
+                (function() {
+                    var s = document.createElement('script');
+                    s.src = '\(escaped)';
+                    (document.head || document.documentElement).appendChild(s);
+                })();
+                """
+            return WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: false)
+        }
+    }
+
+    private static func addAllScripts(to controller: WKUserContentController, injectScripts: [URL]) {
+        controller.addUserScript(consoleLoggerScript)
+        controller.addUserScript(injectCSSScript)
+        for scriptURL in injectScripts {
+            controller.addUserScript(userScript(for: scriptURL))
+        }
+    }
+
     func makeCoordinator() -> Coordinator {
         Coordinator()
     }
@@ -69,9 +97,8 @@ struct WebView: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
         let config = WKWebViewConfiguration()
         config.preferences.isElementFullscreenEnabled = true
-        config.userContentController.addUserScript(Self.consoleLoggerScript)
         config.userContentController.add(context.coordinator, name: "logger")
-        config.userContentController.addUserScript(Self.injectCSSScript)
+        Self.addAllScripts(to: config.userContentController, injectScripts: injectScripts)
 
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.customUserAgent = customUserAgent
@@ -82,18 +109,27 @@ struct WebView: NSViewRepresentable {
         let container = WebViewContainer()
         container.addSubview(webView)
         context.coordinator.wkWebView = webView
+        context.coordinator.currentInjectScripts = injectScripts
         return container
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
         guard let webView = context.coordinator.wkWebView else { return }
-        if webView.url != url {
+        let scriptsChanged = context.coordinator.currentInjectScripts != injectScripts
+        if scriptsChanged {
+            let controller = webView.configuration.userContentController
+            controller.removeAllUserScripts()
+            Self.addAllScripts(to: controller, injectScripts: injectScripts)
+            context.coordinator.currentInjectScripts = injectScripts
+        }
+        if webView.url != url || scriptsChanged {
             webView.load(URLRequest(url: url))
         }
     }
 
     class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
         weak var wkWebView: WKWebView?
+        var currentInjectScripts: [URL] = []
 
         func userContentController(_ userContentController: WKUserContentController,
                                    didReceive message: WKScriptMessage) {

@@ -13,7 +13,10 @@ struct ContentView: View {
     private static let blankURL = Bundle.main.url(forResource: "blank", withExtension: "html")!
 
     var body: some View {
-        WebView(url: menuManager.tabs.first { $0.id == menuManager.selectedTabID }?.url ?? Self.blankURL)
+        WebView(
+            url: menuManager.tabs.first { $0.id == menuManager.selectedTabID }?.url ?? Self.blankURL,
+            injectScripts: menuManager.tabs.first { $0.id == menuManager.selectedTabID }?.injectScripts ?? []
+        )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea(.container, edges: menuManager.toolbarHidden ? .top : [])
         .overlay(alignment: .top) {

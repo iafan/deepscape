@@ -52,18 +52,26 @@ The configuration file is a JSON object. All fields are optional — omit any fi
 
 An array of tabs to open. Each tab has:
 
-| Field   | Type   | Description            |
-|---------|--------|------------------------|
-| `title` | string | Label shown in the tab bar |
-| `url`   | string | URL or file path to load |
+| Field           | Type     | Description            |
+|-----------------|----------|------------------------|
+| `title`         | string   | Label shown in the tab bar |
+| `url`           | string   | URL or file path to load |
+| `injectScripts` | string[] | JavaScript files to inject into the page (optional) |
 
 The `url` field accepts fully qualified URLs (`https://example.com`) or file paths. File paths are resolved relative to the config file's directory, not the working directory. Absolute paths (starting with `/`) are used as-is.
+
+The `injectScripts` field lists JavaScript files to inject into the page at document start. Paths follow the same resolution rules as `url` — relative paths resolve against the config file's directory, absolute paths are used as-is, and URLs with a scheme (e.g. `https://`) are loaded as external `<script>` tags. Local files are read from disk and injected inline.
 
 ```json
 {
     "tabs": [
         { "title": "Docs", "url": "../docs/guide.md" },
-        { "title": "App", "url": "https://localhost:3000" }
+        { "title": "App", "url": "https://localhost:3000" },
+        {
+            "title": "Terminal",
+            "url": "http://localhost:7681",
+            "injectScripts": ["ttyd-jetbrains-font.js"]
+        }
     ]
 }
 ```

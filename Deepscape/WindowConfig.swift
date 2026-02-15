@@ -61,30 +61,36 @@ struct WindowConfig: Codable {
     struct TabConfig: Codable {
         var title: String
         var url: URL
+        var injectScripts: [URL]?
 
         private enum CodingKeys: String, CodingKey {
-            case title, url
+            case title, url, injectScripts
         }
 
-        init(title: String, url: URL) {
+        init(title: String, url: URL, injectScripts: [URL]? = nil) {
             self.title = title
             self.url = url
+            self.injectScripts = injectScripts
         }
 
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             title = try container.decode(String.self, forKey: .title)
             let urlString = try container.decode(String.self, forKey: .url)
-            if let parsed = URL(string: urlString) {
-                url = parsed
-            } else if let encoded = urlString.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
-                      let parsed = URL(string: encoded) {
-                url = parsed
-            } else {
-                throw DecodingError.dataCorruptedError(
-                    forKey: .url, in: container,
-                    debugDescription: "Invalid URL: \(urlString)")
+            url = Self.parseURL(urlString)
+            if let scriptStrings = try container.decodeIfPresent([String].self, forKey: .injectScripts) {
+                injectScripts = scriptStrings.map { Self.parseURL($0) }
             }
+        }
+
+        private static func parseURL(_ string: String) -> URL {
+            if let parsed = URL(string: string) {
+                return parsed
+            } else if let encoded = string.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+                      let parsed = URL(string: encoded) {
+                return parsed
+            }
+            return URL(string: string)!
         }
     }
     struct WindowFrame: Codable {
@@ -100,23 +106,33 @@ struct WindowConfig: Codable {
     var toolbarHidden: Bool?
     var trafficLightsHidden: Bool?
 
-    /// Resolves relative tab URLs against the config file's directory.
+    /// Resolves a URL that may be relative to the config directory.
+    private static func resolveURL(_ url: URL, configDir: String) -> URL {
+        guard url.scheme == nil else { return url }
+        let rawPath = url.relativeString.removingPercentEncoding
+            ?? url.relativeString
+        let absolutePath: String
+        if rawPath.hasPrefix("/") {
+            absolutePath = rawPath
+        } else {
+            absolutePath = ((configDir as NSString)
+                .appendingPathComponent(rawPath) as NSString)
+                .standardizingPath
+        }
+        return URL(fileURLWithPath: absolutePath)
+    }
+
+    /// Resolves relative tab URLs and script paths against the config file's directory.
     mutating func resolveTabURLs(configPath: String) {
         guard let tabs else { return }
         let configDir = (configPath as NSString).deletingLastPathComponent
         self.tabs = tabs.map { tab in
-            guard tab.url.scheme == nil else { return tab }
-            let rawPath = tab.url.relativeString.removingPercentEncoding
-                ?? tab.url.relativeString
-            let absolutePath: String
-            if rawPath.hasPrefix("/") {
-                absolutePath = rawPath
-            } else {
-                absolutePath = ((configDir as NSString)
-                    .appendingPathComponent(rawPath) as NSString)
-                    .standardizingPath
+            var resolved = tab
+            resolved.url = Self.resolveURL(tab.url, configDir: configDir)
+            if let scripts = tab.injectScripts {
+                resolved.injectScripts = scripts.map { Self.resolveURL($0, configDir: configDir) }
             }
-            return TabConfig(title: tab.title, url: URL(fileURLWithPath: absolutePath))
+            return resolved
         }
     }
 }

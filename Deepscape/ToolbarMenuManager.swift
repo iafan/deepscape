@@ -225,7 +225,7 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
     func apply(_ config: WindowConfig) {
         if let tabConfigs = config.tabs {
             let currentURL = tabs.first(where: { $0.id == selectedTabID })?.url
-            let newTabs = tabConfigs.map { Tab(title: $0.title, url: $0.url) }
+            let newTabs = tabConfigs.map { Tab(title: $0.title, url: $0.url, injectScripts: $0.injectScripts ?? []) }
             let newSelectedID: UUID?
             if let currentURL, let match = newTabs.first(where: { $0.url == currentURL }) {
                 newSelectedID = match.id
