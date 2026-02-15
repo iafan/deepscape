@@ -62,6 +62,14 @@ The `url` field accepts fully qualified URLs (`https://example.com`) or file pat
 
 The `injectScripts` field lists JavaScript files to inject into the page at document start. Paths follow the same resolution rules as `url` — relative paths resolve against the config file's directory, absolute paths are used as-is, and URLs with a scheme (e.g. `https://`) are loaded as external `<script>` tags. Local files are read from disk and injected inline.
 
+Scripts run in the global scope. Wrap your code in an IIFE (Immediately Invoked Function Expression) to avoid variable collisions between scripts:
+
+```js
+(function() {
+    // your code here
+})();
+```
+
 ```json
 {
     "tabs": [
