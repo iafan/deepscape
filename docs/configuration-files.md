@@ -55,7 +55,18 @@ An array of tabs to open. Each tab has:
 | Field   | Type   | Description            |
 |---------|--------|------------------------|
 | `title` | string | Label shown in the tab bar |
-| `url`   | string | URL to load            |
+| `url`   | string | URL or file path to load |
+
+The `url` field accepts fully qualified URLs (`https://example.com`) or file paths. File paths are resolved relative to the config file's directory, not the working directory. Absolute paths (starting with `/`) are used as-is.
+
+```json
+{
+    "tabs": [
+        { "title": "Docs", "url": "../docs/guide.md" },
+        { "title": "App", "url": "https://localhost:3000" }
+    ]
+}
+```
 
 If omitted, the window opens with no tabs (blank page).
 

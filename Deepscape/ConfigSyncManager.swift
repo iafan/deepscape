@@ -100,7 +100,9 @@ class ConfigSyncManager {
 
     private func loadConfig(at path: String) -> WindowConfig? {
         guard let data = FileManager.default.contents(atPath: path) else { return nil }
-        return try? JSONDecoder().decode(WindowConfig.self, from: data)
+        guard var config = try? JSONDecoder().decode(WindowConfig.self, from: data) else { return nil }
+        config.resolveTabURLs(configPath: path)
+        return config
     }
 
     private func loadConfigs(paths: [String]) -> [(config: WindowConfig, configPath: String)] {
