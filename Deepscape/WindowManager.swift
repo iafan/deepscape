@@ -27,7 +27,6 @@ class WindowManager {
         window.isReleasedWhenClosed = false
         window.contentViewController = hostingController
         window.setFrameAutosaveName("")
-        window.toolbar = NSToolbar()
         window.toolbarStyle = .unified
 
         menuManager.install(on: window)
