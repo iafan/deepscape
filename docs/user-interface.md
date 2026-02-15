@@ -59,6 +59,10 @@ When the toolbar is hidden, the web content fills the entire window. You can sti
 - **Drag the window** by grabbing it near the top edge — the cursor will change to a hand.
 - **Access the context menu** by right-clicking near the top edge of the window.
 
+## Settings
+
+See [Settings Window](ui-settings-window.md).
+
 ## Preconfigured Windows
 
 You can define tabs, window size, position, and appearance options in configuration files and open preconfigured windows from the terminal with the `ds` command. Each `.json` file in `.deepscape/` gets its own window, and changes to config files are applied automatically. See [Configuration Files](configuration-files.md) for the full format.

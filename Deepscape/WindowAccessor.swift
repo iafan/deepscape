@@ -18,6 +18,21 @@ struct WindowAccessor: NSViewRepresentable {
                 if let pending = ConfigSyncManager.shared.claimNextPendingConfig() {
                     menuManager.configPath = pending.configPath
                     menuManager.apply(pending.config)
+                } else {
+                    let defaults = UserDefaults.standard
+                    func pct(_ key: String, fallback: Int = 25) -> DimensionValue {
+                        let v = defaults.object(forKey: key) as? Int ?? fallback
+                        return .percent(Double(v))
+                    }
+                    let config = WindowConfig(
+                        window: WindowConfig.WindowFrame(
+                            x: pct("defaultWindowX", fallback: 25),
+                            y: pct("defaultWindowY", fallback: 25),
+                            width: pct("defaultWindowWidth", fallback: 50),
+                            height: pct("defaultWindowHeight", fallback: 50)
+                        )
+                    )
+                    menuManager.apply(config)
                 }
             }
         }
