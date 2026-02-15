@@ -35,9 +35,11 @@ class ConfigSyncManager {
     // MARK: - URL Handling
 
     func handleURL(_ url: URL) {
+        debugLog("ConfigSyncManager: handleURL received \(url.absoluteString)")
+
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               components.host == "open" else {
-            NSLog("[Deepscape] Ignoring URL (not deepscape://open)")
+            debugLog("ConfigSyncManager: ignoring URL (not deepscape://open)")
             return
         }
 
@@ -45,29 +47,51 @@ class ConfigSyncManager {
         let cwd = queryItems.first(where: { $0.name == "cwd" })?.value
         let name = queryItems.first(where: { $0.name == "name" })?.value
         let explicitConfig = queryItems.first(where: { $0.name == "config" })?.value
-        NSLog("[Deepscape] handleURL cwd=%@, name=%@, config=%@",
-              cwd ?? "(nil)", name ?? "(nil)", explicitConfig ?? "(nil)")
 
         var directory: String?
         var configs: [(config: WindowConfig, configPath: String)] = []
+        var resolvedPath: String?
 
         if let explicitConfig {
+            resolvedPath = explicitConfig
+            debugLog("ConfigSyncManager: explicit config path: \(explicitConfig)")
+            let exists = FileManager.default.fileExists(atPath: explicitConfig)
+            debugLog("ConfigSyncManager: JSON exists: \(exists)")
             configs = loadConfigs(paths: [explicitConfig])
         } else if let name, let cwd {
             let path = (cwd as NSString).appendingPathComponent(".deepscape/\(name).json")
+            resolvedPath = path
+            debugLog("ConfigSyncManager: name '\(name)' resolved to: \(path)")
+            let exists = FileManager.default.fileExists(atPath: path)
+            debugLog("ConfigSyncManager: JSON exists: \(exists)")
             configs = loadConfigs(paths: [path])
         } else if let cwd {
             let dir = (cwd as NSString).appendingPathComponent(".deepscape")
             directory = dir
+            debugLog("ConfigSyncManager: directory mode, scanning: \(dir)")
             configs = enumerateConfigs(in: dir)
+        }
+
+        debugLog("ConfigSyncManager: loaded \(configs.count) config(s)")
+
+        // When a specific config was requested but the JSON doesn't exist yet,
+        // still create/reuse a window for that configPath (with an empty config)
+        // so it's ready when the file appears.
+        if configs.isEmpty, let resolvedPath {
+            debugLog("ConfigSyncManager: config file missing, creating window for \(resolvedPath)")
+            var emptyConfig = WindowConfig(tabs: [])
+            applyDefaultWindowFrame(to: &emptyConfig)
+            configs = [(config: emptyConfig, configPath: resolvedPath)]
         }
 
         syncWindows(directory: directory, configs: configs)
 
         if configs.isEmpty {
             if let existing = ToolbarMenuManager.allManagers.first(where: { $0.window != nil }) {
+                debugLog("ConfigSyncManager: no configs loaded, activating existing window (configPath=\(existing.configPath ?? "nil"))")
                 existing.window?.makeKeyAndOrderFront(nil)
             } else {
+                debugLog("ConfigSyncManager: no configs loaded, no existing windows, creating blank window")
                 WindowManager.shared.createWindow()
             }
         }
@@ -117,7 +141,7 @@ class ConfigSyncManager {
             config.resolveTabURLs(configPath: path)
             return config
         } catch {
-            NSLog("Failed to parse config at %@: %@", path, String(describing: error))
+            debugLog("ConfigSyncManager: failed to parse config at \(path): \(error)")
             return nil
         }
     }
@@ -142,6 +166,12 @@ class ConfigSyncManager {
         directory: String?,
         configs: [(config: WindowConfig, configPath: String)]
     ) {
+        let allWindows = ToolbarMenuManager.allManagers.filter { $0.window != nil }
+        debugLog("ConfigSyncManager: \(configs.count) config(s), \(allWindows.count) existing window(s)")
+        for (i, m) in allWindows.enumerated() {
+            debugLog("  window[\(i)]: configPath=\(m.configPath ?? "nil"), tabs=\(m.tabs.count)")
+        }
+
         var unmatched: [(config: WindowConfig, configPath: String)] = []
 
         // 1. Update: matching windows by configPath
@@ -149,7 +179,7 @@ class ConfigSyncManager {
             if let manager = ToolbarMenuManager.allManagers.first(where: {
                 $0.window != nil && $0.configPath == entry.configPath
             }) {
-                NSLog("[Deepscape] Updating existing window for %@", entry.configPath)
+                debugLog("ConfigSyncManager: switching to existing window for \(entry.configPath)")
                 manager.apply(entry.config)
             } else {
                 unmatched.append(entry)
@@ -162,7 +192,6 @@ class ConfigSyncManager {
             for manager in ToolbarMenuManager.allManagers {
                 guard let path = manager.configPath, let window = manager.window else { continue }
                 if (path as NSString).deletingLastPathComponent == directory && !validPaths.contains(path) {
-                    NSLog("[Deepscape] Closing window for removed config %@", path)
                     window.close()
                 }
             }
@@ -174,7 +203,7 @@ class ConfigSyncManager {
             if let blank = ToolbarMenuManager.allManagers.first(where: {
                 $0.window != nil && $0.configPath == nil && $0.tabs.isEmpty
             }) {
-                NSLog("[Deepscape] Reusing blank window for %@", entry.configPath)
+                debugLog("ConfigSyncManager: reusing blank window for \(entry.configPath)")
                 blank.configPath = entry.configPath
                 blank.apply(entry.config)
             } else {
@@ -184,7 +213,7 @@ class ConfigSyncManager {
 
         // 4. Create: remaining configs via WindowManager
         for entry in remaining {
-            NSLog("[Deepscape] Creating new window for %@", entry.configPath)
+            debugLog("ConfigSyncManager: creating new window for \(entry.configPath)")
             WindowManager.shared.createWindow(config: entry.config, configPath: entry.configPath)
         }
     }
@@ -199,7 +228,7 @@ class ConfigSyncManager {
         for (k, stream) in streams where k.hasPrefix("file:") {
             let filePath = String(k.dropFirst(5))
             if (filePath as NSString).deletingLastPathComponent == directory {
-                NSLog("[Deepscape] Removing subsumed file watch for %@", filePath)
+                debugLog("ConfigSyncManager: removing subsumed file watch for \(filePath)")
                 FSEventStreamStop(stream)
                 FSEventStreamInvalidate(stream)
                 FSEventStreamRelease(stream)
@@ -207,12 +236,12 @@ class ConfigSyncManager {
             }
         }
 
-        NSLog("[Deepscape] Starting directory watch on %@", directory)
+        debugLog("ConfigSyncManager: starting directory watch on \(directory)")
         guard let stream = createFSEventStream(path: directory, handler: { [weak self] changedPaths in
             guard let self else { return }
             guard changedPaths.contains(where: { ($0 as NSString).pathExtension == "json" }) else { return }
             self.debouncer.debounce(path: directory) {
-                NSLog("[Deepscape] Directory change detected, re-syncing %@", directory)
+                debugLog("ConfigSyncManager: directory change detected, re-syncing \(directory)")
                 let configs = self.enumerateConfigs(in: directory)
                 self.syncWindows(directory: directory, configs: configs)
             }
@@ -231,13 +260,13 @@ class ConfigSyncManager {
         guard streams[key] == nil else { return }
 
         let fileName = (filePath as NSString).lastPathComponent
-        NSLog("[Deepscape] Starting file watch on %@", filePath)
+        debugLog("ConfigSyncManager: starting file watch on \(filePath)")
         guard let stream = createFSEventStream(path: directory, handler: { [weak self] changedPaths in
             guard let self else { return }
             guard changedPaths.contains(where: { ($0 as NSString).lastPathComponent == fileName }) else { return }
             self.debouncer.debounce(path: filePath) {
                 if FileManager.default.fileExists(atPath: filePath) {
-                    NSLog("[Deepscape] File changed: %@", filePath)
+                    debugLog("ConfigSyncManager: file changed: \(filePath)")
                     if let config = self.loadConfig(at: filePath),
                        let manager = ToolbarMenuManager.allManagers.first(where: {
                            $0.configPath == filePath && $0.window != nil
@@ -245,7 +274,7 @@ class ConfigSyncManager {
                         manager.apply(config)
                     }
                 } else {
-                    NSLog("[Deepscape] File deleted: %@", filePath)
+                    debugLog("ConfigSyncManager: file deleted: \(filePath)")
                     if let manager = ToolbarMenuManager.allManagers.first(where: {
                         $0.configPath == filePath && $0.window != nil
                     }) {

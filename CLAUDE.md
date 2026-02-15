@@ -10,7 +10,8 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -scheme Deep
 
 Use `debugLog("message")` (defined in `DebugLog.swift`) for debug logging.
 Logs are written to `~/.deepscape/debug.log` with millisecond timestamps and
-auto-cleared on each app launch.
+auto-cleared on each app launch. Messages should start with the class name,
+e.g. `debugLog("ConfigSyncManager: loaded 3 config(s)")`.
 
 ## Rules
 

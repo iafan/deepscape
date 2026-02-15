@@ -44,6 +44,8 @@ class WindowManager {
         ) { [weak self] notification in
             guard let self else { return }
             let w = notification.object as! NSWindow
+            let cp = ToolbarMenuManager.allManagers.first(where: { $0.window === w })?.configPath
+            debugLog("WindowManager: window closed (configPath=\(cp ?? "nil"))")
             self.windows.removeAll { $0 === w }
         }
 
