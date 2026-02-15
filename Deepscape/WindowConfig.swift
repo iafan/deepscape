@@ -7,6 +7,56 @@
 
 import Foundation
 
+enum DimensionValue: Codable, Equatable {
+    case points(Double)
+    case percent(Double)
+    case fraction(Double, Double)
+
+    func resolve(relativeTo screenDimension: Double) -> Double {
+        switch self {
+        case .points(let v):
+            return v
+        case .percent(let p):
+            return screenDimension * p / 100.0
+        case .fraction(let num, let den):
+            return screenDimension * num / den
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if let value = try? container.decode(Double.self) {
+            self = .points(value)
+            return
+        }
+        let str = try container.decode(String.self)
+        if str.hasSuffix("%"), let value = Double(str.dropLast()) {
+            self = .percent(value)
+        } else if let slashIndex = str.firstIndex(of: "/"),
+                  let num = Double(str[str.startIndex..<slashIndex]),
+                  let den = Double(str[str.index(after: slashIndex)...]),
+                  den != 0 {
+            self = .fraction(num, den)
+        } else {
+            throw DecodingError.dataCorruptedError(
+                in: container,
+                debugDescription: "Invalid dimension value: \(str). Expected a number, percentage (e.g. \"50%\"), or fraction (e.g. \"1/3\").")
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        switch self {
+        case .points(let v):
+            try container.encode(v)
+        case .percent(let p):
+            try container.encode("\(p)%")
+        case .fraction(let num, let den):
+            try container.encode("\(num)/\(den)")
+        }
+    }
+}
+
 struct WindowConfig: Codable {
     struct TabConfig: Codable {
         var title: String
@@ -38,10 +88,10 @@ struct WindowConfig: Codable {
         }
     }
     struct WindowFrame: Codable {
-        var x: Double?
-        var y: Double?
-        var width: Double?
-        var height: Double?
+        var x: DimensionValue?
+        var y: DimensionValue?
+        var width: DimensionValue?
+        var height: DimensionValue?
     }
     var tabs: [TabConfig]?
     var window: WindowFrame?

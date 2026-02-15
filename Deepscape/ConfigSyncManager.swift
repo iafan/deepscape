@@ -100,9 +100,14 @@ class ConfigSyncManager {
 
     private func loadConfig(at path: String) -> WindowConfig? {
         guard let data = FileManager.default.contents(atPath: path) else { return nil }
-        guard var config = try? JSONDecoder().decode(WindowConfig.self, from: data) else { return nil }
-        config.resolveTabURLs(configPath: path)
-        return config
+        do {
+            var config = try JSONDecoder().decode(WindowConfig.self, from: data)
+            config.resolveTabURLs(configPath: path)
+            return config
+        } catch {
+            NSLog("Failed to parse config at %@: %@", path, String(describing: error))
+            return nil
+        }
     }
 
     private func loadConfigs(paths: [String]) -> [(config: WindowConfig, configPath: String)] {

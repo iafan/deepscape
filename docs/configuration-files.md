@@ -74,12 +74,39 @@ If omitted, the window opens with no tabs (blank page).
 
 Controls the window position and size. All sub-fields are optional — omitted values keep the system default.
 
-| Field    | Type   | Description                          |
-|----------|--------|--------------------------------------|
-| `x`      | number | X position of the window (points)    |
-| `y`      | number | Y position of the window (points, from the top of the screen) |
-| `width`  | number | Window width (points)                |
-| `height` | number | Window height (points)               |
+| Field    | Type               | Description                          |
+|----------|--------------------|--------------------------------------|
+| `x`      | number \| string   | X position of the window (relative to screen width) |
+| `y`      | number \| string   | Y position of the window (relative to screen height, from the top) |
+| `width`  | number \| string   | Window width (relative to screen width) |
+| `height` | number \| string   | Window height (relative to screen height) |
+
+Each dimension value can be specified in three formats:
+
+- **Number** — absolute points (e.g. `1200`)
+- **Percentage string** — percentage of the screen dimension (e.g. `"50%"`)
+- **Fraction string** — fraction of the screen dimension (e.g. `"1/3"`)
+
+```json
+{
+    "window": {
+        "x": 0,
+        "y": 0,
+        "width": "50%",
+        "height": "100%"
+    }
+}
+```
+
+```json
+{
+    "window": {
+        "x": "2/3",
+        "width": "1/3",
+        "height": "100%"
+    }
+}
+```
 
 The coordinate system uses a **top-left origin**: `x: 0, y: 0` places the window at the top-left corner of the screen, with Y increasing downward.
 

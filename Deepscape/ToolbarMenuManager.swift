@@ -251,11 +251,13 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
         }
         if let frame = config.window, let window {
             let current = window.frame
-            let screenHeight = window.screen?.frame.height ?? NSScreen.main?.frame.height ?? current.origin.y
-            let x = frame.x ?? current.origin.x
-            let w = frame.width ?? current.size.width
-            let h = frame.height ?? current.size.height
-            let y = frame.y.map { screenHeight - $0 - h } ?? current.origin.y
+            let screenRect = window.screen?.frame ?? NSScreen.main?.frame ?? current
+            let screenW = screenRect.width
+            let screenH = screenRect.height
+            let w = frame.width?.resolve(relativeTo: screenW) ?? current.size.width
+            let h = frame.height?.resolve(relativeTo: screenH) ?? current.size.height
+            let x = frame.x?.resolve(relativeTo: screenW) ?? current.origin.x
+            let y = frame.y.map { screenH - $0.resolve(relativeTo: screenH) - h } ?? current.origin.y
             window.setFrame(NSRect(x: x, y: y, width: w, height: h), display: true)
         }
     }
