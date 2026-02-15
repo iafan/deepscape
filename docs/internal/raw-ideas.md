@@ -1,5 +1,9 @@
 # Raw Ideas
 
+[] each window (when configured) can get a unique port which it can feed through to the app in question (for example, to run ttyd, or dev servers like vite, or something else) to ensure no port clashes. This will allow to create apps that start some server when the window is initialized, and the URL is constructed dynamically with the unique port in mind.
+
+# Other
+
 ## High-value, low-complexity
 
 1. **Auto-reload / file watcher** — For the "previewing apps you're building" use case: watch a directory or poll the URL, then auto-refresh. Huge for local dev workflows where you have `ds` showing your app alongside your editor.
