@@ -224,8 +224,13 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
 
     func apply(_ config: WindowConfig) {
         if let tabConfigs = config.tabs {
+            let currentURL = tabs.first(where: { $0.id == selectedTabID })?.url
             tabs = tabConfigs.map { Tab(title: $0.title, url: $0.url) }
-            selectedTabID = tabs.first?.id
+            if let currentURL, let match = tabs.first(where: { $0.url == currentURL }) {
+                selectedTabID = match.id
+            } else {
+                selectedTabID = tabs.first?.id
+            }
         }
         if let value = config.alwaysOnTop {
             alwaysOnTop = value

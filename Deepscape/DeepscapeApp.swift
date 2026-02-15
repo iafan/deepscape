@@ -69,9 +69,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         let (config, effectiveConfigPath) = parseURL(url)
 
-        // 1. Same config path → bring matching window to front
+        // 1. Same config path → reload config and re-apply
         if let effectiveConfigPath, let manager = findMatchingWindow(configPath: effectiveConfigPath) {
-            NSLog("[Deepscape] Found matching window for %@, activating", effectiveConfigPath)
+            NSLog("[Deepscape] Found matching window for %@, reloading config", effectiveConfigPath)
+            if let config {
+                manager.apply(config)
+            }
             manager.window?.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             return
