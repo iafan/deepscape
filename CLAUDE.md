@@ -6,6 +6,12 @@
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -scheme Deepscape -configuration Debug build -project Deepscape.xcodeproj
 ```
 
+## Logging
+
+Use `debugLog("message")` (defined in `DebugLog.swift`) for debug logging.
+Logs are written to `~/.deepscape/debug.log` with millisecond timestamps and
+auto-cleared on each app launch.
+
 ## Rules
 
 - Recompile the project every time code is changed.

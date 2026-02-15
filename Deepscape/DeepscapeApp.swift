@@ -16,6 +16,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         super.init()
         Self.shared = self
         UserDefaults.standard.set(false, forKey: "NSQuitAlwaysKeepsWindows")
+        // Clear saved window frames so SwiftUI's scene restoration can't override
+        // our Settings-based defaults on cold launch.
+        let frameKeys = UserDefaults.standard.dictionaryRepresentation().keys.filter { $0.hasPrefix("NSWindow Frame") }
+        debugLog("AppDelegate.init: found frame keys: \(frameKeys)")
+        for key in frameKeys {
+            debugLog("AppDelegate.init: removing \(key) = \(UserDefaults.standard.string(forKey: key) ?? "nil")")
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+        let remaining = UserDefaults.standard.dictionaryRepresentation().keys.filter { $0.hasPrefix("NSWindow Frame") }
+        debugLog("AppDelegate.init: after cleanup, remaining frame keys: \(remaining)")
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
@@ -97,6 +107,7 @@ struct DeepscapeApp: App {
             ContentView()
                 .modifier(NewWindowListener())
         }
+        .restorationBehavior(.disabled)
         Settings {
             SettingsView()
         }

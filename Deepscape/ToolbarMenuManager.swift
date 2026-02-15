@@ -122,6 +122,7 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
             window.titlebarAppearsTransparent = false
             window.styleMask.remove(.fullSizeContentView)
         }
+        debugLog("toggleToolbar: setFrame \(NSStringFromRect(frame))")
         window.setFrame(frame, display: true)
     }
 
@@ -263,7 +264,9 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
             let h = frame.height?.resolve(relativeTo: screenH) ?? current.size.height
             let x = frame.x?.resolve(relativeTo: screenW) ?? current.origin.x
             let y = frame.y.map { screenH - $0.resolve(relativeTo: screenH) - h } ?? current.origin.y
-            window.setFrame(NSRect(x: x, y: y, width: w, height: h), display: true)
+            let newFrame = NSRect(x: x, y: y, width: w, height: h)
+            debugLog("apply: setFrame \(NSStringFromRect(newFrame))")
+            window.setFrame(newFrame, display: true)
         }
     }
 
