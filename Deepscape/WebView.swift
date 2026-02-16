@@ -112,6 +112,7 @@ struct WebView: NSViewRepresentable {
         let container = WebViewContainer()
         container.addSubview(webView)
         context.coordinator.wkWebView = webView
+        context.coordinator.currentURL = url
         context.coordinator.currentInjectScripts = injectScripts
         context.coordinator.onNavigationError = onNavigationError
         context.coordinator.onNavigationSuccess = onNavigationSuccess
@@ -129,7 +130,8 @@ struct WebView: NSViewRepresentable {
             Self.addAllScripts(to: controller, injectScripts: injectScripts)
             context.coordinator.currentInjectScripts = injectScripts
         }
-        if webView.url != url || scriptsChanged {
+        if context.coordinator.currentURL != url || scriptsChanged {
+            context.coordinator.currentURL = url
             debugLog("WebView: loading \(url.absoluteString)")
             webView.load(URLRequest(url: url))
         }
@@ -137,6 +139,7 @@ struct WebView: NSViewRepresentable {
 
     class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
         weak var wkWebView: WKWebView?
+        var currentURL: URL?
         var currentInjectScripts: [URL] = []
         var onNavigationError: ((_ url: String, _ message: String) -> Void)?
         var onNavigationSuccess: (() -> Void)?
