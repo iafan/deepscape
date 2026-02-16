@@ -20,8 +20,9 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Deepscape Settings")
-        .frame(width: 380)
+        .frame(minWidth: 380)
         .preferredColorScheme(.dark)
+        .background(SettingsWindowModifier())
     }
 
     @ViewBuilder
@@ -78,6 +79,44 @@ struct SettingsView: View {
     }
 }
 
+private class SettingsHostView: NSView {
+    private var didConfigure = false
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard !didConfigure, let window else { return }
+        didConfigure = true
+
+        // Allow resizing and set initial width
+        window.styleMask.insert(.resizable)
+        let frame = window.frame
+        let newFrame = NSRect(x: frame.midX - 190, y: frame.origin.y, width: 380, height: frame.height)
+        window.setFrame(newFrame, display: false)
+
+        // Use thin semi-transparent overlay scrollers (deferred — SwiftUI hasn't built the Form yet)
+        DispatchQueue.main.async {
+            guard let scrollView = Self.findScrollView(in: window.contentView) else { return }
+            scrollView.scrollerStyle = .overlay
+            scrollView.verticalScroller?.alphaValue = 0.3
+        }
+    }
+
+    private static func findScrollView(in view: NSView?) -> NSScrollView? {
+        guard let view else { return nil }
+        if let sv = view as? NSScrollView { return sv }
+        for sub in view.subviews {
+            if let sv = findScrollView(in: sub) { return sv }
+        }
+        return nil
+    }
+}
+
+private struct SettingsWindowModifier: NSViewRepresentable {
+    func makeNSView(context: Context) -> SettingsHostView { SettingsHostView() }
+    func updateNSView(_ nsView: SettingsHostView, context: Context) {}
+}
+
 #Preview {
     SettingsView()
+        .frame(width: 380)
 }
