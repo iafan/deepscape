@@ -71,6 +71,7 @@ struct TabBar: View {
                     .foregroundStyle(isSelected ? .primary : .secondary)
                     .padding(.horizontal, horizontalPadding)
                     .padding(.vertical, verticalPadding)
+                    .contentShape(Rectangle())
                     .matchedGeometryEffect(id: index, in: highlight, isSource: true)
                 }
                 .buttonStyle(.plain)
