@@ -9,8 +9,11 @@ import SwiftUI
 
 struct ContentView: View {
     @ObservedObject var menuManager: ToolbarMenuManager
+    @State private var navigationError: (url: String, message: String)?
 
-    private static let blankURL = Bundle.main.url(forResource: "blank", withExtension: "html")!
+    private var selectedTab: Tab? {
+        menuManager.tabs.first { $0.id == menuManager.selectedTabID }
+    }
 
     private var toolbarHeight: CGFloat {
         switch menuManager.toolbarStyle {
@@ -21,11 +24,33 @@ struct ContentView: View {
     }
 
     var body: some View {
-        WebView(
-            url: menuManager.tabs.first { $0.id == menuManager.selectedTabID }?.url ?? Self.blankURL,
-            injectScripts: menuManager.tabs.first { $0.id == menuManager.selectedTabID }?.injectScripts ?? []
-        )
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        ZStack {
+            if let tab = selectedTab {
+                WebView(
+                    url: tab.url,
+                    injectScripts: tab.injectScripts,
+                    onNavigationError: { url, message in navigationError = (url, message) },
+                    onNavigationSuccess: { navigationError = nil }
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                if let error = navigationError {
+                    PlaceholderPanel {
+                        PlaceholderMessage(
+                            systemImage: "exclamationmark.triangle",
+                            text: error.message,
+                            detail: error.url
+                        )
+                    }
+                }
+            } else {
+                PlaceholderPanel {
+                    DeepscapeLogo()
+                        .fill(.white.opacity(0.2), style: FillStyle(eoFill: true))
+                        .frame(width: 40, height: 40)
+                }
+            }
+        }
         .padding(.top, menuManager.toolbarHidden ? 0 : toolbarHeight)
         .ignoresSafeArea(.container, edges: .top)
         .overlay(alignment: .top) {
@@ -55,6 +80,9 @@ struct ContentView: View {
                 .frame(height: toolbarHeight)
                 .ignoresSafeArea(.container, edges: .top)
             }
+        }
+        .onChange(of: menuManager.selectedTabID) { _, _ in
+            navigationError = nil
         }
         .preferredColorScheme(.dark)
     }

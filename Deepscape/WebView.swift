@@ -13,6 +13,8 @@ private let customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) A
 struct WebView: NSViewRepresentable {
     let url: URL
     var injectScripts: [URL] = []
+    var onNavigationError: ((_ url: String, _ message: String) -> Void)?
+    var onNavigationSuccess: (() -> Void)?
 
     private static let consoleLoggerScript = WKUserScript(
         source: """
@@ -104,16 +106,21 @@ struct WebView: NSViewRepresentable {
         webView.customUserAgent = customUserAgent
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
+        debugLog("WebView: loading \(url.absoluteString)")
         webView.load(URLRequest(url: url))
 
         let container = WebViewContainer()
         container.addSubview(webView)
         context.coordinator.wkWebView = webView
         context.coordinator.currentInjectScripts = injectScripts
+        context.coordinator.onNavigationError = onNavigationError
+        context.coordinator.onNavigationSuccess = onNavigationSuccess
         return container
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
+        context.coordinator.onNavigationError = onNavigationError
+        context.coordinator.onNavigationSuccess = onNavigationSuccess
         guard let webView = context.coordinator.wkWebView else { return }
         let scriptsChanged = context.coordinator.currentInjectScripts != injectScripts
         if scriptsChanged {
@@ -123,6 +130,7 @@ struct WebView: NSViewRepresentable {
             context.coordinator.currentInjectScripts = injectScripts
         }
         if webView.url != url || scriptsChanged {
+            debugLog("WebView: loading \(url.absoluteString)")
             webView.load(URLRequest(url: url))
         }
     }
@@ -130,20 +138,45 @@ struct WebView: NSViewRepresentable {
     class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
         weak var wkWebView: WKWebView?
         var currentInjectScripts: [URL] = []
+        var onNavigationError: ((_ url: String, _ message: String) -> Void)?
+        var onNavigationSuccess: (() -> Void)?
 
         func userContentController(_ userContentController: WKUserContentController,
                                    didReceive message: WKScriptMessage) {
             NSLog("[WebView JS] %@", String(describing: message.body))
         }
 
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            onNavigationSuccess?()
+        }
+
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!,
                       withError error: Error) {
-            NSLog("[WebView Nav] %@", error.localizedDescription)
+            reportNavigationError(error, webView: webView)
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
                       withError error: Error) {
-            NSLog("[WebView Nav] %@", error.localizedDescription)
+            reportNavigationError(error, webView: webView)
+        }
+
+        private func reportNavigationError(_ error: Error, webView: WKWebView) {
+            let failingURL = (error as NSError).userInfo[NSURLErrorFailingURLErrorKey] as? URL
+                ?? webView.url
+            let displayURL: String
+            let message: String
+
+            if let url = failingURL, url.isFileURL {
+                displayURL = url.path
+                message = "File not found"
+                debugLog("WebView: file not found – \(url.path)")
+            } else {
+                displayURL = failingURL?.absoluteString ?? "unknown"
+                message = error.localizedDescription
+                debugLog("WebView: navigation failed – \(displayURL) – \(message)")
+            }
+
+            onNavigationError?(displayURL, message)
         }
     }
 }

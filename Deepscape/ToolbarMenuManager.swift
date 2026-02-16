@@ -144,6 +144,14 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
         window.toolbar?.isVisible = false
         window.titlebarAppearsTransparent = true
         window.styleMask.insert(.fullSizeContentView)
+
+        // Remove the NSVisualEffectView that macOS places behind all content in NSThemeFrame,
+        // which tints the titlebar region even with titlebarAppearsTransparent.
+        if let themeFrame = window.contentView?.superview {
+            for subview in themeFrame.subviews where subview is NSVisualEffectView {
+                subview.isHidden = true
+            }
+        }
     }
 
     @objc func toggleTrafficLights(_ sender: NSMenuItem) {
