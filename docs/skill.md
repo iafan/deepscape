@@ -1,0 +1,310 @@
+# Deepscape Skill Guide
+
+Quick reference for AI agents to configure Deepscape workspaces.
+
+## What is Deepscape
+
+Deepscape is a macOS app that combines a browser and a terminal shell into a composable development environment. It is built for focused, intentional, decluttered activity — whether work or entertainment. The entire workspace is controlled through JSON config files: each `.json` file in a project's `.deepscape/` directory opens its own window, and config files are live-reloaded — edit a file and the window updates instantly.
+
+## Setting Up a Workspace
+
+A workspace is a set of `.json` files in the `.deepscape/` directory of any project:
+
+```
+my-project/
+  .deepscape/
+    main.json       <- opens window 1
+    terminal.json   <- opens window 2
+    banner.json     <- opens window 3
+  src/
+  ...
+```
+
+Run `ds` from the project directory to open all windows at once, or `ds main` to open a single config by name.
+
+## Config Schema
+
+All fields are optional. Omit any field to use the default.
+
+```json
+{
+    "tabs": [
+        {
+            "title": "Tab Name",
+            "url": "https://example.com",
+            "injectScripts": ["script.js"]
+        }
+    ],
+    "window": {
+        "x": "25%",
+        "y": "25%",
+        "width": "50%",
+        "height": "50%"
+    },
+    "alwaysOnTop": false,
+    "toolbarStyle": "large",
+    "toolbarHidden": false,
+    "trafficLightsHidden": false
+}
+```
+
+### Tabs
+
+- `title` — label in the tab bar.
+- `url` — a web URL, a file path (relative to the project root), or a `data:text/html` URI for inline HTML.
+- `injectScripts` — array of `.js` file paths (relative to `.deepscape/`) or URLs to inject at page load.
+
+### Window Geometry
+
+Position and size use a **top-left origin** with percentages or fractions relative to the usable screen area (excludes menu bar and Dock). You can also specify absolute values in points for exact window dimensions (e.g. `1200` instead of `"50%"`).
+
+### Appearance
+
+- `toolbarStyle` — `"large"` (default), `"compact"`, or `"tiny"`.
+- `toolbarHidden` — hides the toolbar entirely; the web content fills the window.
+- `trafficLightsHidden` — hides the close/minimize/zoom buttons.
+- `alwaysOnTop` — keeps the window floating above all others.
+
+## Tiling Layouts
+
+Each config file controls one window. Tile the screen by splitting geometry across files.
+
+**Two columns:**
+
+```
+docs.json      → { "window": { "x": "0%",    "y": "0%", "width": "50%", "height": "100%" } }
+dashboard.json → { "window": { "x": "50%",  "y": "0%", "width": "50%", "height": "100%" } }
+```
+
+**Three columns:**
+
+```
+code.json    → { "window": { "x": "0%",     "y": "0%", "width": "33.33%", "height": "100%" } }
+preview.json → { "window": { "x": "33.33%", "y": "0%", "width": "33.33%", "height": "100%" } }
+logs.json    → { "window": { "x": "66.66%", "y": "0%", "width": "33.34%", "height": "100%" } }
+```
+
+**Banner + two columns + quadrant:**
+
+```
+banner.json    → { "window": { "x": "0%",   "y": "0%",    "width": "100%", "height": "2.5%" } }
+main.json      → { "window": { "x": "0%",   "y": "2.5%",  "width": "50%",  "height": "97.5%" } }
+docs.json      → { "window": { "x": "50%",  "y": "2.5%",  "width": "50%",  "height": "47.5%" } }
+terminal.json  → { "window": { "x": "50%",  "y": "50%",   "width": "50%",  "height": "50%" } }
+```
+
+## Overlay Windows
+
+Sometimes it makes sense to have a small floating window on top of everything else — for example, a YouTube video playing in the corner while you work. Use `alwaysOnTop` combined with `toolbarHidden` and `trafficLightsHidden` for a chrome-less overlay.
+
+```json
+{
+    "tabs": [
+        { "title": "Must Watch", "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ" }
+    ],
+    "window": {
+        "x": "70%",
+        "y": "70%",
+        "width": "30%",
+        "height": "30%"
+    },
+    "alwaysOnTop": true,
+    "toolbarHidden": true,
+    "trafficLightsHidden": true
+}
+```
+
+## Web Views
+
+Point a tab's `url` at any web address:
+
+```json
+{
+    "tabs": [
+        { "title": "GitHub", "url": "https://github.com" },
+        { "title": "Docs", "url": "https://docs.example.com" },
+        { "title": "Local App", "url": "http://localhost:3000" }
+    ]
+}
+```
+
+File paths work too — relative paths resolve from the project root (parent of `.deepscape/`):
+
+```json
+{
+    "tabs": [
+        { "title": "README", "url": "../README.md" },
+        { "title": "Guide", "url": "../docs/guide.md" }
+    ]
+}
+```
+
+## Script Injection
+
+Use the `injectScripts` tab field to inject JavaScript into any page at document start. Scripts are `.js` files placed in `.deepscape/` (or anywhere — paths resolve relative to the configuration file). URLs with a scheme are loaded as external `<script>` tags. Wrap code in an IIFE to avoid global scope collisions.
+
+This is useful for customizing third-party pages you don't control — hiding UI elements, applying custom styles, loading fonts, or adding behavior.
+
+Example — hide a sidebar and apply custom CSS on a dashboard:
+
+```js
+// .deepscape/customize-dashboard.js
+(function() {
+    const style = document.createElement('style');
+    style.textContent = `
+        .sidebar { display: none !important; }
+        body { font-family: "Inter", system-ui; }
+        .main-content { margin-left: 0 !important; }
+    `;
+    document.head.appendChild(style);
+})();
+```
+
+```json
+{
+    "tabs": [
+        {
+            "title": "Dashboard",
+            "url": "https://example.com/dashboard",
+            "injectScripts": ["customize-dashboard.js"]
+        }
+    ]
+}
+```
+
+## Terminal Windows (ttyd)
+
+Deepscape can display a terminal using [ttyd](https://github.com/tsl0922/ttyd), which serves a shell over HTTP. Before creating a ttyd window config, ensure ttyd is already running — the window will show an error if it can't connect.
+
+Start ttyd:
+
+```sh
+ttyd --writable zsh
+# serves on http://localhost:7681
+```
+
+Example config with JetBrains Mono injected as a custom font:
+
+```json
+{
+    "tabs": [
+        {
+            "title": "Terminal",
+            "url": "http://localhost:7681",
+            "injectScripts": ["ttyd-jetbrains-font.js"]
+        }
+    ],
+    "window": {
+        "x": "50%",
+        "y": "50%",
+        "width": "50%",
+        "height": "50%"
+    },
+    "toolbarHidden": true,
+    "trafficLightsHidden": true
+}
+```
+
+The `ttyd-jetbrains-font.js` script loads JetBrains Mono from Google Fonts (WebView blocks local fonts). Place it in `.deepscape/`:
+
+```js
+(function() {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@100;200;300;400;500;600;700;800&display=swap';
+    link.onload = function() {
+        document.fonts.load('16px "JetBrains Mono"').then(function() {
+            window.dispatchEvent(new Event('resize'));
+        });
+    };
+    (document.head || document.documentElement).appendChild(link);
+})();
+```
+
+To customize ttyd appearance:
+
+```sh
+ttyd --writable -t fontSize=12 -t fontWeight=100 -t fontFamily="JetBrains Mono" zsh
+```
+
+## Inline HTML in URLs
+
+Use `data:text/html` URLs to embed HTML directly — no server needed. This is ideal for thin banners, status bars, or decorative strips.
+
+```json
+{
+    "tabs": [
+        {
+            "title": "Banner",
+            "url": "data:text/html;charset=utf-8,<html><head><style>body{margin:0;background:linear-gradient(to right,rgb(74,144,217),rgb(217,74,142));display:flex;align-items:center;justify-content:center;height:100vh;font-family:system-ui}p{margin:0;color:rgba(255,255,255,0.85);font-size:min(70vh,8vw);font-weight:200;white-space:nowrap}</style></head><body><p>My Project</p></body></html>"
+        }
+    ],
+    "window": {
+        "x": 0,
+        "y": 0,
+        "width": "100%",
+        "height": "2.5%"
+    },
+    "toolbarHidden": true,
+    "trafficLightsHidden": true
+}
+```
+
+Key points for inline HTML:
+
+- The entire HTML goes into the `url` field as a `data:text/html;charset=utf-8,` URI.
+- Use `toolbarHidden` and `trafficLightsHidden` to remove all chrome.
+- Set a small `height` (e.g. `"2.5%"`) for a banner strip.
+- CSS tips: `margin:0` on body, `height:100vh` to fill the window, flexbox to center content.
+
+### More Inline Examples
+
+**Project title strip:**
+
+```json
+{
+    "tabs": [{ "title": "Title", "url": "data:text/html;charset=utf-8,<html><body style='margin:0;background:%23222;color:%23aaa;display:flex;align-items:center;padding-left:2vw;height:100vh;font-family:system-ui;font-size:min(60vh,1.5vw);font-weight:500;letter-spacing:0.05em'>MY PROJECT</body></html>" }],
+    "window": { "x": "0%", "y": "0%", "width": "100%", "height": "2%" },
+    "toolbarHidden": true,
+    "trafficLightsHidden": true
+}
+```
+
+**Vibe counter:**
+
+```json
+{
+    "tabs": [{
+        "title": "Vibe",
+        "url": "data:text/html;charset=utf-8,<html><body style='margin:0;background:%23111;color:%23eee;display:flex;align-items:center;justify-content:center;height:100vh;font-family:system-ui;font-size:min(60vh,1.8vw);font-weight:200'><span id='t'></span><script>var start=new Date('2025-06-01T00:00:00');setInterval(()=>{var d=Date.now()-start;var dd=Math.floor(d/864e5);var hh=Math.floor(d%%864e5/36e5);var mm=Math.floor(d%%36e5/6e4);document.getElementById('t').textContent='Vibing for '+dd+' days '+hh+' hours '+mm+' minutes'},1000)</script></body></html>"
+    }],
+    "window": { "x": "0%", "y": "0%", "width": "100%", "height": "3%" },
+    "toolbarHidden": true,
+    "trafficLightsHidden": true
+}
+```
+
+## Iterative Workflow
+
+You don't need to build the entire workspace upfront. Start small and iterate — Deepscape watches the `.deepscape/` directory and reacts to every change in real time.
+
+1. Create the `.deepscape/` folder and run `ds` from the project directory. This starts Deepscape and begins monitoring the folder.
+2. Add a basic config file with no tabs (e.g. just `{}`) — a blank window appears. Ask the user what they want to see in it.
+3. As you add more `.json` files, new windows appear automatically.
+4. As you edit existing files, the corresponding windows update in place.
+5. If you delete a `.json` file, its window closes.
+
+This means you can build up a workspace incrementally: start with window positions, then add tabs, then tweak appearance — each save is reflected instantly without restarting anything.
+
+In some cases, the user might benefit from having their workspace change dynamically based on the nature of the work. Use your judgment to see if there are ways to optimize the workspace — for example, suggesting a relevant documentation tab or swapping in a different dashboard. But always check with the user before modifying their workspace (adding a tab, replacing a URL, etc.). Never alter the user's workspace without their explicit permission.
+
+## Quick Checklist
+
+1. Create a `.deepscape/` directory in the project root.
+2. Add one `.json` file per window.
+3. Define `tabs` with URLs or inline HTML.
+4. Set `window` geometry to tile windows across the screen.
+5. Use `toolbarHidden` / `trafficLightsHidden` for chrome-less windows.
+6. For terminal windows, ensure `ttyd --writable zsh` is running.
+7. Run `ds` from the project directory to open all windows.
+8. Edit any `.json` file — windows update automatically.
