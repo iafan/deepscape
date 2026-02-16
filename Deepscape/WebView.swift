@@ -119,6 +119,15 @@ struct WebView: NSViewRepresentable {
         return container
     }
 
+    static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) {
+        guard let webView = coordinator.wkWebView else { return }
+        debugLog("WebView: dismantling, stopping media")
+        webView.stopLoading()
+        webView.loadHTMLString("", baseURL: nil)
+        webView.removeFromSuperview()
+        coordinator.wkWebView = nil
+    }
+
     func updateNSView(_ nsView: NSView, context: Context) {
         context.coordinator.onNavigationError = onNavigationError
         context.coordinator.onNavigationSuccess = onNavigationSuccess
