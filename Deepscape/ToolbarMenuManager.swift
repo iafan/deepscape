@@ -253,6 +253,21 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
         }
     }
 
+    func applyWindowFrame(_ config: WindowConfig) {
+        guard let frame = config.window, let window else { return }
+        let current = window.frame
+        let screenRect = window.screen?.frame ?? NSScreen.main?.frame ?? current
+        let screenW = screenRect.width
+        let screenH = screenRect.height
+        let w = frame.width?.resolve(relativeTo: screenW) ?? current.size.width
+        let h = frame.height?.resolve(relativeTo: screenH) ?? current.size.height
+        let x = frame.x?.resolve(relativeTo: screenW) ?? current.origin.x
+        let y = frame.y.map { screenH - $0.resolve(relativeTo: screenH) - h } ?? current.origin.y
+        let newFrame = NSRect(x: x, y: y, width: w, height: h)
+        debugLog("applyWindowFrame: setFrame \(NSStringFromRect(newFrame))")
+        window.setFrame(newFrame, display: true)
+    }
+
     func apply(_ config: WindowConfig) {
         if let tabConfigs = config.tabs {
             let currentURL = tabs.first(where: { $0.id == selectedTabID })?.url
@@ -277,7 +292,16 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
             applyToolbarStyle()
         }
         if let value = config.toolbarHidden, value != toolbarHidden {
-            toggleToolbar(NSMenuItem())
+            // Toggle toolbar state without frame preservation; the correct
+            // frame will be applied below via applyWindowFrame.
+            toolbarHidden.toggle()
+            if toolbarHidden {
+                window?.toolbar?.isVisible = false
+                window?.titlebarAppearsTransparent = true
+                window?.styleMask.insert(.fullSizeContentView)
+            } else {
+                applyToolbarStyle()
+            }
         }
         if let value = config.trafficLightsHidden {
             trafficLightsHidden = value
@@ -285,19 +309,7 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
                 window?.standardWindowButton(buttonType)?.isHidden = value
             }
         }
-        if let frame = config.window, let window {
-            let current = window.frame
-            let screenRect = window.screen?.frame ?? NSScreen.main?.frame ?? current
-            let screenW = screenRect.width
-            let screenH = screenRect.height
-            let w = frame.width?.resolve(relativeTo: screenW) ?? current.size.width
-            let h = frame.height?.resolve(relativeTo: screenH) ?? current.size.height
-            let x = frame.x?.resolve(relativeTo: screenW) ?? current.origin.x
-            let y = frame.y.map { screenH - $0.resolve(relativeTo: screenH) - h } ?? current.origin.y
-            let newFrame = NSRect(x: x, y: y, width: w, height: h)
-            debugLog("apply: setFrame \(NSStringFromRect(newFrame))")
-            window.setFrame(newFrame, display: true)
-        }
+        applyWindowFrame(config)
     }
 
     deinit {

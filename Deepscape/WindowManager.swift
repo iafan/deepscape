@@ -46,7 +46,17 @@ class WindowManager {
             self.windows.removeAll { $0 === w }
         }
 
+        // Show the window invisibly so SwiftUI can complete its initial
+        // layout pass (which overrides the frame). Then re-apply the
+        // configured frame and reveal.
+        window.alphaValue = 0
         window.makeKeyAndOrderFront(nil)
+        DispatchQueue.main.async {
+            menuManager.applyWindowFrame(resolvedConfig)
+            debugLog("WindowManager: deferred frame=\(NSStringFromRect(window.frame))")
+            window.alphaValue = 1
+        }
+
         return window
     }
 }
@@ -60,6 +70,9 @@ class DeepscapeHostingController<Content: View>: NSHostingController<Content> {
     init(menuManager: ToolbarMenuManager, rootView: Content) {
         self.menuManager = menuManager
         super.init(rootView: rootView)
+        // Prevent NSHostingController from overriding the window frame
+        // with its preferred content size during SwiftUI layout passes.
+        self.sizingOptions = []
     }
 
     @MainActor @preconcurrency required dynamic init?(coder: NSCoder) {
