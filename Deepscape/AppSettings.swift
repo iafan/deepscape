@@ -10,6 +10,13 @@ class AppSettings {
 
     // MARK: - Settings
 
+    let controlTrafficLightsSeparately = Setting(
+        key: "controlTrafficLightsSeparately",
+        name: "Control traffic lights separately",
+        description: "When off, hiding the toolbar also hides the traffic lights.\n\nWhen on, adds a separate \"Show/Hide traffic lights\" option to the toolbar context menu.",
+        control: .toggle(default: false)
+    )
+
     let toolbarStyle = Setting(
         key: "toolbarStyle",
         name: "Default toolbar style",
@@ -59,7 +66,7 @@ class AppSettings {
     // MARK: - Groups
 
     lazy var groups: [SettingGroup] = [
-        SettingGroup(name: "Appearance", settings: [toolbarStyle]),
+        SettingGroup(name: "Appearance", settings: [toolbarStyle, controlTrafficLightsSeparately]),
         SettingGroup(name: "Default Window Geometry", settings: [
             defaultWindowX, defaultWindowY, defaultWindowWidth, defaultWindowHeight,
         ]),

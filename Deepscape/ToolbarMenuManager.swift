@@ -131,6 +131,14 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
         }
         debugLog("ToolbarMenuManager: toggleToolbar setFrame \(NSStringFromRect(frame))")
         window.setFrame(frame, display: true)
+
+        // When traffic lights are coupled to toolbar, toggle them to match
+        if !AppSettings.shared.controlTrafficLightsSeparately.boolValue && trafficLightsHidden != toolbarHidden {
+            trafficLightsHidden = toolbarHidden
+            for buttonType: NSWindow.ButtonType in [.closeButton, .miniaturizeButton, .zoomButton] {
+                window.standardWindowButton(buttonType)?.isHidden = trafficLightsHidden
+            }
+        }
     }
 
     func applyToolbarStyle() {
@@ -217,6 +225,7 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
         }
 
         // Update static items
+        trafficLightsItem.isHidden = !AppSettings.shared.controlTrafficLightsSeparately.boolValue
         alwaysOnTopItem.state = alwaysOnTop ? .on : .off
         if let sub = toolbarStyleItem.submenu {
             for item in sub.items {
@@ -298,7 +307,9 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
                 applyToolbarStyle()
             }
         }
-        if let value = config.trafficLightsHidden {
+        let effectiveTrafficLightsHidden: Bool? = config.trafficLightsHidden
+            ?? ((!AppSettings.shared.controlTrafficLightsSeparately.boolValue && config.toolbarHidden != nil) ? config.toolbarHidden : nil)
+        if let value = effectiveTrafficLightsHidden {
             trafficLightsHidden = value
             for buttonType: NSWindow.ButtonType in [.closeButton, .miniaturizeButton, .zoomButton] {
                 window?.standardWindowButton(buttonType)?.isHidden = value

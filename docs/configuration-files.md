@@ -126,6 +126,8 @@ Each dimension value can be specified in three formats:
 
 The coordinate system uses a **top-left origin**: `x: 0, y: 0` places the window at the top-left corner of the usable screen area (below the menu bar), with Y increasing downward. Percentage and fraction values are relative to the usable screen area, which excludes the menu bar and Dock.
 
+> **Note:** The final window frame is affected by the global **Window Inset** setting (Settings → Window Inset). Each window is shrunk by this many points on all sides, creating gaps between adjacent tiled windows. The default is 1 pt; set to 0 for flush tiling.
+
 ### `alwaysOnTop`
 
 Type: `boolean`. Default: `false`.
@@ -155,6 +157,8 @@ Hide the toolbar entirely. When hidden, you can still drag the window by grabbin
 Type: `boolean`. Default: `false`.
 
 Hide the window traffic light buttons (close, minimize, zoom).
+
+When the **Control traffic lights separately** setting is off (the default), omitting this field causes traffic lights to follow the `toolbarHidden` value — so setting `"toolbarHidden": true` without specifying `trafficLightsHidden` will also hide the traffic lights. If you explicitly set `trafficLightsHidden`, its value is always respected regardless of the setting.
 
 ## Live Reloading
 
