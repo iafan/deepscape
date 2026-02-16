@@ -13,6 +13,10 @@ Logs are written to `~/.deepscape/debug.log` with millisecond timestamps and
 auto-cleared on each app launch. Messages should start with the class name,
 e.g. `debugLog("ConfigSyncManager: loaded 3 config(s)")`.
 
+## Workspace Interaction
+
+You can interact with the user visually by modifying the Deepscape workspace — show files for review, open URLs, display status banners, etc. by creating or editing JSON configs in the project's `.deepscape/` directory. See `docs/skill.md` for the full config schema and examples.
+
 ## Rules
 
 - Recompile the project every time code is changed.
