@@ -45,6 +45,9 @@ struct TabBar: View {
         }
     }
 
+    @Namespace private var highlight
+    @State private var animationsEnabled = false
+
     var body: some View {
         HStack(spacing: 1) {
             ForEach(Array(items.enumerated()), id: \.offset) { index, item in
@@ -59,7 +62,7 @@ struct TabBar: View {
                     Group {
                         switch item.content {
                         case .text(let title):
-                            Text(title)
+                            Text(title).lineLimit(1).fixedSize()
                         case .image(let name):
                             Image(systemName: name)
                         }
@@ -68,55 +71,68 @@ struct TabBar: View {
                     .foregroundStyle(isSelected ? .primary : .secondary)
                     .padding(.horizontal, horizontalPadding)
                     .padding(.vertical, verticalPadding)
-                    .background(
-                        isSelected
-                            ? Capsule().fill(.white.opacity(0.1))
-                            : nil
-                    )
+                    .matchedGeometryEffect(id: index, in: highlight, isSource: true)
                 }
                 .buttonStyle(.plain)
             }
         }
+        .background {
+            if let selectedIndex {
+                Capsule().fill(.white)
+                    .blendMode(.softLight)
+                    .matchedGeometryEffect(id: selectedIndex, in: highlight, isSource: false)
+                    .animation(animationsEnabled ? .spring(response: 0.35, dampingFraction: 0.75) : .none, value: selectedIndex)
+            }
+        }
         .padding(1)
         .background(Capsule().fill(.white.opacity(0.06)))
+        .onAppear { DispatchQueue.main.async { animationsEnabled = true } }
     }
 }
 
-#Preview {
-    let items: [TabBar.Item] = [
+private struct TabBarPreview: View {
+    static let items: [TabBar.Item] = [
         .init(content: .text("YouTube")),
         .init(content: .text("Reddit")),
         .init(content: .text("Hacker News")),
     ]
-    let emptyItems: [TabBar.Item] = [
-        .init(content: .image(systemName: "plus")),
+
+    @State private var selectedIndices: [ToolbarStyle: Int] = [
+        .large: 0, .compact: 0, .tiny: 0,
     ]
-    VStack(spacing: 40) {
-        ForEach(ToolbarStyle.allCases, id: \.self) { style in
+
+    var body: some View {
+        VStack(spacing: 40) {
+            ForEach(ToolbarStyle.allCases, id: \.self) { style in
+                VStack(spacing: 4) {
+                    Text(style.rawValue.capitalized)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    TabBar(
+                        style: style,
+                        items: Self.items,
+                        selectedIndex: selectedIndices[style],
+                        onSelect: { selectedIndices[style] = $0 }
+                    )
+                }
+            }
             VStack(spacing: 4) {
-                Text(style.rawValue.capitalized)
+                Text("Empty")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 TabBar(
-                    style: style,
-                    items: items,
-                    selectedIndex: 0,
+                    style: .large,
+                    items: [.init(content: .image(systemName: "plus"))],
                     onSelect: { _ in }
                 )
             }
         }
-        VStack(spacing: 4) {
-            Text("Empty")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            TabBar(
-                style: .large,
-                items: emptyItems,
-                onSelect: { _ in }
-            )
-        }
+        .padding(40)
+        .frame(width: 500)
+        .preferredColorScheme(.dark)
     }
-    .padding(40)
-    .frame(width: 500)
-    .preferredColorScheme(.dark)
+}
+
+#Preview {
+    TabBarPreview()
 }
