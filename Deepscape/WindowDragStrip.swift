@@ -8,21 +8,37 @@
 import SwiftUI
 
 class WindowDragView: NSView {
+    var showGrabCursor = false
+
+    override var mouseDownCanMoveWindow: Bool { true }
+
     override func resetCursorRects() {
-        addCursorRect(bounds, cursor: .openHand)
+        if showGrabCursor {
+            addCursorRect(bounds, cursor: .openHand)
+        }
     }
 
     override func mouseDown(with event: NSEvent) {
-        NSCursor.closedHand.set()
+        if showGrabCursor { NSCursor.closedHand.set() }
         window?.performDrag(with: event)
-        resetCursorRects()
+        if showGrabCursor { resetCursorRects() }
     }
 }
 
 struct WindowDragStrip: NSViewRepresentable {
+    var showGrabCursor = false
+
     func makeNSView(context: Context) -> WindowDragView {
-        WindowDragView()
+        let view = WindowDragView()
+        view.showGrabCursor = showGrabCursor
+        DispatchQueue.main.async {
+            view.window?.isMovableByWindowBackground = true
+        }
+        return view
     }
 
-    func updateNSView(_ nsView: WindowDragView, context: Context) {}
+    func updateNSView(_ nsView: WindowDragView, context: Context) {
+        nsView.showGrabCursor = showGrabCursor
+        nsView.window?.invalidateCursorRects(for: nsView)
+    }
 }

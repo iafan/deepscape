@@ -30,7 +30,7 @@ struct ContentView: View {
         .ignoresSafeArea(.container, edges: .top)
         .overlay(alignment: .top) {
             if menuManager.toolbarHidden {
-                WindowDragStrip()
+                WindowDragStrip(showGrabCursor: true)
                     .frame(height: 10)
                     .ignoresSafeArea(.container, edges: .top)
             } else {
