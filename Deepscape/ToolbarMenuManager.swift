@@ -256,13 +256,13 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
     func applyWindowFrame(_ config: WindowConfig) {
         guard let frame = config.window, let window else { return }
         let current = window.frame
-        let screenRect = window.screen?.frame ?? NSScreen.main?.frame ?? current
-        let screenW = screenRect.width
-        let screenH = screenRect.height
+        let visibleRect = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? current
+        let screenW = visibleRect.width
+        let screenH = visibleRect.height
         let w = frame.width?.resolve(relativeTo: screenW) ?? current.size.width
         let h = frame.height?.resolve(relativeTo: screenH) ?? current.size.height
-        let x = frame.x?.resolve(relativeTo: screenW) ?? current.origin.x
-        let y = frame.y.map { screenH - $0.resolve(relativeTo: screenH) - h } ?? current.origin.y
+        let x = frame.x.map { visibleRect.origin.x + $0.resolve(relativeTo: screenW) } ?? current.origin.x
+        let y = frame.y.map { visibleRect.origin.y + screenH - $0.resolve(relativeTo: screenH) - h } ?? current.origin.y
         let newFrame = NSRect(x: x, y: y, width: w, height: h)
         debugLog("applyWindowFrame: setFrame \(NSStringFromRect(newFrame))")
         window.setFrame(newFrame, display: true)

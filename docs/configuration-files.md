@@ -92,16 +92,16 @@ Controls the window position and size. All sub-fields are optional — omitted v
 
 | Field    | Type               | Description                          |
 |----------|--------------------|--------------------------------------|
-| `x`      | number \| string   | X position of the window (relative to screen width) |
-| `y`      | number \| string   | Y position of the window (relative to screen height, from the top) |
-| `width`  | number \| string   | Window width (relative to screen width) |
-| `height` | number \| string   | Window height (relative to screen height) |
+| `x`      | number \| string   | X position of the window (relative to usable screen width) |
+| `y`      | number \| string   | Y position of the window (relative to usable screen height, from the top) |
+| `width`  | number \| string   | Window width (relative to usable screen width) |
+| `height` | number \| string   | Window height (relative to usable screen height) |
 
 Each dimension value can be specified in three formats:
 
 - **Number** — absolute points (e.g. `1200`)
-- **Percentage string** — percentage of the screen dimension (e.g. `"50%"`)
-- **Fraction string** — fraction of the screen dimension (e.g. `"1/3"`)
+- **Percentage string** — percentage of the usable screen dimension (e.g. `"50%"`)
+- **Fraction string** — fraction of the usable screen dimension (e.g. `"1/3"`)
 
 ```json
 {
@@ -124,7 +124,7 @@ Each dimension value can be specified in three formats:
 }
 ```
 
-The coordinate system uses a **top-left origin**: `x: 0, y: 0` places the window at the top-left corner of the screen, with Y increasing downward.
+The coordinate system uses a **top-left origin**: `x: 0, y: 0` places the window at the top-left corner of the usable screen area (below the menu bar), with Y increasing downward. Percentage and fraction values are relative to the usable screen area, which excludes the menu bar and Dock.
 
 ### `alwaysOnTop`
 
