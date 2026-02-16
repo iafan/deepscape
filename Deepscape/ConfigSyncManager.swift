@@ -110,14 +110,12 @@ class ConfigSyncManager {
     }
 
     private var defaultWindowFrame: WindowConfig.WindowFrame {
-        func pct(_ key: String, fallback: Int) -> DimensionValue {
-            .percent(Double(UserDefaults.standard.object(forKey: key) as? Int ?? fallback))
-        }
+        let s = AppSettings.shared
         return WindowConfig.WindowFrame(
-            x: pct("defaultWindowX", fallback: 25),
-            y: pct("defaultWindowY", fallback: 25),
-            width: pct("defaultWindowWidth", fallback: 50),
-            height: pct("defaultWindowHeight", fallback: 50)
+            x: .percent(Double(s.defaultWindowX)),
+            y: .percent(Double(s.defaultWindowY)),
+            width: .percent(Double(s.defaultWindowWidth)),
+            height: .percent(Double(s.defaultWindowHeight))
         )
     }
 

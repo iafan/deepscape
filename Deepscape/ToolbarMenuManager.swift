@@ -24,14 +24,8 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
     private lazy var urlInputPanel = URLInputPanel()
 
     override init() {
-        let stored = UserDefaults.standard.string(forKey: "toolbarStyle") ?? ""
-        let style = ToolbarStyle(rawValue: stored) ?? {
-            // Migrate legacy compactToolbar bool
-            if UserDefaults.standard.bool(forKey: "compactToolbar") { return .compact }
-            return .large
-        }()
         super.init()
-        toolbarStyle = style
+        toolbarStyle = AppSettings.shared.toolbarStyle
         Self.registry.add(self)
         selectedTabID = tabs.first?.id
     }
@@ -263,7 +257,8 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
         let h = frame.height?.resolve(relativeTo: screenH) ?? current.size.height
         let x = frame.x.map { visibleRect.origin.x + $0.resolve(relativeTo: screenW) } ?? current.origin.x
         let y = frame.y.map { visibleRect.origin.y + screenH - $0.resolve(relativeTo: screenH) - h } ?? current.origin.y
-        let newFrame = NSRect(x: x, y: y, width: w, height: h)
+        let inset = AppSettings.shared.windowInset
+        let newFrame = NSRect(x: x, y: y, width: w, height: h).insetBy(dx: inset, dy: inset)
         debugLog("applyWindowFrame: setFrame \(NSStringFromRect(newFrame))")
         window.setFrame(newFrame, display: true)
     }

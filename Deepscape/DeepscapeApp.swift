@@ -19,6 +19,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        _ = AppSettings.shared
         NSWindow.allowsAutomaticWindowTabbing = false
         installCLI()
 
