@@ -52,7 +52,7 @@ class AppSettings {
     let windowInset = Setting(
         key: "windowInset",
         name: "Window inset",
-        description: "Inset applied to window edges",
+        description: "Shrinks each window by this many points on all sides.\n\nThe default of 1 pt gives flush tiling. Setting to 0 will cause a slight overlap because windows have a 1 pt outline.",
         control: .integer(default: 1, unit: "pt")
     )
 
