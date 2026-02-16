@@ -12,52 +12,51 @@ struct ContentView: View {
 
     private static let blankURL = Bundle.main.url(forResource: "blank", withExtension: "html")!
 
+    private var toolbarHeight: CGFloat {
+        switch menuManager.toolbarStyle {
+        case .large: 52
+        case .compact: 38
+        case .tiny: 30
+        }
+    }
+
     var body: some View {
         WebView(
             url: menuManager.tabs.first { $0.id == menuManager.selectedTabID }?.url ?? Self.blankURL,
             injectScripts: menuManager.tabs.first { $0.id == menuManager.selectedTabID }?.injectScripts ?? []
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .ignoresSafeArea(.container, edges: menuManager.toolbarHidden ? .top : [])
+        .padding(.top, menuManager.toolbarHidden ? 0 : toolbarHeight)
+        .ignoresSafeArea(.container, edges: .top)
         .overlay(alignment: .top) {
             if menuManager.toolbarHidden {
                 WindowDragStrip()
                     .frame(height: 10)
                     .ignoresSafeArea(.container, edges: .top)
+            } else {
+                ZStack {
+                    WindowDragStrip()
+                    TabBar(
+                        style: menuManager.toolbarStyle,
+                        items: menuManager.tabs.isEmpty
+                            ? [.init(content: .image(systemName: "plus"))]
+                            : menuManager.tabs.map { .init(content: .text($0.title)) },
+                        selectedIndex: menuManager.tabs.firstIndex { $0.id == menuManager.selectedTabID },
+                        onSelect: { index in
+                            if menuManager.tabs.isEmpty {
+                                menuManager.addTab(NSMenuItem())
+                            } else {
+                                let id = menuManager.tabs[index].id
+                                DispatchQueue.main.async { menuManager.selectedTabID = id }
+                            }
+                        }
+                    )
+                }
+                .frame(height: toolbarHeight)
+                .ignoresSafeArea(.container, edges: .top)
             }
         }
         .preferredColorScheme(.dark)
-        .toolbar(removing: .title)
-        .toolbar {
-            if !menuManager.toolbarHidden {
-                ToolbarItem(placement: .principal) {
-                    if menuManager.tabs.isEmpty {
-                        Button(action: { menuManager.addTab(NSMenuItem()) }) {
-                            Image(systemName: "plus")
-                                .frame(minWidth: 40)
-                        }
-                        .buttonStyle(.borderless)
-                    } else {
-                        // Defer the binding write to the next run loop iteration.
-                        // A direct $menuManager.selectedTabID binding causes the Picker
-                        // to publish @Published changes during SwiftUI's view update,
-                        // triggering "Publishing changes from within view updates is not
-                        // allowed, this will cause undefined behavior."
-                        Picker("Tab", selection: Binding(
-                            get: { menuManager.selectedTabID },
-                            set: { newValue in
-                                DispatchQueue.main.async { menuManager.selectedTabID = newValue }
-                            }
-                        )) {
-                            ForEach(menuManager.tabs) { tab in
-                                Text(tab.title).tag(Optional(tab.id))
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                    }
-                }
-            }
-        }
     }
 }
 

@@ -7,6 +7,10 @@
 
 import Foundation
 
+enum ToolbarStyle: String, Codable, CaseIterable {
+    case large, compact, tiny
+}
+
 enum DimensionValue: Codable, Equatable {
     case points(Double)
     case percent(Double)
@@ -102,9 +106,55 @@ struct WindowConfig: Codable {
     var tabs: [TabConfig]?
     var window: WindowFrame?
     var alwaysOnTop: Bool?
-    var compactToolbar: Bool?
+    var toolbarStyle: ToolbarStyle?
     var toolbarHidden: Bool?
     var trafficLightsHidden: Bool?
+
+    private enum CodingKeys: String, CodingKey {
+        case tabs, window, alwaysOnTop, toolbarStyle, toolbarHidden, trafficLightsHidden
+        case compactToolbar // backward compat
+    }
+
+    init(
+        tabs: [TabConfig]? = nil,
+        window: WindowFrame? = nil,
+        alwaysOnTop: Bool? = nil,
+        toolbarStyle: ToolbarStyle? = nil,
+        toolbarHidden: Bool? = nil,
+        trafficLightsHidden: Bool? = nil
+    ) {
+        self.tabs = tabs
+        self.window = window
+        self.alwaysOnTop = alwaysOnTop
+        self.toolbarStyle = toolbarStyle
+        self.toolbarHidden = toolbarHidden
+        self.trafficLightsHidden = trafficLightsHidden
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        tabs = try container.decodeIfPresent([TabConfig].self, forKey: .tabs)
+        window = try container.decodeIfPresent(WindowFrame.self, forKey: .window)
+        alwaysOnTop = try container.decodeIfPresent(Bool.self, forKey: .alwaysOnTop)
+        toolbarHidden = try container.decodeIfPresent(Bool.self, forKey: .toolbarHidden)
+        trafficLightsHidden = try container.decodeIfPresent(Bool.self, forKey: .trafficLightsHidden)
+        // Prefer toolbarStyle; fall back to legacy compactToolbar bool
+        if let style = try container.decodeIfPresent(ToolbarStyle.self, forKey: .toolbarStyle) {
+            toolbarStyle = style
+        } else if let compact = try container.decodeIfPresent(Bool.self, forKey: .compactToolbar) {
+            toolbarStyle = compact ? .compact : .large
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(tabs, forKey: .tabs)
+        try container.encodeIfPresent(window, forKey: .window)
+        try container.encodeIfPresent(alwaysOnTop, forKey: .alwaysOnTop)
+        try container.encodeIfPresent(toolbarStyle, forKey: .toolbarStyle)
+        try container.encodeIfPresent(toolbarHidden, forKey: .toolbarHidden)
+        try container.encodeIfPresent(trafficLightsHidden, forKey: .trafficLightsHidden)
+    }
 
     /// Resolves a URL that may be relative to the config directory.
     private static func resolveURL(_ url: URL, configDir: String) -> URL {

@@ -40,7 +40,7 @@ The configuration file is a JSON object. All fields are optional — omit any fi
         "height": 800
     },
     "alwaysOnTop": false,
-    "compactToolbar": false,
+    "toolbarStyle": "large",
     "toolbarHidden": false,
     "trafficLightsHidden": false
 }
@@ -132,11 +132,17 @@ Type: `boolean`. Default: `false`.
 
 Keep the window floating above all other windows.
 
-### `compactToolbar`
+### `toolbarStyle`
 
-Type: `boolean`. Default: `false`.
+Type: `string`. Default: `"large"`. Accepts: `"large"`, `"compact"`, `"tiny"`.
 
-Use a compact toolbar style (smaller height).
+Controls the toolbar style:
+
+- **`"large"`** — standard unified toolbar with segmented tab picker
+- **`"compact"`** — shorter unified toolbar with segmented tab picker
+- **`"tiny"`** — standard macOS title bar height with small text tab labels
+
+For backward compatibility, `"compactToolbar": true` is still accepted and maps to `"compact"`.
 
 ### `toolbarHidden`
 
@@ -171,6 +177,6 @@ A monitoring dashboard that stays on top with a compact toolbar:
         "height": 600
     },
     "alwaysOnTop": true,
-    "compactToolbar": true
+    "toolbarStyle": "compact"
 }
 ```

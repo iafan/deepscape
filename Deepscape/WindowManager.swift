@@ -27,8 +27,6 @@ class WindowManager {
         window.isReleasedWhenClosed = false
         window.contentViewController = hostingController
         window.setFrameAutosaveName("")
-        window.toolbarStyle = .unified
-
         menuManager.install(on: window)
 
         var resolvedConfig = config ?? WindowConfig()

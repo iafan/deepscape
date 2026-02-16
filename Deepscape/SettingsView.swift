@@ -6,7 +6,7 @@
 import SwiftUI
 
 struct SettingsView: View {
-    @AppStorage("compactToolbar") private var compactToolbar = false
+    @AppStorage("toolbarStyle") private var toolbarStyle = ToolbarStyle.large.rawValue
     @AppStorage("defaultWindowX") private var defaultWindowX = 25
     @AppStorage("defaultWindowY") private var defaultWindowY = 25
     @AppStorage("defaultWindowWidth") private var defaultWindowWidth = 50
@@ -15,7 +15,11 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Compact toolbar by default", isOn: $compactToolbar)
+                Picker("Default toolbar style", selection: $toolbarStyle) {
+                    ForEach(ToolbarStyle.allCases, id: \.rawValue) { style in
+                        Text(style.rawValue.capitalized).tag(style.rawValue)
+                    }
+                }
             }
 
             Section("Default window geometry") {

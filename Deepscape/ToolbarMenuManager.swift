@@ -15,8 +15,8 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
     @Published var tabs: [Tab] = []
     @Published var selectedTabID: UUID?
     @Published var toolbarHidden = false
+    @Published var toolbarStyle: ToolbarStyle = .large
     var alwaysOnTop = false
-    var compactToolbar = false
     var trafficLightsHidden = false
     var configPath: String?
     weak var window: NSWindow?
@@ -24,8 +24,14 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
     private lazy var urlInputPanel = URLInputPanel()
 
     override init() {
-        compactToolbar = UserDefaults.standard.bool(forKey: "compactToolbar")
+        let stored = UserDefaults.standard.string(forKey: "toolbarStyle") ?? ""
+        let style = ToolbarStyle(rawValue: stored) ?? {
+            // Migrate legacy compactToolbar bool
+            if UserDefaults.standard.bool(forKey: "compactToolbar") { return .compact }
+            return .large
+        }()
         super.init()
+        toolbarStyle = style
         Self.registry.add(self)
         selectedTabID = tabs.first?.id
     }
@@ -42,10 +48,17 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
         return item
     }()
 
-    private lazy var compactToolbarItem: NSMenuItem = {
-        let item = NSMenuItem(title: "Compact toolbar", action: #selector(toggleCompactToolbar(_:)), keyEquivalent: "")
-        item.target = self
+    private lazy var toolbarStyleItem: NSMenuItem = {
+        let item = NSMenuItem(title: "Toolbar style", action: nil, keyEquivalent: "")
         item.image = Self.blankIcon
+        let sub = NSMenu()
+        for style in ToolbarStyle.allCases {
+            let mi = NSMenuItem(title: style.rawValue.capitalized, action: #selector(setToolbarStyle(_:)), keyEquivalent: "")
+            mi.target = self
+            mi.representedObject = style.rawValue
+            sub.addItem(mi)
+        }
+        item.submenu = sub
         return item
     }()
 
@@ -87,7 +100,7 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
     lazy var menu: NSMenu = {
         let m = NSMenu()
         m.addItem(alwaysOnTopItem)
-        m.addItem(compactToolbarItem)
+        m.addItem(toolbarStyleItem)
         m.addItem(toolbarItem)
         m.addItem(trafficLightsItem)
         m.addItem(NSMenuItem.separator())
@@ -104,9 +117,11 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
         window?.level = alwaysOnTop ? .floating : .normal
     }
 
-    @objc func toggleCompactToolbar(_ sender: NSMenuItem) {
-        compactToolbar.toggle()
-        window?.toolbarStyle = compactToolbar ? .unifiedCompact : .unified
+    @objc func setToolbarStyle(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let style = ToolbarStyle(rawValue: raw) else { return }
+        toolbarStyle = style
+        applyToolbarStyle()
     }
 
     @objc func toggleToolbar(_ sender: NSMenuItem) {
@@ -118,12 +133,17 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
             window.titlebarAppearsTransparent = true
             window.styleMask.insert(.fullSizeContentView)
         } else {
-            window.toolbar?.isVisible = true
-            window.titlebarAppearsTransparent = false
-            window.styleMask.remove(.fullSizeContentView)
+            applyToolbarStyle()
         }
-        debugLog("toggleToolbar: setFrame \(NSStringFromRect(frame))")
+        debugLog("ToolbarMenuManager: toggleToolbar setFrame \(NSStringFromRect(frame))")
         window.setFrame(frame, display: true)
+    }
+
+    func applyToolbarStyle() {
+        guard let window else { return }
+        window.toolbar?.isVisible = false
+        window.titlebarAppearsTransparent = true
+        window.styleMask.insert(.fullSizeContentView)
     }
 
     @objc func toggleTrafficLights(_ sender: NSMenuItem) {
@@ -196,7 +216,11 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
 
         // Update static items
         alwaysOnTopItem.state = alwaysOnTop ? .on : .off
-        compactToolbarItem.state = compactToolbar ? .on : .off
+        if let sub = toolbarStyleItem.submenu {
+            for item in sub.items {
+                item.state = (item.representedObject as? String) == toolbarStyle.rawValue ? .on : .off
+            }
+        }
         toolbarItem.title = toolbarHidden ? "Show toolbar" : "Hide toolbar"
         trafficLightsItem.title = trafficLightsHidden ? "Show traffic lights" : "Hide traffic lights"
         let hasTab = selectedTabID != nil
@@ -207,9 +231,7 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
     func install(on window: NSWindow) {
         guard self.window == nil else { return }
         self.window = window
-        if compactToolbar {
-            window.toolbarStyle = .unifiedCompact
-        }
+        applyToolbarStyle()
 
         eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown) { [weak self] event in
             guard let self, let window = self.window, event.window === window else { return event }
@@ -242,9 +264,9 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
             alwaysOnTop = value
             window?.level = value ? .floating : .normal
         }
-        if let value = config.compactToolbar {
-            compactToolbar = value
-            window?.toolbarStyle = value ? .unifiedCompact : .unified
+        if let value = config.toolbarStyle {
+            toolbarStyle = value
+            applyToolbarStyle()
         }
         if let value = config.toolbarHidden, value != toolbarHidden {
             toggleToolbar(NSMenuItem())
