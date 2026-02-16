@@ -8,7 +8,7 @@ class URLInputPanel: NSPanel, NSTextFieldDelegate {
     init() {
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: 500, height: 0),
-            styleMask: [.titled],
+            styleMask: [.titled, .utilityWindow],
             backing: .buffered,
             defer: true
         )
@@ -119,12 +119,7 @@ class URLInputPanel: NSPanel, NSTextFieldDelegate {
             return true
         }
         if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
-            let field = control as! NSTextField
-            if field.stringValue.isEmpty {
-                dismiss()
-            } else {
-                field.stringValue = ""
-            }
+            dismiss()
             return true
         }
         return false
