@@ -6,27 +6,14 @@
 import SwiftUI
 
 struct SettingsView: View {
-    @AppStorage("toolbarStyle") private var toolbarStyle = ToolbarStyle.large.rawValue
-    @AppStorage("defaultWindowX") private var defaultWindowX = 25
-    @AppStorage("defaultWindowY") private var defaultWindowY = 25
-    @AppStorage("defaultWindowWidth") private var defaultWindowWidth = 50
-    @AppStorage("defaultWindowHeight") private var defaultWindowHeight = 50
-
     var body: some View {
         Form {
-            Section {
-                Picker("Default toolbar style", selection: $toolbarStyle) {
-                    ForEach(ToolbarStyle.allCases, id: \.rawValue) { style in
-                        Text(style.rawValue.capitalized).tag(style.rawValue)
+            ForEach(AppSettings.shared.groups) { group in
+                Section(group.name) {
+                    ForEach(group.settings) { setting in
+                        settingRow(setting)
                     }
                 }
-            }
-
-            Section("Default window geometry") {
-                percentField("X", value: $defaultWindowX)
-                percentField("Y", value: $defaultWindowY)
-                percentField("Width", value: $defaultWindowWidth)
-                percentField("Height", value: $defaultWindowHeight)
             }
         }
         .formStyle(.grouped)
@@ -35,14 +22,31 @@ struct SettingsView: View {
         .preferredColorScheme(.dark)
     }
 
-    private func percentField(_ label: String, value: Binding<Int>) -> some View {
-        LabeledContent(label) {
-            HStack {
-                TextField("", value: value, format: .number)
-                    .frame(width: 60)
-                    .multilineTextAlignment(.trailing)
-                Text("%")
+    @ViewBuilder
+    private func settingRow(_ setting: Setting) -> some View {
+        switch setting.control {
+        case .toggle:
+            Toggle(setting.name, isOn: setting.boolBinding)
+                .help(setting.description)
+
+        case .integer(_, let unit):
+            LabeledContent(setting.name) {
+                HStack {
+                    TextField("", value: setting.intBinding, format: .number)
+                        .frame(width: 60)
+                        .multilineTextAlignment(.trailing)
+                    Text(unit)
+                }
             }
+            .help(setting.description)
+
+        case .picker(_, let options):
+            Picker(setting.name, selection: setting.stringBinding) {
+                ForEach(options, id: \.value) { option in
+                    Text(option.label).tag(option.value)
+                }
+            }
+            .help(setting.description)
         }
     }
 }

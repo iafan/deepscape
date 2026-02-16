@@ -25,7 +25,7 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
 
     override init() {
         super.init()
-        toolbarStyle = AppSettings.shared.toolbarStyle
+        toolbarStyle = ToolbarStyle(rawValue: AppSettings.shared.toolbarStyle.stringValue) ?? .large
         Self.registry.add(self)
         selectedTabID = tabs.first?.id
     }
@@ -257,7 +257,7 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
         let h = frame.height?.resolve(relativeTo: screenH) ?? current.size.height
         let x = frame.x.map { visibleRect.origin.x + $0.resolve(relativeTo: screenW) } ?? current.origin.x
         let y = frame.y.map { visibleRect.origin.y + screenH - $0.resolve(relativeTo: screenH) - h } ?? current.origin.y
-        let inset = AppSettings.shared.windowInset
+        let inset = CGFloat(AppSettings.shared.windowInset.intValue)
         let newFrame = NSRect(x: x, y: y, width: w, height: h).insetBy(dx: inset, dy: inset)
         debugLog("applyWindowFrame: setFrame \(NSStringFromRect(newFrame))")
         window.setFrame(newFrame, display: true)

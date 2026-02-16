@@ -112,10 +112,10 @@ class ConfigSyncManager {
     private var defaultWindowFrame: WindowConfig.WindowFrame {
         let s = AppSettings.shared
         return WindowConfig.WindowFrame(
-            x: .percent(Double(s.defaultWindowX)),
-            y: .percent(Double(s.defaultWindowY)),
-            width: .percent(Double(s.defaultWindowWidth)),
-            height: .percent(Double(s.defaultWindowHeight))
+            x: .percent(Double(s.defaultWindowX.intValue)),
+            y: .percent(Double(s.defaultWindowY.intValue)),
+            width: .percent(Double(s.defaultWindowWidth.intValue)),
+            height: .percent(Double(s.defaultWindowHeight.intValue))
         )
     }
 

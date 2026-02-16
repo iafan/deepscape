@@ -8,47 +8,95 @@ import Foundation
 class AppSettings {
     static let shared = AppSettings()
 
-    init() {
-        UserDefaults.standard.register(defaults: [
-            "toolbarStyle": ToolbarStyle.large.rawValue,
-            "defaultWindowX": 25,
-            "defaultWindowY": 25,
-            "defaultWindowWidth": 50,
-            "defaultWindowHeight": 50,
-            "windowInset": 1,
+    // MARK: - Settings
+
+    let toolbarStyle = Setting(
+        key: "toolbarStyle",
+        name: "Default toolbar style",
+        description: "The toolbar style used for new windows",
+        control: .picker(default: "large", options: [
+            (label: "Large", value: "large"),
+            (label: "Compact", value: "compact"),
+            (label: "Tiny", value: "tiny"),
         ])
+    )
+
+    let defaultWindowX = Setting(
+        key: "defaultWindowX",
+        name: "X",
+        description: "Horizontal position of new windows",
+        control: .integer(default: 25, unit: "%")
+    )
+
+    let defaultWindowY = Setting(
+        key: "defaultWindowY",
+        name: "Y",
+        description: "Vertical position of new windows",
+        control: .integer(default: 25, unit: "%")
+    )
+
+    let defaultWindowWidth = Setting(
+        key: "defaultWindowWidth",
+        name: "Width",
+        description: "Default width of new windows",
+        control: .integer(default: 50, unit: "%")
+    )
+
+    let defaultWindowHeight = Setting(
+        key: "defaultWindowHeight",
+        name: "Height",
+        description: "Default height of new windows",
+        control: .integer(default: 50, unit: "%")
+    )
+
+    let windowInset = Setting(
+        key: "windowInset",
+        name: "Window inset",
+        description: "Inset applied to window edges",
+        control: .integer(default: 1, unit: "pt")
+    )
+
+    // MARK: - Groups
+
+    lazy var groups: [SettingGroup] = [
+        SettingGroup(name: "Appearance", settings: [toolbarStyle]),
+        SettingGroup(name: "Default Window Geometry", settings: [
+            defaultWindowX, defaultWindowY, defaultWindowWidth, defaultWindowHeight,
+        ]),
+        SettingGroup(name: "Window", settings: [windowInset]),
+    ]
+
+    // MARK: - Init
+
+    init() {
+        // Migrate legacy compactToolbar bool before registering defaults
+        if UserDefaults.standard.bool(forKey: "compactToolbar") {
+            if UserDefaults.standard.string(forKey: "toolbarStyle") == nil {
+                UserDefaults.standard.set("compact", forKey: "toolbarStyle")
+            }
+            UserDefaults.standard.removeObject(forKey: "compactToolbar")
+        }
+
+        // Register defaults derived from setting descriptors
+        var defaults: [String: Any] = [:]
+        for group in groups {
+            for setting in group.settings {
+                defaults[setting.id] = setting.defaultValue
+            }
+        }
+        UserDefaults.standard.register(defaults: defaults)
     }
 
-    var toolbarStyle: ToolbarStyle {
-        let stored = UserDefaults.standard.string(forKey: "toolbarStyle") ?? ""
-        return ToolbarStyle(rawValue: stored) ?? {
-            // Migrate legacy compactToolbar bool
-            if UserDefaults.standard.bool(forKey: "compactToolbar") { return .compact }
-            return .large
-        }()
+    // MARK: - Convenience
+
+    var allSettings: [Setting] {
+        groups.flatMap(\.settings)
     }
 
-    var defaultWindowX: Int {
-        get { UserDefaults.standard.integer(forKey: "defaultWindowX") }
-        set { UserDefaults.standard.set(newValue, forKey: "defaultWindowX") }
-    }
-
-    var defaultWindowY: Int {
-        get { UserDefaults.standard.integer(forKey: "defaultWindowY") }
-        set { UserDefaults.standard.set(newValue, forKey: "defaultWindowY") }
-    }
-
-    var defaultWindowWidth: Int {
-        get { UserDefaults.standard.integer(forKey: "defaultWindowWidth") }
-        set { UserDefaults.standard.set(newValue, forKey: "defaultWindowWidth") }
-    }
-
-    var defaultWindowHeight: Int {
-        get { UserDefaults.standard.integer(forKey: "defaultWindowHeight") }
-        set { UserDefaults.standard.set(newValue, forKey: "defaultWindowHeight") }
-    }
-
-    var windowInset: CGFloat {
-        CGFloat(UserDefaults.standard.integer(forKey: "windowInset"))
+    func search(_ query: String) -> [Setting] {
+        let q = query.lowercased()
+        return allSettings.filter {
+            $0.name.lowercased().contains(q) || $0.description.lowercased().contains(q)
+        }
     }
 }
