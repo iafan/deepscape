@@ -34,57 +34,27 @@ class ConfigSyncManager {
 
     // MARK: - URL Handling
 
-    func handleURL(_ url: URL) {
-        debugLog("ConfigSyncManager: handleURL received \(url.absoluteString)")
+    func handleOpen(_ url: URL) {
+        debugLog("ConfigSyncManager: handleOpen received \(url.absoluteString)")
+        guard let target = URLResolver.shared.resolve(url) else { return }
 
-        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              components.host == "open" else {
-            debugLog("ConfigSyncManager: ignoring URL (not deepscape://open)")
-            return
-        }
-
-        let queryItems = components.queryItems ?? []
-        let cwd = queryItems.first(where: { $0.name == "cwd" })?.value
-        let name = queryItems.first(where: { $0.name == "name" })?.value
-        let explicitConfig = queryItems.first(where: { $0.name == "config" })?.value
-
-        var directory: String?
-        var configs: [(config: WindowConfig, configPath: String)] = []
-        var resolvedPath: String?
-
-        if let explicitConfig {
-            resolvedPath = explicitConfig
-            debugLog("ConfigSyncManager: explicit config path: \(explicitConfig)")
-            let exists = FileManager.default.fileExists(atPath: explicitConfig)
-            debugLog("ConfigSyncManager: JSON exists: \(exists)")
-            configs = loadConfigs(paths: [explicitConfig])
-        } else if let name, let cwd {
-            let path = (cwd as NSString).appendingPathComponent(".deepscape/\(name).json")
-            resolvedPath = path
-            debugLog("ConfigSyncManager: name '\(name)' resolved to: \(path)")
-            let exists = FileManager.default.fileExists(atPath: path)
-            debugLog("ConfigSyncManager: JSON exists: \(exists)")
-            configs = loadConfigs(paths: [path])
-        } else if let cwd {
-            let dir = (cwd as NSString).appendingPathComponent(".deepscape")
-            directory = dir
-            debugLog("ConfigSyncManager: directory mode, scanning: \(dir)")
-            configs = enumerateConfigs(in: dir)
-        }
+        var configs = target.directory != nil
+            ? enumerateConfigs(in: target.directory!)
+            : loadConfigs(paths: target.configPaths)
 
         debugLog("ConfigSyncManager: loaded \(configs.count) config(s)")
 
         // When a specific config was requested but the JSON doesn't exist yet,
         // still create/reuse a window for that configPath (with an empty config)
         // so it's ready when the file appears.
-        if configs.isEmpty, let resolvedPath {
-            debugLog("ConfigSyncManager: config file missing, creating window for \(resolvedPath)")
+        if configs.isEmpty, target.directory == nil, let path = target.configPaths.first {
+            debugLog("ConfigSyncManager: config file missing, creating window for \(path)")
             var emptyConfig = WindowConfig(tabs: [])
             applyDefaultWindowFrame(to: &emptyConfig)
-            configs = [(config: emptyConfig, configPath: resolvedPath)]
+            configs = [(config: emptyConfig, configPath: path)]
         }
 
-        syncWindows(directory: directory, configs: configs)
+        syncWindows(directory: target.directory, configs: configs)
 
         if configs.isEmpty {
             if let existing = ToolbarMenuManager.allManagers.first(where: { $0.window != nil }) {
@@ -112,13 +82,28 @@ class ConfigSyncManager {
         NSApp.activate(ignoringOtherApps: true)
 
         // Start watching
-        if let directory {
+        if let directory = target.directory {
             startDirectoryWatch(directory: directory)
-        } else if let explicitConfig {
-            startFileWatch(filePath: explicitConfig)
-        } else if let name, let cwd {
-            let path = (cwd as NSString).appendingPathComponent(".deepscape/\(name).json")
-            startFileWatch(filePath: path)
+        } else {
+            for path in target.configPaths {
+                startFileWatch(filePath: path)
+            }
+        }
+    }
+
+    func handleClose(_ url: URL) {
+        debugLog("ConfigSyncManager: handleClose received \(url.absoluteString)")
+        guard let target = URLResolver.shared.resolve(url) else { return }
+
+        let pathSet = Set(target.configPaths)
+        debugLog("ConfigSyncManager: closing \(pathSet.count) window(s)")
+
+        for manager in ToolbarMenuManager.allManagers {
+            guard let path = manager.configPath, let window = manager.window else { continue }
+            if pathSet.contains(path) {
+                debugLog("ConfigSyncManager: closing window for \(path)")
+                window.close()
+            }
         }
     }
 

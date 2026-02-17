@@ -63,7 +63,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
         switch components.host {
         case "open":
-            ConfigSyncManager.shared.handleURL(url)
+            ConfigSyncManager.shared.handleOpen(url)
+        case "close":
+            ConfigSyncManager.shared.handleClose(url)
         case "quit":
             debugLog("AppDelegate: received quit URL")
             NSApp.terminate(nil)

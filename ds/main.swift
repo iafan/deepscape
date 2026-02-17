@@ -1,7 +1,7 @@
 import Foundation
 
 let help = HelpCommand()
-let commands: [Command] = [OpenCommand(), QuitCommand(), help]
+let commands: [Command] = [OpenCommand(), CloseCommand(), QuitCommand(), help]
 help.commands = commands
 
 let args = Array(CommandLine.arguments.dropFirst())

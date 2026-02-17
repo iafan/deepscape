@@ -41,6 +41,17 @@ When called without arguments, opens all `*.json` files in `.deepscape/`. When c
 - **No config found:** A default blank window opens.
 - **File watching:** After `ds open` runs, config files are watched for changes. Edits update windows automatically. Adding or removing `.json` files in `.deepscape/` creates or closes windows accordingly.
 
+### close
+
+```sh
+ds close                          # Close all windows from .deepscape/
+ds close app                      # Close the .deepscape/app.json window
+ds close /path/to/config.json     # Close a specific config's window
+ds close ./configs/dashboard.json # Relative paths work too
+```
+
+Close workspace windows managed by configs in the current directory. Accepts the same arguments as `open` — no arguments closes all config windows, a name closes that specific window, and a `.json` path closes the window for that config file.
+
 ### quit
 
 ```sh
