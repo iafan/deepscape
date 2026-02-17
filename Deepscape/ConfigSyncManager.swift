@@ -94,6 +94,19 @@ class ConfigSyncManager {
                 debugLog("ConfigSyncManager: no configs loaded, no existing windows, creating blank window")
                 WindowManager.shared.createWindow()
             }
+        } else {
+            // Bring all workspace windows to front
+            let configPaths = Set(configs.map(\.configPath))
+            let workspaceWindows = ToolbarMenuManager.allManagers.compactMap { manager -> NSWindow? in
+                guard let window = manager.window,
+                      let path = manager.configPath,
+                      configPaths.contains(path) else { return nil }
+                return window
+            }
+            debugLog("ConfigSyncManager: bringing \(workspaceWindows.count) workspace window(s) to front")
+            for window in workspaceWindows {
+                window.orderFront(nil)
+            }
         }
 
         NSApp.activate(ignoringOtherApps: true)
