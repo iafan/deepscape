@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.ttyd</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/opt/homebrew/bin/ttyd</string>
+        <string>-a</string>
+        <string>-O</string>
+        <string>-W</string>
+        <string>-t</string>
+        <string>fontSize=12</string>
+        <string>-t</string>
+        <string>fontWeight=100</string>
+        <string>-t</string>
+        <string>fontFamily=JetBrains Mono</string>
+        <string>env</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>/tmp</string>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>KeepAlive</key>
+    <true/>
+
+    <key>StandardOutPath</key>
+    <string>/tmp/ttyd.log</string>
+
+    <key>StandardErrorPath</key>
+    <string>/tmp/ttyd.err</string>
+</dict>
+</plist>
