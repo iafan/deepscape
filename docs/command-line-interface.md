@@ -1,6 +1,6 @@
 # Command Line Interface
 
-Deepscape ships with a `ds` command-line tool for opening windows from the terminal.
+Deepscape ships with a `ds` command-line tool for controlling the app from the terminal.
 
 ## Installation
 
@@ -18,42 +18,43 @@ Make sure `~/.local/bin` is in your `PATH`. Add this to your shell profile (`.zs
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-## Usage
+## Commands
 
-```
-ds [name | config-path]
-```
+Running `ds` with no arguments displays usage information and a list of available commands.
 
-### Open all configs in the current directory
+### open
 
 ```sh
-cd ~/my-project
-ds
+ds open                          # Open all configs in .deepscape/
+ds open app                      # Open .deepscape/app.json by name
+ds open /path/to/config.json     # Open a specific config file
+ds open ./configs/dashboard.json # Relative paths work too
 ```
 
-This enumerates every `*.json` file in `.deepscape/` and opens a window for each one. If `.deepscape/` doesn't exist or is empty, a default blank window opens.
+Open workspace windows from the current directory's `.deepscape/` folder.
 
-### Open a single config by name
+When called without arguments, opens all `*.json` files in `.deepscape/`. When called with a name (e.g. `app`), opens `.deepscape/app.json`. When called with a path ending in `.json`, opens that specific config file. Both absolute and relative paths are supported.
 
-```sh
-ds app
-```
-
-This opens `.deepscape/app.json` in the current directory. Only that window is affected — other windows are left alone.
-
-### Open a specific config file
-
-```sh
-ds /path/to/config.json
-ds ./configs/dashboard.json
-```
-
-Both absolute and relative paths work. Relative paths are resolved against the current directory.
-
-## Behavior
-
-- **App not running:** `ds` launches Deepscape and opens a window for each config.
+- **App not running:** `ds open` launches Deepscape and opens a window for each config.
 - **App already running, same config:** The existing window is updated with the latest config and brought to front.
 - **App already running, new config:** A new window is created.
-- **No config found:** A default blank window opens (or the app activates with a blank window on cold launch).
-- **File watching:** After `ds` runs, config files are watched for changes. Edits update windows automatically. Adding or removing `.json` files in `.deepscape/` creates or closes windows accordingly.
+- **No config found:** A default blank window opens.
+- **File watching:** After `ds open` runs, config files are watched for changes. Edits update windows automatically. Adding or removing `.json` files in `.deepscape/` creates or closes windows accordingly.
+
+### quit
+
+```sh
+ds quit
+ds exit   # alias
+```
+
+Signals the Deepscape app to quit.
+
+### help
+
+```sh
+ds help          # List all commands
+ds help open     # Show detailed help for a command
+```
+
+Show help information. When called without arguments, lists all available commands with short descriptions. When called with a command name, shows the detailed description for that command.

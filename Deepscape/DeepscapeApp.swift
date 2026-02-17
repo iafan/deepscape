@@ -46,17 +46,30 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     // Cold start — URL arrives before applicationDidFinishLaunching completes
     func application(_ application: NSApplication, open urls: [URL]) {
         guard let url = urls.first else { return }
-        NSLog("[Deepscape] application(_:open:) URL: %@", url.absoluteString)
+        debugLog("AppDelegate: application(_:open:) URL: \(url.absoluteString)")
         coldStartHandledURL = true
-        ConfigSyncManager.shared.handleURL(url)
+        routeURL(url)
     }
 
     // Warm start — intercepted via Apple Event handler
     @objc func handleGetURLEvent(_ event: NSAppleEventDescriptor, withReply reply: NSAppleEventDescriptor) {
         guard let urlString = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue,
               let url = URL(string: urlString) else { return }
-        NSLog("[Deepscape] handleGetURLEvent URL: %@", url.absoluteString)
-        ConfigSyncManager.shared.handleURL(url)
+        debugLog("AppDelegate: handleGetURLEvent URL: \(url.absoluteString)")
+        routeURL(url)
+    }
+
+    private func routeURL(_ url: URL) {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
+        switch components.host {
+        case "open":
+            ConfigSyncManager.shared.handleURL(url)
+        case "quit":
+            debugLog("AppDelegate: received quit URL")
+            NSApp.terminate(nil)
+        default:
+            debugLog("AppDelegate: unknown URL host: \(components.host ?? "nil")")
+        }
     }
 
     func installCLI() {

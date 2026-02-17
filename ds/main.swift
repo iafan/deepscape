@@ -1,24 +1,23 @@
 import Foundation
 
-let cwd = FileManager.default.currentDirectoryPath
-var components = URLComponents(string: "deepscape://open")!
-components.queryItems = [URLQueryItem(name: "cwd", value: cwd)]
+let help = HelpCommand()
+let commands: [Command] = [OpenCommand(), QuitCommand(), help]
+help.commands = commands
 
-if CommandLine.arguments.count > 1 {
-    let arg = CommandLine.arguments[1]
-    if arg.hasSuffix(".json") {
-        // Explicit path: ds ./path/to/file.json
-        let resolved = arg.hasPrefix("/") ? arg : cwd + "/" + arg
-        components.queryItems?.append(URLQueryItem(name: "config", value: resolved))
-    } else {
-        // Name: ds app (no .json suffix)
-        components.queryItems?.append(URLQueryItem(name: "name", value: arg))
-    }
+let args = Array(CommandLine.arguments.dropFirst())
+let commandName = args.first
+
+guard let commandName else {
+    try help.run(arguments: [])
+    exit(0)
 }
 
-let url = components.url!
-let task = Process()
-task.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-task.arguments = [url.absoluteString]
-try task.run()
-task.waitUntilExit()
+guard let command = commands.first(where: {
+    $0.name == commandName || $0.aliases.contains(commandName)
+}) else {
+    print("Unknown command: \(commandName)")
+    print("Run 'ds help' for a list of commands.")
+    exit(1)
+}
+
+try command.run(arguments: Array(args.dropFirst()))
