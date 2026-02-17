@@ -221,6 +221,27 @@ The `ttyd-jetbrains-font.js` script loads JetBrains Mono from Google Fonts (WebV
 })();
 ```
 
+To ensure each shell session receives the folder ID and base port number — so that each project (identified by the folder it is in) can be auto-configured with unique server ports and hostnames — run `env` as the ttyd command with `-a` to allow URL arguments:
+
+```sh
+ttyd -a -W env
+```
+
+Then use `arg` query parameters in the URL to set environment variables before launching the shell:
+
+```json
+{
+    "tabs": [
+        {
+            "title": "Terminal",
+            "url": "http://localhost:7681?arg=DS_FOLDER_ID%3D{{DS_FOLDER_ID}}&arg=DS_PORT_BASE%3D{{DS_PORT_BASE}}&arg=zsh"
+        }
+    ]
+}
+```
+
+`{{DS_FOLDER_ID}}` and `{{DS_PORT_BASE}}` are special macros resolved by Deepscape before opening the URL. For example, the URL might become `http://localhost:7681?arg=DS_FOLDER_ID%3Da1b2c3d4&arg=DS_PORT_BASE%3D5180&arg=zsh`, giving the shell `DS_FOLDER_ID=a1b2c3d4` and `DS_PORT_BASE=5180` as environment variables.
+
 To customize ttyd appearance:
 
 ```sh

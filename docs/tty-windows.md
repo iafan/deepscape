@@ -45,3 +45,34 @@ Deepscape ships with an example script at `.deepscape/ttyd-jetbrains-font.js` th
 The script loads the font stylesheet and dispatches a resize event once the font is ready so the terminal re-renders correctly.
 
 You can write your own injection scripts for other fonts or customizations. See [Configuration Files](configuration-files.md) for details on the `injectScripts` field.
+
+### Passing Unique Folder ID and Base Port to the Shell
+
+When you have multiple terminal windows, you may want each shell session to know which Deepscape window it belongs to and what port range it can use. You can achieve this by running `env` as the ttyd command with the `-a` flag, which allows passing arguments via the URL query string:
+
+```sh
+ttyd -a -W env
+```
+
+Then in your config file, use a URL with `arg` query parameters to set environment variables before launching the shell:
+
+```json
+{
+    "tabs": [
+        {
+            "title": "Terminal",
+            "url": "http://localhost:7681?arg=DS_FOLDER_ID%3D{{DS_FOLDER_ID}}&arg=DS_PORT_BASE%3D{{DS_PORT_BASE}}&arg=zsh"
+        }
+    ]
+}
+```
+
+URL-decoded, this passes three arguments to `env`: `DS_FOLDER_ID={{DS_FOLDER_ID}}`, `DS_PORT_BASE={{DS_PORT_BASE}}`, and `zsh`. The `env` command sets those as environment variables and then runs the shell.
+
+`{{DS_FOLDER_ID}}` and `{{DS_PORT_BASE}}` are special macros that Deepscape resolves to actual values before opening the URL. For example, the URL above might resolve to:
+
+```
+http://localhost:7681?arg=DS_FOLDER_ID%3Da1b2c3d4&arg=DS_PORT_BASE%3D5180&arg=zsh
+```
+
+In this case the shell session would have `DS_FOLDER_ID=a1b2c3d4` and `DS_PORT_BASE=5180` available as environment variables.
