@@ -160,6 +160,34 @@ Hide the window traffic light buttons (close, minimize, zoom).
 
 When the **Control traffic lights separately** setting is off (the default), omitting this field causes traffic lights to follow the `toolbarHidden` value — so setting `"toolbarHidden": true` without specifying `trafficLightsHidden` will also hide the traffic lights. If you explicitly set `trafficLightsHidden`, its value is always respected regardless of the setting.
 
+## Macro Expansion in URLs
+
+Tab URLs support macros that Deepscape expands before loading. This is useful when multiple windows in the same project need to agree on ports or identity. For example, one config can launch a terminal that starts a dev server on a port derived from `{{DS_PORT_BASE}}`, while another config loads that same URL in a browser tab — both expand to the same value, so they stay in sync. When multiple projects are open simultaneously, each gets its own port range, avoiding collisions. The folder ID can also be used to construct unique localhost names (e.g. `a1b2c3d4.localhost`), which keeps local storage and cookies isolated between projects.
+
+| Macro              | Description                                      |
+|--------------------|--------------------------------------------------|
+| `{{DS_FOLDER_ID}}` | Stable 8-character identifier derived from the project folder path |
+| `{{DS_PORT_BASE}}` | Base port number assigned to the project (starts at 5180, increments by 10 per folder) |
+
+```json
+{
+    "tabs": [
+        {
+            "title": "Terminal",
+            "url": "http://localhost:7681?arg=DS_FOLDER_ID%3D{{DS_FOLDER_ID}}&arg=DS_PORT_BASE%3D{{DS_PORT_BASE}}&arg=zsh"
+        }
+    ]
+}
+```
+
+After expansion, the URL might become:
+
+```
+http://localhost:7681?arg=DS_FOLDER_ID%3Da1b2c3d4&arg=DS_PORT_BASE%3D5180&arg=zsh
+```
+
+The folder ID is a SHA256-based hash of the project path, so it stays the same across app restarts for a given folder. Port bases are assigned at runtime in the order folders are opened.
+
 ## Live Reloading
 
 Config files are watched for changes. When you edit a config in your editor, the corresponding window updates automatically. If you add a new `.json` file to `.deepscape/`, a new window appears. If you delete one, the window closes.

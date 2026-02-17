@@ -66,6 +66,8 @@ struct WindowConfig: Codable {
         var title: String
         var url: URL
         var injectScripts: [URL]?
+        /// The original URL string from JSON, before URL parsing. Used for macro expansion.
+        var rawURLString: String?
 
         private enum CodingKeys: String, CodingKey {
             case title, url, injectScripts
@@ -81,13 +83,14 @@ struct WindowConfig: Codable {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             title = try container.decode(String.self, forKey: .title)
             let urlString = try container.decode(String.self, forKey: .url)
+            rawURLString = urlString
             url = Self.parseURL(urlString)
             if let scriptStrings = try container.decodeIfPresent([String].self, forKey: .injectScripts) {
                 injectScripts = scriptStrings.map { Self.parseURL($0) }
             }
         }
 
-        private static func parseURL(_ string: String) -> URL {
+        static func parseURL(_ string: String) -> URL {
             if let parsed = URL(string: string) {
                 return parsed
             } else if let encoded = string.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
@@ -172,13 +175,21 @@ struct WindowConfig: Codable {
         return URL(fileURLWithPath: absolutePath)
     }
 
-    /// Resolves relative tab URLs and script paths against the config file's directory.
+    /// Expands {{DS_FOLDER_ID}} and {{DS_PORT_BASE}} macros, resolves relative tab URLs
+    /// and script paths against the config file's directory.
     mutating func resolveTabURLs(configPath: String) {
         guard let tabs else { return }
         let configDir = (configPath as NSString).deletingLastPathComponent
+        let projectDir = (configDir as NSString).deletingLastPathComponent
         self.tabs = tabs.map { tab in
             var resolved = tab
-            resolved.url = Self.resolveURL(tab.url, configDir: configDir)
+            // Expand macros on the raw string BEFORE URL parsing to avoid double-encoding
+            if let raw = tab.rawURLString {
+                let expanded = MacroExpander.expandMacros(in: raw, folderPath: projectDir)
+                resolved.url = TabConfig.parseURL(expanded)
+                resolved.rawURLString = nil
+            }
+            resolved.url = Self.resolveURL(resolved.url, configDir: configDir)
             if let scripts = tab.injectScripts {
                 resolved.injectScripts = scripts.map { Self.resolveURL($0, configDir: configDir) }
             }
