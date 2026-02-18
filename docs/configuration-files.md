@@ -176,7 +176,7 @@ Tab URLs support macros that Deepscape expands before loading. This is useful wh
     "tabs": [
         {
             "title": "Terminal",
-            "url": "http://localhost:7681?arg=DS_FOLDER_ID%3D{{DS_FOLDER_ID}}&arg=DS_PORT_BASE%3D{{DS_PORT_BASE}}&arg=zsh"
+            "url": "http://localhost:7681?arg=-C&arg={{DS_PATH_URLENCODED}}&arg=DS_FOLDER_ID%3D{{DS_FOLDER_ID}}&arg=DS_PORT_BASE%3D{{DS_PORT_BASE}}&arg=zsh"
         }
     ]
 }
@@ -185,7 +185,7 @@ Tab URLs support macros that Deepscape expands before loading. This is useful wh
 After expansion, the URL might become:
 
 ```
-http://localhost:7681?arg=DS_FOLDER_ID%3Da1b2c3d4&arg=DS_PORT_BASE%3D5180&arg=zsh
+http://localhost:7681?arg=-C&arg=%2FUsers%2Fjohn%2FDocuments%2FMyProject&arg=DS_FOLDER_ID%3Da1b2c3d4&arg=DS_PORT_BASE%3D5180&arg=zsh
 ```
 
 The folder ID is a SHA256-based hash of the project path, so it stays the same across app restarts for a given folder. Port bases are assigned at runtime in the order folders are opened.

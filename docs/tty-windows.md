@@ -61,18 +61,18 @@ Then in your config file, use a URL with `arg` query parameters to set environme
     "tabs": [
         {
             "title": "Terminal",
-            "url": "http://localhost:7681?arg=DS_FOLDER_ID%3D{{DS_FOLDER_ID}}&arg=DS_PORT_BASE%3D{{DS_PORT_BASE}}&arg=zsh"
+            "url": "http://localhost:7681?arg=-C&arg={{DS_PATH_URLENCODED}}&arg=DS_FOLDER_ID%3D{{DS_FOLDER_ID}}&arg=DS_PORT_BASE%3D{{DS_PORT_BASE}}&arg=zsh"
         }
     ]
 }
 ```
 
-URL-decoded, this passes three arguments to `env`: `DS_FOLDER_ID={{DS_FOLDER_ID}}`, `DS_PORT_BASE={{DS_PORT_BASE}}`, and `zsh`. The `env` command sets those as environment variables and then runs the shell.
+URL-decoded, this passes five arguments to `env`: `-C`, `{{DS_PATH_URLENCODED}}` (the working directory), `DS_FOLDER_ID={{DS_FOLDER_ID}}`, `DS_PORT_BASE={{DS_PORT_BASE}}`, and `zsh`. The `-C` flag tells `env` to change to the given directory before running the command, so the shell starts in the Deepscape folder path.
 
 `{{DS_FOLDER_ID}}`, `{{DS_PORT_BASE}}`, `{{DS_PATH}}`, and `{{DS_PATH_URLENCODED}}` are special macros that Deepscape resolves to actual values before opening the URL. For example, the URL above might resolve to:
 
 ```
-http://localhost:7681?arg=DS_FOLDER_ID%3Da1b2c3d4&arg=DS_PORT_BASE%3D5180&arg=zsh
+http://localhost:7681?arg=-C&arg=%2FUsers%2Fjohn%2FDocuments%2FMyProject&arg=DS_FOLDER_ID%3Da1b2c3d4&arg=DS_PORT_BASE%3D5180&arg=zsh
 ```
 
-In this case the shell session would have `DS_FOLDER_ID=a1b2c3d4` and `DS_PORT_BASE=5180` available as environment variables.
+In this case the shell session would start in `/Users/john/Documents/MyProject` and have `DS_FOLDER_ID=a1b2c3d4` and `DS_PORT_BASE=5180` available as environment variables.
