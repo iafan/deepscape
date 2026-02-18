@@ -87,6 +87,9 @@ struct WebView: NSViewRepresentable {
     private static func addAllScripts(to controller: WKUserContentController, injectScripts: [URL]) {
         controller.addUserScript(consoleLoggerScript)
         controller.addUserScript(injectCSSScript)
+        for script in DownloadManager.userScripts() {
+            controller.addUserScript(script)
+        }
         for scriptURL in injectScripts {
             controller.addUserScript(userScript(for: scriptURL))
         }
@@ -152,6 +155,7 @@ struct WebView: NSViewRepresentable {
         var currentInjectScripts: [URL] = []
         var onNavigationError: ((_ url: String, _ message: String) -> Void)?
         var onNavigationSuccess: (() -> Void)?
+        let downloadManager = DownloadManager()
 
         func userContentController(_ userContentController: WKUserContentController,
                                    didReceive message: WKScriptMessage) {
@@ -171,6 +175,47 @@ struct WebView: NSViewRepresentable {
                       withError error: Error) {
             reportNavigationError(error, webView: webView)
         }
+
+        // MARK: - Download Policy
+
+        func webView(_ webView: WKWebView,
+                      decidePolicyFor navigationAction: WKNavigationAction,
+                      preferences: WKWebpagePreferences,
+                      decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
+            downloadManager.handleNavigationAction(navigationAction, preferences: preferences, decisionHandler: decisionHandler)
+        }
+
+        func webView(_ webView: WKWebView,
+                      decidePolicyFor navigationResponse: WKNavigationResponse,
+                      decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+            downloadManager.handleNavigationResponse(navigationResponse, decisionHandler: decisionHandler)
+        }
+
+        func webView(_ webView: WKWebView,
+                      navigationAction: WKNavigationAction,
+                      didBecome download: WKDownload) {
+            downloadManager.attachToDownload(download)
+        }
+
+        func webView(_ webView: WKWebView,
+                      navigationResponse: WKNavigationResponse,
+                      didBecome download: WKDownload) {
+            downloadManager.attachToDownload(download)
+        }
+
+        // MARK: - WKUIDelegate (window.open)
+
+        func webView(_ webView: WKWebView,
+                      createWebViewWith configuration: WKWebViewConfiguration,
+                      for navigationAction: WKNavigationAction,
+                      windowFeatures: WKWindowFeatures) -> WKWebView? {
+            if let url = navigationAction.request.url {
+                webView.load(URLRequest(url: url))
+            }
+            return nil
+        }
+
+        // MARK: - Navigation Errors
 
         private func reportNavigationError(_ error: Error, webView: WKWebView) {
             let failingURL = (error as NSError).userInfo[NSURLErrorFailingURLErrorKey] as? URL
