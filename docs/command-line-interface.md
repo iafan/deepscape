@@ -50,7 +50,7 @@ ds close /path/to/config.json     # Close a specific config's window
 ds close ./configs/dashboard.json # Relative paths work too
 ```
 
-Close workspace windows managed by configs in the current directory. Accepts the same arguments as `open` — no arguments closes all config windows, a name closes that specific window, and a `.json` path closes the window for that config file.
+Close workspace windows managed by configs in the current directory and stop the associated file watchers. Accepts the same arguments as `open` — no arguments closes all config windows, a name closes that specific window, and a `.json` path closes the window for that config file. This is the symmetrical inverse of `ds open`: after `ds close`, the app state matches what it was before the corresponding `ds open`.
 
 ### quit
 

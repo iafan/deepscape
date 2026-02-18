@@ -105,6 +105,37 @@ class ConfigSyncManager {
                 window.close()
             }
         }
+
+        // Stop watchers so the state matches what it was before the open
+        if let directory = target.directory {
+            stopStream(forKey: "dir:\(directory)")
+            for key in streams.keys where key.hasPrefix("file:") {
+                let filePath = String(key.dropFirst(5))
+                if (filePath as NSString).deletingLastPathComponent == directory {
+                    stopStream(forKey: key)
+                }
+            }
+        } else {
+            for path in target.configPaths {
+                stopStream(forKey: "file:\(path)")
+            }
+            // If a directory watcher covers these paths and no windows remain
+            // from that directory, stop it too
+            let directories = Set(target.configPaths.map {
+                ($0 as NSString).deletingLastPathComponent
+            })
+            for directory in directories {
+                let dirKey = "dir:\(directory)"
+                guard streams[dirKey] != nil else { continue }
+                let hasRemainingWindows = ToolbarMenuManager.allManagers.contains {
+                    guard let p = $0.configPath, $0.window != nil else { return false }
+                    return (p as NSString).deletingLastPathComponent == directory
+                }
+                if !hasRemainingWindows {
+                    stopStream(forKey: dirKey)
+                }
+            }
+        }
     }
 
     private var defaultWindowFrame: WindowConfig.WindowFrame {
@@ -216,19 +247,24 @@ class ConfigSyncManager {
 
     // MARK: - Watching
 
+    private func stopStream(forKey key: String) {
+        guard let stream = streams.removeValue(forKey: key) else { return }
+        debugLog("ConfigSyncManager: stopping watcher \(key)")
+        FSEventStreamStop(stream)
+        FSEventStreamInvalidate(stream)
+        FSEventStreamRelease(stream)
+    }
+
     private func startDirectoryWatch(directory: String) {
         let key = "dir:\(directory)"
         guard streams[key] == nil else { return }
 
         // Remove file watches subsumed by this directory
-        for (k, stream) in streams where k.hasPrefix("file:") {
+        for k in streams.keys where k.hasPrefix("file:") {
             let filePath = String(k.dropFirst(5))
             if (filePath as NSString).deletingLastPathComponent == directory {
                 debugLog("ConfigSyncManager: removing subsumed file watch for \(filePath)")
-                FSEventStreamStop(stream)
-                FSEventStreamInvalidate(stream)
-                FSEventStreamRelease(stream)
-                streams.removeValue(forKey: k)
+                stopStream(forKey: k)
             }
         }
 
