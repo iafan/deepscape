@@ -168,6 +168,8 @@ Tab URLs support macros that Deepscape expands before loading. This is useful wh
 |--------------------|--------------------------------------------------|
 | `{{DS_FOLDER_ID}}` | Stable 8-character identifier derived from the project folder path |
 | `{{DS_PORT_BASE}}` | Base port number assigned to the project (starts at 5180, increments by 10 per folder) |
+| `{{DS_PATH}}` | Full path to the project folder |
+| `{{DS_PATH_URLENCODED}}` | URL-encoded project folder path |
 
 ```json
 {

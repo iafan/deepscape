@@ -240,7 +240,7 @@ Then use `arg` query parameters in the URL to set environment variables before l
 }
 ```
 
-`{{DS_FOLDER_ID}}` and `{{DS_PORT_BASE}}` are special macros resolved by Deepscape before opening the URL. For example, the URL might become `http://localhost:7681?arg=DS_FOLDER_ID%3Da1b2c3d4&arg=DS_PORT_BASE%3D5180&arg=zsh`, giving the shell `DS_FOLDER_ID=a1b2c3d4` and `DS_PORT_BASE=5180` as environment variables.
+`{{DS_FOLDER_ID}}`, `{{DS_PORT_BASE}}`, `{{DS_PATH}}`, and `{{DS_PATH_URLENCODED}}` are special macros resolved by Deepscape before opening the URL. For example, the URL might become `http://localhost:7681?arg=DS_FOLDER_ID%3Da1b2c3d4&arg=DS_PORT_BASE%3D5180&arg=zsh`, giving the shell `DS_FOLDER_ID=a1b2c3d4` and `DS_PORT_BASE=5180` as environment variables.
 
 To customize ttyd appearance:
 

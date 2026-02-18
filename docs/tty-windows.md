@@ -69,7 +69,7 @@ Then in your config file, use a URL with `arg` query parameters to set environme
 
 URL-decoded, this passes three arguments to `env`: `DS_FOLDER_ID={{DS_FOLDER_ID}}`, `DS_PORT_BASE={{DS_PORT_BASE}}`, and `zsh`. The `env` command sets those as environment variables and then runs the shell.
 
-`{{DS_FOLDER_ID}}` and `{{DS_PORT_BASE}}` are special macros that Deepscape resolves to actual values before opening the URL. For example, the URL above might resolve to:
+`{{DS_FOLDER_ID}}`, `{{DS_PORT_BASE}}`, `{{DS_PATH}}`, and `{{DS_PATH_URLENCODED}}` are special macros that Deepscape resolves to actual values before opening the URL. For example, the URL above might resolve to:
 
 ```
 http://localhost:7681?arg=DS_FOLDER_ID%3Da1b2c3d4&arg=DS_PORT_BASE%3D5180&arg=zsh
