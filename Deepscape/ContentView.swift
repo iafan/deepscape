@@ -67,6 +67,9 @@ struct ContentView: View {
                             ? [.init(content: .image(systemName: "plus"))]
                             : menuManager.tabs.map { .init(content: .text($0.title)) },
                         selectedIndex: menuManager.tabs.firstIndex { $0.id == menuManager.selectedTabID },
+                        highlightColor: AppSettings.shared.highlightActiveTab.boolValue && menuManager.isWindowFocused
+                            ? AppSettings.shared.highlightColor.colorValue
+                            : nil,
                         onSelect: { index in
                             if menuManager.tabs.isEmpty {
                                 menuManager.addTab(NSMenuItem())
@@ -76,6 +79,7 @@ struct ContentView: View {
                             }
                         }
                     )
+                    .opacity(AppSettings.shared.dimInactiveWindowTabs.boolValue && !menuManager.isWindowFocused ? 0.5 : 1)
                 }
                 .frame(height: toolbarHeight)
                 .ignoresSafeArea(.container, edges: .top)

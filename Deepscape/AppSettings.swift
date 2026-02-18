@@ -56,6 +56,27 @@ class AppSettings {
         control: .integer(default: 50, unit: "%")
     )
 
+    let dimInactiveWindowTabs = Setting(
+        key: "dimInactiveWindowTabs",
+        name: "Dim tabs on inactive windows",
+        description: "When enabled, the tab bar on unfocused windows is rendered at reduced opacity.",
+        control: .toggle(default: true)
+    )
+
+    let highlightActiveTab = Setting(
+        key: "highlightActiveTab",
+        name: "Highlight active tab in focused window",
+        description: "When enabled, the selected tab in the focused window uses a colored highlight instead of the default white capsule.",
+        control: .toggle(default: false)
+    )
+
+    let highlightColor = Setting(
+        key: "highlightColor",
+        name: "Highlight color",
+        description: "The color used to highlight the active tab in the focused window.",
+        control: .color(default: "#007AFF")
+    )
+
     let windowInset = Setting(
         key: "windowInset",
         name: "Window inset",
@@ -66,7 +87,7 @@ class AppSettings {
     // MARK: - Groups
 
     lazy var groups: [SettingGroup] = [
-        SettingGroup(name: "Appearance", settings: [toolbarStyle, controlTrafficLightsSeparately]),
+        SettingGroup(name: "Appearance", settings: [toolbarStyle, controlTrafficLightsSeparately, dimInactiveWindowTabs, highlightActiveTab, highlightColor]),
         SettingGroup(name: "Default Window Geometry", settings: [
             defaultWindowX, defaultWindowY, defaultWindowWidth, defaultWindowHeight,
         ]),

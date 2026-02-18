@@ -18,6 +18,7 @@ struct TabBar: View {
     var style: ToolbarStyle
     var items: [Item]
     var selectedIndex: Int?
+    var highlightColor: Color? = nil
     var onSelect: (Int) -> Void
     var onReselect: ((Int) -> Void)?
 
@@ -79,10 +80,17 @@ struct TabBar: View {
         }
         .background {
             if let selectedIndex {
-                Capsule().fill(.white)
-                    .blendMode(.softLight)
-                    .matchedGeometryEffect(id: selectedIndex, in: highlight, isSource: false)
-                    .animation(animationsEnabled ? .spring(response: 0.35, dampingFraction: 0.75) : .none, value: selectedIndex)
+                if let highlightColor {
+                    Capsule().fill(highlightColor)
+                        .opacity(0.7)
+                        .matchedGeometryEffect(id: selectedIndex, in: highlight, isSource: false)
+                        .animation(animationsEnabled ? .spring(response: 0.35, dampingFraction: 0.75) : .none, value: selectedIndex)
+                } else {
+                    Capsule().fill(.white)
+                        .blendMode(.softLight)
+                        .matchedGeometryEffect(id: selectedIndex, in: highlight, isSource: false)
+                        .animation(animationsEnabled ? .spring(response: 0.35, dampingFraction: 0.75) : .none, value: selectedIndex)
+                }
             }
         }
         .padding(1)
@@ -113,8 +121,10 @@ private struct TabBarPreview: View {
                         style: style,
                         items: Self.items,
                         selectedIndex: selectedIndices[style],
+                        highlightColor: style == .compact ? Color(hex: "#FF8800") : nil,
                         onSelect: { selectedIndices[style] = $0 }
                     )
+                    .opacity(style == .tiny ? 0.5 : 1)
                 }
             }
             VStack(spacing: 4) {

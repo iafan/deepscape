@@ -9,6 +9,7 @@ enum SettingControl {
     case toggle(default: Bool)
     case integer(default: Int, unit: String)
     case picker(default: String, options: [(label: String, value: String)])
+    case color(default: String)
 }
 
 class Setting: Identifiable {
@@ -29,6 +30,7 @@ class Setting: Identifiable {
         case .toggle(let d): return d
         case .integer(let d, _): return d
         case .picker(let d, _): return d
+        case .color(let d): return d
         }
     }
 
@@ -61,6 +63,35 @@ class Setting: Identifiable {
 
     var stringBinding: Binding<String> {
         Binding(get: { self.stringValue }, set: { self.stringValue = $0 })
+    }
+
+    var colorValue: Color {
+        get { Color(hex: stringValue) ?? .blue }
+        set { stringValue = newValue.hexString }
+    }
+
+    var colorBinding: Binding<Color> {
+        Binding(get: { self.colorValue }, set: { self.colorValue = $0 })
+    }
+}
+
+extension Color {
+    init?(hex: String) {
+        var h = hex.trimmingCharacters(in: .whitespacesAndNewlines)
+        if h.hasPrefix("#") { h.removeFirst() }
+        guard h.count == 6, let int = UInt64(h, radix: 16) else { return nil }
+        let r = Double((int >> 16) & 0xFF) / 255
+        let g = Double((int >> 8) & 0xFF) / 255
+        let b = Double(int & 0xFF) / 255
+        self.init(.sRGB, red: r, green: g, blue: b, opacity: 1)
+    }
+
+    var hexString: String {
+        guard let c = NSColor(self).usingColorSpace(.sRGB) else { return "#000000" }
+        let r = Int(round(c.redComponent * 255))
+        let g = Int(round(c.greenComponent * 255))
+        let b = Int(round(c.blueComponent * 255))
+        return String(format: "#%02X%02X%02X", r, g, b)
     }
 }
 

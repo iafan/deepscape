@@ -53,6 +53,13 @@ struct SettingsView: View {
             } label: {
                 settingLabel(setting)
             }
+
+        case .color:
+            LabeledContent {
+                ColorPicker("", selection: setting.colorBinding, supportsOpacity: false)
+            } label: {
+                settingLabel(setting)
+            }
         }
     }
 

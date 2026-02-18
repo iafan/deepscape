@@ -16,11 +16,13 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
     @Published var selectedTabID: UUID?
     @Published var toolbarHidden = false
     @Published var toolbarStyle: ToolbarStyle = .large
+    @Published var isWindowFocused = false
     var alwaysOnTop = false
     var trafficLightsHidden = false
     var configPath: String?
     weak var window: NSWindow?
     private var eventMonitor: Any?
+    private var focusObservers: [NSObjectProtocol] = []
     private lazy var urlInputPanel = URLInputPanel()
 
     override init() {
@@ -242,7 +244,16 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
     func install(on window: NSWindow) {
         guard self.window == nil else { return }
         self.window = window
+        isWindowFocused = window.isKeyWindow
         applyToolbarStyle()
+
+        let becomeKey = NotificationCenter.default.addObserver(
+            forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main
+        ) { [weak self] _ in self?.isWindowFocused = true }
+        let resignKey = NotificationCenter.default.addObserver(
+            forName: NSWindow.didResignKeyNotification, object: window, queue: .main
+        ) { [weak self] _ in self?.isWindowFocused = false }
+        focusObservers = [becomeKey, resignKey]
 
         eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown) { [weak self] event in
             guard let self, let window = self.window, event.window === window else { return event }
@@ -321,6 +332,9 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
     deinit {
         if let monitor = eventMonitor {
             NSEvent.removeMonitor(monitor)
+        }
+        for observer in focusObservers {
+            NotificationCenter.default.removeObserver(observer)
         }
     }
 }
