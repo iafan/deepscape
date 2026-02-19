@@ -74,6 +74,30 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        debugLog("AppDelegate: applicationShouldHandleReopen hasVisibleWindows=\(flag)")
+
+        // Check if any Deepscape window is visible on the active Space
+        let visibleOnCurrentSpace = ToolbarMenuManager.allManagers.contains { manager in
+            guard let window = manager.window else { return false }
+            return window.isVisible && window.isOnActiveSpace
+        }
+
+        if visibleOnCurrentSpace {
+            debugLog("AppDelegate: bringing existing windows to front")
+            for manager in ToolbarMenuManager.allManagers {
+                if let window = manager.window, window.isVisible, window.isOnActiveSpace {
+                    window.makeKeyAndOrderFront(nil)
+                }
+            }
+        } else {
+            debugLog("AppDelegate: no visible window on current Space, creating new window")
+            WindowManager.shared.createWindow()
+        }
+
+        return false
+    }
+
     func installCLI() {
         let fm = FileManager.default
         let binDir = fm.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin")
