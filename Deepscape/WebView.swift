@@ -95,6 +95,15 @@ struct WebView: NSViewRepresentable {
         }
     }
 
+    private static func load(_ url: URL, in webView: WKWebView) {
+        debugLog("WebView: loading \(url.absoluteString)")
+        if url.isFileURL {
+            webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+        } else {
+            webView.load(URLRequest(url: url))
+        }
+    }
+
     func makeCoordinator() -> Coordinator {
         Coordinator()
     }
@@ -109,8 +118,7 @@ struct WebView: NSViewRepresentable {
         webView.customUserAgent = customUserAgent
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
-        debugLog("WebView: loading \(url.absoluteString)")
-        webView.load(URLRequest(url: url))
+        Self.load(url, in: webView)
 
         let container = WebViewContainer()
         container.addSubview(webView)
@@ -144,8 +152,7 @@ struct WebView: NSViewRepresentable {
         }
         if context.coordinator.currentURL != url || scriptsChanged {
             context.coordinator.currentURL = url
-            debugLog("WebView: loading \(url.absoluteString)")
-            webView.load(URLRequest(url: url))
+            Self.load(url, in: webView)
         }
     }
 
