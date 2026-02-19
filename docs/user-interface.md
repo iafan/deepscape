@@ -15,6 +15,15 @@ When the app launches, it opens a single window with a blank page showing the De
 
 You can open additional windows using the `ds` command-line tool (see [Command Line Interface](command-line-interface.md)).
 
+### Dock icon behavior
+
+Clicking the Deepscape dock icon when the app is already running:
+
+- If there are Deepscape windows visible on the current desktop, they are brought to the front.
+- If there are no Deepscape windows on the current desktop, a new window is created.
+
+**Multiple desktops tip:** By default, macOS switches spaces on other monitors to show an app's existing windows when you click its dock icon. To prevent this, go to **System Settings → Desktop & Dock → Mission Control** and turn off **"When switching to an application, switch to a Space with open windows for the application"**.
+
 ## Tabs
 
 Tabs appear as a segmented control in the toolbar. Click a segment to switch between tabs.
