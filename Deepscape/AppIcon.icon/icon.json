@@ -1,23 +1,19 @@
 {
-  "fill" : "automatic",
+  "fill" : {
+    "solid" : "srgb:0.00000,0.00000,0.00000,1.00000"
+  },
   "groups" : [
     {
       "blur-material" : null,
-      "hidden" : false,
       "layers" : [
         {
-          "blend-mode" : "normal",
-          "fill" : "none",
-          "glass" : false,
           "hidden" : false,
-          "image-name" : "deepscape-icon-1024.png",
-          "name" : "deepscape-icon-1024"
+          "image-name" : "app-icon.png",
+          "name" : "app-icon"
         }
       ],
-      "lighting" : "combined",
-      "name" : "Group",
       "shadow" : {
-        "kind" : "neutral",
+        "kind" : "none",
         "opacity" : 0.5
       },
       "specular" : false,
