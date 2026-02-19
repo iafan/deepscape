@@ -9,6 +9,22 @@ class WindowManager {
     static let shared = WindowManager()
 
     private var windows: [NSWindow] = []
+    /// The screen most recently used by a Deepscape window.
+    private var lastActiveScreen: NSScreen?
+    private var windowKeyObserver: NSObjectProtocol?
+
+    private init() {
+        windowKeyObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didBecomeKeyNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let window = notification.object as? NSWindow,
+                  ToolbarMenuManager.allManagers.contains(where: { $0.window === window }),
+                  let screen = window.screen else { return }
+            self?.lastActiveScreen = screen
+        }
+    }
 
     @discardableResult
     func createWindow(config: WindowConfig? = nil, configPath: String? = nil) -> NSWindow {
@@ -51,6 +67,14 @@ class WindowManager {
         // configured frame and reveal.
         window.alphaValue = 0
         window.makeKeyAndOrderFront(nil)
+
+        // Place the window on the screen where Deepscape windows were last used,
+        // so the deferred applyWindowFrame uses that screen's visibleFrame.
+        if let target = lastActiveScreen, window.screen !== target {
+            debugLog("WindowManager: moving new window to last active screen \(target.localizedName)")
+            window.setFrameOrigin(target.visibleFrame.origin)
+        }
+
         DispatchQueue.main.async {
             menuManager.applyWindowFrame(resolvedConfig)
             debugLog("WindowManager: deferred frame=\(NSStringFromRect(window.frame))")
