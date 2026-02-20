@@ -280,33 +280,71 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
         let y = frame.y.map { visibleRect.origin.y + screenH - $0.resolve(relativeTo: screenH) - h } ?? current.origin.y
         let inset = CGFloat(AppSettings.shared.windowInset.intValue)
         let newFrame = NSRect(x: x, y: y, width: w, height: h).insetBy(dx: inset, dy: inset)
+
+        // Skip if frame is unchanged (within 1pt tolerance)
+        if abs(newFrame.origin.x - current.origin.x) < 1 &&
+           abs(newFrame.origin.y - current.origin.y) < 1 &&
+           abs(newFrame.width - current.width) < 1 &&
+           abs(newFrame.height - current.height) < 1 {
+            return
+        }
+
         debugLog("applyWindowFrame: setFrame \(NSStringFromRect(newFrame))")
         window.setFrame(newFrame, display: true)
     }
 
-    func apply(_ config: WindowConfig) {
-        if let tabConfigs = config.tabs {
-            let currentURL = tabs.first(where: { $0.id == selectedTabID })?.url
-            let newTabs = tabConfigs.map {
-                Tab(title: $0.title, app: $0.app ?? .browser, url: $0.url,
-                    command: $0.command, injectScripts: $0.injectScripts ?? [])
-            }
-            let newSelectedID: UUID?
-            if let currentURL, let match = newTabs.first(where: { $0.url == currentURL }) {
-                newSelectedID = match.id
+    /// Index-based diffing: reuse existing Tab UUIDs at matching indices,
+    /// only create new UUIDs for tabs beyond the old count.
+    private func applyTabsDiff(_ tabConfigs: [WindowConfig.TabConfig]) {
+        let oldTabs = tabs
+        var newTabs: [Tab] = []
+
+        for (i, cfg) in tabConfigs.enumerated() {
+            if i < oldTabs.count {
+                // Reuse the existing tab's UUID, update properties
+                newTabs.append(Tab(
+                    id: oldTabs[i].id,
+                    title: cfg.title,
+                    app: cfg.app ?? .browser,
+                    url: cfg.url,
+                    command: cfg.command,
+                    injectScripts: cfg.injectScripts ?? []
+                ))
             } else {
-                newSelectedID = newTabs.first?.id
-            }
-            DispatchQueue.main.async {
-                self.tabs = newTabs
-                self.selectedTabID = newSelectedID
+                // New tab beyond old count — fresh UUID
+                newTabs.append(Tab(
+                    title: cfg.title,
+                    app: cfg.app ?? .browser,
+                    url: cfg.url,
+                    command: cfg.command,
+                    injectScripts: cfg.injectScripts ?? []
+                ))
             }
         }
-        if let value = config.alwaysOnTop {
+
+        // Preserve selectedTabID if it still exists
+        let newSelectedID: UUID?
+        if let current = selectedTabID, newTabs.contains(where: { $0.id == current }) {
+            newSelectedID = current
+        } else {
+            newSelectedID = newTabs.first?.id
+        }
+
+        DispatchQueue.main.async {
+            self.tabs = newTabs
+            self.selectedTabID = newSelectedID
+        }
+    }
+
+    func apply(_ config: WindowConfig) {
+        if let tabConfigs = config.tabs {
+            applyTabsDiff(tabConfigs)
+        }
+        if let value = config.alwaysOnTop, value != alwaysOnTop {
             alwaysOnTop = value
             window?.level = value ? .floating : .normal
         }
-        if let value = config.toolbarStyle {
+        if let value = config.toolbarStyle, value != toolbarStyle {
             toolbarStyle = value
             applyToolbarStyle()
         }

@@ -105,6 +105,9 @@ struct ContentView: View {
         }
         .onChange(of: menuManager.tabs) { _, newTabs in
             tabViewStore.removeAll(except: Set(newTabs.map(\.id)))
+            for tab in newTabs {
+                tabViewStore.updateView(for: tab, projectDir: projectDir)
+            }
         }
         .onAppear {
             tabViewStore.onNavigationError = { url, message in navigationError = (url, message) }

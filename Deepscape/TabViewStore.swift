@@ -12,6 +12,7 @@ import WebKit
 class TabViewStore {
     private var views: [UUID: NSView] = [:]
     private var coordinators: [UUID: WebView.Coordinator] = [:]
+    private var terminalCommands: [UUID: String?] = [:]
 
     /// Navigation error callback, updated by TabContentContainerView on each SwiftUI pass.
     var onNavigationError: ((_ url: String, _ message: String) -> Void)?
@@ -26,6 +27,18 @@ class TabViewStore {
 
     func coordinator(for tabID: UUID) -> WebView.Coordinator? {
         coordinators[tabID]
+    }
+
+    /// Make the appropriate responder (WKWebView or GhosttyTerminalContainer) first responder.
+    func focusView(for tabID: UUID) {
+        guard let view = views[tabID] else { return }
+        DispatchQueue.main.async {
+            if let terminal = view as? GhosttyTerminalContainer {
+                view.window?.makeFirstResponder(terminal)
+            } else if let webView = view.subviews.first(where: { $0 is WKWebView }) {
+                view.window?.makeFirstResponder(webView)
+            }
+        }
     }
 
     func removeView(for tabID: UUID) {
@@ -44,11 +57,41 @@ class TabViewStore {
         }
         views.removeValue(forKey: tabID)
         coordinators.removeValue(forKey: tabID)
+        terminalCommands.removeValue(forKey: tabID)
     }
 
     func removeAll(except validIDs: Set<UUID>) {
         for id in views.keys where !validIDs.contains(id) {
             removeView(for: id)
+        }
+    }
+
+    /// Update an existing cached view in-place when its URL or command changes.
+    /// No-op for tabs without cached views or when nothing changed.
+    func updateView(for tab: Tab, projectDir: String?) {
+        guard views[tab.id] != nil else { return }
+
+        switch tab.app {
+        case .browser:
+            guard let coordinator = coordinators[tab.id],
+                  let webView = coordinator.wkWebView else { return }
+            if coordinator.currentURL != tab.url, let newURL = tab.url {
+                debugLog("TabViewStore: updating webview URL for \(tab.title): \(newURL.absoluteString)")
+                coordinator.currentURL = newURL
+                WebView.load(newURL, in: webView)
+                focusView(for: tab.id)
+            }
+
+        case .libghostty:
+            let oldCommand = terminalCommands[tab.id] ?? nil
+            if oldCommand != tab.command,
+               let container = views[tab.id] as? GhosttyTerminalContainer {
+                debugLog("TabViewStore: recreating terminal surface for \(tab.title)")
+                container.destroySurface()
+                container.createSurface(workingDirectory: projectDir, command: tab.command)
+                terminalCommands[tab.id] = tab.command
+                focusView(for: tab.id)
+            }
         }
     }
 
@@ -76,6 +119,7 @@ class TabViewStore {
                     command: tab.command
                 )
             }
+            terminalCommands[tab.id] = tab.command
             debugLog("TabViewStore: created terminal for \(tab.title)")
             return container
         }

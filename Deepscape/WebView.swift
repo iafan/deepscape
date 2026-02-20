@@ -95,7 +95,7 @@ struct WebView: NSViewRepresentable {
         }
     }
 
-    private static func load(_ url: URL, in webView: WKWebView) {
+    static func load(_ url: URL, in webView: WKWebView) {
         debugLog("WebView: loading \(url.absoluteString)")
         if url.isFileURL {
             webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())

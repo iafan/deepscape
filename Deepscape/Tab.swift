@@ -8,10 +8,20 @@
 import Foundation
 
 struct Tab: Identifiable, Hashable {
-    let id = UUID()
+    let id: UUID
     var title: String
-    var app: TabApp = .browser
+    var app: TabApp
     var url: URL?
     var command: String?
-    var injectScripts: [URL] = []
+    var injectScripts: [URL]
+
+    init(id: UUID = UUID(), title: String, app: TabApp = .browser, url: URL? = nil,
+         command: String? = nil, injectScripts: [URL] = []) {
+        self.id = id
+        self.title = title
+        self.app = app
+        self.url = url
+        self.command = command
+        self.injectScripts = injectScripts
+    }
 }

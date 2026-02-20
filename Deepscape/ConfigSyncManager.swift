@@ -31,6 +31,8 @@ class ConfigSyncManager {
     private let debouncer = FSEventDebouncer()
     private var streams: [String: FSEventStreamRef] = [:]
     private var watchHandlers: [FSWatchHandler] = []
+    /// Tracks file modification times per directory: directory → (relative filename → mtime)
+    private var configMtimes: [String: [String: Date]] = [:]
 
     // MARK: - URL Handling
 
@@ -55,6 +57,11 @@ class ConfigSyncManager {
         }
 
         syncWindows(directory: target.directory, configs: configs)
+
+        // Populate mtime cache for directory watches
+        if let directory = target.directory {
+            populateMtimes(directory: directory)
+        }
 
         if configs.isEmpty {
             if let existing = ToolbarMenuManager.allManagers.first(where: { $0.window != nil }) {
@@ -157,6 +164,91 @@ class ConfigSyncManager {
         frame.width = frame.width ?? defaults.width
         frame.height = frame.height ?? defaults.height
         config.window = frame
+    }
+
+    // MARK: - Diff-based Sync
+
+    private func populateMtimes(directory: String) {
+        let fm = FileManager.default
+        guard let entries = try? fm.contentsOfDirectory(atPath: directory) else { return }
+        var mtimes: [String: Date] = [:]
+        for entry in entries where entry.hasSuffix(".json") {
+            let fullPath = (directory as NSString).appendingPathComponent(entry)
+            if let attrs = try? fm.attributesOfItem(atPath: fullPath),
+               let mtime = attrs[.modificationDate] as? Date {
+                mtimes[entry] = mtime
+            }
+        }
+        configMtimes[directory] = mtimes
+    }
+
+    private func syncDirectoryDiff(directory: String) {
+        let fm = FileManager.default
+        guard let entries = try? fm.contentsOfDirectory(atPath: directory) else { return }
+        let jsonFiles = Set(entries.filter { $0.hasSuffix(".json") })
+        let oldMtimes = configMtimes[directory] ?? [:]
+        var newMtimes: [String: Date] = [:]
+
+        var changedPaths: [(config: WindowConfig, configPath: String)] = []
+        var newPaths: [(config: WindowConfig, configPath: String)] = []
+
+        for filename in jsonFiles.sorted() {
+            let fullPath = (directory as NSString).appendingPathComponent(filename)
+            guard let attrs = try? fm.attributesOfItem(atPath: fullPath),
+                  let mtime = attrs[.modificationDate] as? Date else { continue }
+            newMtimes[filename] = mtime
+
+            if let oldMtime = oldMtimes[filename] {
+                if mtime != oldMtime {
+                    // Changed file
+                    if var config = loadConfig(at: fullPath) {
+                        applyDefaultWindowFrame(to: &config)
+                        changedPaths.append((config: config, configPath: fullPath))
+                    }
+                }
+                // else: unchanged, skip
+            } else {
+                // New file
+                if var config = loadConfig(at: fullPath) {
+                    applyDefaultWindowFrame(to: &config)
+                    newPaths.append((config: config, configPath: fullPath))
+                }
+            }
+        }
+
+        // Deleted files: in old mtimes but not on disk
+        let deletedFiles = Set(oldMtimes.keys).subtracting(jsonFiles)
+        for filename in deletedFiles {
+            let fullPath = (directory as NSString).appendingPathComponent(filename)
+            if let manager = ToolbarMenuManager.allManagers.first(where: {
+                $0.configPath == fullPath && $0.window != nil
+            }) {
+                debugLog("ConfigSyncManager: file deleted, closing window for \(fullPath)")
+                manager.window?.close()
+            }
+        }
+
+        // Apply changes to existing windows
+        for entry in changedPaths {
+            if let manager = ToolbarMenuManager.allManagers.first(where: {
+                $0.configPath == entry.configPath && $0.window != nil
+            }) {
+                debugLog("ConfigSyncManager: file changed, updating window for \(entry.configPath)")
+                manager.apply(entry.config)
+            }
+        }
+
+        // Create windows for new files
+        for entry in newPaths {
+            debugLog("ConfigSyncManager: new file, creating window for \(entry.configPath)")
+            WindowManager.shared.createWindow(config: entry.config, configPath: entry.configPath)
+        }
+
+        configMtimes[directory] = newMtimes
+
+        if changedPaths.isEmpty && newPaths.isEmpty && deletedFiles.isEmpty {
+            debugLog("ConfigSyncManager: directory sync — no changes detected")
+        }
     }
 
     // MARK: - Config Loading
@@ -273,9 +365,8 @@ class ConfigSyncManager {
             guard let self else { return }
             guard changedPaths.contains(where: { ($0 as NSString).pathExtension == "json" }) else { return }
             self.debouncer.debounce(path: directory) {
-                debugLog("ConfigSyncManager: directory change detected, re-syncing \(directory)")
-                let configs = self.enumerateConfigs(in: directory)
-                self.syncWindows(directory: directory, configs: configs)
+                debugLog("ConfigSyncManager: directory change detected, diffing \(directory)")
+                self.syncDirectoryDiff(directory: directory)
             }
         }) else { return }
 
