@@ -14,7 +14,15 @@ final class GhosttyApp {
     private(set) var app: ghostty_app_t?
     private var config: ghostty_config_t?
 
+    private static let configPath: String = {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        return home + "/.deepscape/ghostty.conf"
+    }()
+
     private init() {
+        // Pre-populate ~/.deepscape/ghostty.conf from bundled default on first launch.
+        Self.ensureConfigFile()
+
         // ghostty_init must be called once before anything else.
         let argc = UInt(CommandLine.argc)
         guard ghostty_init(argc, CommandLine.unsafeArgv) == GHOSTTY_SUCCESS else {
@@ -22,15 +30,17 @@ final class GhosttyApp {
             return
         }
 
-        // Load the user's default config (~/.config/ghostty/config).
+        // Load configuration from ~/.deepscape/ghostty.conf.
         guard let cfg = ghostty_config_new() else {
             debugLog("GhosttyApp: ghostty_config_new failed")
             return
         }
         ghostty_config_load_default_files(cfg)
         ghostty_config_load_recursive_files(cfg)
+        Self.configPath.withCString { ghostty_config_load_file(cfg, $0) }
         ghostty_config_finalize(cfg)
         self.config = cfg
+        debugLog("GhosttyApp: loaded config from \(Self.configPath)")
 
         // Build runtime callbacks.
         var runtime = ghostty_runtime_config_s(
@@ -87,6 +97,23 @@ final class GhosttyApp {
     func tick() {
         guard let app else { return }
         ghostty_app_tick(app)
+    }
+
+    private static func ensureConfigFile() {
+        let fm = FileManager.default
+        guard !fm.fileExists(atPath: configPath) else { return }
+        guard let bundled = Bundle.main.path(forResource: "ghostty", ofType: "conf") else {
+            debugLog("GhosttyApp: bundled ghostty.conf not found")
+            return
+        }
+        let dir = (configPath as NSString).deletingLastPathComponent
+        try? fm.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        do {
+            try fm.copyItem(atPath: bundled, toPath: configPath)
+            debugLog("GhosttyApp: created \(configPath) from bundled default")
+        } catch {
+            debugLog("GhosttyApp: failed to copy config: \(error)")
+        }
     }
 
     deinit {
