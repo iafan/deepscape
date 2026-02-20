@@ -19,6 +19,7 @@ final class GhosttyTerminalContainer: NSView {
 
     override var acceptsFirstResponder: Bool { true }
     override var isFlipped: Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
     override var intrinsicContentSize: NSSize {
         NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric)
     }
@@ -291,9 +292,9 @@ final class GhosttyTerminalContainer: NSView {
     private func sendMousePos(_ event: NSEvent) {
         guard let surface else { return }
         let pos = convert(event.locationInWindow, from: nil)
-        // Ghostty expects top-left origin; NSView is bottom-left.
+        // isFlipped=true so pos is already in top-left origin, matching Ghostty.
         ghostty_surface_mouse_pos(
-            surface, pos.x, bounds.height - pos.y,
+            surface, pos.x, pos.y,
             Self.ghosttyMods(event.modifierFlags))
     }
 
