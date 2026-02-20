@@ -103,6 +103,22 @@ final class GhosttyTerminalContainer: NSView {
         }
     }
 
+    @objc func reloadSurface() {
+        debugLog("GhosttyTerminalContainer: reloading surface")
+        onSurfaceClosed?()
+    }
+
+    // MARK: Context Menu
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let menu = NSMenu()
+        let reload = NSMenuItem(title: "Reload", action: #selector(reloadSurface), keyEquivalent: "")
+        reload.target = self
+        reload.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: "Reload")
+        menu.addItem(reload)
+        return menu
+    }
+
     // MARK: Layout & Backing
 
     override func layout() {
@@ -245,10 +261,12 @@ final class GhosttyTerminalContainer: NSView {
     }
 
     override func rightMouseDown(with event: NSEvent) {
-        guard let surface else { return }
-        _ = ghostty_surface_mouse_button(
-            surface, GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_RIGHT,
-            Self.ghosttyMods(event.modifierFlags))
+        if let surface {
+            _ = ghostty_surface_mouse_button(
+                surface, GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_RIGHT,
+                Self.ghosttyMods(event.modifierFlags))
+        }
+        super.rightMouseDown(with: event)
     }
 
     override func rightMouseUp(with event: NSEvent) {
