@@ -172,27 +172,14 @@ Example — hide a sidebar and apply custom CSS on a dashboard:
 }
 ```
 
-## Terminal Windows (ttyd)
+## Terminal Windows
 
-Deepscape can display a terminal using [ttyd](https://github.com/tsl0922/ttyd), which serves a shell over HTTP. Before creating a ttyd window config, ensure ttyd is already running — the window will show an error if it can't connect.
-
-Start ttyd:
-
-```sh
-ttyd --writable zsh
-# serves on http://localhost:7681
-```
-
-Example config with JetBrains Mono injected as a custom font:
+Deepscape includes a native terminal powered by [Ghostty](https://ghostty.org)'s libghostty. Set a tab's `app` field to `"libghostty"` to embed a terminal — no external tools needed.
 
 ```json
 {
     "tabs": [
-        {
-            "title": "Terminal",
-            "url": "http://localhost:7681",
-            "injectScripts": ["ttyd-jetbrains-font.js"]
-        }
+        { "title": "Shell", "app": "libghostty" }
     ],
     "window": {
         "x": "50%",
@@ -205,48 +192,19 @@ Example config with JetBrains Mono injected as a custom font:
 }
 ```
 
-The `ttyd-jetbrains-font.js` script loads JetBrains Mono from Google Fonts (WebView blocks local fonts). Place it in `.deepscape/`:
-
-```js
-(function() {
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@100;200;300;400;500;600;700;800&display=swap';
-    link.onload = function() {
-        document.fonts.load('16px "JetBrains Mono"').then(function() {
-            window.dispatchEvent(new Event('resize'));
-        });
-    };
-    (document.head || document.documentElement).appendChild(link);
-})();
-```
-
-To ensure each shell session receives the folder ID and base port number — so that each project (identified by the folder it is in) can be auto-configured with unique server ports and hostnames — run `env` as the ttyd command with `-a` to allow URL arguments:
-
-```sh
-ttyd -a -W env
-```
-
-Then use `arg` query parameters in the URL to set environment variables before launching the shell:
+Use the `command` field to run a specific command instead of the default shell:
 
 ```json
 {
     "tabs": [
-        {
-            "title": "Terminal",
-            "url": "http://localhost:7681?arg=-C&arg={{DS_PATH_URLENCODED}}&arg=DS_FOLDER_ID%3D{{DS_FOLDER_ID}}&arg=DS_PORT_BASE%3D{{DS_PORT_BASE}}&arg=zsh"
-        }
+        { "title": "Server", "app": "libghostty", "command": "npm run dev" }
     ]
 }
 ```
 
-`{{DS_FOLDER_ID}}`, `{{DS_PORT_BASE}}`, `{{DS_PATH}}`, and `{{DS_PATH_URLENCODED}}` are special macros resolved by Deepscape before opening the URL. For example, the URL might become `http://localhost:7681?arg=-C&arg=%2FUsers%2Fjohn%2FDocuments%2FMyProject&arg=DS_FOLDER_ID%3Da1b2c3d4&arg=DS_PORT_BASE%3D5180&arg=zsh`, starting the shell in the project directory with `DS_FOLDER_ID=a1b2c3d4` and `DS_PORT_BASE=5180` as environment variables.
+Terminal appearance (colors, font, cursor style) is controlled by `~/.deepscape/ghostty.conf` using [Ghostty's config syntax](https://ghostty.org/docs/config).
 
-To customize ttyd appearance:
-
-```sh
-ttyd --writable -t fontSize=12 -t fontWeight=100 -t fontFamily="JetBrains Mono" zsh
-```
+Each terminal session automatically receives `DS_FOLDER_ID`, `DS_PORT_BASE`, and `DS_PATH` as environment variables, so scripts can use project-specific ports and identifiers without any extra configuration. These are the same values available as `{{…}}` macros in browser tab URLs.
 
 ## Inline HTML in URLs
 
@@ -326,6 +284,6 @@ In some cases, the user might benefit from having their workspace change dynamic
 3. Define `tabs` with URLs or inline HTML.
 4. Set `window` geometry to tile windows across the screen.
 5. Use `toolbarHidden` / `trafficLightsHidden` for chrome-less windows.
-6. For terminal windows, ensure `ttyd --writable zsh` is running.
+6. For terminal windows, use `"app": "libghostty"` tabs.
 7. Run `ds` from the project directory to open all windows.
 8. Edit any `.json` file — windows update automatically.

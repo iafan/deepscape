@@ -1,6 +1,6 @@
 # Raw Ideas
 
-[] each window (when configured) can get a unique port which it can feed through to the app in question (for example, to run ttyd, or dev servers like vite, or something else) to ensure no port clashes. This will allow to create apps that start some server when the window is initialized, and the URL is constructed dynamically with the unique port in mind.
+[] each window (when configured) can get a unique port which it can feed through to the app in question (for example, dev servers like vite, or something else) to ensure no port clashes. This will allow to create apps that start some server when the window is initialized, and the URL is constructed dynamically with the unique port in mind.
 
 # Other
 

@@ -79,11 +79,7 @@ Scripts run in the global scope. Wrap your code in an IIFE (Immediately Invoked 
     "tabs": [
         { "title": "Docs", "url": "../docs/guide.md" },
         { "title": "App", "url": "https://localhost:3000" },
-        {
-            "title": "Terminal",
-            "url": "http://localhost:7681",
-            "injectScripts": ["ttyd-jetbrains-font.js"]
-        }
+        { "title": "Shell", "app": "libghostty" }
     ]
 }
 ```
@@ -178,7 +174,9 @@ When the **Control traffic lights separately** setting is off (the default), omi
 
 ## Macro Expansion in URLs
 
-Tab URLs support macros that Deepscape expands before loading. This is useful when multiple windows in the same project need to agree on ports or identity. For example, one config can launch a terminal that starts a dev server on a port derived from `{{DS_PORT_BASE}}`, while another config loads that same URL in a browser tab — both expand to the same value, so they stay in sync. When multiple projects are open simultaneously, each gets its own port range, avoiding collisions. The folder ID can also be used to construct unique localhost names (e.g. `a1b2c3d4.localhost`), which keeps local storage and cookies isolated between projects.
+Tab URLs support macros that Deepscape expands before loading. This is useful when multiple windows in the same project need to agree on ports or identity. For example, a terminal tab can start a dev server on a port derived from `DS_PORT_BASE`, while a browser tab loads that same URL using `{{DS_PORT_BASE}}` — both resolve to the same value, so they stay in sync. When multiple projects are open simultaneously, each gets its own port range, avoiding collisions. The folder ID can also be used to construct unique localhost names (e.g. `a1b2c3d4.localhost`), which keeps local storage and cookies isolated between projects.
+
+Embedded terminal tabs (`"app": "libghostty"`) receive the same values as environment variables (`DS_FOLDER_ID`, `DS_PORT_BASE`, `DS_PATH`) automatically — no macros or extra configuration needed. See [Terminal Windows](tty-windows.md#environment-variables) for details.
 
 | Macro              | Description                                      |
 |--------------------|--------------------------------------------------|
@@ -191,8 +189,8 @@ Tab URLs support macros that Deepscape expands before loading. This is useful wh
 {
     "tabs": [
         {
-            "title": "Terminal",
-            "url": "http://localhost:7681?arg=-C&arg={{DS_PATH_URLENCODED}}&arg=DS_FOLDER_ID%3D{{DS_FOLDER_ID}}&arg=DS_PORT_BASE%3D{{DS_PORT_BASE}}&arg=zsh"
+            "title": "App",
+            "url": "http://{{DS_FOLDER_ID}}.localhost:{{DS_PORT_BASE}}"
         }
     ]
 }
@@ -201,7 +199,7 @@ Tab URLs support macros that Deepscape expands before loading. This is useful wh
 After expansion, the URL might become:
 
 ```
-http://localhost:7681?arg=-C&arg=%2FUsers%2Fjohn%2FDocuments%2FMyProject&arg=DS_FOLDER_ID%3Da1b2c3d4&arg=DS_PORT_BASE%3D5180&arg=zsh
+http://a1b2c3d4.localhost:5180
 ```
 
 The folder ID is a SHA256-based hash of the project path, so it stays the same across app restarts for a given folder. Port bases are assigned at runtime in the order folders are opened.

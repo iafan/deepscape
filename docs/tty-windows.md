@@ -1,78 +1,43 @@
-# TTY Windows
+# Terminal Windows
 
-## Using ttyd for Terminal Windows
+## Embedded Terminal
 
-[ttyd](https://github.com/tsl0922/ttyd) is a tool that shares a terminal over the web. You can use it to bring a terminal shell into a Deepscape window.
+Deepscape includes a native terminal powered by [Ghostty](https://ghostty.org)'s libghostty. Set a tab's `app` field to `"libghostty"` to embed a terminal that starts the user's default shell in the project directory.
 
 ### Basic Usage
 
-Start a ttyd server:
-
-```sh
-ttyd --writable zsh
-```
-
-This starts a web server on `localhost:7681`. Add this URL as a window in Deepscape to get a terminal shell.
-
-### Custom Fonts
-
-ttyd supports customizing the terminal appearance via `-t` flags:
-
-```sh
-ttyd --writable -t fontSize=12 -t fontWeight=100 -t fontFamily="JetBrains Mono" zsh
-```
-
-However, setting `fontFamily` alone will not work with local fonts — see the section below on loading web fonts.
-
-### Loading Web Fonts in Deepscape
-
-Both standalone Safari and the WebView component used in Deepscape block local fonts to prevent font-based fingerprinting. To use a custom font, you need to load it from the web by injecting a script through the `injectScripts` tab field in a Deepscape configuration file.
-
-Deepscape ships with an example script at `.deepscape/ttyd-jetbrains-font.js` that loads JetBrains Mono from Google Fonts. To use it, add `injectScripts` to a tab in your config:
-
 ```json
 {
     "tabs": [
-        {
-            "title": "Terminal",
-            "url": "http://localhost:7681",
-            "injectScripts": ["ttyd-jetbrains-font.js"]
-        }
+        { "title": "Shell", "app": "libghostty" }
     ]
 }
 ```
 
-The script loads the font stylesheet and dispatches a resize event once the font is ready so the terminal re-renders correctly.
-
-You can write your own injection scripts for other fonts or customizations. See [Configuration Files](configuration-files.md) for details on the `injectScripts` field.
-
-### Passing Unique Folder ID and Base Port to the Shell
-
-When you have multiple terminal windows, you may want each shell session to know which Deepscape window it belongs to and what port range it can use. You can achieve this by running `env` as the ttyd command with the `-a` flag, which allows passing arguments via the URL query string:
-
-```sh
-ttyd -a -W env
-```
-
-Then in your config file, use a URL with `arg` query parameters to set environment variables before launching the shell:
+To run a specific command instead of the default shell, use the `command` field:
 
 ```json
 {
     "tabs": [
-        {
-            "title": "Terminal",
-            "url": "http://localhost:7681?arg=-C&arg={{DS_PATH_URLENCODED}}&arg=DS_FOLDER_ID%3D{{DS_FOLDER_ID}}&arg=DS_PORT_BASE%3D{{DS_PORT_BASE}}&arg=zsh"
-        }
+        { "title": "Server", "app": "libghostty", "command": "npm run dev" }
     ]
 }
 ```
 
-URL-decoded, this passes five arguments to `env`: `-C`, `{{DS_PATH_URLENCODED}}` (the working directory), `DS_FOLDER_ID={{DS_FOLDER_ID}}`, `DS_PORT_BASE={{DS_PORT_BASE}}`, and `zsh`. The `-C` flag tells `env` to change to the given directory before running the command, so the shell starts in the Deepscape folder path.
+### Customizing Appearance
 
-`{{DS_FOLDER_ID}}`, `{{DS_PORT_BASE}}`, `{{DS_PATH}}`, and `{{DS_PATH_URLENCODED}}` are special macros that Deepscape resolves to actual values before opening the URL. For example, the URL above might resolve to:
+Terminal appearance — colors, font, cursor style, etc. — is controlled by a Ghostty configuration file at `~/.deepscape/ghostty.conf`. See [Configuration Files](configuration-files.md#terminal-configuration) for details.
 
-```
-http://localhost:7681?arg=-C&arg=%2FUsers%2Fjohn%2FDocuments%2FMyProject&arg=DS_FOLDER_ID%3Da1b2c3d4&arg=DS_PORT_BASE%3D5180&arg=zsh
-```
+### Environment Variables
 
-In this case the shell session would start in `/Users/john/Documents/MyProject` and have `DS_FOLDER_ID=a1b2c3d4` and `DS_PORT_BASE=5180` available as environment variables.
+Deepscape automatically sets the following environment variables in every embedded terminal session:
+
+| Variable        | Description                                      |
+|-----------------|--------------------------------------------------|
+| `DS_FOLDER_ID`  | Stable 8-character identifier derived from the project folder path |
+| `DS_PORT_BASE`  | Base port number assigned to the project (starts at 5180, increments by 10 per folder) |
+| `DS_PATH`       | Full path to the project folder |
+
+These are the same values available as macros in browser tab URLs (see [Macro Expansion in URLs](configuration-files.md#macro-expansion-in-urls)). They let each shell session know which Deepscape project it belongs to and what port range it can use — useful when multiple projects are open simultaneously and need unique server ports or hostnames.
+
+For example, a shell script can read `$DS_PORT_BASE` to start a dev server on a project-specific port, or use `$DS_FOLDER_ID` to construct a unique localhost name (e.g. `$DS_FOLDER_ID.localhost`) that keeps local storage and cookies isolated between projects.
