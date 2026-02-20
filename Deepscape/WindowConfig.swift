@@ -72,25 +72,28 @@ struct WindowConfig: Codable {
         var url: URL?
         var command: String?
         var injectScripts: [URL]?
+        var id: String?
         /// The original URL string from JSON, before URL parsing. Used for macro expansion.
         var rawURLString: String?
 
         private enum CodingKeys: String, CodingKey {
-            case title, app, url, command, injectScripts
+            case title, app, url, command, injectScripts, id
         }
 
-        init(title: String, app: TabApp? = nil, url: URL? = nil, command: String? = nil, injectScripts: [URL]? = nil) {
+        init(title: String, app: TabApp? = nil, url: URL? = nil, command: String? = nil, injectScripts: [URL]? = nil, id: String? = nil) {
             self.title = title
             self.app = app
             self.url = url
             self.command = command
             self.injectScripts = injectScripts
+            self.id = id
         }
 
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             title = try container.decode(String.self, forKey: .title)
             app = try container.decodeIfPresent(TabApp.self, forKey: .app)
+            id = try container.decodeIfPresent(String.self, forKey: .id)
             command = try container.decodeIfPresent(String.self, forKey: .command)
             if let urlString = try container.decodeIfPresent(String.self, forKey: .url) {
                 rawURLString = urlString

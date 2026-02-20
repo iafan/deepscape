@@ -293,34 +293,114 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
         window.setFrame(newFrame, display: true)
     }
 
-    /// Index-based diffing: reuse existing Tab UUIDs at matching indices,
-    /// only create new UUIDs for tabs beyond the old count.
+    /// Compute an effective config key for each tab config.
+    /// Uses `id` when unique, falls back to content-hash disambiguation for duplicates.
+    private static func computeConfigKeys(for configs: [WindowConfig.TabConfig]) -> [String] {
+        var usedKeys = Set<String>()
+        var keys: [String] = []
+
+        for cfg in configs {
+            let baseId = cfg.id ?? ""
+            let key: String
+            if !usedKeys.contains(baseId) {
+                key = baseId
+            } else {
+                // Duplicate base id — disambiguate with content hash
+                let contentString: String
+                if let url = cfg.url {
+                    contentString = url.absoluteString
+                } else {
+                    contentString = cfg.command ?? ""
+                }
+                let candidate = baseId + "." + FolderRegistry.computeID(contentString)
+                if !usedKeys.contains(candidate) {
+                    key = candidate
+                } else {
+                    // Hash-suffixed key also collides — append counter
+                    var counter = 2
+                    while usedKeys.contains(candidate + "." + String(counter)) {
+                        counter += 1
+                    }
+                    key = candidate + "." + String(counter)
+                }
+                debugLog("ToolbarMenuManager: duplicate config key resolved to \"\(key)\"")
+            }
+            usedKeys.insert(key)
+            keys.append(key)
+        }
+
+        return keys
+    }
+
+    /// Key-based diffing: match old tabs to new configs by config key,
+    /// with index fallback for unkeyed tabs.
     private func applyTabsDiff(_ tabConfigs: [WindowConfig.TabConfig]) {
         let oldTabs = tabs
-        var newTabs: [Tab] = []
+        let newKeys = Self.computeConfigKeys(for: tabConfigs)
 
-        for (i, cfg) in tabConfigs.enumerated() {
-            if i < oldTabs.count {
-                // Reuse the existing tab's UUID, update properties
-                newTabs.append(Tab(
-                    id: oldTabs[i].id,
-                    title: cfg.title,
-                    app: cfg.app ?? .browser,
-                    url: cfg.url,
-                    command: cfg.command,
-                    injectScripts: cfg.injectScripts ?? []
-                ))
-            } else {
-                // New tab beyond old count — fresh UUID
-                newTabs.append(Tab(
-                    title: cfg.title,
-                    app: cfg.app ?? .browser,
-                    url: cfg.url,
-                    command: cfg.command,
-                    injectScripts: cfg.injectScripts ?? []
-                ))
+        // Build lookup from configKey → old tab
+        var oldByKey: [String: Tab] = [:]
+        for tab in oldTabs where !tab.configKey.isEmpty {
+            oldByKey[tab.configKey] = tab
+        }
+
+        var matchedOldIDs = Set<UUID>()
+        var matchedNewIndices = Set<Int>()
+        // Result array: index → Tab (built up across phases)
+        var result = [Tab?](repeating: nil, count: tabConfigs.count)
+
+        // Phase 1 — Key match
+        for (i, key) in newKeys.enumerated() {
+            if !key.isEmpty, let oldTab = oldByKey[key], !matchedOldIDs.contains(oldTab.id) {
+                result[i] = Tab(
+                    id: oldTab.id,
+                    title: tabConfigs[i].title,
+                    app: tabConfigs[i].app ?? .browser,
+                    url: tabConfigs[i].url,
+                    command: tabConfigs[i].command,
+                    injectScripts: tabConfigs[i].injectScripts ?? [],
+                    configKey: key
+                )
+                matchedOldIDs.insert(oldTab.id)
+                matchedNewIndices.insert(i)
             }
         }
+
+        // Phase 2 — Index fallback: match unmatched old[i] ↔ new[i]
+        for i in 0..<min(oldTabs.count, tabConfigs.count) {
+            if !matchedNewIndices.contains(i) && !matchedOldIDs.contains(oldTabs[i].id) {
+                result[i] = Tab(
+                    id: oldTabs[i].id,
+                    title: tabConfigs[i].title,
+                    app: tabConfigs[i].app ?? .browser,
+                    url: tabConfigs[i].url,
+                    command: tabConfigs[i].command,
+                    injectScripts: tabConfigs[i].injectScripts ?? [],
+                    configKey: newKeys[i]
+                )
+                matchedOldIDs.insert(oldTabs[i].id)
+                matchedNewIndices.insert(i)
+            }
+        }
+
+        // Phase 3 — Create: remaining unmatched new configs get fresh UUIDs
+        var created = 0
+        for i in 0..<tabConfigs.count where result[i] == nil {
+            result[i] = Tab(
+                title: tabConfigs[i].title,
+                app: tabConfigs[i].app ?? .browser,
+                url: tabConfigs[i].url,
+                command: tabConfigs[i].command,
+                injectScripts: tabConfigs[i].injectScripts ?? [],
+                configKey: newKeys[i]
+            )
+            created += 1
+        }
+
+        let newTabs = result.compactMap { $0 }
+        let reused = newTabs.count - created
+        let removed = oldTabs.count - reused
+        debugLog("ToolbarMenuManager: applyTabsDiff reused=\(reused) created=\(created) removed=\(removed)")
 
         // Preserve selectedTabID if it still exists
         let newSelectedID: UUID?

@@ -16,7 +16,7 @@ class FolderRegistry {
     func register(_ folderPath: String) -> (id: String, portBase: Int) {
         let normalized = (folderPath as NSString).standardizingPath
         if let existing = entries[normalized] { return existing }
-        let id = computeID(normalized)
+        let id = Self.computeID(normalized)
         let portBase = nextPortBase
         nextPortBase += 10
         entries[normalized] = (id: id, portBase: portBase)
@@ -24,7 +24,7 @@ class FolderRegistry {
     }
 
     /// SHA256 of the path → first 5 bytes → Base36 → truncated/padded to 8 chars.
-    private func computeID(_ path: String) -> String {
+    static func computeID(_ path: String) -> String {
         let digest = SHA256.hash(data: Data(path.utf8))
         let firstFiveBytes = Array(digest.prefix(5))
         // Combine 5 bytes into a single integer for Base36 encoding

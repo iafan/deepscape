@@ -31,6 +31,7 @@ All fields are optional. Omit any field to use the default.
     "tabs": [
         {
             "title": "Tab Name",
+            "id": "my-tab",
             "url": "https://example.com",
             "injectScripts": ["script.js"]
         }
@@ -51,6 +52,7 @@ All fields are optional. Omit any field to use the default.
 ### Tabs
 
 - `title` — label in the tab bar.
+- `id` — optional stable identifier; tabs with the same `id` preserve their session across config changes.
 - `url` — a web URL, a file path (relative to the project root), or a `data:text/html` URI for inline HTML.
 - `injectScripts` — array of `.js` file paths (relative to `.deepscape/`) or URLs to inject at page load.
 

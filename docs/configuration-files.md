@@ -55,10 +55,13 @@ An array of tabs to open. Each tab has:
 | Field           | Type     | Description            |
 |-----------------|----------|------------------------|
 | `title`         | string   | Label shown in the tab bar |
+| `id`            | string   | Optional stable identifier for the tab (see below) |
 | `app`           | string   | `"browser"` (default) or `"libghostty"` (embedded terminal) |
 | `url`           | string   | URL or file path to load (required for browser tabs) |
 | `command`       | string   | Command to run in the terminal (optional, defaults to user's shell) |
 | `injectScripts` | string[] | JavaScript files to inject into the page (optional, browser tabs only) |
+
+The `id` field helps Deepscape track tabs across config changes. When you reorder, add, or remove tabs, tabs with the same `id` preserve their session (scroll position, terminal history, etc.). When omitted, tabs are matched by content (URL or command). If you have multiple similar tabs, use explicit unique `id` values to ensure correct matching.
 
 The `app` field selects which renderer to use. The default is `"browser"` (WKWebView). Set it to `"libghostty"` to embed a native terminal powered by [Ghostty](https://ghostty.org). Terminal tabs don't need a `url` — they start the user's default shell in the project directory. Use `command` to run a specific command instead.
 
