@@ -206,6 +206,25 @@ http://localhost:7681?arg=-C&arg=%2FUsers%2Fjohn%2FDocuments%2FMyProject&arg=DS_
 
 The folder ID is a SHA256-based hash of the project path, so it stays the same across app restarts for a given folder. Port bases are assigned at runtime in the order folders are opened.
 
+## Terminal Configuration
+
+Embedded terminal tabs (`"app": "libghostty"`) are powered by [Ghostty](https://ghostty.org). Their appearance — colors, font, cursor style, etc. — is controlled by a Ghostty configuration file at:
+
+```
+~/.deepscape/ghostty.conf
+```
+
+On first launch, Deepscape creates this file with a default color theme. You can edit it to customize the terminal. The file uses [Ghostty's configuration syntax](https://ghostty.org/docs/config) — a simple `key = value` format:
+
+```
+background = #1e1e1e
+foreground = #e6e1dc
+font-family = "JetBrains Mono"
+cursor-color = #ffffff
+```
+
+This file is loaded on top of the user's standard Ghostty config (`~/.config/ghostty/config`), so values in `ghostty.conf` take precedence. Changes require an app restart to take effect.
+
 ## Live Reloading
 
 Config files are watched for changes. When you edit a config in your editor, the corresponding window updates automatically. If you add a new `.json` file to `.deepscape/`, a new window appears. If you delete one, the window closes.
