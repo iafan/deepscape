@@ -55,15 +55,19 @@ final class GhosttyApp {
             },
             action_cb: { _, _, _ in false },
             read_clipboard_cb: { userdata, loc, state in
-                guard let state else { return }
+                guard let userdata, let state else { return }
+                let container = Unmanaged<GhosttyTerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
+                guard let surface = container.surface else { return }
                 let content = NSPasteboard.general.string(forType: .string) ?? ""
                 content.withCString { cStr in
-                    ghostty_surface_complete_clipboard_request(nil, cStr, state, true)
+                    ghostty_surface_complete_clipboard_request(surface, cStr, state, true)
                 }
             },
             confirm_read_clipboard_cb: { userdata, str, state, request in
-                guard let state else { return }
-                ghostty_surface_complete_clipboard_request(nil, str, state, true)
+                guard let userdata, let state else { return }
+                let container = Unmanaged<GhosttyTerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
+                guard let surface = container.surface else { return }
+                ghostty_surface_complete_clipboard_request(surface, str, state, true)
             },
             write_clipboard_cb: { userdata, loc, content, len, confirm in
                 guard let content, len > 0 else { return }
