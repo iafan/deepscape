@@ -113,6 +113,15 @@ class TabViewStore {
 
         case .libghostty:
             let container = GhosttyTerminalContainer(frame: .zero)
+            container.onSurfaceClosed = { [weak container] in
+                guard let container else { return }
+                debugLog("TabViewStore: terminal exited, restarting surface")
+                container.destroySurface()
+                container.createSurface(
+                    workingDirectory: projectDir,
+                    command: tab.command
+                )
+            }
             DispatchQueue.main.async {
                 container.createSurface(
                     workingDirectory: projectDir,

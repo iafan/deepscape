@@ -67,6 +67,12 @@ final class GhosttyApp {
             },
             close_surface_cb: { userdata, processAlive in
                 debugLog("GhosttyApp: surface closed (processAlive=\(processAlive))")
+                guard let userdata else { return }
+                DispatchQueue.main.async {
+                    let container = Unmanaged<GhosttyTerminalContainer>
+                        .fromOpaque(userdata).takeUnretainedValue()
+                    container.onSurfaceClosed?()
+                }
             }
         )
 

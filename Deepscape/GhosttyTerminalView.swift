@@ -15,6 +15,7 @@ import GhosttyKit
 /// Handles Metal rendering, keyboard/mouse input, and resize events.
 final class GhosttyTerminalContainer: NSView {
     var surface: ghostty_surface_t?
+    var onSurfaceClosed: (() -> Void)?
 
     override var acceptsFirstResponder: Bool { true }
     override var isFlipped: Bool { true }
