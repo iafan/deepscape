@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import WebKit
 
 /// NSViewRepresentable that hosts a single child NSView from TabViewStore.
 /// On each SwiftUI update it swaps the visible child to match the selected tab.
@@ -29,12 +30,26 @@ struct TabContentContainerView: NSViewRepresentable {
             coordinator.onNavigationError = store.onNavigationError
             coordinator.onNavigationSuccess = store.onNavigationSuccess
         }
+
+        // Focus the child view on tab switch (not on every SwiftUI redraw)
+        if container.currentTabID != tab.id {
+            container.currentTabID = tab.id
+            DispatchQueue.main.async {
+                if let terminal = child as? GhosttyTerminalContainer {
+                    container.window?.makeFirstResponder(terminal)
+                } else if let webView = child.subviews.first(where: { $0 is WKWebView }) {
+                    container.window?.makeFirstResponder(webView)
+                }
+            }
+        }
     }
 }
 
 /// Container NSView that breaks the SwiftUI reentrant layout cycle,
 /// identical in purpose to WebViewContainer.
 class TabContentContainer: NSView {
+    var currentTabID: UUID?
+
     override var intrinsicContentSize: NSSize {
         NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric)
     }
