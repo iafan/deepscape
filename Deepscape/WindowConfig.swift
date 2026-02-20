@@ -7,6 +7,10 @@
 
 import Foundation
 
+enum TabApp: String, Codable {
+    case browser, libghostty
+}
+
 enum ToolbarStyle: String, Codable, CaseIterable {
     case large, compact, tiny
 }
@@ -64,27 +68,34 @@ enum DimensionValue: Codable, Equatable {
 struct WindowConfig: Codable {
     struct TabConfig: Codable {
         var title: String
-        var url: URL
+        var app: TabApp?
+        var url: URL?
+        var command: String?
         var injectScripts: [URL]?
         /// The original URL string from JSON, before URL parsing. Used for macro expansion.
         var rawURLString: String?
 
         private enum CodingKeys: String, CodingKey {
-            case title, url, injectScripts
+            case title, app, url, command, injectScripts
         }
 
-        init(title: String, url: URL, injectScripts: [URL]? = nil) {
+        init(title: String, app: TabApp? = nil, url: URL? = nil, command: String? = nil, injectScripts: [URL]? = nil) {
             self.title = title
+            self.app = app
             self.url = url
+            self.command = command
             self.injectScripts = injectScripts
         }
 
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             title = try container.decode(String.self, forKey: .title)
-            let urlString = try container.decode(String.self, forKey: .url)
-            rawURLString = urlString
-            url = Self.parseURL(urlString)
+            app = try container.decodeIfPresent(TabApp.self, forKey: .app)
+            command = try container.decodeIfPresent(String.self, forKey: .command)
+            if let urlString = try container.decodeIfPresent(String.self, forKey: .url) {
+                rawURLString = urlString
+                url = Self.parseURL(urlString)
+            }
             if let scriptStrings = try container.decodeIfPresent([String].self, forKey: .injectScripts) {
                 injectScripts = scriptStrings.map { Self.parseURL($0) }
             }
@@ -183,13 +194,15 @@ struct WindowConfig: Codable {
         let projectDir = (configDir as NSString).deletingLastPathComponent
         self.tabs = tabs.map { tab in
             var resolved = tab
-            // Expand macros on the raw string BEFORE URL parsing to avoid double-encoding
             if let raw = tab.rawURLString {
+                // Expand macros on the raw string BEFORE URL parsing to avoid double-encoding
                 let expanded = MacroExpander.expandMacros(in: raw, folderPath: projectDir)
                 resolved.url = TabConfig.parseURL(expanded)
                 resolved.rawURLString = nil
             }
-            resolved.url = Self.resolveURL(resolved.url, configDir: configDir)
+            if let url = resolved.url {
+                resolved.url = Self.resolveURL(url, configDir: configDir)
+            }
             if let scripts = tab.injectScripts {
                 resolved.injectScripts = scripts.map { Self.resolveURL($0, configDir: configDir) }
             }

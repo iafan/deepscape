@@ -23,25 +23,50 @@ struct ContentView: View {
         }
     }
 
+    private var projectDir: String? {
+        guard let configPath = menuManager.configPath else { return nil }
+        let configDir = (configPath as NSString).deletingLastPathComponent
+        return (configDir as NSString).deletingLastPathComponent
+    }
+
     var body: some View {
         ZStack {
             if let tab = selectedTab {
-                WebView(
-                    url: tab.url,
-                    injectScripts: tab.injectScripts,
-                    onNavigationError: { url, message in navigationError = (url, message) },
-                    onNavigationSuccess: { navigationError = nil }
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                if let error = navigationError {
-                    PlaceholderPanel {
-                        PlaceholderMessage(
-                            systemImage: "exclamationmark.triangle",
-                            text: error.message,
-                            detail: error.url
+                switch tab.app {
+                case .browser:
+                    if let url = tab.url {
+                        WebView(
+                            url: url,
+                            injectScripts: tab.injectScripts,
+                            onNavigationError: { url, message in navigationError = (url, message) },
+                            onNavigationSuccess: { navigationError = nil }
                         )
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        PlaceholderPanel {
+                            PlaceholderMessage(
+                                systemImage: "globe",
+                                text: "No URL configured"
+                            )
+                        }
                     }
+
+                    if let error = navigationError {
+                        PlaceholderPanel {
+                            PlaceholderMessage(
+                                systemImage: "exclamationmark.triangle",
+                                text: error.message,
+                                detail: error.url
+                            )
+                        }
+                    }
+
+                case .libghostty:
+                    GhosttyTerminalView(
+                        workingDirectory: projectDir,
+                        command: tab.command
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             } else {
                 PlaceholderPanel {

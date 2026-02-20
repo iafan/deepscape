@@ -55,8 +55,12 @@ An array of tabs to open. Each tab has:
 | Field           | Type     | Description            |
 |-----------------|----------|------------------------|
 | `title`         | string   | Label shown in the tab bar |
-| `url`           | string   | URL or file path to load |
-| `injectScripts` | string[] | JavaScript files to inject into the page (optional) |
+| `app`           | string   | `"browser"` (default) or `"libghostty"` (embedded terminal) |
+| `url`           | string   | URL or file path to load (required for browser tabs) |
+| `command`       | string   | Command to run in the terminal (optional, defaults to user's shell) |
+| `injectScripts` | string[] | JavaScript files to inject into the page (optional, browser tabs only) |
+
+The `app` field selects which renderer to use. The default is `"browser"` (WKWebView). Set it to `"libghostty"` to embed a native terminal powered by [Ghostty](https://ghostty.org). Terminal tabs don't need a `url` — they start the user's default shell in the project directory. Use `command` to run a specific command instead.
 
 The `url` field accepts fully qualified URLs (`https://example.com`) or file paths. File paths are resolved relative to the config file's directory, not the working directory. Absolute paths (starting with `/`) are used as-is.
 
@@ -80,6 +84,18 @@ Scripts run in the global scope. Wrap your code in an IIFE (Immediately Invoked 
             "url": "http://localhost:7681",
             "injectScripts": ["ttyd-jetbrains-font.js"]
         }
+    ]
+}
+```
+
+Terminal tabs using the embedded Ghostty terminal:
+
+```json
+{
+    "tabs": [
+        { "title": "Shell", "app": "libghostty" },
+        { "title": "Server", "app": "libghostty", "command": "npm run dev" },
+        { "title": "Docs", "url": "https://docs.example.com" }
     ]
 }
 ```

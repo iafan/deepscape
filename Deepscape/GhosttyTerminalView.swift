@@ -1,0 +1,314 @@
+//
+//  GhosttyTerminalView.swift
+//  Deepscape
+//
+//  NSViewRepresentable wrapping a GhosttyKit terminal surface.
+//
+
+import Cocoa
+import SwiftUI
+import GhosttyKit
+
+// MARK: - NSView Container
+
+/// NSView subclass that hosts a single Ghostty terminal surface.
+/// Handles Metal rendering, keyboard/mouse input, and resize events.
+final class GhosttyTerminalContainer: NSView {
+    var surface: ghostty_surface_t?
+
+    override var acceptsFirstResponder: Bool { true }
+    override var isFlipped: Bool { true }
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric)
+    }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    // MARK: Lifecycle
+
+    func createSurface(workingDirectory: String?, command: String?) {
+        guard let app = GhosttyApp.shared.app else {
+            debugLog("GhosttyTerminalContainer: no GhosttyApp available")
+            return
+        }
+
+        var cfg = ghostty_surface_config_new()
+        cfg.platform_tag = GHOSTTY_PLATFORM_MACOS
+        cfg.platform = ghostty_platform_u(
+            macos: ghostty_platform_macos_s(
+                nsview: Unmanaged.passUnretained(self).toOpaque()
+            )
+        )
+        cfg.userdata = Unmanaged.passUnretained(self).toOpaque()
+        cfg.scale_factor = Double(window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2.0)
+        cfg.font_size = 0 // inherit from ghostty config
+
+        workingDirectory?.withCString { cwd in
+            cfg.working_directory = cwd
+            if let command {
+                command.withCString { cmd in
+                    cfg.command = cmd
+                    surface = ghostty_surface_new(app, &cfg)
+                }
+            } else {
+                surface = ghostty_surface_new(app, &cfg)
+            }
+        }
+
+        // If no working directory was provided, still create the surface
+        if workingDirectory == nil {
+            if let command {
+                command.withCString { cmd in
+                    cfg.command = cmd
+                    surface = ghostty_surface_new(app, &cfg)
+                }
+            } else {
+                surface = ghostty_surface_new(app, &cfg)
+            }
+        }
+
+        guard surface != nil else {
+            debugLog("GhosttyTerminalContainer: ghostty_surface_new failed")
+            return
+        }
+
+        // Send initial size
+        updateSurfaceSize()
+
+        // Set up mouse tracking
+        updateTrackingAreas()
+
+        debugLog("GhosttyTerminalContainer: surface created")
+    }
+
+    func destroySurface() {
+        if let s = surface {
+            ghostty_surface_free(s)
+            surface = nil
+            debugLog("GhosttyTerminalContainer: surface destroyed")
+        }
+    }
+
+    // MARK: Layout & Backing
+
+    override func layout() {
+        super.layout()
+        updateSurfaceSize()
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        guard let surface, let window else { return }
+        let scale = window.backingScaleFactor
+        ghostty_surface_set_content_scale(surface, scale, scale)
+        updateSurfaceSize()
+    }
+
+    private func updateSurfaceSize() {
+        guard let surface else { return }
+        let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2.0
+        let w = UInt32(bounds.width * scale)
+        let h = UInt32(bounds.height * scale)
+        guard w > 0, h > 0 else { return }
+        ghostty_surface_set_size(surface, w, h)
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard let surface else { return }
+        if let window {
+            let scale = window.backingScaleFactor
+            ghostty_surface_set_content_scale(surface, scale, scale)
+            updateSurfaceSize()
+            ghostty_surface_set_focus(surface, window.isKeyWindow)
+        }
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        let result = super.becomeFirstResponder()
+        if let surface { ghostty_surface_set_focus(surface, true) }
+        return result
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let result = super.resignFirstResponder()
+        if let surface { ghostty_surface_set_focus(surface, false) }
+        return result
+    }
+
+    // MARK: Mouse tracking
+
+    override func updateTrackingAreas() {
+        trackingAreas.forEach { removeTrackingArea($0) }
+        addTrackingArea(NSTrackingArea(
+            rect: bounds,
+            options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        ))
+    }
+
+    // MARK: Keyboard Input
+
+    override func keyDown(with event: NSEvent) {
+        guard let surface else { return }
+        let mods = Self.ghosttyMods(event.modifierFlags)
+        var keyEvent = ghostty_input_key_s()
+        keyEvent.action = GHOSTTY_ACTION_PRESS
+        keyEvent.mods = mods
+        keyEvent.keycode = UInt32(event.keyCode)
+        keyEvent.composing = false
+
+        if let chars = event.characters, !chars.isEmpty {
+            chars.withCString { ptr in
+                keyEvent.text = ptr
+                _ = ghostty_surface_key(surface, keyEvent)
+            }
+        } else {
+            _ = ghostty_surface_key(surface, keyEvent)
+        }
+    }
+
+    override func keyUp(with event: NSEvent) {
+        guard let surface else { return }
+        var keyEvent = ghostty_input_key_s()
+        keyEvent.action = GHOSTTY_ACTION_RELEASE
+        keyEvent.mods = Self.ghosttyMods(event.modifierFlags)
+        keyEvent.keycode = UInt32(event.keyCode)
+        _ = ghostty_surface_key(surface, keyEvent)
+    }
+
+    override func flagsChanged(with event: NSEvent) {
+        guard let surface else { return }
+        let mods = Self.ghosttyMods(event.modifierFlags)
+        // flagsChanged fires for both press and release; we determine which
+        // based on whether the modifier is now set.
+        let action: ghostty_input_action_e =
+            event.modifierFlags.intersection([.shift, .control, .option, .command]).isEmpty
+                ? GHOSTTY_ACTION_RELEASE : GHOSTTY_ACTION_PRESS
+        var keyEvent = ghostty_input_key_s()
+        keyEvent.action = action
+        keyEvent.mods = mods
+        keyEvent.keycode = UInt32(event.keyCode)
+        _ = ghostty_surface_key(surface, keyEvent)
+    }
+
+    // MARK: Mouse Input
+
+    override func mouseDown(with event: NSEvent) {
+        guard let surface else { return }
+        window?.makeFirstResponder(self)
+        _ = ghostty_surface_mouse_button(
+            surface, GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_LEFT,
+            Self.ghosttyMods(event.modifierFlags))
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard let surface else { return }
+        _ = ghostty_surface_mouse_button(
+            surface, GHOSTTY_MOUSE_RELEASE, GHOSTTY_MOUSE_LEFT,
+            Self.ghosttyMods(event.modifierFlags))
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        guard let surface else { return }
+        _ = ghostty_surface_mouse_button(
+            surface, GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_RIGHT,
+            Self.ghosttyMods(event.modifierFlags))
+    }
+
+    override func rightMouseUp(with event: NSEvent) {
+        guard let surface else { return }
+        _ = ghostty_surface_mouse_button(
+            surface, GHOSTTY_MOUSE_RELEASE, GHOSTTY_MOUSE_RIGHT,
+            Self.ghosttyMods(event.modifierFlags))
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        sendMousePos(event)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        sendMousePos(event)
+    }
+
+    override func rightMouseDragged(with event: NSEvent) {
+        sendMousePos(event)
+    }
+
+    private func sendMousePos(_ event: NSEvent) {
+        guard let surface else { return }
+        let pos = convert(event.locationInWindow, from: nil)
+        // Ghostty expects top-left origin; NSView is bottom-left.
+        ghostty_surface_mouse_pos(
+            surface, pos.x, bounds.height - pos.y,
+            Self.ghosttyMods(event.modifierFlags))
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        guard let surface else { return }
+        var x = event.scrollingDeltaX
+        var y = event.scrollingDeltaY
+        if event.hasPreciseScrollingDeltas {
+            x *= 2
+            y *= 2
+        }
+
+        var mods: ghostty_input_scroll_mods_t = 0
+        if event.hasPreciseScrollingDeltas { mods |= 1 }
+        // Encode momentum phase in bits 1-3
+        switch event.momentumPhase {
+        case .began:      mods |= (1 << 1)
+        case .stationary: mods |= (2 << 1)
+        case .changed:    mods |= (3 << 1)
+        case .ended:      mods |= (4 << 1)
+        case .cancelled:  mods |= (5 << 1)
+        case .mayBegin:   mods |= (6 << 1)
+        default: break
+        }
+
+        ghostty_surface_mouse_scroll(surface, x, y, mods)
+    }
+
+    // MARK: Modifier Conversion
+
+    static func ghosttyMods(_ flags: NSEvent.ModifierFlags) -> ghostty_input_mods_e {
+        var mods = GHOSTTY_MODS_NONE.rawValue
+        if flags.contains(.shift)   { mods |= GHOSTTY_MODS_SHIFT.rawValue }
+        if flags.contains(.control) { mods |= GHOSTTY_MODS_CTRL.rawValue }
+        if flags.contains(.option)  { mods |= GHOSTTY_MODS_ALT.rawValue }
+        if flags.contains(.command) { mods |= GHOSTTY_MODS_SUPER.rawValue }
+        if flags.contains(.capsLock) { mods |= GHOSTTY_MODS_CAPS.rawValue }
+        return ghostty_input_mods_e(rawValue: mods)
+    }
+}
+
+// MARK: - SwiftUI Wrapper
+
+struct GhosttyTerminalView: NSViewRepresentable {
+    var workingDirectory: String?
+    var command: String?
+
+    func makeNSView(context: Context) -> GhosttyTerminalContainer {
+        let container = GhosttyTerminalContainer(frame: .zero)
+        // Defer surface creation to after the view has been added to the window
+        DispatchQueue.main.async {
+            container.createSurface(workingDirectory: workingDirectory, command: command)
+        }
+        return container
+    }
+
+    func updateNSView(_ nsView: GhosttyTerminalContainer, context: Context) {
+        // MVP: terminal is recreated on tab switch via dismantleNSView/makeNSView
+    }
+
+    static func dismantleNSView(_ nsView: GhosttyTerminalContainer, coordinator: ()) {
+        nsView.destroySurface()
+    }
+}

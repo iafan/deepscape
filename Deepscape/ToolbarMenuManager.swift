@@ -180,19 +180,20 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
         guard let window,
               let index = tabs.firstIndex(where: { $0.id == selectedTabID }) else { return }
         let tab = tabs[index]
+        guard let tabURL = tab.url else { return }
         urlInputPanel.onSubmit = { [weak self] (url: URL, title: String) in
             guard let self else { return }
             self.tabs[index].title = title
             self.tabs[index].url = url
         }
-        urlInputPanel.present(relativeTo: window, url: tab.url.absoluteString, title: tab.title)
+        urlInputPanel.present(relativeTo: window, url: tabURL.absoluteString, title: tab.title)
     }
 
     @objc func addTab(_ sender: NSMenuItem) {
         guard let window else { return }
         urlInputPanel.onSubmit = { [weak self] (url: URL, title: String) in
             guard let self else { return }
-            let tab = Tab(title: title, url: url)
+            let tab = Tab(title: title, app: .browser, url: url)
             self.tabs.append(tab)
             self.selectedTabID = tab.id
         }
@@ -286,7 +287,10 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
     func apply(_ config: WindowConfig) {
         if let tabConfigs = config.tabs {
             let currentURL = tabs.first(where: { $0.id == selectedTabID })?.url
-            let newTabs = tabConfigs.map { Tab(title: $0.title, url: $0.url, injectScripts: $0.injectScripts ?? []) }
+            let newTabs = tabConfigs.map {
+                Tab(title: $0.title, app: $0.app ?? .browser, url: $0.url,
+                    command: $0.command, injectScripts: $0.injectScripts ?? [])
+            }
             let newSelectedID: UUID?
             if let currentURL, let match = newTabs.first(where: { $0.url == currentURL }) {
                 newSelectedID = match.id

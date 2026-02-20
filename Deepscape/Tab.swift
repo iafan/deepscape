@@ -10,6 +10,8 @@ import Foundation
 struct Tab: Identifiable, Hashable {
     let id = UUID()
     var title: String
-    var url: URL
+    var app: TabApp = .browser
+    var url: URL?
+    var command: String?
     var injectScripts: [URL] = []
 }
