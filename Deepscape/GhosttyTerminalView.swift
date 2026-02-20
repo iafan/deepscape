@@ -33,7 +33,11 @@ final class GhosttyTerminalContainer: NSView {
 
     // MARK: Lifecycle
 
-    func createSurface(workingDirectory: String?, command: String?) {
+    func createSurface(
+        workingDirectory: String?,
+        command: String?,
+        envVars: [(key: String, value: String)] = []
+    ) {
         guard let app = GhosttyApp.shared.app else {
             debugLog("GhosttyTerminalContainer: no GhosttyApp available")
             return
@@ -50,29 +54,32 @@ final class GhosttyTerminalContainer: NSView {
         cfg.scale_factor = Double(window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2.0)
         cfg.font_size = 0 // inherit from ghostty config
 
-        workingDirectory?.withCString { cwd in
-            cfg.working_directory = cwd
-            if let command {
-                command.withCString { cmd in
-                    cfg.command = cmd
-                    surface = ghostty_surface_new(app, &cfg)
-                }
-            } else {
-                surface = ghostty_surface_new(app, &cfg)
-            }
+        // Keep C strings alive until ghostty_surface_new returns.
+        var cStrings: [UnsafeMutablePointer<CChar>] = []
+        defer { cStrings.forEach { $0.deallocate() } }
+
+        func cdup(_ s: String) -> UnsafeMutablePointer<CChar> {
+            let ptr = strdup(s)!
+            cStrings.append(ptr)
+            return ptr
         }
 
-        // If no working directory was provided, still create the surface
-        if workingDirectory == nil {
-            if let command {
-                command.withCString { cmd in
-                    cfg.command = cmd
-                    surface = ghostty_surface_new(app, &cfg)
-                }
-            } else {
-                surface = ghostty_surface_new(app, &cfg)
+        if let workingDirectory { cfg.working_directory = UnsafePointer(cdup(workingDirectory)) }
+        if let command { cfg.command = UnsafePointer(cdup(command)) }
+
+        var envBuf: UnsafeMutableBufferPointer<ghostty_env_var_s>?
+        if !envVars.isEmpty {
+            let buf = UnsafeMutableBufferPointer<ghostty_env_var_s>.allocate(capacity: envVars.count)
+            for (i, ev) in envVars.enumerated() {
+                buf[i] = ghostty_env_var_s(key: UnsafePointer(cdup(ev.key)), value: UnsafePointer(cdup(ev.value)))
             }
+            cfg.env_vars = buf.baseAddress
+            cfg.env_var_count = envVars.count
+            envBuf = buf
         }
+
+        surface = ghostty_surface_new(app, &cfg)
+        envBuf?.deallocate()
 
         guard surface != nil else {
             debugLog("GhosttyTerminalContainer: ghostty_surface_new failed")

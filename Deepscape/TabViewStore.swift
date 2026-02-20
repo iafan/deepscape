@@ -88,11 +88,25 @@ class TabViewStore {
                let container = views[tab.id] as? GhosttyTerminalContainer {
                 debugLog("TabViewStore: recreating terminal surface for \(tab.title)")
                 container.destroySurface()
-                container.createSurface(workingDirectory: projectDir, command: tab.command)
+                container.createSurface(
+                    workingDirectory: projectDir,
+                    command: tab.command,
+                    envVars: Self.terminalEnvVars(projectDir: projectDir)
+                )
                 terminalCommands[tab.id] = tab.command
                 focusView(for: tab.id)
             }
         }
+    }
+
+    private static func terminalEnvVars(projectDir: String?) -> [(key: String, value: String)] {
+        guard let projectDir else { return [] }
+        let info = FolderRegistry.shared.register(projectDir)
+        return [
+            (key: "DS_FOLDER_ID", value: info.id),
+            (key: "DS_PORT_BASE", value: String(info.portBase)),
+            (key: "DS_PATH", value: projectDir),
+        ]
     }
 
     private func createView(for tab: Tab, projectDir: String?) -> NSView {
@@ -112,6 +126,7 @@ class TabViewStore {
             return container
 
         case .libghostty:
+            let envVars = Self.terminalEnvVars(projectDir: projectDir)
             let container = GhosttyTerminalContainer(frame: .zero)
             container.onSurfaceClosed = { [weak container] in
                 guard let container else { return }
@@ -119,13 +134,15 @@ class TabViewStore {
                 container.destroySurface()
                 container.createSurface(
                     workingDirectory: projectDir,
-                    command: tab.command
+                    command: tab.command,
+                    envVars: envVars
                 )
             }
             DispatchQueue.main.async {
                 container.createSurface(
                     workingDirectory: projectDir,
-                    command: tab.command
+                    command: tab.command,
+                    envVars: envVars
                 )
             }
             terminalCommands[tab.id] = tab.command
