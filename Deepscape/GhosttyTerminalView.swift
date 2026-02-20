@@ -168,13 +168,33 @@ final class GhosttyTerminalContainer: NSView {
         guard let surface else { return }
         let mods = Self.ghosttyMods(event.modifierFlags)
         var keyEvent = ghostty_input_key_s()
-        keyEvent.action = GHOSTTY_ACTION_PRESS
+        keyEvent.action = event.isARepeat ? GHOSTTY_ACTION_REPEAT : GHOSTTY_ACTION_PRESS
         keyEvent.mods = mods
+        keyEvent.consumed_mods = Self.ghosttyMods(event.modifierFlags.subtracting([.control, .command]))
         keyEvent.keycode = UInt32(event.keyCode)
         keyEvent.composing = false
 
-        if let chars = event.characters, !chars.isEmpty {
-            chars.withCString { ptr in
+        // Compute unshifted codepoint (character with no modifiers applied)
+        if let chars = event.characters(byApplyingModifiers: []),
+           let codepoint = chars.unicodeScalars.first {
+            keyEvent.unshifted_codepoint = codepoint.value
+        }
+
+        // Filter the text to send: skip control characters (Ghostty encodes
+        // those itself) and macOS PUA function-key placeholders (U+F700–U+F8FF)
+        // which would otherwise be sent as literal UTF-8 garbage.
+        let text: String? = {
+            guard let chars = event.characters, !chars.isEmpty else { return nil }
+            if chars.count == 1, let scalar = chars.unicodeScalars.first {
+                if scalar.value < 0x20 { return nil }
+                if scalar.value >= 0xF700 && scalar.value <= 0xF8FF { return nil }
+            }
+            return chars
+        }()
+
+        if let text, !text.isEmpty,
+           let firstByte = text.utf8.first, firstByte >= 0x20 {
+            text.withCString { ptr in
                 keyEvent.text = ptr
                 _ = ghostty_surface_key(surface, keyEvent)
             }
