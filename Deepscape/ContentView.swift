@@ -10,6 +10,7 @@ import SwiftUI
 struct ContentView: View {
     @ObservedObject var menuManager: ToolbarMenuManager
     @State private var navigationError: (url: String, message: String)?
+    @State private var tabViewStore = TabViewStore()
 
     private var selectedTab: Tab? {
         menuManager.tabs.first { $0.id == menuManager.selectedTabID }
@@ -31,42 +32,31 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            if let tab = selectedTab {
-                switch tab.app {
-                case .browser:
-                    if let url = tab.url {
-                        WebView(
-                            url: url,
-                            injectScripts: tab.injectScripts,
-                            onNavigationError: { url, message in navigationError = (url, message) },
-                            onNavigationSuccess: { navigationError = nil }
+            if selectedTab != nil {
+                TabContentContainerView(
+                    store: tabViewStore,
+                    selectedTab: selectedTab,
+                    projectDir: projectDir
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                if selectedTab?.app == .browser, let error = navigationError {
+                    PlaceholderPanel {
+                        PlaceholderMessage(
+                            systemImage: "exclamationmark.triangle",
+                            text: error.message,
+                            detail: error.url
                         )
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    } else {
-                        PlaceholderPanel {
-                            PlaceholderMessage(
-                                systemImage: "globe",
-                                text: "No URL configured"
-                            )
-                        }
                     }
+                }
 
-                    if let error = navigationError {
-                        PlaceholderPanel {
-                            PlaceholderMessage(
-                                systemImage: "exclamationmark.triangle",
-                                text: error.message,
-                                detail: error.url
-                            )
-                        }
+                if selectedTab?.app == .browser, selectedTab?.url == nil {
+                    PlaceholderPanel {
+                        PlaceholderMessage(
+                            systemImage: "globe",
+                            text: "No URL configured"
+                        )
                     }
-
-                case .libghostty:
-                    GhosttyTerminalView(
-                        workingDirectory: projectDir,
-                        command: tab.command
-                    )
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             } else {
                 PlaceholderPanel {
@@ -112,6 +102,13 @@ struct ContentView: View {
         }
         .onChange(of: menuManager.selectedTabID) { _, _ in
             navigationError = nil
+        }
+        .onChange(of: menuManager.tabs) { _, newTabs in
+            tabViewStore.removeAll(except: Set(newTabs.map(\.id)))
+        }
+        .onAppear {
+            tabViewStore.onNavigationError = { url, message in navigationError = (url, message) }
+            tabViewStore.onNavigationSuccess = { navigationError = nil }
         }
         .preferredColorScheme(.dark)
     }

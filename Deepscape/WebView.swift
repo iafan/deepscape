@@ -108,6 +108,30 @@ struct WebView: NSViewRepresentable {
         Coordinator()
     }
 
+    /// Create a WKWebView with the given URL and inject scripts, hosted in a WebViewContainer.
+    /// Returns the container, the webview, and the coordinator that manages navigation/downloads.
+    static func createWebView(url: URL, injectScripts: [URL]) -> (WebViewContainer, WKWebView, Coordinator) {
+        let coordinator = Coordinator()
+
+        let config = WKWebViewConfiguration()
+        config.preferences.isElementFullscreenEnabled = true
+        config.userContentController.add(coordinator, name: "logger")
+        addAllScripts(to: config.userContentController, injectScripts: injectScripts)
+
+        let webView = WKWebView(frame: .zero, configuration: config)
+        webView.customUserAgent = customUserAgent
+        webView.navigationDelegate = coordinator
+        webView.uiDelegate = coordinator
+        load(url, in: webView)
+
+        let container = WebViewContainer()
+        container.addSubview(webView)
+        coordinator.wkWebView = webView
+        coordinator.currentURL = url
+        coordinator.currentInjectScripts = injectScripts
+        return (container, webView, coordinator)
+    }
+
     func makeNSView(context: Context) -> NSView {
         let config = WKWebViewConfiguration()
         config.preferences.isElementFullscreenEnabled = true
