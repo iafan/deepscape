@@ -23,3 +23,4 @@ You can interact with the user visually by modifying the Deepscape workspace —
 - Do not add Co-Authored-By to commit messages.
 - When committing changes you just made in this session, skip the git status/diff/log checks and commit directly.
 - Always check if changed functionality needs to be reflected in user-facing docs (`docs/` folder).
+- When renaming a file, use `git mv old new` first, then edit the renamed file. This preserves git history and produces a clean diff.

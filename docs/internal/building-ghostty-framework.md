@@ -59,7 +59,7 @@ cd ..
 cp -R ghostty/macos/GhosttyKit.xcframework Deepscape/Frameworks/
 ```
 
-Then rebuild Deepscape. If the Ghostty C API changed, update `GhosttyApp.swift` and `GhosttyTerminalView.swift` to match.
+Then rebuild Deepscape. If the Ghostty C API changed, update `TerminalApp.swift` and `TerminalView.swift` to match.
 
 ## Build flags
 

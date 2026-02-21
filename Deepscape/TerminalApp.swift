@@ -1,5 +1,5 @@
 //
-//  GhosttyApp.swift
+//  TerminalApp.swift
 //  Deepscape
 //
 //  Singleton wrapper around GhosttyKit's app lifecycle.
@@ -8,8 +8,8 @@
 import Cocoa
 import GhosttyKit
 
-final class GhosttyApp {
-    static let shared = GhosttyApp()
+final class TerminalApp {
+    static let shared = TerminalApp()
 
     private(set) var app: ghostty_app_t?
     private var config: ghostty_config_t?
@@ -26,13 +26,13 @@ final class GhosttyApp {
         // ghostty_init must be called once before anything else.
         let argc = UInt(CommandLine.argc)
         guard ghostty_init(argc, CommandLine.unsafeArgv) == GHOSTTY_SUCCESS else {
-            debugLog("GhosttyApp: ghostty_init failed")
+            debugLog("TerminalApp: ghostty_init failed")
             return
         }
 
         // Load configuration from ~/.deepscape/ghostty.conf.
         guard let cfg = ghostty_config_new() else {
-            debugLog("GhosttyApp: ghostty_config_new failed")
+            debugLog("TerminalApp: ghostty_config_new failed")
             return
         }
         ghostty_config_load_default_files(cfg)
@@ -40,7 +40,7 @@ final class GhosttyApp {
         Self.configPath.withCString { ghostty_config_load_file(cfg, $0) }
         ghostty_config_finalize(cfg)
         self.config = cfg
-        debugLog("GhosttyApp: loaded config from \(Self.configPath)")
+        debugLog("TerminalApp: loaded config from \(Self.configPath)")
 
         // Build runtime callbacks.
         var runtime = ghostty_runtime_config_s(
@@ -49,14 +49,14 @@ final class GhosttyApp {
             wakeup_cb: { userdata in
                 DispatchQueue.main.async {
                     guard let userdata else { return }
-                    let app = Unmanaged<GhosttyApp>.fromOpaque(userdata).takeUnretainedValue()
+                    let app = Unmanaged<TerminalApp>.fromOpaque(userdata).takeUnretainedValue()
                     app.tick()
                 }
             },
             action_cb: { _, _, _ in false },
             read_clipboard_cb: { userdata, loc, state in
                 guard let userdata, let state else { return }
-                let container = Unmanaged<GhosttyTerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
+                let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
                 guard let surface = container.surface else { return }
                 let content = NSPasteboard.general.string(forType: .string) ?? ""
                 content.withCString { cStr in
@@ -65,7 +65,7 @@ final class GhosttyApp {
             },
             confirm_read_clipboard_cb: { userdata, str, state, request in
                 guard let userdata, let state else { return }
-                let container = Unmanaged<GhosttyTerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
+                let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
                 guard let surface = container.surface else { return }
                 ghostty_surface_complete_clipboard_request(surface, str, state, true)
             },
@@ -80,10 +80,10 @@ final class GhosttyApp {
                 }
             },
             close_surface_cb: { userdata, processAlive in
-                debugLog("GhosttyApp: surface closed (processAlive=\(processAlive))")
+                debugLog("TerminalApp: surface closed (processAlive=\(processAlive))")
                 guard let userdata else { return }
                 DispatchQueue.main.async {
-                    let container = Unmanaged<GhosttyTerminalContainer>
+                    let container = Unmanaged<TerminalContainer>
                         .fromOpaque(userdata).takeUnretainedValue()
                     container.onSurfaceClosed?()
                 }
@@ -91,11 +91,11 @@ final class GhosttyApp {
         )
 
         guard let ghosttyApp = ghostty_app_new(&runtime, cfg) else {
-            debugLog("GhosttyApp: ghostty_app_new failed")
+            debugLog("TerminalApp: ghostty_app_new failed")
             return
         }
         self.app = ghosttyApp
-        debugLog("GhosttyApp: initialized successfully")
+        debugLog("TerminalApp: initialized successfully")
     }
 
     func tick() {
@@ -107,16 +107,16 @@ final class GhosttyApp {
         let fm = FileManager.default
         guard !fm.fileExists(atPath: configPath) else { return }
         guard let bundled = Bundle.main.path(forResource: "ghostty", ofType: "conf") else {
-            debugLog("GhosttyApp: bundled ghostty.conf not found")
+            debugLog("TerminalApp: bundled ghostty.conf not found")
             return
         }
         let dir = (configPath as NSString).deletingLastPathComponent
         try? fm.createDirectory(atPath: dir, withIntermediateDirectories: true)
         do {
             try fm.copyItem(atPath: bundled, toPath: configPath)
-            debugLog("GhosttyApp: created \(configPath) from bundled default")
+            debugLog("TerminalApp: created \(configPath) from bundled default")
         } catch {
-            debugLog("GhosttyApp: failed to copy config: \(error)")
+            debugLog("TerminalApp: failed to copy config: \(error)")
         }
     }
 

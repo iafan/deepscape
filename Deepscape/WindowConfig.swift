@@ -8,7 +8,22 @@
 import Foundation
 
 enum TabApp: String, Codable {
-    case browser, libghostty
+    case browser, terminal
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let raw = try container.decode(String.self)
+        switch raw {
+        case "libghostty": self = .terminal
+        default:
+            guard let value = TabApp(rawValue: raw) else {
+                throw DecodingError.dataCorruptedError(
+                    in: container,
+                    debugDescription: "Invalid TabApp value: \(raw)")
+            }
+            self = value
+        }
+    }
 }
 
 enum ToolbarStyle: String, Codable, CaseIterable {

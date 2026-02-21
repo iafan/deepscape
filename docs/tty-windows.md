@@ -2,14 +2,14 @@
 
 ## Embedded Terminal
 
-Deepscape includes a native terminal powered by [Ghostty](https://ghostty.org)'s libghostty. Set a tab's `app` field to `"libghostty"` to embed a terminal that starts the user's default shell in the project directory.
+Deepscape includes a native terminal powered by [Ghostty](https://ghostty.org)'s libghostty. Set a tab's `app` field to `"terminal"` to embed a terminal that starts the user's default shell in the project directory.
 
 ### Basic Usage
 
 ```json
 {
     "tabs": [
-        { "title": "Shell", "app": "libghostty" }
+        { "title": "Shell", "app": "terminal" }
     ]
 }
 ```
@@ -19,7 +19,7 @@ To run a specific command instead of the default shell, use the `command` field:
 ```json
 {
     "tabs": [
-        { "title": "Server", "app": "libghostty", "command": "npm run dev" }
+        { "title": "Server", "app": "terminal", "command": "npm run dev" }
     ]
 }
 ```

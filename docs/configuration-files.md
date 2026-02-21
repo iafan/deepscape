@@ -56,14 +56,14 @@ An array of tabs to open. Each tab has:
 |-----------------|----------|------------------------|
 | `title`         | string   | Label shown in the tab bar |
 | `id`            | string   | Optional stable identifier for the tab (see below) |
-| `app`           | string   | `"browser"` (default) or `"libghostty"` (embedded terminal) |
+| `app`           | string   | `"browser"` (default) or `"terminal"` (embedded terminal) |
 | `url`           | string   | URL or file path to load (required for browser tabs) |
 | `command`       | string   | Command to run in the terminal (optional, defaults to user's shell) |
 | `injectScripts` | string[] | JavaScript files to inject into the page (optional, browser tabs only) |
 
 The `id` field helps Deepscape track tabs across config changes. When you reorder, add, or remove tabs, tabs with the same `id` preserve their session (scroll position, terminal history, etc.). When omitted, tabs are matched by content (URL or command). If you have multiple similar tabs, use explicit unique `id` values to ensure correct matching.
 
-The `app` field selects which renderer to use. The default is `"browser"` (WKWebView). Set it to `"libghostty"` to embed a native terminal powered by [Ghostty](https://ghostty.org). Terminal tabs don't need a `url` — they start the user's default shell in the project directory. Use `command` to run a specific command instead.
+The `app` field selects which renderer to use. The default is `"browser"` (WKWebView). Set it to `"terminal"` to embed a native terminal powered by [Ghostty](https://ghostty.org). Terminal tabs don't need a `url` — they start the user's default shell in the project directory. Use `command` to run a specific command instead.
 
 The `url` field accepts fully qualified URLs (`https://example.com`) or file paths. File paths are resolved relative to the config file's directory, not the working directory. Absolute paths (starting with `/`) are used as-is.
 
@@ -82,7 +82,7 @@ Scripts run in the global scope. Wrap your code in an IIFE (Immediately Invoked 
     "tabs": [
         { "title": "Docs", "url": "../docs/guide.md" },
         { "title": "App", "url": "https://localhost:3000" },
-        { "title": "Shell", "app": "libghostty" }
+        { "title": "Shell", "app": "terminal" }
     ]
 }
 ```
@@ -92,8 +92,8 @@ Terminal tabs using the embedded Ghostty terminal:
 ```json
 {
     "tabs": [
-        { "title": "Shell", "app": "libghostty" },
-        { "title": "Server", "app": "libghostty", "command": "npm run dev" },
+        { "title": "Shell", "app": "terminal" },
+        { "title": "Server", "app": "terminal", "command": "npm run dev" },
         { "title": "Docs", "url": "https://docs.example.com" }
     ]
 }
@@ -179,7 +179,7 @@ When the **Control traffic lights separately** setting is off (the default), omi
 
 Tab URLs support macros that Deepscape expands before loading. This is useful when multiple windows in the same project need to agree on ports or identity. For example, a terminal tab can start a dev server on a port derived from `DS_PORT_BASE`, while a browser tab loads that same URL using `{{DS_PORT_BASE}}` — both resolve to the same value, so they stay in sync. When multiple projects are open simultaneously, each gets its own port range, avoiding collisions. The folder ID can also be used to construct unique localhost names (e.g. `a1b2c3d4.localhost`), which keeps local storage and cookies isolated between projects.
 
-Embedded terminal tabs (`"app": "libghostty"`) receive the same values as environment variables (`DS_FOLDER_ID`, `DS_PORT_BASE`, `DS_PATH`) automatically — no macros or extra configuration needed. See [Terminal Windows](tty-windows.md#environment-variables) for details.
+Embedded terminal tabs (`"app": "terminal"`) receive the same values as environment variables (`DS_FOLDER_ID`, `DS_PORT_BASE`, `DS_PATH`) automatically — no macros or extra configuration needed. See [Terminal Windows](tty-windows.md#environment-variables) for details.
 
 | Macro              | Description                                      |
 |--------------------|--------------------------------------------------|
@@ -209,7 +209,7 @@ The folder ID is a SHA256-based hash of the project path, so it stays the same a
 
 ## Terminal Configuration
 
-Embedded terminal tabs (`"app": "libghostty"`) are powered by [Ghostty](https://ghostty.org). Their appearance — colors, font, cursor style, etc. — is controlled by a Ghostty configuration file at:
+Embedded terminal tabs (`"app": "terminal"`) are powered by [Ghostty](https://ghostty.org). Their appearance — colors, font, cursor style, etc. — is controlled by a Ghostty configuration file at:
 
 ```
 ~/.deepscape/ghostty.conf

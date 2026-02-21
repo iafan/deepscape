@@ -181,12 +181,12 @@ Example — hide a sidebar and apply custom CSS on a dashboard:
 
 ## Terminal Windows
 
-Deepscape includes a native terminal powered by [Ghostty](https://ghostty.org)'s libghostty. Set a tab's `app` field to `"libghostty"` to embed a terminal — no external tools needed.
+Deepscape includes a native terminal powered by [Ghostty](https://ghostty.org)'s libghostty. Set a tab's `app` field to `"terminal"` to embed a terminal — no external tools needed.
 
 ```json
 {
     "tabs": [
-        { "title": "Shell", "app": "libghostty" }
+        { "title": "Shell", "app": "terminal" }
     ],
     "window": {
         "x": "50%",
@@ -204,7 +204,7 @@ Use the `command` field to run a specific command instead of the default shell:
 ```json
 {
     "tabs": [
-        { "title": "Server", "app": "libghostty", "command": "npm run dev" }
+        { "title": "Server", "app": "terminal", "command": "npm run dev" }
     ]
 }
 ```
@@ -291,6 +291,6 @@ In some cases, the user might benefit from having their workspace change dynamic
 3. Define `tabs` with URLs or inline HTML.
 4. Set `window` geometry to tile windows across the screen.
 5. Use `toolbarHidden` / `trafficLightsHidden` for chrome-less windows.
-6. For terminal windows, use `"app": "libghostty"` tabs.
+6. For terminal windows, use `"app": "terminal"` tabs.
 7. Run `ds` from the project directory to open all windows.
 8. Edit any `.json` file — windows update automatically.

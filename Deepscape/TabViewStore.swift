@@ -6,7 +6,7 @@
 import AppKit
 import WebKit
 
-/// Owns and lazily creates persistent tab views (WKWebView / Ghostty surfaces)
+/// Owns and lazily creates persistent tab views (WKWebView / terminal surfaces)
 /// so they survive tab switches without being destroyed and recreated.
 /// One instance per window, held as @State in ContentView.
 class TabViewStore {
@@ -29,11 +29,11 @@ class TabViewStore {
         coordinators[tabID]
     }
 
-    /// Make the appropriate responder (WKWebView or GhosttyTerminalContainer) first responder.
+    /// Make the appropriate responder (WKWebView or TerminalContainer) first responder.
     func focusView(for tabID: UUID) {
         guard let view = views[tabID] else { return }
         DispatchQueue.main.async {
-            if let terminal = view as? GhosttyTerminalContainer {
+            if let terminal = view as? TerminalContainer {
                 view.window?.makeFirstResponder(terminal)
             } else if let webView = view.subviews.first(where: { $0 is WKWebView }) {
                 view.window?.makeFirstResponder(webView)
@@ -43,7 +43,7 @@ class TabViewStore {
 
     func removeView(for tabID: UUID) {
         if let view = views[tabID] {
-            if let container = view as? GhosttyTerminalContainer {
+            if let container = view as? TerminalContainer {
                 container.destroySurface()
                 debugLog("TabViewStore: destroyed terminal surface for \(tabID)")
             } else if let coordinator = coordinators[tabID],
@@ -82,10 +82,10 @@ class TabViewStore {
                 focusView(for: tab.id)
             }
 
-        case .libghostty:
+        case .terminal:
             let oldCommand = terminalCommands[tab.id] ?? nil
             if oldCommand != tab.command,
-               let container = views[tab.id] as? GhosttyTerminalContainer {
+               let container = views[tab.id] as? TerminalContainer {
                 debugLog("TabViewStore: recreating terminal surface for \(tab.title)")
                 container.destroySurface()
                 container.createSurface(
@@ -125,9 +125,9 @@ class TabViewStore {
             debugLog("TabViewStore: created webview for \(tab.title)")
             return container
 
-        case .libghostty:
+        case .terminal:
             let envVars = Self.terminalEnvVars(projectDir: projectDir)
-            let container = GhosttyTerminalContainer(frame: .zero)
+            let container = TerminalContainer(frame: .zero)
             container.onSurfaceClosed = { [weak container] in
                 guard let container else { return }
                 container.destroySurface()

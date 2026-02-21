@@ -1,5 +1,5 @@
 //
-//  GhosttyTerminalView.swift
+//  TerminalView.swift
 //  Deepscape
 //
 //  NSViewRepresentable wrapping a GhosttyKit terminal surface.
@@ -13,7 +13,7 @@ import GhosttyKit
 
 /// NSView subclass that hosts a single Ghostty terminal surface.
 /// Handles Metal rendering, keyboard/mouse input, and resize events.
-final class GhosttyTerminalContainer: NSView {
+final class TerminalContainer: NSView {
     var surface: ghostty_surface_t?
     var onSurfaceClosed: (() -> Void)?
 
@@ -39,8 +39,8 @@ final class GhosttyTerminalContainer: NSView {
         command: String?,
         envVars: [(key: String, value: String)] = []
     ) {
-        guard let app = GhosttyApp.shared.app else {
-            debugLog("GhosttyTerminalContainer: no GhosttyApp available")
+        guard let app = TerminalApp.shared.app else {
+            debugLog("TerminalContainer: no TerminalApp available")
             return
         }
 
@@ -83,7 +83,7 @@ final class GhosttyTerminalContainer: NSView {
         envBuf?.deallocate()
 
         guard surface != nil else {
-            debugLog("GhosttyTerminalContainer: ghostty_surface_new failed")
+            debugLog("TerminalContainer: ghostty_surface_new failed")
             return
         }
 
@@ -93,19 +93,19 @@ final class GhosttyTerminalContainer: NSView {
         // Set up mouse tracking
         updateTrackingAreas()
 
-        debugLog("GhosttyTerminalContainer: surface created")
+        debugLog("TerminalContainer: surface created")
     }
 
     func destroySurface() {
         if let s = surface {
             ghostty_surface_free(s)
             surface = nil
-            debugLog("GhosttyTerminalContainer: surface destroyed")
+            debugLog("TerminalContainer: surface destroyed")
         }
     }
 
     @objc func reloadSurface() {
-        debugLog("GhosttyTerminalContainer: reloading surface")
+        debugLog("TerminalContainer: reloading surface")
         onSurfaceClosed?()
     }
 
@@ -338,12 +338,12 @@ final class GhosttyTerminalContainer: NSView {
 
 // MARK: - SwiftUI Wrapper
 
-struct GhosttyTerminalView: NSViewRepresentable {
+struct TerminalView: NSViewRepresentable {
     var workingDirectory: String?
     var command: String?
 
-    func makeNSView(context: Context) -> GhosttyTerminalContainer {
-        let container = GhosttyTerminalContainer(frame: .zero)
+    func makeNSView(context: Context) -> TerminalContainer {
+        let container = TerminalContainer(frame: .zero)
         // Defer surface creation to after the view has been added to the window
         DispatchQueue.main.async {
             container.createSurface(workingDirectory: workingDirectory, command: command)
@@ -351,11 +351,11 @@ struct GhosttyTerminalView: NSViewRepresentable {
         return container
     }
 
-    func updateNSView(_ nsView: GhosttyTerminalContainer, context: Context) {
+    func updateNSView(_ nsView: TerminalContainer, context: Context) {
         // MVP: terminal is recreated on tab switch via dismantleNSView/makeNSView
     }
 
-    static func dismantleNSView(_ nsView: GhosttyTerminalContainer, coordinator: ()) {
+    static func dismantleNSView(_ nsView: TerminalContainer, coordinator: ()) {
         nsView.destroySurface()
     }
 }
