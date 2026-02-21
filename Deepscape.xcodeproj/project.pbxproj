@@ -48,25 +48,22 @@
 			);
 			target = 6B33B14B2F3EDB2A00B4C3D8 /* Deepscape */;
 		};
-/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
-
-/* Begin PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet section */
-		6BDE5C032F41000300B4C3D8 /* Exceptions for "Deepscape" folder in "DeepscapePreview" target */ = {
-			isa = PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet;
-			buildPhase = 6BDE5C042F41000400B4C3D8 /* Sources */;
+		6B64DEBE2F4A3C830033FF3C /* Exceptions for "Deepscape" folder in "DeepscapePreview" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				PlaceholderPanel.swift,
 				TabBar.swift,
 			);
+			target = 6BDE5C072F41000700B4C3D8 /* DeepscapePreview */;
 		};
-/* End PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet section */
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		6B33B14E2F3EDB2A00B4C3D8 /* Deepscape */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				6B33B1852F4022B800B4C3D8 /* Exceptions for "Deepscape" folder in "Deepscape" target */,
-				6BDE5C032F41000300B4C3D8 /* Exceptions for "Deepscape" folder in "DeepscapePreview" target */,
+				6B64DEBE2F4A3C830033FF3C /* Exceptions for "Deepscape" folder in "DeepscapePreview" target */,
 			);
 			path = Deepscape;
 			sourceTree = "<group>";

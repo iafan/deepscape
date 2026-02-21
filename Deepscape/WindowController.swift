@@ -1,5 +1,5 @@
 //
-//  ToolbarMenuManager.swift
+//  WindowController.swift
 //  Deepscape
 //
 //  Created by Igor Afanasyev on 2/12/26.
@@ -8,9 +8,9 @@
 import Combine
 import SwiftUI
 
-class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
-    private static let registry = NSHashTable<ToolbarMenuManager>.weakObjects()
-    static var allManagers: [ToolbarMenuManager] { registry.allObjects }
+class WindowController: NSObject, NSMenuDelegate, ObservableObject {
+    private static let registry = NSHashTable<WindowController>.weakObjects()
+    static var allControllers: [WindowController] { registry.allObjects }
 
     @Published var tabs: [Tab] = []
     @Published var selectedTabID: UUID?
@@ -131,7 +131,7 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
         } else {
             applyToolbarStyle()
         }
-        debugLog("ToolbarMenuManager: toggleToolbar setFrame \(NSStringFromRect(frame))")
+        debugLog("WindowController: toggleToolbar setFrame \(NSStringFromRect(frame))")
         window.setFrame(frame, display: true)
 
         // When traffic lights are coupled to toolbar, toggle them to match
@@ -323,7 +323,7 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
                     }
                     key = candidate + "." + String(counter)
                 }
-                debugLog("ToolbarMenuManager: duplicate config key resolved to \"\(key)\"")
+                debugLog("WindowController: duplicate config key resolved to \"\(key)\"")
             }
             usedKeys.insert(key)
             keys.append(key)
@@ -400,7 +400,7 @@ class ToolbarMenuManager: NSObject, NSMenuDelegate, ObservableObject {
         let newTabs = result.compactMap { $0 }
         let reused = newTabs.count - created
         let removed = oldTabs.count - reused
-        debugLog("ToolbarMenuManager: applyTabsDiff reused=\(reused) created=\(created) removed=\(removed)")
+        debugLog("WindowController: applyTabsDiff reused=\(reused) created=\(created) removed=\(removed)")
 
         // Preserve selectedTabID if it still exists
         let newSelectedID: UUID?

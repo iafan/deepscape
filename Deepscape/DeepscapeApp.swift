@@ -78,15 +78,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         debugLog("AppDelegate: applicationShouldHandleReopen hasVisibleWindows=\(flag)")
 
         // Check if any Deepscape window is visible on the active Space
-        let visibleOnCurrentSpace = ToolbarMenuManager.allManagers.contains { manager in
-            guard let window = manager.window else { return false }
+        let visibleOnCurrentSpace = WindowController.allControllers.contains { controller in
+            guard let window = controller.window else { return false }
             return window.isVisible && window.isOnActiveSpace
         }
 
         if visibleOnCurrentSpace {
             debugLog("AppDelegate: bringing existing windows to front")
-            for manager in ToolbarMenuManager.allManagers {
-                if let window = manager.window, window.isVisible, window.isOnActiveSpace {
+            for controller in WindowController.allControllers {
+                if let window = controller.window, window.isVisible, window.isOnActiveSpace {
                     window.makeKeyAndOrderFront(nil)
                 }
             }

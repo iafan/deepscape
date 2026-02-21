@@ -8,17 +8,17 @@
 import SwiftUI
 
 struct ContentView: View {
-    @ObservedObject var menuManager: ToolbarMenuManager
+    @ObservedObject var windowController: WindowController
     @ObservedObject private var eventBus = EventBus.shared
     @State private var navigationError: (url: String, message: String)?
     @State private var tabViewStore = TabViewStore()
 
     private var selectedTab: Tab? {
-        menuManager.tabs.first { $0.id == menuManager.selectedTabID }
+        windowController.tabs.first { $0.id == windowController.selectedTabID }
     }
 
     private var toolbarHeight: CGFloat {
-        switch menuManager.toolbarStyle {
+        switch windowController.toolbarStyle {
         case .large: 52
         case .compact: 38
         case .tiny: 30
@@ -26,13 +26,13 @@ struct ContentView: View {
     }
 
     private var highlightedTabs: Set<Int> {
-        Set(menuManager.tabs.enumerated().compactMap { i, tab in
+        Set(windowController.tabs.enumerated().compactMap { i, tab in
             eventBus.has(sourceTabID: tab.id, type: "notification") ? i : nil
         })
     }
 
     private var projectDir: String? {
-        guard let configPath = menuManager.configPath else { return nil }
+        guard let configPath = windowController.configPath else { return nil }
         let configDir = (configPath as NSString).deletingLastPathComponent
         return (configDir as NSString).deletingLastPathComponent
     }
@@ -73,10 +73,10 @@ struct ContentView: View {
                 }
             }
         }
-        .padding(.top, menuManager.toolbarHidden ? 0 : toolbarHeight)
+        .padding(.top, windowController.toolbarHidden ? 0 : toolbarHeight)
         .ignoresSafeArea(.container, edges: .top)
         .overlay(alignment: .top) {
-            if menuManager.toolbarHidden {
+            if windowController.toolbarHidden {
                 WindowDragStrip(showGrabCursor: true)
                     .frame(height: 10)
                     .ignoresSafeArea(.container, edges: .top)
@@ -84,31 +84,31 @@ struct ContentView: View {
                 ZStack {
                     WindowDragStrip()
                     TabBar(
-                        style: menuManager.toolbarStyle.tabBarStyle,
-                        items: menuManager.tabs.isEmpty
+                        style: windowController.toolbarStyle.tabBarStyle,
+                        items: windowController.tabs.isEmpty
                             ? [.init(content: .image(systemName: "plus"))]
-                            : menuManager.tabs.map { .init(content: .text($0.title)) },
-                        selectedIndex: menuManager.tabs.firstIndex { $0.id == menuManager.selectedTabID },
-                        highlightColor: AppSettings.shared.highlightActiveTab.boolValue && menuManager.isWindowFocused
+                            : windowController.tabs.map { .init(content: .text($0.title)) },
+                        selectedIndex: windowController.tabs.firstIndex { $0.id == windowController.selectedTabID },
+                        highlightColor: AppSettings.shared.highlightActiveTab.boolValue && windowController.isWindowFocused
                             ? AppSettings.shared.highlightColor.colorValue
                             : nil,
                         highlightedTabs: highlightedTabs,
                         onSelect: { index in
-                            if menuManager.tabs.isEmpty {
-                                menuManager.addTab(NSMenuItem())
+                            if windowController.tabs.isEmpty {
+                                windowController.addTab(NSMenuItem())
                             } else {
-                                let id = menuManager.tabs[index].id
-                                DispatchQueue.main.async { menuManager.selectedTabID = id }
+                                let id = windowController.tabs[index].id
+                                DispatchQueue.main.async { windowController.selectedTabID = id }
                             }
                         }
                     )
-                    .opacity(AppSettings.shared.dimInactiveWindowTabs.boolValue && !menuManager.isWindowFocused ? 0.5 : 1)
+                    .opacity(AppSettings.shared.dimInactiveWindowTabs.boolValue && !windowController.isWindowFocused ? 0.5 : 1)
                 }
                 .frame(height: toolbarHeight)
                 .ignoresSafeArea(.container, edges: .top)
             }
         }
-        .onChange(of: menuManager.selectedTabID) { _, newID in
+        .onChange(of: windowController.selectedTabID) { _, newID in
             navigationError = nil
             if let newID {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
@@ -116,14 +116,14 @@ struct ContentView: View {
                 }
             }
         }
-        .onChange(of: menuManager.isWindowFocused) { _, focused in
-            if focused, let id = menuManager.selectedTabID {
+        .onChange(of: windowController.isWindowFocused) { _, focused in
+            if focused, let id = windowController.selectedTabID {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
                     EventBus.shared.clear(sourceTabID: id, type: "notification")
                 }
             }
         }
-        .onChange(of: menuManager.tabs) { _, newTabs in
+        .onChange(of: windowController.tabs) { _, newTabs in
             tabViewStore.removeAll(except: Set(newTabs.map(\.id)))
             for tab in newTabs {
                 tabViewStore.updateView(for: tab, projectDir: projectDir)
@@ -132,15 +132,15 @@ struct ContentView: View {
         .onAppear {
             tabViewStore.onNavigationError = { url, message in navigationError = (url, message) }
             tabViewStore.onNavigationSuccess = { navigationError = nil }
-            tabViewStore.onTabNotification = { [weak menuManager] tabID, title, body, transient in
-                if transient, menuManager?.selectedTabID == tabID, menuManager?.isWindowFocused == true {
+            tabViewStore.onTabNotification = { [weak windowController] tabID, title, body, transient in
+                if transient, windowController?.selectedTabID == tabID, windowController?.isWindowFocused == true {
                     debugLog("ContentView: suppressed notification from tab \(tabID) — title: \(title), body: \(body) (tab is active and window is focused)")
                     return
                 }
                 EventBus.shared.post(
                     type: "notification",
                     sourceTabID: tabID,
-                    configPath: menuManager?.configPath,
+                    configPath: windowController?.configPath,
                     payload: ["title": title, "body": body]
                 )
             }
@@ -150,5 +150,5 @@ struct ContentView: View {
 }
 
 #Preview {
-    ContentView(menuManager: ToolbarMenuManager())
+    ContentView(windowController: WindowController())
 }

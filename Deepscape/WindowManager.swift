@@ -20,7 +20,7 @@ class WindowManager {
             queue: .main
         ) { [weak self] notification in
             guard let window = notification.object as? NSWindow,
-                  ToolbarMenuManager.allManagers.contains(where: { $0.window === window }),
+                  WindowController.allControllers.contains(where: { $0.window === window }),
                   let screen = window.screen else { return }
             self?.lastActiveScreen = screen
         }
@@ -28,11 +28,11 @@ class WindowManager {
 
     @discardableResult
     func createWindow(config: WindowConfig? = nil, configPath: String? = nil) -> NSWindow {
-        let menuManager = ToolbarMenuManager()
-        menuManager.configPath = configPath
+        let windowController = WindowController()
+        windowController.configPath = configPath
 
-        let contentView = ContentView(menuManager: menuManager)
-        let hostingController = DeepscapeHostingController(menuManager: menuManager, rootView: contentView)
+        let contentView = ContentView(windowController: windowController)
+        let hostingController = DeepscapeHostingController(windowController: windowController, rootView: contentView)
 
         let window = NSWindow(
             contentRect: .zero,
@@ -43,11 +43,11 @@ class WindowManager {
         window.isReleasedWhenClosed = false
         window.contentViewController = hostingController
         window.setFrameAutosaveName("")
-        menuManager.install(on: window)
+        windowController.install(on: window)
 
         var resolvedConfig = config ?? WindowConfig()
         ConfigSyncManager.shared.applyDefaultWindowFrame(to: &resolvedConfig)
-        menuManager.apply(resolvedConfig)
+        windowController.apply(resolvedConfig)
 
         windows.append(window)
         NotificationCenter.default.addObserver(
@@ -57,7 +57,7 @@ class WindowManager {
         ) { [weak self] notification in
             guard let self else { return }
             let w = notification.object as! NSWindow
-            let cp = ToolbarMenuManager.allManagers.first(where: { $0.window === w })?.configPath
+            let cp = WindowController.allControllers.first(where: { $0.window === w })?.configPath
             debugLog("WindowManager: window closed (configPath=\(cp ?? "nil"))")
             self.windows.removeAll { $0 === w }
         }
@@ -76,7 +76,7 @@ class WindowManager {
         }
 
         DispatchQueue.main.async {
-            menuManager.applyWindowFrame(resolvedConfig)
+            windowController.applyWindowFrame(resolvedConfig)
             debugLog("WindowManager: deferred frame=\(NSStringFromRect(window.frame))")
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.5
@@ -88,14 +88,14 @@ class WindowManager {
     }
 }
 
-/// Hosting controller that owns the ToolbarMenuManager so it stays alive
+/// Hosting controller that owns the WindowController so it stays alive
 /// for the lifetime of the window (ContentView holds it as @ObservedObject,
 /// which doesn't own the object).
 class DeepscapeHostingController<Content: View>: NSHostingController<Content> {
-    let menuManager: ToolbarMenuManager
+    let windowController: WindowController
 
-    init(menuManager: ToolbarMenuManager, rootView: Content) {
-        self.menuManager = menuManager
+    init(windowController: WindowController, rootView: Content) {
+        self.windowController = windowController
         super.init(rootView: rootView)
         // Prevent NSHostingController from overriding the window frame
         // with its preferred content size during SwiftUI layout passes.

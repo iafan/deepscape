@@ -64,7 +64,7 @@ class ConfigSyncManager {
         }
 
         if configs.isEmpty {
-            if let existing = ToolbarMenuManager.allManagers.first(where: { $0.window != nil }) {
+            if let existing = WindowController.allControllers.first(where: { $0.window != nil }) {
                 debugLog("ConfigSyncManager: no configs loaded, activating existing window (configPath=\(existing.configPath ?? "nil"))")
                 existing.window?.makeKeyAndOrderFront(nil)
             } else {
@@ -74,9 +74,9 @@ class ConfigSyncManager {
         } else {
             // Bring all workspace windows to front
             let configPaths = Set(configs.map(\.configPath))
-            let workspaceWindows = ToolbarMenuManager.allManagers.compactMap { manager -> NSWindow? in
-                guard let window = manager.window,
-                      let path = manager.configPath,
+            let workspaceWindows = WindowController.allControllers.compactMap { controller -> NSWindow? in
+                guard let window = controller.window,
+                      let path = controller.configPath,
                       configPaths.contains(path) else { return nil }
                 return window
             }
@@ -105,8 +105,8 @@ class ConfigSyncManager {
         let pathSet = Set(target.configPaths)
         debugLog("ConfigSyncManager: closing \(pathSet.count) window(s)")
 
-        for manager in ToolbarMenuManager.allManagers {
-            guard let path = manager.configPath, let window = manager.window else { continue }
+        for controller in WindowController.allControllers {
+            guard let path = controller.configPath, let window = controller.window else { continue }
             if pathSet.contains(path) {
                 debugLog("ConfigSyncManager: closing window for \(path)")
                 window.close()
@@ -134,7 +134,7 @@ class ConfigSyncManager {
             for directory in directories {
                 let dirKey = "dir:\(directory)"
                 guard streams[dirKey] != nil else { continue }
-                let hasRemainingWindows = ToolbarMenuManager.allManagers.contains {
+                let hasRemainingWindows = WindowController.allControllers.contains {
                     guard let p = $0.configPath, $0.window != nil else { return false }
                     return (p as NSString).deletingLastPathComponent == directory
                 }
@@ -220,21 +220,21 @@ class ConfigSyncManager {
         let deletedFiles = Set(oldMtimes.keys).subtracting(jsonFiles)
         for filename in deletedFiles {
             let fullPath = (directory as NSString).appendingPathComponent(filename)
-            if let manager = ToolbarMenuManager.allManagers.first(where: {
+            if let controller = WindowController.allControllers.first(where: {
                 $0.configPath == fullPath && $0.window != nil
             }) {
                 debugLog("ConfigSyncManager: file deleted, closing window for \(fullPath)")
-                manager.window?.close()
+                controller.window?.close()
             }
         }
 
         // Apply changes to existing windows
         for entry in changedPaths {
-            if let manager = ToolbarMenuManager.allManagers.first(where: {
+            if let controller = WindowController.allControllers.first(where: {
                 $0.configPath == entry.configPath && $0.window != nil
             }) {
                 debugLog("ConfigSyncManager: file changed, updating window for \(entry.configPath)")
-                manager.apply(entry.config)
+                controller.apply(entry.config)
             }
         }
 
@@ -285,7 +285,7 @@ class ConfigSyncManager {
         directory: String?,
         configs: [(config: WindowConfig, configPath: String)]
     ) {
-        let allWindows = ToolbarMenuManager.allManagers.filter { $0.window != nil }
+        let allWindows = WindowController.allControllers.filter { $0.window != nil }
         debugLog("ConfigSyncManager: \(configs.count) config(s), \(allWindows.count) existing window(s)")
         for (i, m) in allWindows.enumerated() {
             debugLog("  window[\(i)]: configPath=\(m.configPath ?? "nil"), tabs=\(m.tabs.count)")
@@ -295,11 +295,11 @@ class ConfigSyncManager {
 
         // 1. Update: matching windows by configPath
         for entry in configs {
-            if let manager = ToolbarMenuManager.allManagers.first(where: {
+            if let controller = WindowController.allControllers.first(where: {
                 $0.window != nil && $0.configPath == entry.configPath
             }) {
                 debugLog("ConfigSyncManager: switching to existing window for \(entry.configPath)")
-                manager.apply(entry.config)
+                controller.apply(entry.config)
             } else {
                 unmatched.append(entry)
             }
@@ -308,8 +308,8 @@ class ConfigSyncManager {
         // 2. Close: windows from this directory not in config list
         if let directory {
             let validPaths = Set(configs.map(\.configPath))
-            for manager in ToolbarMenuManager.allManagers {
-                guard let path = manager.configPath, let window = manager.window else { continue }
+            for controller in WindowController.allControllers {
+                guard let path = controller.configPath, let window = controller.window else { continue }
                 if (path as NSString).deletingLastPathComponent == directory && !validPaths.contains(path) {
                     window.close()
                 }
@@ -319,7 +319,7 @@ class ConfigSyncManager {
         // 3. Reuse: blank windows for unmatched configs
         var remaining: [(config: WindowConfig, configPath: String)] = []
         for entry in unmatched {
-            if let blank = ToolbarMenuManager.allManagers.first(where: {
+            if let blank = WindowController.allControllers.first(where: {
                 $0.window != nil && $0.configPath == nil && $0.tabs.isEmpty
             }) {
                 debugLog("ConfigSyncManager: reusing blank window for \(entry.configPath)")
@@ -391,17 +391,17 @@ class ConfigSyncManager {
                 if FileManager.default.fileExists(atPath: filePath) {
                     debugLog("ConfigSyncManager: file changed: \(filePath)")
                     if let config = self.loadConfig(at: filePath),
-                       let manager = ToolbarMenuManager.allManagers.first(where: {
+                       let controller = WindowController.allControllers.first(where: {
                            $0.configPath == filePath && $0.window != nil
                        }) {
-                        manager.apply(config)
+                        controller.apply(config)
                     }
                 } else {
                     debugLog("ConfigSyncManager: file deleted: \(filePath)")
-                    if let manager = ToolbarMenuManager.allManagers.first(where: {
+                    if let controller = WindowController.allControllers.first(where: {
                         $0.configPath == filePath && $0.window != nil
                     }) {
-                        manager.window?.close()
+                        controller.window?.close()
                     }
                 }
             }
