@@ -27,9 +27,11 @@ struct ContentView: View {
 
     private var highlightedTabs: Set<Int> {
         Set(menuManager.tabs.enumerated().compactMap { i, tab in
-            tab.id != menuManager.selectedTabID
-                && eventBus.has(sourceTabID: tab.id, type: "notification")
-                ? i : nil
+            // Skip tabs with no pending notifications
+            guard eventBus.has(sourceTabID: tab.id, type: "notification") else { return nil }
+            // Suppress dot when the user is already looking at this tab
+            if tab.id == menuManager.selectedTabID, menuManager.isWindowFocused { return nil }
+            return i
         })
     }
 
