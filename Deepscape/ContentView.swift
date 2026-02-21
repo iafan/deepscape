@@ -126,9 +126,8 @@ struct ContentView: View {
             tabViewStore.onNavigationError = { url, message in navigationError = (url, message) }
             tabViewStore.onNavigationSuccess = { navigationError = nil }
             tabViewStore.onTabNotification = { [weak menuManager] tabID, title, body, transient in
-                debugLog("ContentView: notification from tab \(tabID) — title: \(title), body: \(body)")
                 if transient, menuManager?.selectedTabID == tabID, menuManager?.isWindowFocused == true {
-                    debugLog("ContentView: suppressed — tab is active and window is focused")
+                    debugLog("ContentView: suppressed notification from tab \(tabID) — title: \(title), body: \(body) (tab is active and window is focused)")
                     return
                 }
                 EventBus.shared.post(

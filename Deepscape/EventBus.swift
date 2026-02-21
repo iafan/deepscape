@@ -38,6 +38,7 @@ class EventBus: ObservableObject {
             payload: payload,
             timestamp: Date()
         )
+        debugLog("EventBus: \(type) from tab \(sourceTabID?.uuidString ?? "nil") config: \(configPath ?? "nil") — \(payload)")
         events.append(event)
     }
 
