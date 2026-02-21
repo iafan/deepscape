@@ -61,12 +61,8 @@ struct TabBar: View {
                         onSelect(index)
                     }
                 }) {
-                    HStack(spacing: 4) {
-                        if highlightedTabs.contains(index) {
-                            Circle()
-                                .fill(.red)
-                                .frame(width: 6, height: 6)
-                        }
+                    HStack(spacing: 0) {
+                        NotificationDot(visible: highlightedTabs.contains(index))
                         Group {
                             switch item.content {
                             case .text(let title):
@@ -104,6 +100,28 @@ struct TabBar: View {
         .padding(1)
         .background(Capsule().fill(.white.opacity(0.06)))
         .onAppear { DispatchQueue.main.async { animationsEnabled = true } }
+    }
+}
+
+private struct NotificationDot: View {
+    var visible: Bool
+
+    private let dotSize: CGFloat = 6
+    private let spacing: CGFloat = 4
+
+    var body: some View {
+        Circle()
+            .fill(.red)
+            .frame(width: dotSize, height: dotSize)
+            .phaseAnimator([1.0, 0.2]) { content, phase in
+                content.opacity(phase)
+            } animation: { phase in
+                // Fast flash on, slow fade off — like an incandescent indicator
+                phase == 1.0 ? .easeIn(duration: 0.15) : .easeOut(duration: 0.85)
+            }
+            .frame(width: visible ? dotSize + spacing : 0)
+            .scaleEffect(visible ? 1 : 0)
+            .animation(.easeInOut(duration: 0.3), value: visible)
     }
 }
 

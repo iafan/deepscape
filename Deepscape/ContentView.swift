@@ -27,11 +27,7 @@ struct ContentView: View {
 
     private var highlightedTabs: Set<Int> {
         Set(menuManager.tabs.enumerated().compactMap { i, tab in
-            // Skip tabs with no pending notifications
-            guard eventBus.has(sourceTabID: tab.id, type: "notification") else { return nil }
-            // Suppress dot when the user is already looking at this tab
-            if tab.id == menuManager.selectedTabID, menuManager.isWindowFocused { return nil }
-            return i
+            eventBus.has(sourceTabID: tab.id, type: "notification") ? i : nil
         })
     }
 
@@ -102,7 +98,6 @@ struct ContentView: View {
                                 menuManager.addTab(NSMenuItem())
                             } else {
                                 let id = menuManager.tabs[index].id
-                                eventBus.clear(sourceTabID: id, type: "notification")
                                 DispatchQueue.main.async { menuManager.selectedTabID = id }
                             }
                         }
@@ -113,8 +108,20 @@ struct ContentView: View {
                 .ignoresSafeArea(.container, edges: .top)
             }
         }
-        .onChange(of: menuManager.selectedTabID) { _, _ in
+        .onChange(of: menuManager.selectedTabID) { _, newID in
             navigationError = nil
+            if let newID {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                    EventBus.shared.clear(sourceTabID: newID, type: "notification")
+                }
+            }
+        }
+        .onChange(of: menuManager.isWindowFocused) { _, focused in
+            if focused, let id = menuManager.selectedTabID {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                    EventBus.shared.clear(sourceTabID: id, type: "notification")
+                }
+            }
         }
         .onChange(of: menuManager.tabs) { _, newTabs in
             tabViewStore.removeAll(except: Set(newTabs.map(\.id)))
