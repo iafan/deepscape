@@ -37,6 +37,7 @@
 /* Begin PBXFileReference section */
 		6B33B14C2F3EDB2A00B4C3D8 /* Deepscape.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Deepscape.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		6B33B1A02F3EDB2A00B4C3D8 /* ds */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = ds; sourceTree = BUILT_PRODUCTS_DIR; };
+		6BDE5C012F41000100B4C3D8 /* DeepscapePreview.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DeepscapePreview.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -49,11 +50,23 @@
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
+/* Begin PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet section */
+		6BDE5C032F41000300B4C3D8 /* Exceptions for "Deepscape" folder in "DeepscapePreview" target */ = {
+			isa = PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet;
+			buildPhase = 6BDE5C042F41000400B4C3D8 /* Sources */;
+			membershipExceptions = (
+				PlaceholderPanel.swift,
+				TabBar.swift,
+			);
+		};
+/* End PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		6B33B14E2F3EDB2A00B4C3D8 /* Deepscape */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				6B33B1852F4022B800B4C3D8 /* Exceptions for "Deepscape" folder in "Deepscape" target */,
+				6BDE5C032F41000300B4C3D8 /* Exceptions for "Deepscape" folder in "DeepscapePreview" target */,
 			);
 			path = Deepscape;
 			sourceTree = "<group>";
@@ -61,6 +74,11 @@
 		6B33B1A42F3EDB2A00B4C3D8 /* ds */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = ds;
+			sourceTree = "<group>";
+		};
+		6BDE5C022F41000200B4C3D8 /* DeepscapePreview */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = DeepscapePreview;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -80,6 +98,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		6BDE5C052F41000500B4C3D8 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -87,6 +112,7 @@
 			isa = PBXGroup;
 			children = (
 				6B33B14E2F3EDB2A00B4C3D8 /* Deepscape */,
+				6BDE5C022F41000200B4C3D8 /* DeepscapePreview */,
 				6B33B1A42F3EDB2A00B4C3D8 /* ds */,
 				6B33B14D2F3EDB2A00B4C3D8 /* Products */,
 			);
@@ -96,6 +122,7 @@
 			isa = PBXGroup;
 			children = (
 				6B33B14C2F3EDB2A00B4C3D8 /* Deepscape.app */,
+				6BDE5C012F41000100B4C3D8 /* DeepscapePreview.app */,
 				6B33B1A02F3EDB2A00B4C3D8 /* ds */,
 			);
 			name = Products;
@@ -147,6 +174,26 @@
 			productReference = 6B33B1A02F3EDB2A00B4C3D8 /* ds */;
 			productType = "com.apple.product-type.tool";
 		};
+		6BDE5C072F41000700B4C3D8 /* DeepscapePreview */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6BDE5C0A2F41000A00B4C3D8 /* Build configuration list for PBXNativeTarget "DeepscapePreview" */;
+			buildPhases = (
+				6BDE5C042F41000400B4C3D8 /* Sources */,
+				6BDE5C052F41000500B4C3D8 /* Frameworks */,
+				6BDE5C062F41000600B4C3D8 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				6BDE5C022F41000200B4C3D8 /* DeepscapePreview */,
+			);
+			name = DeepscapePreview;
+			productName = DeepscapePreview;
+			productReference = 6BDE5C012F41000100B4C3D8 /* DeepscapePreview.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -161,6 +208,9 @@
 						CreatedOnToolsVersion = 26.2;
 					};
 					6B33B1A12F3EDB2A00B4C3D8 = {
+						CreatedOnToolsVersion = 26.2;
+					};
+					6BDE5C072F41000700B4C3D8 = {
 						CreatedOnToolsVersion = 26.2;
 					};
 				};
@@ -180,6 +230,7 @@
 			projectRoot = "";
 			targets = (
 				6B33B14B2F3EDB2A00B4C3D8 /* Deepscape */,
+				6BDE5C072F41000700B4C3D8 /* DeepscapePreview */,
 				6B33B1A12F3EDB2A00B4C3D8 /* ds */,
 			);
 		};
@@ -187,6 +238,13 @@
 
 /* Begin PBXResourcesBuildPhase section */
 		6B33B14A2F3EDB2A00B4C3D8 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6BDE5C062F41000600B4C3D8 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -204,6 +262,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		6B33B1A22F3EDB2A00B4C3D8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6BDE5C042F41000400B4C3D8 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -471,6 +536,48 @@
 			};
 			name = Release;
 		};
+		6BDE5C082F41000800B4C3D8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 6B85G693M7;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.6;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ittylab.DeepscapePreview;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		6BDE5C092F41000900B4C3D8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 6B85G693M7;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.6;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ittylab.DeepscapePreview;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -497,6 +604,15 @@
 			buildConfigurations = (
 				6B33B1A52F3EDB2F00B4C3D8 /* Debug */,
 				6B33B1A62F3EDB2F00B4C3D8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6BDE5C0A2F41000A00B4C3D8 /* Build configuration list for PBXNativeTarget "DeepscapePreview" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6BDE5C082F41000800B4C3D8 /* Debug */,
+				6BDE5C092F41000900B4C3D8 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

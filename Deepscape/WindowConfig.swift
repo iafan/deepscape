@@ -30,6 +30,16 @@ enum ToolbarStyle: String, Codable, CaseIterable {
     case large, compact, tiny
 }
 
+extension ToolbarStyle {
+    var tabBarStyle: TabBar.Style {
+        switch self {
+        case .large: .large
+        case .compact: .compact
+        case .tiny: .tiny
+        }
+    }
+}
+
 enum DimensionValue: Codable, Equatable {
     case points(Double)
     case percent(Double)

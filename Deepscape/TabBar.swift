@@ -6,6 +6,10 @@
 import SwiftUI
 
 struct TabBar: View {
+    enum Style: String, CaseIterable {
+        case large, compact, tiny
+    }
+
     enum ItemContent {
         case text(String)
         case image(systemName: String)
@@ -15,7 +19,7 @@ struct TabBar: View {
         var content: ItemContent
     }
 
-    var style: ToolbarStyle
+    var style: Style
     var items: [Item]
     var selectedIndex: Int?
     var highlightColor: Color? = nil
@@ -132,13 +136,13 @@ private struct TabBarPreview: View {
         .init(content: .text("Hacker News")),
     ]
 
-    @State private var selectedIndices: [ToolbarStyle: Int] = [
+    @State private var selectedIndices: [TabBar.Style: Int] = [
         .large: 0, .compact: 0, .tiny: 0,
     ]
 
     var body: some View {
         VStack(spacing: 40) {
-            ForEach(ToolbarStyle.allCases, id: \.self) { style in
+            ForEach(TabBar.Style.allCases, id: \.self) { style in
                 VStack(spacing: 4) {
                     Text(style.rawValue.capitalized)
                         .font(.caption)
@@ -147,7 +151,7 @@ private struct TabBarPreview: View {
                         style: style,
                         items: Self.items,
                         selectedIndex: selectedIndices[style],
-                        highlightColor: style == .compact ? Color(hex: "#FF8800") : nil,
+                        highlightColor: style == .compact ? .orange : nil,
                         onSelect: { selectedIndices[style] = $0 }
                     )
                     .opacity(style == .tiny ? 0.5 : 1)

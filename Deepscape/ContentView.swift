@@ -84,7 +84,7 @@ struct ContentView: View {
                 ZStack {
                     WindowDragStrip()
                     TabBar(
-                        style: menuManager.toolbarStyle,
+                        style: menuManager.toolbarStyle.tabBarStyle,
                         items: menuManager.tabs.isEmpty
                             ? [.init(content: .image(systemName: "plus"))]
                             : menuManager.tabs.map { .init(content: .text($0.title)) },
