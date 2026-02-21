@@ -66,7 +66,7 @@ struct TabBar: View {
                     }
                 }) {
                     HStack(spacing: 0) {
-                        NotificationDot(visible: highlightedTabs.contains(index))
+                        NotificationDot(visible: highlightedTabs.contains(index), fontSize: fontSize)
                         Group {
                             switch item.content {
                             case .text(let title):
@@ -109,23 +109,28 @@ struct TabBar: View {
 
 private struct NotificationDot: View {
     var visible: Bool
+    var fontSize: CGFloat = 15
 
-    private let dotSize: CGFloat = 6
-    private let spacing: CGFloat = 4
+    private var dotSize: CGFloat { round(fontSize * 0.5) }
+    private var spacing: CGFloat { round(fontSize * 0.3) }
+    @State private var width: CGFloat = 0
 
     var body: some View {
         Circle()
             .fill(.red)
             .frame(width: dotSize, height: dotSize)
-            .phaseAnimator([1.0, 0.2]) { content, phase in
+            .phaseAnimator([1.0, 0.2, 1.0, 0.2, 0.19]) { content, phase in
                 content.opacity(phase)
             } animation: { phase in
-                // Fast flash on, slow fade off — like an incandescent indicator
-                phase == 1.0 ? .easeIn(duration: 0.15) : .easeOut(duration: 0.85)
+                phase == 0.19 ? .linear(duration: 1.0) : .easeInOut(duration: 0.15)
             }
-            .frame(width: visible ? dotSize + spacing : 0)
             .scaleEffect(visible ? 1 : 0)
-            .animation(.easeInOut(duration: 0.3), value: visible)
+            .frame(width: width, alignment: .leading)
+            .onChange(of: visible) { _, newValue in
+                withAnimation(.easeInOut(duration: 0.3)) {
+                    width = newValue ? dotSize + spacing : 0
+                }
+            }
     }
 }
 
@@ -139,6 +144,7 @@ private struct TabBarPreview: View {
     @State private var selectedIndices: [TabBar.Style: Int] = [
         .large: 0, .compact: 0, .tiny: 0,
     ]
+    @State private var showNotification = false
 
     var body: some View {
         VStack(spacing: 40) {
@@ -152,6 +158,7 @@ private struct TabBarPreview: View {
                         items: Self.items,
                         selectedIndex: selectedIndices[style],
                         highlightColor: style == .compact ? .orange : nil,
+                        highlightedTabs: showNotification ? [1] : [],
                         onSelect: { selectedIndices[style] = $0 }
                     )
                     .opacity(style == .tiny ? 0.5 : 1)
@@ -166,6 +173,9 @@ private struct TabBarPreview: View {
                     items: [.init(content: .image(systemName: "plus"))],
                     onSelect: { _ in }
                 )
+            }
+            Button(showNotification ? "Clear Notification" : "Notify Reddit") {
+                showNotification.toggle()
             }
         }
         .padding(40)
