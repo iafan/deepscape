@@ -7,3 +7,5 @@ Open Settings with **Cmd+,** (or via the app menu). The Defaults tab contains:
 - **Highlight active tab in focused window** — when enabled, the selected tab in the focused window uses a colored highlight instead of the default white capsule.
 - **Highlight color** — the color used for the active tab highlight (only effective when the above toggle is on).
 - **Default window geometry** — X, Y, Width, and Height percentages (relative to the screen) applied to windows that are not opened from a configuration file. The defaults are X 25%, Y 25%, Width 50%, Height 50%.
+- **Window inset** — shrinks each window by this many points on all sides. The default of 1 pt gives flush tiling.
+- **Expanded window size** — the size of the window when expanded with ⌘⌥Enter, as a percentage of the screen. Default is 95%.

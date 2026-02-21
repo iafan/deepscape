@@ -19,6 +19,8 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     @Published var isWindowFocused = false
     var alwaysOnTop = false
     var trafficLightsHidden = false
+    var isExpanded = false
+    private var preExpandFrame: NSRect?
     var configPath: String?
     weak var window: NSWindow?
     private var eventMonitor: Any?
@@ -416,7 +418,33 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         }
     }
 
+    func toggleExpansion() {
+        guard let window else { return }
+        if isExpanded, let savedFrame = preExpandFrame {
+            window.setFrame(savedFrame, display: true, animate: true)
+            isExpanded = false
+            preExpandFrame = nil
+            debugLog("WindowController: collapsed to \(NSStringFromRect(savedFrame))")
+        } else {
+            let visibleFrame = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? window.frame
+            let pct = CGFloat(AppSettings.shared.expandedWindowSize.intValue) / 100.0
+            let w = visibleFrame.width * pct
+            let h = visibleFrame.height * pct
+            let x = visibleFrame.origin.x + (visibleFrame.width - w) / 2
+            let y = visibleFrame.origin.y + (visibleFrame.height - h) / 2
+            let expandedFrame = NSRect(x: x, y: y, width: w, height: h)
+            preExpandFrame = window.frame
+            isExpanded = true
+            window.setFrame(expandedFrame, display: true, animate: true)
+            debugLog("WindowController: expanded to \(NSStringFromRect(expandedFrame))")
+        }
+    }
+
     func apply(_ config: WindowConfig) {
+        if isExpanded {
+            isExpanded = false
+            preExpandFrame = nil
+        }
         if let tabConfigs = config.tabs {
             applyTabsDiff(tabConfigs)
         }

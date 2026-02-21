@@ -7,7 +7,7 @@ import SwiftUI
 
 enum SettingControl {
     case toggle(default: Bool)
-    case integer(default: Int, unit: String)
+    case integer(default: Int, unit: String, range: ClosedRange<Int>? = nil)
     case picker(default: String, options: [(label: String, value: String)])
     case color(default: String)
 }
@@ -28,7 +28,7 @@ class Setting: Identifiable {
     var defaultValue: Any {
         switch control {
         case .toggle(let d): return d
-        case .integer(let d, _): return d
+        case .integer(let d, _, _): return d
         case .picker(let d, _): return d
         case .color(let d): return d
         }
@@ -42,8 +42,16 @@ class Setting: Identifiable {
     }
 
     var intValue: Int {
-        get { UserDefaults.standard.integer(forKey: id) }
-        set { UserDefaults.standard.set(newValue, forKey: id) }
+        get {
+            let v = UserDefaults.standard.integer(forKey: id)
+            if case .integer(_, _, let range) = control, let range { return v.clamped(to: range) }
+            return v
+        }
+        set {
+            var v = newValue
+            if case .integer(_, _, let range) = control, let range { v = v.clamped(to: range) }
+            UserDefaults.standard.set(v, forKey: id)
+        }
     }
 
     var stringValue: String {
@@ -92,6 +100,12 @@ extension Color {
         let g = Int(round(c.greenComponent * 255))
         let b = Int(round(c.blueComponent * 255))
         return String(format: "#%02X%02X%02X", r, g, b)
+    }
+}
+
+private extension Comparable {
+    func clamped(to range: ClosedRange<Self>) -> Self {
+        min(max(self, range.lowerBound), range.upperBound)
     }
 }
 

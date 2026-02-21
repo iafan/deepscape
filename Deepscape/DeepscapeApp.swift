@@ -132,6 +132,15 @@ struct DeepscapeApp: App {
                 }
                 .keyboardShortcut("n")
             }
+            CommandGroup(after: .windowArrangement) {
+                Button("Toggle Window Expansion") {
+                    guard let keyWindow = NSApp.keyWindow,
+                          let controller = WindowController.allControllers.first(where: { $0.window === keyWindow })
+                    else { return }
+                    controller.toggleExpansion()
+                }
+                .keyboardShortcut(.return, modifiers: [.command, .option])
+            }
         }
     }
 }

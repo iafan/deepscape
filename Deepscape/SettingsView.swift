@@ -33,7 +33,7 @@ struct SettingsView: View {
                 settingLabel(setting)
             }
 
-        case .integer(_, let unit):
+        case .integer(_, let unit, _):
             LabeledContent {
                 HStack {
                     TextField("", value: setting.intBinding, format: .number)

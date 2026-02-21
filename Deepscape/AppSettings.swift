@@ -84,6 +84,13 @@ class AppSettings {
         control: .integer(default: 1, unit: "pt")
     )
 
+    let expandedWindowSize = Setting(
+        key: "expandedWindowSize",
+        name: "Expanded window size",
+        description: "The size of the window when expanded with ⌘⌥Enter, as a percentage of the screen.\n\nDefault: 95%. Range: 60–100%.",
+        control: .integer(default: 95, unit: "%", range: 60...100)
+    )
+
     // MARK: - Groups
 
     lazy var groups: [SettingGroup] = [
@@ -91,7 +98,7 @@ class AppSettings {
         SettingGroup(name: "Default Window Geometry", settings: [
             defaultWindowX, defaultWindowY, defaultWindowWidth, defaultWindowHeight,
         ]),
-        SettingGroup(name: "Window", settings: [windowInset]),
+        SettingGroup(name: "Window", settings: [windowInset, expandedWindowSize]),
     ]
 
     // MARK: - Init
