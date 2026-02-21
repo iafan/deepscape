@@ -19,6 +19,7 @@ struct TabBar: View {
     var items: [Item]
     var selectedIndex: Int?
     var highlightColor: Color? = nil
+    var highlightedTabs: Set<Int> = []
     var onSelect: (Int) -> Void
     var onReselect: ((Int) -> Void)?
 
@@ -60,12 +61,19 @@ struct TabBar: View {
                         onSelect(index)
                     }
                 }) {
-                    Group {
-                        switch item.content {
-                        case .text(let title):
-                            Text(title).lineLimit(1).fixedSize()
-                        case .image(let name):
-                            Image(systemName: name)
+                    HStack(spacing: 4) {
+                        if highlightedTabs.contains(index) {
+                            Circle()
+                                .fill(.red)
+                                .frame(width: 6, height: 6)
+                        }
+                        Group {
+                            switch item.content {
+                            case .text(let title):
+                                Text(title).lineLimit(1).fixedSize()
+                            case .image(let name):
+                                Image(systemName: name)
+                            }
                         }
                     }
                     .font(.system(size: fontSize, weight: .light))

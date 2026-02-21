@@ -9,6 +9,7 @@ import SwiftUI
 
 struct ContentView: View {
     @ObservedObject var menuManager: ToolbarMenuManager
+    @ObservedObject private var eventBus = EventBus.shared
     @State private var navigationError: (url: String, message: String)?
     @State private var tabViewStore = TabViewStore()
 
@@ -22,6 +23,14 @@ struct ContentView: View {
         case .compact: 38
         case .tiny: 30
         }
+    }
+
+    private var highlightedTabs: Set<Int> {
+        Set(menuManager.tabs.enumerated().compactMap { i, tab in
+            tab.id != menuManager.selectedTabID
+                && eventBus.has(sourceTabID: tab.id, type: "notification")
+                ? i : nil
+        })
     }
 
     private var projectDir: String? {
@@ -85,11 +94,13 @@ struct ContentView: View {
                         highlightColor: AppSettings.shared.highlightActiveTab.boolValue && menuManager.isWindowFocused
                             ? AppSettings.shared.highlightColor.colorValue
                             : nil,
+                        highlightedTabs: highlightedTabs,
                         onSelect: { index in
                             if menuManager.tabs.isEmpty {
                                 menuManager.addTab(NSMenuItem())
                             } else {
                                 let id = menuManager.tabs[index].id
+                                eventBus.clear(sourceTabID: id, type: "notification")
                                 DispatchQueue.main.async { menuManager.selectedTabID = id }
                             }
                         }
@@ -112,6 +123,19 @@ struct ContentView: View {
         .onAppear {
             tabViewStore.onNavigationError = { url, message in navigationError = (url, message) }
             tabViewStore.onNavigationSuccess = { navigationError = nil }
+            tabViewStore.onTabNotification = { [weak menuManager] tabID, title, body, transient in
+                debugLog("ContentView: notification from tab \(tabID) — title: \(title), body: \(body)")
+                if transient, menuManager?.selectedTabID == tabID, menuManager?.isWindowFocused == true {
+                    debugLog("ContentView: suppressed — tab is active and window is focused")
+                    return
+                }
+                EventBus.shared.post(
+                    type: "notification",
+                    sourceTabID: tabID,
+                    configPath: menuManager?.configPath,
+                    payload: ["title": title, "body": body]
+                )
+            }
         }
         .preferredColorScheme(.dark)
     }

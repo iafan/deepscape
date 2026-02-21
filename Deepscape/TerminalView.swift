@@ -16,6 +16,7 @@ import GhosttyKit
 final class TerminalContainer: NSView {
     var surface: ghostty_surface_t?
     var onSurfaceClosed: (() -> Void)?
+    var onNotification: ((_ title: String, _ body: String) -> Void)?
 
     override var acceptsFirstResponder: Bool { true }
     override var isFlipped: Bool { true }

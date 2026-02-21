@@ -53,7 +53,19 @@ final class TerminalApp {
                     app.tick()
                 }
             },
-            action_cb: { _, _, _ in false },
+            action_cb: { app, target, action in
+                guard action.tag == GHOSTTY_ACTION_DESKTOP_NOTIFICATION,
+                      target.tag == GHOSTTY_TARGET_SURFACE else { return false }
+                let surface = target.target.surface
+                guard let userdata = ghostty_surface_userdata(surface) else { return false }
+                let title = String(cString: action.action.desktop_notification.title)
+                let body = String(cString: action.action.desktop_notification.body)
+                DispatchQueue.main.async {
+                    let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
+                    container.onNotification?(title, body)
+                }
+                return true
+            },
             read_clipboard_cb: { userdata, loc, state in
                 guard let userdata, let state else { return }
                 let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()

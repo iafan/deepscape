@@ -17,6 +17,7 @@ class TabViewStore {
     /// Navigation error callback, updated by TabContentContainerView on each SwiftUI pass.
     var onNavigationError: ((_ url: String, _ message: String) -> Void)?
     var onNavigationSuccess: (() -> Void)?
+    var onTabNotification: ((_ tabID: UUID, _ title: String, _ body: String, _ transient: Bool) -> Void)?
 
     func view(for tab: Tab, projectDir: String?) -> NSView {
         if let existing = views[tab.id] { return existing }
@@ -143,6 +144,9 @@ class TabViewStore {
                     command: tab.command,
                     envVars: envVars
                 )
+            }
+            container.onNotification = { [weak self] title, body in
+                self?.onTabNotification?(tab.id, title, body, true)
             }
             terminalCommands[tab.id] = tab.command
             debugLog("TabViewStore: created terminal for \(tab.title)")
