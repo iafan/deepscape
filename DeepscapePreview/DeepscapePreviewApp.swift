@@ -4,7 +4,8 @@ import SwiftUI
 struct DeepscapePreviewApp: App {
     var body: some Scene {
         WindowGroup {
-            Text("Preview Host")
+            SettingsView()
+                .frame(width: 380)
         }
     }
 }

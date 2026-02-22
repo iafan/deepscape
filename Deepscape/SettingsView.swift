@@ -7,18 +7,56 @@ import SwiftUI
 
 struct SettingsView: View {
     @State private var activePopover: String?
+    @State private var searchText = ""
+
+    private var filteredGroups: [SettingGroup] {
+        let tokens = searchText.lowercased().split(separator: " ").map(String.init)
+        guard !tokens.isEmpty else { return AppSettings.shared.groups }
+
+        return AppSettings.shared.groups.compactMap { group in
+            let matched = group.settings.filter { setting in
+                let text = "\(group.name) \(setting.name)".lowercased()
+                var searchStart = text.startIndex
+                for token in tokens {
+                    guard let range = text.range(of: token, range: searchStart..<text.endIndex) else {
+                        return false
+                    }
+                    searchStart = range.upperBound
+                }
+                return true
+            }
+            guard !matched.isEmpty else { return nil }
+            return SettingGroup(name: group.name, settings: matched)
+        }
+    }
 
     var body: some View {
-        Form {
-            ForEach(AppSettings.shared.groups) { group in
-                Section(group.name) {
-                    ForEach(group.settings) { setting in
-                        settingRow(setting)
+        VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12))
+                TextField("Search", text: $searchText)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12))
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(.quaternary.opacity(0.5), in: Capsule())
+            .padding(.horizontal, 20)
+            .padding(.vertical, 8)
+
+            Form {
+                ForEach(filteredGroups) { group in
+                    Section(group.name) {
+                        ForEach(group.settings) { setting in
+                            settingRow(setting)
+                        }
                     }
                 }
             }
+            .formStyle(.grouped)
         }
-        .formStyle(.grouped)
         .navigationTitle("Deepscape Settings")
         .frame(minWidth: 380)
         .preferredColorScheme(.dark)

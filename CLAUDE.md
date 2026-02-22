@@ -25,6 +25,10 @@ e.g. `debugLog("ConfigSyncManager: loaded 3 config(s)")`.
 
 You can interact with the user visually by modifying the Deepscape workspace — show files for review, open URLs, display status banners, etc. by creating or editing JSON configs in the project's `.deepscape/` directory. See `docs/skill.md` for the full config schema and examples.
 
+## DeepscapePreview Target
+
+The DeepscapePreview target only syncs the `DeepscapePreview/` folder by default. Files from `Deepscape/` are included individually via `membershipExceptions` in the pbxproj (under "Exceptions for Deepscape folder in DeepscapePreview target"). When adding a new view or file that should be previewable in the DeepscapePreview scheme, add it (and its dependencies) to that `membershipExceptions` list.
+
 ## Rules
 
 - Recompile the project every time code is changed.
