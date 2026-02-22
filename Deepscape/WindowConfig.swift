@@ -7,23 +7,33 @@
 
 import Foundation
 
-enum TabApp: String, Codable {
-    case browser, terminal
+enum TabApp: Hashable, Codable {
+    case browser
+    case terminal
+    case plugin(String)
 
     init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
         let raw = try container.decode(String.self)
         switch raw {
-        case "libghostty": self = .terminal
-        default:
-            guard let value = TabApp(rawValue: raw) else {
-                throw DecodingError.dataCorruptedError(
-                    in: container,
-                    debugDescription: "Invalid TabApp value: \(raw)")
-            }
-            self = value
+        case "browser": self = .browser
+        case "terminal", "libghostty": self = .terminal
+        default: self = .plugin(raw)
         }
     }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        switch self {
+        case .browser: try container.encode("browser")
+        case .terminal: try container.encode("terminal")
+        case .plugin(let name): try container.encode(name)
+        }
+    }
+}
+
+struct AppOverride: Codable {
+    var url: String
 }
 
 enum ToolbarStyle: String, Codable, CaseIterable {
@@ -98,20 +108,22 @@ struct WindowConfig: Codable {
         var command: String?
         var injectScripts: [URL]?
         var id: String?
+        var args: [String: String]?
         /// The original URL string from JSON, before URL parsing. Used for macro expansion.
         var rawURLString: String?
 
         private enum CodingKeys: String, CodingKey {
-            case title, app, url, command, injectScripts, id
+            case title, app, url, command, injectScripts, id, args
         }
 
-        init(title: String, app: TabApp? = nil, url: URL? = nil, command: String? = nil, injectScripts: [URL]? = nil, id: String? = nil) {
+        init(title: String, app: TabApp? = nil, url: URL? = nil, command: String? = nil, injectScripts: [URL]? = nil, id: String? = nil, args: [String: String]? = nil) {
             self.title = title
             self.app = app
             self.url = url
             self.command = command
             self.injectScripts = injectScripts
             self.id = id
+            self.args = args
         }
 
         init(from decoder: Decoder) throws {
@@ -120,6 +132,7 @@ struct WindowConfig: Codable {
             app = try container.decodeIfPresent(TabApp.self, forKey: .app)
             id = try container.decodeIfPresent(String.self, forKey: .id)
             command = try container.decodeIfPresent(String.self, forKey: .command)
+            args = try container.decodeIfPresent([String: String].self, forKey: .args)
             if let urlString = try container.decodeIfPresent(String.self, forKey: .url) {
                 rawURLString = urlString
                 url = Self.parseURL(urlString)
@@ -151,9 +164,10 @@ struct WindowConfig: Codable {
     var toolbarStyle: ToolbarStyle?
     var toolbarHidden: Bool?
     var trafficLightsHidden: Bool?
+    var apps: [String: AppOverride]?
 
     private enum CodingKeys: String, CodingKey {
-        case tabs, window, alwaysOnTop, toolbarStyle, toolbarHidden, trafficLightsHidden
+        case tabs, window, alwaysOnTop, toolbarStyle, toolbarHidden, trafficLightsHidden, apps
         case compactToolbar // backward compat
     }
 
@@ -163,7 +177,8 @@ struct WindowConfig: Codable {
         alwaysOnTop: Bool? = nil,
         toolbarStyle: ToolbarStyle? = nil,
         toolbarHidden: Bool? = nil,
-        trafficLightsHidden: Bool? = nil
+        trafficLightsHidden: Bool? = nil,
+        apps: [String: AppOverride]? = nil
     ) {
         self.tabs = tabs
         self.window = window
@@ -171,6 +186,7 @@ struct WindowConfig: Codable {
         self.toolbarStyle = toolbarStyle
         self.toolbarHidden = toolbarHidden
         self.trafficLightsHidden = trafficLightsHidden
+        self.apps = apps
     }
 
     init(from decoder: Decoder) throws {
@@ -180,6 +196,7 @@ struct WindowConfig: Codable {
         alwaysOnTop = try container.decodeIfPresent(Bool.self, forKey: .alwaysOnTop)
         toolbarHidden = try container.decodeIfPresent(Bool.self, forKey: .toolbarHidden)
         trafficLightsHidden = try container.decodeIfPresent(Bool.self, forKey: .trafficLightsHidden)
+        apps = try container.decodeIfPresent([String: AppOverride].self, forKey: .apps)
         // Prefer toolbarStyle; fall back to legacy compactToolbar bool
         if let style = try container.decodeIfPresent(ToolbarStyle.self, forKey: .toolbarStyle) {
             toolbarStyle = style
@@ -196,6 +213,7 @@ struct WindowConfig: Codable {
         try container.encodeIfPresent(toolbarStyle, forKey: .toolbarStyle)
         try container.encodeIfPresent(toolbarHidden, forKey: .toolbarHidden)
         try container.encodeIfPresent(trafficLightsHidden, forKey: .trafficLightsHidden)
+        try container.encodeIfPresent(apps, forKey: .apps)
     }
 
     /// Resolves a URL that may be relative to the config directory.
@@ -214,8 +232,8 @@ struct WindowConfig: Codable {
         return URL(fileURLWithPath: absolutePath)
     }
 
-    /// Expands {{DS_FOLDER_ID}} and {{DS_PORT_BASE}} macros, resolves relative tab URLs
-    /// and script paths against the config file's directory.
+    /// Expands {{DS_FOLDER_ID}} and {{DS_PORT_BASE}} macros, resolves relative tab URLs,
+    /// script paths, and args values against the config file's directory.
     mutating func resolveTabURLs(configPath: String) {
         guard let tabs else { return }
         let configDir = (configPath as NSString).deletingLastPathComponent
@@ -233,6 +251,20 @@ struct WindowConfig: Codable {
             }
             if let scripts = tab.injectScripts {
                 resolved.injectScripts = scripts.map { Self.resolveURL($0, configDir: configDir) }
+            }
+            // Resolve args: expand macros and resolve relative paths
+            if let args = resolved.args {
+                var resolvedArgs: [String: String] = [:]
+                for (key, value) in args {
+                    var v = MacroExpander.expandMacros(in: value, folderPath: projectDir)
+                    if v.hasPrefix("./") || v.hasPrefix("../") {
+                        v = ((configDir as NSString)
+                            .appendingPathComponent(v) as NSString)
+                            .standardizingPath
+                    }
+                    resolvedArgs[key] = v
+                }
+                resolved.args = resolvedArgs
             }
             return resolved
         }

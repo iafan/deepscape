@@ -108,9 +108,14 @@ struct WebView: NSViewRepresentable {
         Coordinator()
     }
 
-    /// Create a WKWebView with the given URL and inject scripts, hosted in a WebViewContainer.
+    /// Create a WKWebView with optional URL and inject scripts, hosted in a WebViewContainer.
     /// Returns the container, the webview, and the coordinator that manages navigation/downloads.
-    static func createWebView(url: URL, injectScripts: [URL]) -> (WebViewContainer, WKWebView, Coordinator) {
+    /// Pass a `schemeHandler` to register the `deepscape://` URL scheme (used for plugin tabs).
+    static func createWebView(
+        url: URL? = nil,
+        injectScripts: [URL] = [],
+        schemeHandler: WKURLSchemeHandler? = nil
+    ) -> (WebViewContainer, WKWebView, Coordinator) {
         let coordinator = Coordinator()
 
         let config = WKWebViewConfiguration()
@@ -118,11 +123,15 @@ struct WebView: NSViewRepresentable {
         config.userContentController.add(coordinator, name: "logger")
         addAllScripts(to: config.userContentController, injectScripts: injectScripts)
 
+        if let schemeHandler {
+            config.setURLSchemeHandler(schemeHandler, forURLScheme: "deepscape")
+        }
+
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.customUserAgent = customUserAgent
         webView.navigationDelegate = coordinator
         webView.uiDelegate = coordinator
-        load(url, in: webView)
+        if let url { load(url, in: webView) }
 
         let container = WebViewContainer()
         container.addSubview(webView)
@@ -266,5 +275,88 @@ struct WebView: NSViewRepresentable {
 
             onNavigationError?(displayURL, message)
         }
+    }
+}
+
+// MARK: - deepscape:// URL Scheme Handler
+
+/// Intercepts `deepscape://appname/session-id?args` URLs and redirects to the
+/// resolved HTTP URL, injecting the security token automatically.
+/// Registered only on WebViews created for plugin tabs.
+class DeepscapeSchemeHandler: NSObject, WKURLSchemeHandler {
+    var projectDir: String?
+    var appOverrides: [String: AppOverride]?
+
+    func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
+        guard let url = urlSchemeTask.request.url,
+              let appName = url.host, !appName.isEmpty else {
+            urlSchemeTask.didFailWithError(
+                NSError(domain: "DeepscapeScheme", code: -1,
+                        userInfo: [NSLocalizedDescriptionKey: "Invalid deepscape:// URL"]))
+            return
+        }
+
+        // Resolve app to base URL (must already be running or have external override)
+        guard let base = PluginManager.shared.resolveBaseURL(
+            appName: appName,
+            projectDir: projectDir,
+            appOverrides: appOverrides
+        ) else {
+            // App not running yet — try to launch it asynchronously
+            Task {
+                do {
+                    let base = try await PluginManager.shared.acquireInstance(
+                        appName: appName,
+                        projectDir: self.projectDir,
+                        appOverrides: self.appOverrides
+                    )
+                    let redirectURL = self.buildRedirectURL(base: base, original: url)
+                    self.sendRedirect(urlSchemeTask: urlSchemeTask, to: redirectURL)
+                } catch {
+                    urlSchemeTask.didFailWithError(error)
+                }
+            }
+            return
+        }
+
+        let redirectURL = buildRedirectURL(base: base, original: url)
+        sendRedirect(urlSchemeTask: urlSchemeTask, to: redirectURL)
+    }
+
+    func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {
+        // Nothing to cancel
+    }
+
+    private func buildRedirectURL(base: URL, original: URL) -> URL {
+        var redirectPath = base.absoluteString
+        if !redirectPath.hasSuffix("/") { redirectPath += "/" }
+
+        // Append the path (session-id and sub-paths) from the deepscape URL
+        let path = original.path.hasPrefix("/") ? String(original.path.dropFirst()) : original.path
+        redirectPath += path
+
+        // Ensure trailing slash for relative URL resolution in the browser
+        if !path.isEmpty && !redirectPath.hasSuffix("/") {
+            redirectPath += "/"
+        }
+
+        // Append query string
+        if let query = original.query {
+            redirectPath += "?\(query)"
+        }
+
+        return URL(string: redirectPath) ?? base
+    }
+
+    private func sendRedirect(urlSchemeTask: WKURLSchemeTask, to redirectURL: URL) {
+        debugLog("DeepscapeSchemeHandler: redirecting \(urlSchemeTask.request.url?.absoluteString ?? "?") → \(redirectURL)")
+        let response = HTTPURLResponse(
+            url: urlSchemeTask.request.url!,
+            statusCode: 302,
+            httpVersion: "HTTP/1.1",
+            headerFields: ["Location": redirectURL.absoluteString]
+        )!
+        urlSchemeTask.didReceive(response)
+        urlSchemeTask.didFinish()
     }
 }

@@ -14,16 +14,33 @@ struct Tab: Identifiable, Hashable {
     var url: URL?
     var command: String?
     var injectScripts: [URL]
+    var args: [String: String]
     var configKey: String
 
     init(id: UUID = UUID(), title: String, app: TabApp = .browser, url: URL? = nil,
-         command: String? = nil, injectScripts: [URL] = [], configKey: String = "") {
+         command: String? = nil, injectScripts: [URL] = [], args: [String: String] = [:], configKey: String = "") {
         self.id = id
         self.title = title
         self.app = app
         self.url = url
         self.command = command
         self.injectScripts = injectScripts
+        self.args = args
         self.configKey = configKey
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+    }
+
+    static func == (lhs: Tab, rhs: Tab) -> Bool {
+        lhs.id == rhs.id
+            && lhs.title == rhs.title
+            && lhs.app == rhs.app
+            && lhs.url == rhs.url
+            && lhs.command == rhs.command
+            && lhs.injectScripts == rhs.injectScripts
+            && lhs.args == rhs.args
+            && lhs.configKey == rhs.configKey
     }
 }

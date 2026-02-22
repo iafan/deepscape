@@ -19,6 +19,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     @Published var isWindowFocused = false
     var alwaysOnTop = false
     var trafficLightsHidden = false
+    var apps: [String: AppOverride]?
     var isExpanded = false
     private var preExpandFrame: NSRect?
     var configPath: String?
@@ -361,6 +362,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
                     url: tabConfigs[i].url,
                     command: tabConfigs[i].command,
                     injectScripts: tabConfigs[i].injectScripts ?? [],
+                    args: tabConfigs[i].args ?? [:],
                     configKey: key
                 )
                 matchedOldIDs.insert(oldTab.id)
@@ -378,6 +380,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
                     url: tabConfigs[i].url,
                     command: tabConfigs[i].command,
                     injectScripts: tabConfigs[i].injectScripts ?? [],
+                    args: tabConfigs[i].args ?? [:],
                     configKey: newKeys[i]
                 )
                 matchedOldIDs.insert(oldTabs[i].id)
@@ -394,6 +397,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
                 url: tabConfigs[i].url,
                 command: tabConfigs[i].command,
                 injectScripts: tabConfigs[i].injectScripts ?? [],
+                args: tabConfigs[i].args ?? [:],
                 configKey: newKeys[i]
             )
             created += 1
@@ -445,6 +449,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             isExpanded = false
             preExpandFrame = nil
         }
+        apps = config.apps
         if let tabConfigs = config.tabs {
             applyTabsDiff(tabConfigs)
         }

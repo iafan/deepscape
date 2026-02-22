@@ -31,6 +31,11 @@ struct ContentView: View {
         })
     }
 
+    private func isPlugin(_ app: TabApp) -> Bool {
+        if case .plugin = app { return true }
+        return false
+    }
+
     private var projectDir: String? {
         guard let configPath = windowController.configPath else { return nil }
         let configDir = (configPath as NSString).deletingLastPathComponent
@@ -47,7 +52,7 @@ struct ContentView: View {
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                if selectedTab?.app == .browser, let error = navigationError {
+                if let app = selectedTab?.app, (app == .browser || isPlugin(app)), let error = navigationError {
                     PlaceholderPanel {
                         PlaceholderMessage(
                             systemImage: "exclamationmark.triangle",
@@ -124,12 +129,16 @@ struct ContentView: View {
             }
         }
         .onChange(of: windowController.tabs) { _, newTabs in
+            tabViewStore.projectDir = projectDir
+            tabViewStore.appOverrides = windowController.apps
             tabViewStore.removeAll(except: Set(newTabs.map(\.id)))
             for tab in newTabs {
                 tabViewStore.updateView(for: tab, projectDir: projectDir)
             }
         }
         .onAppear {
+            tabViewStore.projectDir = projectDir
+            tabViewStore.appOverrides = windowController.apps
             tabViewStore.onNavigationError = { url, message in navigationError = (url, message) }
             tabViewStore.onNavigationSuccess = { navigationError = nil }
             tabViewStore.onTabNotification = { [weak windowController] tabID, title, body, transient in

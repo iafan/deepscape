@@ -58,7 +58,9 @@ All fields are optional. Omit any field to use the default.
 
 - `title` — label in the tab bar.
 - `id` — optional stable identifier; tabs with the same `id` preserve their session across config changes.
+- `app` — `"browser"` (default), `"terminal"`, or a plugin app name (e.g. `"preview"`).
 - `url` — a web URL, a file path (relative to the project root), or a `data:text/html` URI for inline HTML.
+- `args` — key-value string pairs passed to plugin apps as URL query parameters. Relative paths in values are resolved relative to `.deepscape/`.
 - `injectScripts` — array of `.js` file paths (relative to `.deepscape/`) or URLs to inject at page load.
 
 ### Window Geometry
@@ -283,6 +285,35 @@ You don't need to build the entire workspace upfront. Start small and iterate �
 This means you can build up a workspace incrementally: start with window positions, then add tabs, then tweak appearance — each save is reflected instantly without restarting anything.
 
 In some cases, the user might benefit from having their workspace change dynamically based on the nature of the work. Use your judgment to see if there are ways to optimize the workspace — for example, suggesting a relevant documentation tab or swapping in a different dashboard. But always check with the user before modifying their workspace (adding a tab, replacing a URL, etc.). Never alter the user's workspace without their explicit permission.
+
+## Plugin Apps
+
+Plugin apps are external executables that serve rendered content to Deepscape's WebView tabs. They enable custom file rendering, live previews, and other interactive content that isn't natively supported by a browser.
+
+**Using a plugin app in a config:**
+
+```json
+{
+    "tabs": [
+        { "title": "README", "app": "preview", "args": { "file": "../README.md" } }
+    ]
+}
+```
+
+**For development — connect to an externally running app:**
+
+```json
+{
+    "apps": {
+        "preview": { "url": "http://localhost:9100/devtoken1" }
+    },
+    "tabs": [
+        { "title": "README", "app": "preview", "args": { "file": "../README.md" } }
+    ]
+}
+```
+
+Plugin apps are discovered from `~/.deepscape/apps/<name>/manifest.json` (global) or `<project>/.deepscape/apps/<name>/manifest.json` (per-project, takes priority). See [Plugin Apps](plugin-apps.md) for the full developer guide.
 
 ## Quick Checklist
 

@@ -56,14 +56,17 @@ An array of tabs to open. Each tab has:
 |-----------------|----------|------------------------|
 | `title`         | string   | Label shown in the tab bar |
 | `id`            | string   | Optional stable identifier for the tab (see below) |
-| `app`           | string   | `"browser"` (default) or `"terminal"` (embedded terminal) |
+| `app`           | string   | `"browser"` (default), `"terminal"` (embedded terminal), or a plugin app name |
 | `url`           | string   | URL or file path to load (required for browser tabs) |
 | `command`       | string   | Command to run in the terminal (optional, defaults to user's shell) |
+| `args`          | object   | Key-value string pairs passed to plugin apps as URL query parameters |
 | `injectScripts` | string[] | JavaScript files to inject into the page (optional, browser tabs only) |
 
 The `id` field helps Deepscape track tabs across config changes. When you reorder, add, or remove tabs, tabs with the same `id` preserve their session (scroll position, terminal history, etc.). When omitted, tabs are matched by content (URL or command). If you have multiple similar tabs, use explicit unique `id` values to ensure correct matching.
 
-The `app` field selects which renderer to use. The default is `"browser"` (WKWebView). Set it to `"terminal"` to embed a native terminal powered by [Ghostty](https://ghostty.org). Terminal tabs don't need a `url` — they start the user's default shell in the project directory. Use `command` to run a specific command instead.
+The `app` field selects which renderer to use. The default is `"browser"` (WKWebView). Set it to `"terminal"` to embed a native terminal powered by [Ghostty](https://ghostty.org). Terminal tabs don't need a `url` — they start the user's default shell in the project directory. Use `command` to run a specific command instead. Any other value is treated as a **plugin app name** — see [Plugin Apps](plugin-apps.md) for details.
+
+The `args` field passes key-value pairs to plugin apps as URL query parameters. Relative file paths in args values (starting with `./` or `../`) are resolved to absolute paths relative to the `.deepscape/` directory. Macros like `{{DS_PATH}}` are expanded in args values just like in URLs.
 
 The `url` field accepts fully qualified URLs (`https://example.com`) or file paths. File paths are resolved relative to the config file's directory, not the working directory. Absolute paths (starting with `/`) are used as-is.
 
@@ -99,7 +102,35 @@ Terminal tabs using the embedded Ghostty terminal:
 }
 ```
 
+Plugin app tabs using the `args` field:
+
+```json
+{
+    "tabs": [
+        { "title": "README", "app": "preview", "args": { "file": "../README.md" } },
+        { "title": "API Docs", "app": "preview", "args": { "file": "../docs/api.md" } }
+    ]
+}
+```
+
 If omitted, the window opens with no tabs (blank page).
+
+### `apps`
+
+An optional object that overrides plugin app resolution for this window. Each key is an app name, and the value is an object with a `url` field pointing to an externally-running app instance. This is useful for developing plugin apps — you can run the app manually with a debugger and point Deepscape at it.
+
+```json
+{
+    "apps": {
+        "preview": { "url": "http://localhost:9100/devtoken1" }
+    },
+    "tabs": [
+        { "title": "README", "app": "preview", "args": { "file": "../README.md" } }
+    ]
+}
+```
+
+When an app has an entry in `apps`, Deepscape skips process management and uses this URL as the base for all tabs of that app type. The URL must include the security token as a path segment.
 
 ### `window`
 

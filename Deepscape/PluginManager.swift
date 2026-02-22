@@ -1,0 +1,395 @@
+//
+//  PluginManager.swift
+//  Deepscape
+//
+
+import Foundation
+
+class PluginManager {
+    static let shared = PluginManager()
+
+    // MARK: - Types
+
+    struct AppManifest: Codable {
+        var name: String
+        var command: String
+    }
+
+    struct AppRegistration {
+        var name: String
+        var commandPath: String
+        var appDir: String
+    }
+
+    enum PluginError: Error, LocalizedError {
+        case appNotFound(String)
+        case launchFailed(String)
+        case notReady(String)
+
+        nonisolated var errorDescription: String? {
+            switch self {
+            case .appNotFound(let name): "Plugin app not found: \(name)"
+            case .launchFailed(let msg): "Plugin launch failed: \(msg)"
+            case .notReady(let msg): "Plugin not ready: \(msg)"
+            }
+        }
+    }
+
+    private enum InstanceStatus {
+        case starting
+        case ready
+        case error(String)
+    }
+
+    private struct ManagedInstance {
+        var process: Process
+        var port: Int
+        var token: String
+        var status: InstanceStatus
+    }
+
+    // MARK: - State
+
+    /// Running managed instances, keyed by resolved command path
+    private var instances: [String: ManagedInstance] = [:]
+
+    /// Resolution cache: avoids re-reading manifests from disk on resolveBaseURL.
+    /// Maps "(appName):(projectDir)" → resolved command path (instance key).
+    private var resolvedKeys: [String: String] = [:]
+
+    /// Port pool
+    private var nextPort = 9100
+    private var recycledPorts: [Int] = []
+
+    /// Continuations waiting for a specific instance to become ready
+    private var readyContinuations: [String: [CheckedContinuation<Void, any Error>]] = [:]
+
+    /// Grace period timers for delayed termination
+    private var terminationTimers: [String: DispatchWorkItem] = [:]
+
+    // MARK: - Public API
+
+    /// Ensure a plugin app is running and return its base URL (including token path segment).
+    /// For external apps (from overrides), returns the override URL directly.
+    /// For managed apps, spawns or reuses a process, waits for ready.
+    func acquireInstance(
+        appName: String,
+        projectDir: String?,
+        appOverrides: [String: AppOverride]?
+    ) async throws -> URL {
+        // External mode: use override URL
+        if let override = appOverrides?[appName], let url = URL(string: override.url) {
+            debugLog("PluginManager: using external override for \(appName): \(override.url)")
+            return url
+        }
+
+        // Resolve app from registry
+        guard let registration = resolveApp(name: appName, projectDir: projectDir) else {
+            throw PluginError.appNotFound(appName)
+        }
+
+        let key = registration.commandPath
+        resolvedKeys[cacheKey(appName: appName, projectDir: projectDir)] = key
+
+        // Cancel any pending idle termination
+        terminationTimers[key]?.cancel()
+        terminationTimers.removeValue(forKey: key)
+
+        // Reuse existing instance
+        if let instance = instances[key] {
+            switch instance.status {
+            case .ready:
+                debugLog("PluginManager: reusing ready instance for \(appName) (port=\(instance.port))")
+                return baseURL(port: instance.port, token: instance.token)
+            case .starting:
+                debugLog("PluginManager: waiting for existing instance of \(appName) to be ready")
+                try await waitForReady(key: key)
+                guard let inst = instances[key] else { throw PluginError.notReady("Instance disappeared") }
+                return baseURL(port: inst.port, token: inst.token)
+            case .error(let msg):
+                throw PluginError.notReady(msg)
+            }
+        }
+
+        // Launch new instance
+        let port = allocatePort()
+        let token = generateToken()
+
+        debugLog("PluginManager: launching \(appName) on port \(port) with token \(token)")
+        let process = try launchProcess(registration: registration, port: port, token: token, projectDir: projectDir)
+
+        instances[key] = ManagedInstance(
+            process: process,
+            port: port,
+            token: token,
+            status: .starting
+        )
+
+        // Read stdout for lifecycle events
+        readStdout(process: process, key: key)
+
+        // Monitor termination
+        process.terminationHandler = { [weak self] proc in
+            Task { @MainActor [weak self] in
+                debugLog("PluginManager: process terminated for \(key) (exit code \(proc.terminationStatus))")
+                self?.handleTermination(key: key)
+            }
+        }
+
+        try await waitForReady(key: key)
+        return baseURL(port: port, token: token)
+    }
+
+    /// Resolve a running plugin's base URL (port + token). Used by the deepscape:// scheme handler.
+    /// Returns nil if the app isn't running/ready and no external override exists.
+    func resolveBaseURL(
+        appName: String,
+        projectDir: String?,
+        appOverrides: [String: AppOverride]?
+    ) -> URL? {
+        // External mode
+        if let override = appOverrides?[appName], let url = URL(string: override.url) {
+            return url
+        }
+
+        // Check running instances
+        guard let key = resolvedKeys[cacheKey(appName: appName, projectDir: projectDir)] else { return nil }
+        guard let instance = instances[key], case .ready = instance.status else { return nil }
+        return baseURL(port: instance.port, token: instance.token)
+    }
+
+    // MARK: - URL Construction
+
+    /// Construct the full tab URL from a base URL, tab ID, and args.
+    static func constructTabURL(base: URL, tabID: UUID, args: [String: String]) -> URL {
+        var urlString = base.absoluteString
+        if !urlString.hasSuffix("/") { urlString += "/" }
+        urlString += tabID.uuidString.lowercased() + "/"
+
+        if !args.isEmpty {
+            guard var components = URLComponents(string: urlString) else { return URL(string: urlString)! }
+            components.queryItems = args.sorted(by: { $0.key < $1.key }).map {
+                URLQueryItem(name: $0.key, value: $0.value)
+            }
+            return components.url ?? URL(string: urlString)!
+        }
+
+        return URL(string: urlString)!
+    }
+
+    // MARK: - App Registry
+
+    private func cacheKey(appName: String, projectDir: String?) -> String {
+        "\(appName):\(projectDir ?? "")"
+    }
+
+    private func resolveApp(name: String, projectDir: String?) -> AppRegistration? {
+        // Check project-local apps first
+        if let projectDir {
+            let localManifestPath = ((projectDir as NSString)
+                .appendingPathComponent(".deepscape") as NSString)
+                .appendingPathComponent("apps/\(name)/manifest.json")
+            if let reg = loadRegistration(manifestPath: localManifestPath, appName: name) {
+                return reg
+            }
+        }
+
+        // Check global apps
+        let globalManifestPath = (NSHomeDirectory() as NSString)
+            .appendingPathComponent(".deepscape/apps/\(name)/manifest.json")
+        return loadRegistration(manifestPath: globalManifestPath, appName: name)
+    }
+
+    private func loadRegistration(manifestPath: String, appName: String) -> AppRegistration? {
+        guard let data = FileManager.default.contents(atPath: manifestPath) else { return nil }
+        guard let manifest = try? JSONDecoder().decode(AppManifest.self, from: data) else {
+            debugLog("PluginManager: failed to parse manifest at \(manifestPath)")
+            return nil
+        }
+        let appDir = (manifestPath as NSString).deletingLastPathComponent
+        let commandPath = ((appDir as NSString).appendingPathComponent(manifest.command) as NSString).standardizingPath
+        guard FileManager.default.isExecutableFile(atPath: commandPath) else {
+            debugLog("PluginManager: command not executable: \(commandPath)")
+            return nil
+        }
+        return AppRegistration(name: appName, commandPath: commandPath, appDir: appDir)
+    }
+
+    // MARK: - Process Management
+
+    private func launchProcess(
+        registration: AppRegistration,
+        port: Int,
+        token: String,
+        projectDir: String?
+    ) throws -> Process {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: registration.commandPath)
+        process.arguments = ["--port", String(port), "--token", token]
+        process.standardOutput = Pipe()
+        process.standardError = FileHandle.nullDevice
+
+        // Set environment
+        var env = ProcessInfo.processInfo.environment
+        if let projectDir {
+            let info = FolderRegistry.shared.register(projectDir)
+            env["DS_PATH"] = projectDir
+            env["DS_FOLDER_ID"] = info.id
+        }
+        process.environment = env
+
+        do {
+            try process.run()
+        } catch {
+            throw PluginError.launchFailed(error.localizedDescription)
+        }
+
+        return process
+    }
+
+    private func readStdout(process: Process, key: String) {
+        guard let pipe = process.standardOutput as? Pipe else { return }
+        let handle = pipe.fileHandleForReading
+        var buffer = Data()
+
+        handle.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            if data.isEmpty {
+                handle.readabilityHandler = nil
+                return
+            }
+            buffer.append(data)
+
+            while let newlineIndex = buffer.firstIndex(of: UInt8(ascii: "\n")) {
+                let lineData = buffer[buffer.startIndex..<newlineIndex]
+                buffer.removeSubrange(buffer.startIndex...newlineIndex)
+
+                if let line = String(data: lineData, encoding: .utf8)?
+                    .trimmingCharacters(in: .whitespaces), !line.isEmpty {
+                    let capturedLine = line
+                    DispatchQueue.main.async {
+                        self?.processStdoutLine(capturedLine, key: key)
+                    }
+                }
+            }
+        }
+    }
+
+    private func processStdoutLine(_ line: String, key: String) {
+        guard let data = line.data(using: .utf8),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let status = json["status"] as? String else {
+            debugLog("PluginManager: non-JSON stdout from \(key): \(line)")
+            return
+        }
+
+        switch status {
+        case "ready":
+            debugLog("PluginManager: instance ready for \(key)")
+            instances[key]?.status = .ready
+            if let continuations = readyContinuations.removeValue(forKey: key) {
+                for continuation in continuations {
+                    continuation.resume()
+                }
+            }
+
+        case "idle":
+            debugLog("PluginManager: instance idle for \(key), scheduling termination")
+            let workItem = DispatchWorkItem { [weak self] in
+                guard let self, let inst = self.instances[key] else { return }
+                debugLog("PluginManager: terminating idle instance for \(key)")
+                inst.process.terminate()
+                self.instances.removeValue(forKey: key)
+                self.recyclePort(inst.port)
+            }
+            terminationTimers[key] = workItem
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: workItem)
+
+        case "error":
+            let message = json["message"] as? String ?? "unknown error"
+            let tab = json["tab"] as? String
+            if tab == nil {
+                debugLog("PluginManager: fatal error from \(key): \(message)")
+                instances[key]?.status = .error(message)
+                if let continuations = readyContinuations.removeValue(forKey: key) {
+                    for continuation in continuations {
+                        continuation.resume(throwing: PluginError.launchFailed(message))
+                    }
+                }
+            } else {
+                debugLog("PluginManager: tab error from \(key): tab=\(tab!), message=\(message)")
+            }
+
+        default:
+            debugLog("PluginManager: unknown status '\(status)' from \(key)")
+        }
+    }
+
+    private func handleTermination(key: String) {
+        guard let instance = instances.removeValue(forKey: key) else { return }
+        recyclePort(instance.port)
+
+        // Cancel any pending grace-period timer
+        terminationTimers.removeValue(forKey: key)?.cancel()
+
+        // Fail any waiting continuations
+        if let continuations = readyContinuations.removeValue(forKey: key) {
+            for continuation in continuations {
+                continuation.resume(throwing: PluginError.launchFailed("Process terminated unexpectedly"))
+            }
+        }
+    }
+
+    // MARK: - Port & Token
+
+    private func allocatePort() -> Int {
+        if let port = recycledPorts.popLast() { return port }
+        let port = nextPort
+        nextPort += 1
+        return port
+    }
+
+    private func recyclePort(_ port: Int) {
+        recycledPorts.append(port)
+    }
+
+    private func generateToken() -> String {
+        let chars = Array("0123456789abcdefghijklmnopqrstuvwxyz")
+        return String((0..<8).map { _ in chars.randomElement()! })
+    }
+
+    private func baseURL(port: Int, token: String) -> URL {
+        URL(string: "http://127.0.0.1:\(port)/\(token)")!
+    }
+
+    // MARK: - Async Helpers
+
+    private func waitForReady(key: String) async throws {
+        // Check if already resolved
+        if let instance = instances[key] {
+            switch instance.status {
+            case .ready: return
+            case .error(let msg): throw PluginError.notReady(msg)
+            case .starting: break
+            }
+        } else {
+            throw PluginError.notReady("Instance not found")
+        }
+
+        // Wait for status change via continuation, with timeout
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            group.addTask {
+                try await withCheckedThrowingContinuation { continuation in
+                    self.readyContinuations[key, default: []].append(continuation)
+                }
+            }
+            group.addTask {
+                try await Task.sleep(nanoseconds: 15_000_000_000)
+                throw PluginError.notReady("Timed out waiting for app to become ready")
+            }
+            // First to finish wins; cancel the other
+            try await group.next()
+            group.cancelAll()
+        }
+    }
+}

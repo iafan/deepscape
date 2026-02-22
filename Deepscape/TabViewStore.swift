@@ -14,6 +14,10 @@ class TabViewStore {
     private var coordinators: [UUID: WebView.Coordinator] = [:]
     private var terminalCommands: [UUID: String?] = [:]
 
+    /// Window-level state, kept in sync by ContentView.
+    var projectDir: String?
+    var appOverrides: [String: AppOverride]?
+
     /// Navigation error callback, updated by TabContentContainerView on each SwiftUI pass.
     var onNavigationError: ((_ url: String, _ message: String) -> Void)?
     var onNavigationSuccess: (() -> Void)?
@@ -97,6 +101,19 @@ class TabViewStore {
                 terminalCommands[tab.id] = tab.command
                 focusView(for: tab.id)
             }
+
+        case .plugin(let name):
+            guard let coordinator = coordinators[tab.id],
+                  let webView = coordinator.wkWebView,
+                  let baseURL = PluginManager.shared.resolveBaseURL(
+                      appName: name, projectDir: projectDir, appOverrides: appOverrides
+                  ) else { return }
+            let newURL = PluginManager.constructTabURL(base: baseURL, tabID: tab.id, args: tab.args)
+            if coordinator.currentURL != newURL {
+                debugLog("TabViewStore: updating plugin URL for \(tab.title): \(newURL.absoluteString)")
+                coordinator.currentURL = newURL
+                WebView.load(newURL, in: webView)
+            }
         }
     }
 
@@ -150,6 +167,43 @@ class TabViewStore {
             }
             terminalCommands[tab.id] = tab.command
             debugLog("TabViewStore: created terminal for \(tab.title)")
+            return container
+
+        case .plugin(let name):
+            // Create WebView with deepscape:// scheme handler for nestable apps
+            let schemeHandler = DeepscapeSchemeHandler()
+            schemeHandler.projectDir = projectDir
+            schemeHandler.appOverrides = appOverrides
+
+            let (container, _, coordinator) = WebView.createWebView(schemeHandler: schemeHandler)
+            coordinator.onNavigationError = onNavigationError
+            coordinator.onNavigationSuccess = onNavigationSuccess
+            coordinators[tab.id] = coordinator
+
+            // Launch plugin asynchronously and navigate once ready
+            let tabID = tab.id
+            let args = tab.args
+            let title = tab.title
+            Task {
+                do {
+                    let baseURL = try await PluginManager.shared.acquireInstance(
+                        appName: name,
+                        projectDir: self.projectDir,
+                        appOverrides: self.appOverrides
+                    )
+                    let tabURL = PluginManager.constructTabURL(base: baseURL, tabID: tabID, args: args)
+                    if let webView = coordinator.wkWebView {
+                        coordinator.currentURL = tabURL
+                        WebView.load(tabURL, in: webView)
+                    }
+                    debugLog("TabViewStore: plugin \(name) ready, navigated to \(tabURL)")
+                } catch {
+                    debugLog("TabViewStore: plugin launch failed for \(name): \(error)")
+                    self.onNavigationError?(title, error.localizedDescription)
+                }
+            }
+
+            debugLog("TabViewStore: created plugin webview for \(tab.title) (app: \(name))")
             return container
         }
     }
