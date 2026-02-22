@@ -10,7 +10,7 @@ import SwiftUI
 struct ContentView: View {
     @ObservedObject var windowController: WindowController
     @ObservedObject private var eventBus = EventBus.shared
-    @State private var navigationError: (url: String, message: String)?
+    @State private var navigationErrors: [UUID: (url: String, message: String)] = [:]
     @State private var tabViewStore = TabViewStore()
 
     private var selectedTab: Tab? {
@@ -52,7 +52,8 @@ struct ContentView: View {
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                if let app = selectedTab?.app, (app == .browser || isPlugin(app)), let error = navigationError {
+                if let app = selectedTab?.app, (app == .browser || isPlugin(app)),
+                   let tabID = selectedTab?.id, let error = navigationErrors[tabID] {
                     PlaceholderPanel {
                         PlaceholderMessage(
                             systemImage: "exclamationmark.triangle",
@@ -114,7 +115,6 @@ struct ContentView: View {
             }
         }
         .onChange(of: windowController.selectedTabID) { _, newID in
-            navigationError = nil
             if let newID {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
                     EventBus.shared.clear(sourceTabID: newID, type: "notification")
@@ -134,9 +134,13 @@ struct ContentView: View {
             }
         }
         .onChange(of: windowController.tabs) { _, newTabs in
+            let validIDs = Set(newTabs.map(\.id))
+            for id in navigationErrors.keys where !validIDs.contains(id) {
+                navigationErrors[id] = nil
+            }
             tabViewStore.projectDir = projectDir
             tabViewStore.appOverrides = windowController.apps
-            tabViewStore.removeAll(except: Set(newTabs.map(\.id)))
+            tabViewStore.removeAll(except: validIDs)
             for tab in newTabs {
                 tabViewStore.updateView(for: tab, projectDir: projectDir)
             }
@@ -144,8 +148,8 @@ struct ContentView: View {
         .onAppear {
             tabViewStore.projectDir = projectDir
             tabViewStore.appOverrides = windowController.apps
-            tabViewStore.onNavigationError = { url, message in navigationError = (url, message) }
-            tabViewStore.onNavigationSuccess = { navigationError = nil }
+            tabViewStore.onNavigationError = { tabID, url, message in navigationErrors[tabID] = (url, message) }
+            tabViewStore.onNavigationSuccess = { tabID in navigationErrors[tabID] = nil }
             tabViewStore.onTabNotification = { [weak windowController] tabID, title, body, transient in
                 if transient, windowController?.selectedTabID == tabID, windowController?.isWindowFocused == true {
                     debugLog("ContentView: suppressed notification from tab \(tabID) — title: \(title), body: \(body) (tab is active and window is focused)")

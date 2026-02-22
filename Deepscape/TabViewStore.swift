@@ -29,8 +29,8 @@ class TabViewStore {
     var appOverrides: [String: AppOverride]?
 
     /// Navigation error callback, updated by TabContentContainerView on each SwiftUI pass.
-    var onNavigationError: ((_ url: String, _ message: String) -> Void)?
-    var onNavigationSuccess: (() -> Void)?
+    var onNavigationError: ((_ tabID: UUID, _ url: String, _ message: String) -> Void)?
+    var onNavigationSuccess: ((_ tabID: UUID) -> Void)?
     var onTabNotification: ((_ tabID: UUID, _ title: String, _ body: String, _ transient: Bool) -> Void)?
 
     func view(for tab: Tab, projectDir: String?) -> NSView {
@@ -150,8 +150,13 @@ class TabViewStore {
             let (container, _, coordinator) = WebView.createWebView(
                 url: url, injectScripts: tab.injectScripts
             )
-            coordinator.onNavigationError = onNavigationError
-            coordinator.onNavigationSuccess = onNavigationSuccess
+            let tabID = tab.id
+            coordinator.onNavigationError = { [weak self] url, message in
+                self?.onNavigationError?(tabID, url, message)
+            }
+            coordinator.onNavigationSuccess = { [weak self] in
+                self?.onNavigationSuccess?(tabID)
+            }
             coordinators[tab.id] = coordinator
             debugLog("TabViewStore: created webview for \(tab.title)")
             return container
@@ -189,13 +194,17 @@ class TabViewStore {
             schemeHandler.appOverrides = appOverrides
 
             let (container, _, coordinator) = WebView.createWebView(schemeHandler: schemeHandler)
-            coordinator.onNavigationError = onNavigationError
-            coordinator.onNavigationSuccess = onNavigationSuccess
+            let tabID = tab.id
+            coordinator.onNavigationError = { [weak self] url, message in
+                self?.onNavigationError?(tabID, url, message)
+            }
+            coordinator.onNavigationSuccess = { [weak self] in
+                self?.onNavigationSuccess?(tabID)
+            }
             coordinators[tab.id] = coordinator
             Self.pluginCoordinators[tab.id] = coordinator
 
             // Launch plugin asynchronously and navigate once ready
-            let tabID = tab.id
             let args = tab.args
             let title = tab.title
             Task {
@@ -213,7 +222,7 @@ class TabViewStore {
                     debugLog("TabViewStore: plugin \(name) ready, navigated to \(tabURL)")
                 } catch {
                     debugLog("TabViewStore: plugin launch failed for \(name): \(error)")
-                    self.onNavigationError?(title, error.localizedDescription)
+                    self.onNavigationError?(tabID, title, error.localizedDescription)
                 }
             }
 

@@ -26,8 +26,13 @@ struct TabContentContainerView: NSViewRepresentable {
 
         // Update navigation callbacks for browser tabs
         if let coordinator = store.coordinator(for: tab.id) {
-            coordinator.onNavigationError = store.onNavigationError
-            coordinator.onNavigationSuccess = store.onNavigationSuccess
+            let tabID = tab.id
+            coordinator.onNavigationError = { url, message in
+                store.onNavigationError?(tabID, url, message)
+            }
+            coordinator.onNavigationSuccess = {
+                store.onNavigationSuccess?(tabID)
+            }
         }
 
         // Focus the child view on tab switch (not on every SwiftUI redraw)
