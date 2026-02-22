@@ -3,34 +3,13 @@
 //  Deepscape
 //
 
-import CoreServices
 import AppKit
-
-// FSEvents C callback — must be a non-capturing closure
-private let fsEventCallback: FSEventStreamCallback = { _, info, numEvents, eventPaths, _, _ in
-    guard let info else { return }
-    let handler = Unmanaged<FSWatchHandler>.fromOpaque(info).takeUnretainedValue()
-    let cPaths = eventPaths.assumingMemoryBound(to: UnsafePointer<CChar>.self)
-    var paths: [String] = []
-    for i in 0..<numEvents {
-        paths.append(String(cString: cPaths[i]))
-    }
-    handler.callback(paths)
-}
-
-private final class FSWatchHandler: @unchecked Sendable {
-    let callback: ([String]) -> Void
-    init(_ callback: @escaping ([String]) -> Void) {
-        self.callback = callback
-    }
-}
 
 class ConfigSyncManager {
     static let shared = ConfigSyncManager()
 
     private let debouncer = FSEventDebouncer()
-    private var streams: [String: FSEventStreamRef] = [:]
-    private var watchHandlers: [FSWatchHandler] = []
+    private var watchers: [String: FSEventWatcher] = [:]
     /// Tracks file modification times per directory: directory → (relative filename → mtime)
     private var configMtimes: [String: [String: Date]] = [:]
 
@@ -115,16 +94,16 @@ class ConfigSyncManager {
 
         // Stop watchers so the state matches what it was before the open
         if let directory = target.directory {
-            stopStream(forKey: "dir:\(directory)")
-            for key in streams.keys where key.hasPrefix("file:") {
+            stopWatcher(forKey: "dir:\(directory)")
+            for key in watchers.keys where key.hasPrefix("file:") {
                 let filePath = String(key.dropFirst(5))
                 if (filePath as NSString).deletingLastPathComponent == directory {
-                    stopStream(forKey: key)
+                    stopWatcher(forKey: key)
                 }
             }
         } else {
             for path in target.configPaths {
-                stopStream(forKey: "file:\(path)")
+                stopWatcher(forKey: "file:\(path)")
             }
             // If a directory watcher covers these paths and no windows remain
             // from that directory, stop it too
@@ -133,13 +112,13 @@ class ConfigSyncManager {
             })
             for directory in directories {
                 let dirKey = "dir:\(directory)"
-                guard streams[dirKey] != nil else { continue }
+                guard watchers[dirKey] != nil else { continue }
                 let hasRemainingWindows = WindowController.allControllers.contains {
                     guard let p = $0.configPath, $0.window != nil else { return false }
                     return (p as NSString).deletingLastPathComponent == directory
                 }
                 if !hasRemainingWindows {
-                    stopStream(forKey: dirKey)
+                    stopWatcher(forKey: dirKey)
                 }
             }
         }
@@ -339,52 +318,51 @@ class ConfigSyncManager {
 
     // MARK: - Watching
 
-    private func stopStream(forKey key: String) {
-        guard let stream = streams.removeValue(forKey: key) else { return }
+    private func stopWatcher(forKey key: String) {
+        guard let watcher = watchers.removeValue(forKey: key) else { return }
         debugLog("ConfigSyncManager: stopping watcher \(key)")
-        FSEventStreamStop(stream)
-        FSEventStreamInvalidate(stream)
-        FSEventStreamRelease(stream)
+        watcher.stop()
     }
 
     private func startDirectoryWatch(directory: String) {
         let key = "dir:\(directory)"
-        guard streams[key] == nil else { return }
+        guard watchers[key] == nil else { return }
 
         // Remove file watches subsumed by this directory
-        for k in streams.keys where k.hasPrefix("file:") {
+        for k in watchers.keys where k.hasPrefix("file:") {
             let filePath = String(k.dropFirst(5))
             if (filePath as NSString).deletingLastPathComponent == directory {
                 debugLog("ConfigSyncManager: removing subsumed file watch for \(filePath)")
-                stopStream(forKey: k)
+                stopWatcher(forKey: k)
             }
         }
 
         debugLog("ConfigSyncManager: starting directory watch on \(directory)")
-        guard let stream = createFSEventStream(path: directory, handler: { [weak self] changedPaths in
+        let watcher = FSEventWatcher()
+        watcher.start(path: directory) { [weak self] changedPaths in
             guard let self else { return }
             guard changedPaths.contains(where: { ($0 as NSString).pathExtension == "json" }) else { return }
             self.debouncer.debounce(path: directory) {
                 debugLog("ConfigSyncManager: directory change detected, diffing \(directory)")
                 self.syncDirectoryDiff(directory: directory)
             }
-        }) else { return }
-
-        streams[key] = stream
+        }
+        watchers[key] = watcher
     }
 
     private func startFileWatch(filePath: String) {
         let directory = (filePath as NSString).deletingLastPathComponent
 
         // If directory is already watched, skip
-        if streams["dir:\(directory)"] != nil { return }
+        if watchers["dir:\(directory)"] != nil { return }
 
         let key = "file:\(filePath)"
-        guard streams[key] == nil else { return }
+        guard watchers[key] == nil else { return }
 
         let fileName = (filePath as NSString).lastPathComponent
         debugLog("ConfigSyncManager: starting file watch on \(filePath)")
-        guard let stream = createFSEventStream(path: directory, handler: { [weak self] changedPaths in
+        let watcher = FSEventWatcher()
+        watcher.start(path: directory) { [weak self] changedPaths in
             guard let self else { return }
             guard changedPaths.contains(where: { ($0 as NSString).lastPathComponent == fileName }) else { return }
             self.debouncer.debounce(path: filePath) {
@@ -405,34 +383,7 @@ class ConfigSyncManager {
                     }
                 }
             }
-        }) else { return }
-
-        streams[key] = stream
-    }
-
-    private func createFSEventStream(path: String, handler: @escaping ([String]) -> Void) -> FSEventStreamRef? {
-        let watchHandler = FSWatchHandler(handler)
-        watchHandlers.append(watchHandler)
-
-        var context = FSEventStreamContext()
-        context.info = Unmanaged.passUnretained(watchHandler).toOpaque()
-
-        let cfPaths = [path] as CFArray
-        guard let stream = FSEventStreamCreate(
-            nil,
-            fsEventCallback,
-            &context,
-            cfPaths,
-            FSEventStreamEventId(kFSEventStreamEventIdSinceNow),
-            0.0,
-            UInt32(kFSEventStreamCreateFlagFileEvents)
-        ) else {
-            watchHandlers.removeLast()
-            return nil
         }
-
-        FSEventStreamSetDispatchQueue(stream, .main)
-        FSEventStreamStart(stream)
-        return stream
+        watchers[key] = watcher
     }
 }

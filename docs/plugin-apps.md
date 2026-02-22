@@ -86,6 +86,18 @@ Apps can embed other apps in iframes using the `deepscape://` URL scheme:
 
 Deepscape's WebView intercepts this and redirects to the resolved HTTP URL, automatically injecting the token. The embedding app never needs to know the token or port. If the target app isn't running yet, Deepscape launches it on demand.
 
+## Hot Reload
+
+Deepscape watches managed plugin binaries for changes. When a binary is recompiled on disk, Deepscape automatically:
+
+1. Terminates the running process
+2. Launches a new instance with a fresh port and token
+3. Refreshes all connected tabs to point at the new instance
+
+This happens transparently — no manual window close/reopen needed. Binary changes are debounced (500ms) to handle compilers that touch the output file multiple times during a build.
+
+Hot reload only applies to managed instances. External overrides (via `apps`) are not watched.
+
 ## Configuration
 
 See [Configuration Files](configuration-files.md) for the `app`, `args`, and `apps` fields. For developing a plugin app, the `apps` override lets you point Deepscape at a manually-launched instance:

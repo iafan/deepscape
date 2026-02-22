@@ -46,6 +46,8 @@ class PluginManager {
         var port: Int
         var token: String
         var status: InstanceStatus
+        var registration: AppRegistration
+        var projectDir: String?
     }
 
     // MARK: - State
@@ -66,6 +68,10 @@ class PluginManager {
 
     /// Grace period timers for delayed termination
     private var terminationTimers: [String: DispatchWorkItem] = [:]
+
+    /// Binary hot-reload watchers, keyed by command path
+    private var binaryWatchers: [String: FSEventWatcher] = [:]
+    private let binaryDebouncer = FSEventDebouncer(delay: 0.5)
 
     // MARK: - Public API
 
@@ -122,21 +128,25 @@ class PluginManager {
             process: process,
             port: port,
             token: token,
-            status: .starting
+            status: .starting,
+            registration: registration,
+            projectDir: projectDir
         )
 
         // Read stdout for lifecycle events
         readStdout(process: process, key: key)
 
-        // Monitor termination
+        // Monitor termination (process-aware: ignore stale terminations after restart)
         process.terminationHandler = { [weak self] proc in
             Task { @MainActor [weak self] in
+                guard let self, self.instances[key]?.process === proc else { return }
                 debugLog("PluginManager: process terminated for \(key) (exit code \(proc.terminationStatus))")
-                self?.handleTermination(key: key)
+                self.handleTermination(key: key)
             }
         }
 
         try await waitForReady(key: key)
+        startWatchingBinary(key: key)
         return baseURL(port: port, token: token)
     }
 
@@ -333,10 +343,121 @@ class PluginManager {
         // Cancel any pending grace-period timer
         terminationTimers.removeValue(forKey: key)?.cancel()
 
+        // Stop binary watcher for this instance
+        stopWatchingBinary(key: key)
+
         // Fail any waiting continuations
         if let continuations = readyContinuations.removeValue(forKey: key) {
             for continuation in continuations {
                 continuation.resume(throwing: PluginError.launchFailed("Process terminated unexpectedly"))
+            }
+        }
+    }
+
+    // MARK: - Binary Hot Reload
+
+    private func startWatchingBinary(key: String) {
+        guard binaryWatchers[key] == nil else { return }
+        let binaryPath = key
+        let directory = (binaryPath as NSString).deletingLastPathComponent
+        let fileName = (binaryPath as NSString).lastPathComponent
+
+        debugLog("PluginManager: watching binary \(binaryPath)")
+        let watcher = FSEventWatcher()
+        watcher.start(path: directory) { [weak self] changedPaths in
+            guard let self else { return }
+            guard changedPaths.contains(where: { ($0 as NSString).lastPathComponent == fileName }) else { return }
+            self.binaryDebouncer.debounce(path: binaryPath) {
+                debugLog("PluginManager: binary change detected for \(key)")
+                self.restartInstance(key: key)
+            }
+        }
+        binaryWatchers[key] = watcher
+    }
+
+    private func stopWatchingBinary(key: String) {
+        guard let watcher = binaryWatchers.removeValue(forKey: key) else { return }
+        debugLog("PluginManager: stopped watching binary \(key)")
+        watcher.stop()
+    }
+
+    private func restartInstance(key: String) {
+        guard let instance = instances[key] else { return }
+        // Skip if already restarting
+        if case .starting = instance.status { return }
+
+        let registration = instance.registration
+        let projectDir = instance.projectDir
+        let appName = registration.name
+
+        debugLog("PluginManager: restarting \(appName) (binary changed)")
+
+        // Tear down old instance
+        let oldProcess = instance.process
+        let oldPort = instance.port
+        instances.removeValue(forKey: key)
+        terminationTimers.removeValue(forKey: key)?.cancel()
+        stopWatchingBinary(key: key)
+
+        // Terminate old process; recycle its port only after it actually exits
+        if oldProcess.isRunning {
+            oldProcess.terminationHandler = { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.recyclePort(oldPort)
+                }
+            }
+            oldProcess.terminate()
+        } else {
+            recyclePort(oldPort)
+        }
+
+        // Launch replacement
+        Task {
+            do {
+                let port = self.allocatePort()
+                let token = self.generateToken()
+
+                debugLog("PluginManager: relaunching \(appName) on port \(port) with token \(token)")
+                let process = try self.launchProcess(registration: registration, port: port, token: token, projectDir: projectDir)
+
+                self.instances[key] = ManagedInstance(
+                    process: process,
+                    port: port,
+                    token: token,
+                    status: .starting,
+                    registration: registration,
+                    projectDir: projectDir
+                )
+
+                self.readStdout(process: process, key: key)
+                process.terminationHandler = { [weak self] proc in
+                    Task { @MainActor [weak self] in
+                        guard let self, self.instances[key]?.process === proc else { return }
+                        debugLog("PluginManager: process terminated for \(key) (exit code \(proc.terminationStatus))")
+                        self.handleTermination(key: key)
+                    }
+                }
+
+                try await self.waitForReady(key: key)
+                debugLog("PluginManager: restart complete for \(appName)")
+                self.startWatchingBinary(key: key)
+                self.notifyTabsOfRestart(appName: appName)
+            } catch {
+                debugLog("PluginManager: restart failed for \(appName): \(error)")
+                self.startWatchingBinary(key: key)
+            }
+        }
+    }
+
+    private func notifyTabsOfRestart(appName: String) {
+        for controller in WindowController.allControllers {
+            let hasPluginTab = controller.tabs.contains { tab in
+                if case .plugin(let name) = tab.app, name == appName { return true }
+                return false
+            }
+            if hasPluginTab {
+                debugLog("PluginManager: notifying controller (configPath=\(controller.configPath ?? "nil")) of \(appName) restart")
+                controller.pluginReloadToken = UUID()
             }
         }
     }

@@ -14,6 +14,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
 
     @Published var tabs: [Tab] = []
     @Published var selectedTabID: UUID?
+    @Published var pluginReloadToken = UUID()
     @Published var toolbarHidden = false
     @Published var toolbarStyle: ToolbarStyle = .large
     @Published var isWindowFocused = false
