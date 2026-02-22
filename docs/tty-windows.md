@@ -2,7 +2,7 @@
 
 ## Embedded Terminal
 
-Deepscape includes a native terminal powered by [Ghostty](https://ghostty.org)'s libghostty. Set a tab's `app` field to `"terminal"` to embed a terminal that starts the user's default shell in the project directory.
+Deepscape includes a native terminal powered by [Ghostty](https://ghostty.org)'s libghostty. Set a tab's `app` field to `"terminal"` to embed a terminal. The working directory is always the project directory — both for the default shell and for custom commands.
 
 ### Basic Usage
 
