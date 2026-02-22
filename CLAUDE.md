@@ -6,6 +6,14 @@
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -scheme Deepscape -configuration Debug build -project Deepscape.xcodeproj
 ```
 
+### Plugin apps
+
+Plugin apps live under `app/<name>/`. Build output goes to `dist/` (which is symlinked from `~/.deepscape/apps/<name>`):
+
+```
+cd app/preview && go build -o dist/ds-preview .
+```
+
 ## Logging
 
 Use `debugLog("message")` (defined in `DebugLog.swift`) for debug logging.
