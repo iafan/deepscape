@@ -20,14 +20,16 @@ Per-project apps (under `<project>/.deepscape/apps/`) override global apps with 
 ```json
 {
     "name": "preview",
-    "command": "./ds-preview"
+    "command": "./ds-preview",
+    "resolvePathsFor": ["file"]
 }
 ```
 
-| Field     | Type   | Description |
-|-----------|--------|-------------|
-| `name`    | string | App name (must match the directory name) |
-| `command` | string | Path to the executable, relative to the manifest directory |
+| Field             | Type     | Description |
+|-------------------|----------|-------------|
+| `name`            | string   | App name (must match the directory name) |
+| `command`         | string   | Path to the executable, relative to the manifest directory |
+| `resolvePathsFor` | string[] | Arg keys whose values are file paths. Deepscape resolves non-absolute values relative to the config directory before passing them over to the app. |
 
 ## Lifecycle Protocol
 

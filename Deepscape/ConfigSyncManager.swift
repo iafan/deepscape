@@ -236,7 +236,7 @@ class ConfigSyncManager {
         guard let data = FileManager.default.contents(atPath: path) else { return nil }
         do {
             var config = try JSONDecoder().decode(WindowConfig.self, from: data)
-            config.resolveTabURLs(configPath: path)
+            config.resolveTabURLs(configPath: path, resolvePathsForApp: PluginManager.shared.resolvePathsFor)
             return config
         } catch {
             debugLog("ConfigSyncManager: failed to parse config at \(path): \(error)")

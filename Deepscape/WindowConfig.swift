@@ -234,7 +234,10 @@ struct WindowConfig: Codable {
 
     /// Expands {{DS_FOLDER_ID}} and {{DS_PORT_BASE}} macros, resolves relative tab URLs,
     /// script paths, and args values against the config file's directory.
-    mutating func resolveTabURLs(configPath: String) {
+    mutating func resolveTabURLs(
+        configPath: String,
+        resolvePathsForApp: (_ appName: String, _ projectDir: String?) -> [String] = { _, _ in [] }
+    ) {
         guard let tabs else { return }
         let configDir = (configPath as NSString).deletingLastPathComponent
         let projectDir = (configDir as NSString).deletingLastPathComponent
@@ -252,12 +255,18 @@ struct WindowConfig: Codable {
             if let scripts = tab.injectScripts {
                 resolved.injectScripts = scripts.map { Self.resolveURL($0, configDir: configDir) }
             }
-            // Resolve args: expand macros and resolve relative paths
+            // Resolve args: expand macros and resolve declared path args
             if let args = resolved.args {
+                let pathKeys: Set<String>
+                if case .plugin(let name) = tab.app {
+                    pathKeys = Set(resolvePathsForApp(name, projectDir))
+                } else {
+                    pathKeys = []
+                }
                 var resolvedArgs: [String: String] = [:]
                 for (key, value) in args {
                     var v = MacroExpander.expandMacros(in: value, folderPath: projectDir)
-                    if v.hasPrefix("./") || v.hasPrefix("../") {
+                    if pathKeys.contains(key) && !v.hasPrefix("/") {
                         v = ((configDir as NSString)
                             .appendingPathComponent(v) as NSString)
                             .standardizingPath

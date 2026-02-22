@@ -13,12 +13,14 @@ class PluginManager {
     struct AppManifest: Codable {
         var name: String
         var command: String
+        var resolvePathsFor: [String]?
     }
 
     struct AppRegistration {
         var name: String
         var commandPath: String
         var appDir: String
+        var resolvePathsFor: [String] = []
     }
 
     enum PluginError: Error, LocalizedError {
@@ -187,6 +189,11 @@ class PluginManager {
         return URL(string: urlString)!
     }
 
+    /// Returns the list of arg keys that should be resolved as file paths for the given app.
+    func resolvePathsFor(appName: String, projectDir: String?) -> [String] {
+        resolveApp(name: appName, projectDir: projectDir)?.resolvePathsFor ?? []
+    }
+
     // MARK: - App Registry
 
     private func cacheKey(appName: String, projectDir: String?) -> String {
@@ -222,7 +229,7 @@ class PluginManager {
             debugLog("PluginManager: command not executable: \(commandPath)")
             return nil
         }
-        return AppRegistration(name: appName, commandPath: commandPath, appDir: appDir)
+        return AppRegistration(name: appName, commandPath: commandPath, appDir: appDir, resolvePathsFor: manifest.resolvePathsFor ?? [])
     }
 
     // MARK: - Process Management

@@ -1,4 +1,5 @@
 {
     "name": "notes",
-    "command": "./ds-notes"
+    "command": "./ds-notes",
+    "resolvePathsFor": ["file"]
 }
