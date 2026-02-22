@@ -12,7 +12,8 @@ import WebKit
 class TabViewStore {
     private var views: [UUID: NSView] = [:]
     private var coordinators: [UUID: WebView.Coordinator] = [:]
-    private var terminalCommands: [UUID: String?] = [:]
+    /// Snapshot of the Tab config used to create/update each view.
+    private var cachedTabs: [UUID: Tab] = [:]
 
     // MARK: - Static Plugin WebView Registry
 
@@ -34,9 +35,15 @@ class TabViewStore {
     var onTabNotification: ((_ tabID: UUID, _ title: String, _ body: String, _ transient: Bool) -> Void)?
 
     func view(for tab: Tab, projectDir: String?) -> NSView {
+        // If the app type changed, destroy the stale view so we recreate below.
+        if let cached = cachedTabs[tab.id], cached.app != tab.app {
+            debugLog("TabViewStore: app changed for \(tab.title) from \(cached.app) to \(tab.app), recreating view")
+            removeView(for: tab.id)
+        }
         if let existing = views[tab.id] { return existing }
         let view = createView(for: tab, projectDir: projectDir)
         views[tab.id] = view
+        cachedTabs[tab.id] = tab
         return view
     }
 
@@ -75,7 +82,7 @@ class TabViewStore {
         if Self.pluginCoordinators.removeValue(forKey: tabID) != nil {
             PluginManager.shared.closeTab(tabID: tabID)
         }
-        terminalCommands.removeValue(forKey: tabID)
+        cachedTabs.removeValue(forKey: tabID)
     }
 
     func removeAll(except validIDs: Set<UUID>) {
@@ -84,16 +91,27 @@ class TabViewStore {
         }
     }
 
-    /// Update an existing cached view in-place when its URL or command changes.
+    /// Update an existing cached view in-place when its config changes.
     /// No-op for tabs without cached views or when nothing changed.
     func updateView(for tab: Tab, projectDir: String?) {
-        guard views[tab.id] != nil else { return }
+        guard views[tab.id] != nil,
+              let oldTab = cachedTabs[tab.id] else { return }
 
+        // Nothing changed — skip.
+        if oldTab == tab { return }
+
+        // App type changed — remove stale view; view(for:) will recreate when displayed.
+        if oldTab.app != tab.app {
+            removeView(for: tab.id)
+            return
+        }
+
+        // Same app type, config changed — update in-place.
         switch tab.app {
         case .browser:
             guard let coordinator = coordinators[tab.id],
                   let webView = coordinator.wkWebView else { return }
-            if coordinator.currentURL != tab.url, let newURL = tab.url {
+            if oldTab.url != tab.url, let newURL = tab.url {
                 debugLog("TabViewStore: updating webview URL for \(tab.title): \(newURL.absoluteString)")
                 coordinator.currentURL = newURL
                 WebView.load(newURL, in: webView)
@@ -101,8 +119,7 @@ class TabViewStore {
             }
 
         case .terminal:
-            let oldCommand = terminalCommands[tab.id] ?? nil
-            if oldCommand != tab.command,
+            if oldTab.command != tab.command,
                let container = views[tab.id] as? TerminalContainer {
                 debugLog("TabViewStore: recreating terminal surface for \(tab.title)")
                 container.destroySurface()
@@ -111,7 +128,6 @@ class TabViewStore {
                     command: tab.command,
                     envVars: Self.terminalEnvVars(projectDir: projectDir)
                 )
-                terminalCommands[tab.id] = tab.command
                 focusView(for: tab.id)
             }
 
@@ -128,6 +144,8 @@ class TabViewStore {
                 WebView.load(newURL, in: webView)
             }
         }
+
+        cachedTabs[tab.id] = tab
     }
 
     private static func terminalEnvVars(projectDir: String?) -> [(key: String, value: String)] {
@@ -183,7 +201,6 @@ class TabViewStore {
             container.onNotification = { [weak self] title, body in
                 self?.onTabNotification?(tab.id, title, body, true)
             }
-            terminalCommands[tab.id] = tab.command
             debugLog("TabViewStore: created terminal for \(tab.title)")
             return container
 
