@@ -276,10 +276,11 @@ class PluginManager {
     }
 
     private func processStdoutLine(_ line: String, key: String) {
+        debugLog("PluginManager: stdout from \(key): \(line)")
+
         guard let data = line.data(using: .utf8),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let status = json["status"] as? String else {
-            debugLog("PluginManager: non-JSON stdout from \(key): \(line)")
             return
         }
 

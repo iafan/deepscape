@@ -257,7 +257,14 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         let resignKey = NotificationCenter.default.addObserver(
             forName: NSWindow.didResignKeyNotification, object: window, queue: .main
         ) { [weak self] _ in self?.isWindowFocused = false }
-        focusObservers = [becomeKey, resignKey]
+        let willClose = NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification, object: window, queue: .main
+        ) { [weak self] _ in
+            guard let self else { return }
+            debugLog("WindowController: clearing tabs on window close")
+            self.tabs = []
+        }
+        focusObservers = [becomeKey, resignKey, willClose]
 
         eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown) { [weak self] event in
             guard let self, let window = self.window, event.window === window else { return event }
