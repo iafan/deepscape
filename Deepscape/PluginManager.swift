@@ -476,6 +476,28 @@ class PluginManager {
         }
     }
 
+    // MARK: - Tab Close
+
+    /// Notify all running plugin instances that a tab was closed.
+    func closeTab(tabID: UUID) {
+        let uuidStr = tabID.uuidString.lowercased()
+        for (_, key) in resolvedKeys {
+            if instances[key] != nil {
+                writeStdin(["event": "close", "tab": uuidStr], key: key)
+            }
+        }
+    }
+
+    private func writeStdin(_ message: [String: String], key: String) {
+        guard let instance = instances[key],
+              let pipe = instance.process.standardInput as? Pipe else { return }
+        if let data = try? JSONSerialization.data(withJSONObject: message),
+           let line = String(data: data, encoding: .utf8) {
+            debugLog("PluginManager: stdin to \(key): \(line)")
+            pipe.fileHandleForWriting.write(Data((line + "\n").utf8))
+        }
+    }
+
     // MARK: - Port & Token
 
     private func allocatePort() -> Int {

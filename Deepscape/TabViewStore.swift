@@ -72,7 +72,9 @@ class TabViewStore {
         }
         views.removeValue(forKey: tabID)
         coordinators.removeValue(forKey: tabID)
-        Self.pluginCoordinators.removeValue(forKey: tabID)
+        if Self.pluginCoordinators.removeValue(forKey: tabID) != nil {
+            PluginManager.shared.closeTab(tabID: tabID)
+        }
         terminalCommands.removeValue(forKey: tabID)
     }
 

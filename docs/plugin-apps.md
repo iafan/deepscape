@@ -37,7 +37,7 @@ Deepscape launches the app with `--port <N>` and `--token <T>`. The app must sta
 
 The app tracks its own active sessions. When the last session is closed, it prints `{"status":"idle"}`. Deepscape terminates the process after a short grace period — if a new session connects during that window, termination is cancelled.
 
-Deepscape pipes stdin to managed apps. When stdin reaches EOF (meaning Deepscape exited, including via `kill -9`), the app must shut down promptly. This ensures no orphan processes are left behind.
+Deepscape pipes stdin to managed apps and uses it to send structured events (see **Stdin Events** below). When stdin reaches EOF (meaning Deepscape exited, including via `kill -9`), the app must shut down promptly. This ensures no orphan processes are left behind.
 
 The app should handle `SIGTERM` gracefully.
 
@@ -54,6 +54,20 @@ The app should handle `SIGTERM` gracefully.
 Errors are app-wide by default. The app may include a `tab` field to report a tab-specific error.
 
 Tab messages (`message` + `tab`) push data to a specific tab's WebView. Deepscape forwards the `message` payload via `window.postMessage()`. The web app listens for `message` events and acts on the payload. This replaces per-tab SSE connections, avoiding WebKit's per-origin connection limit.
+
+### Stdin Events
+
+Deepscape writes newline-delimited JSON events to the app's stdin:
+
+```json
+{"event":"close","tab":"abc-123"}
+```
+
+| Event   | Description |
+|---------|-------------|
+| `close` | A tab was closed. The `tab` field contains the tab UUID. The app should clean up the corresponding session. |
+
+When stdin reaches EOF, Deepscape has exited (including via `kill -9`). The app should shut down immediately.
 
 ## URL Structure
 

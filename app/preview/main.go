@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"flag"
@@ -179,9 +180,6 @@ window.addEventListener('message', function(e) {
     });
   }
 });
-window.addEventListener('pagehide', function() {
-  navigator.sendBeacon('close');
-});
 </script>
 </body>
 </html>`, html.EscapeString(title), content)
@@ -247,9 +245,6 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.handlePage(w, r, uuid, filePath)
 	case "raw":
 		s.handleRaw(w, r, uuid)
-	case "close":
-		s.removeSession(uuid)
-		w.WriteHeader(http.StatusNoContent)
 	default:
 		http.NotFound(w, r)
 	}
@@ -338,10 +333,20 @@ func main() {
 	time.Sleep(50 * time.Millisecond)
 	emitStatus("ready")
 
-	// Monitor stdin for parent exit (EOF = Deepscape quit).
+	// Read JSON events from stdin; EOF means Deepscape exited.
 	go func() {
-		buf := make([]byte, 1)
-		os.Stdin.Read(buf)
+		scanner := bufio.NewScanner(os.Stdin)
+		for scanner.Scan() {
+			var ev struct {
+				Event string `json:"event"`
+				Tab   string `json:"tab"`
+			}
+			if json.Unmarshal(scanner.Bytes(), &ev) == nil && ev.Event == "close" {
+				srv.removeSession(ev.Tab)
+				emitInfo(fmt.Sprintf("closed session %s", ev.Tab))
+			}
+		}
+		// EOF — Deepscape exited
 		httpSrv.Shutdown(context.Background())
 		os.Exit(0)
 	}()
