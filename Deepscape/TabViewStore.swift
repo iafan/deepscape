@@ -14,6 +14,16 @@ class TabViewStore {
     private var coordinators: [UUID: WebView.Coordinator] = [:]
     private var terminalCommands: [UUID: String?] = [:]
 
+    // MARK: - Static Plugin WebView Registry
+
+    private static var pluginCoordinators: [UUID: WebView.Coordinator] = [:]
+
+    static func postPluginMessage(tabID: UUID, json: String) {
+        guard let coordinator = pluginCoordinators[tabID],
+              let webView = coordinator.wkWebView else { return }
+        webView.evaluateJavaScript("window.postMessage(\(json),'*')")
+    }
+
     /// Window-level state, kept in sync by ContentView.
     var projectDir: String?
     var appOverrides: [String: AppOverride]?
@@ -62,6 +72,7 @@ class TabViewStore {
         }
         views.removeValue(forKey: tabID)
         coordinators.removeValue(forKey: tabID)
+        Self.pluginCoordinators.removeValue(forKey: tabID)
         terminalCommands.removeValue(forKey: tabID)
     }
 
@@ -179,6 +190,7 @@ class TabViewStore {
             coordinator.onNavigationError = onNavigationError
             coordinator.onNavigationSuccess = onNavigationSuccess
             coordinators[tab.id] = coordinator
+            Self.pluginCoordinators[tab.id] = coordinator
 
             // Launch plugin asynchronously and navigate once ready
             let tabID = tab.id

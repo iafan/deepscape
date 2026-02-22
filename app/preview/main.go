@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -26,32 +27,6 @@ var (
 // session tracks a single tab's file preview.
 type session struct {
 	filePath string
-	clients  map[chan struct{}]struct{}
-	mu       sync.Mutex
-}
-
-func (s *session) addClient(ch chan struct{}) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.clients[ch] = struct{}{}
-}
-
-func (s *session) removeClient(ch chan struct{}) int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	delete(s.clients, ch)
-	return len(s.clients)
-}
-
-func (s *session) notify() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for ch := range s.clients {
-		select {
-		case ch <- struct{}{}:
-		default:
-		}
-	}
 }
 
 // server holds all state for the preview app.
@@ -100,9 +75,9 @@ func (s *server) watchLoop() {
 func (s *server) notifyFile(path string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, sess := range s.sessions {
+	for uuid, sess := range s.sessions {
 		if sess.filePath == path {
-			sess.notify()
+			emitTabMessage(uuid, map[string]string{"type": "fetch", "url": "raw"})
 		}
 	}
 }
@@ -118,7 +93,6 @@ func (s *server) getOrCreateSession(uuid, filePath string) *session {
 
 	sess = &session{
 		filePath: filePath,
-		clients:  make(map[chan struct{}]struct{}),
 	}
 	s.sessions[uuid] = sess
 
@@ -139,20 +113,19 @@ func (s *server) removeSession(uuid string) {
 	}
 }
 
-func (s *server) activeSessionCount() int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	count := 0
-	for _, sess := range s.sessions {
-		sess.mu.Lock()
-		count += len(sess.clients)
-		sess.mu.Unlock()
-	}
-	return count
-}
+var stdoutMu sync.Mutex
 
 func emitJSON(fields map[string]string) {
+	stdoutMu.Lock()
+	defer stdoutMu.Unlock()
 	b, _ := json.Marshal(fields)
+	fmt.Println(string(b))
+}
+
+func emitTabMessage(tab string, message map[string]string) {
+	stdoutMu.Lock()
+	defer stdoutMu.Unlock()
+	b, _ := json.Marshal(map[string]any{"tab": tab, "message": message})
 	fmt.Println(string(b))
 }
 
@@ -199,12 +172,16 @@ pre {
 <body>
 <pre id="content">%s</pre>
 <script>
-const evtSource = new EventSource("events");
-evtSource.onmessage = function(e) {
-  fetch("raw").then(r => r.text()).then(t => {
-    document.getElementById("content").innerHTML = t;
-  });
-};
+window.addEventListener('message', function(e) {
+  if (e.data && e.data.type === 'fetch' && e.data.url) {
+    fetch(e.data.url).then(r => r.text()).then(t => {
+      document.getElementById("content").innerHTML = t;
+    });
+  }
+});
+window.addEventListener('pagehide', function() {
+  navigator.sendBeacon('close');
+});
 </script>
 </body>
 </html>`, html.EscapeString(title), content)
@@ -270,8 +247,9 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.handlePage(w, r, uuid, filePath)
 	case "raw":
 		s.handleRaw(w, r, uuid)
-	case "events":
-		s.handleSSE(w, r, uuid, filePath)
+	case "close":
+		s.removeSession(uuid)
+		w.WriteHeader(http.StatusNoContent)
 	default:
 		http.NotFound(w, r)
 	}
@@ -321,55 +299,6 @@ func (s *server) handleRaw(w http.ResponseWriter, r *http.Request, uuid string) 
 	fmt.Fprint(w, content)
 }
 
-func (s *server) handleSSE(w http.ResponseWriter, r *http.Request, uuid, filePath string) {
-	if filePath == "" {
-		// Try to get file path from existing session.
-		s.mu.Lock()
-		sess, ok := s.sessions[uuid]
-		s.mu.Unlock()
-		if ok {
-			filePath = sess.filePath
-		}
-	}
-
-	if filePath == "" || !isSupportedExt(filePath) {
-		http.NotFound(w, r)
-		return
-	}
-
-	flusher, ok := w.(http.Flusher)
-	if !ok {
-		http.Error(w, "streaming not supported", http.StatusInternalServerError)
-		return
-	}
-
-	sess := s.getOrCreateSession(uuid, filePath)
-	ch := make(chan struct{}, 1)
-	sess.addClient(ch)
-	emitInfo(fmt.Sprintf("SSE connected: session %s (%d active)", uuid, s.activeSessionCount()))
-
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Connection", "keep-alive")
-	flusher.Flush()
-
-	ctx := r.Context()
-	for {
-		select {
-		case <-ctx.Done():
-			remaining := sess.removeClient(ch)
-			if remaining == 0 {
-				s.removeSession(uuid)
-			}
-			emitInfo(fmt.Sprintf("SSE disconnected: session %s (%d active)", uuid, s.activeSessionCount()))
-			return
-		case <-ch:
-			fmt.Fprintf(w, "data: reload\n\n")
-			flusher.Flush()
-		}
-	}
-}
-
 func isSupportedExt(path string) bool {
 	return strings.EqualFold(filepath.Ext(path), ".md")
 }
@@ -409,6 +338,14 @@ func main() {
 	time.Sleep(50 * time.Millisecond)
 	emitStatus("ready")
 
-	// Block forever.
+	// Monitor stdin for parent exit (EOF = Deepscape quit).
+	go func() {
+		buf := make([]byte, 1)
+		os.Stdin.Read(buf)
+		httpSrv.Shutdown(context.Background())
+		os.Exit(0)
+	}()
+
+	// Block forever; stdin goroutine handles shutdown.
 	select {}
 }

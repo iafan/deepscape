@@ -35,7 +35,9 @@ Apps communicate with Deepscape via CLI flags and JSON lines on stdout.
 
 Deepscape launches the app with `--port <N>` and `--token <T>`. The app must start an HTTP server on the assigned port and print `{"status":"ready"}` once listening.
 
-The app tracks its own active sessions (typically via SSE connections). When the last session disconnects, it prints `{"status":"idle"}`. Deepscape terminates the process after a short grace period — if a new session connects during that window, termination is cancelled.
+The app tracks its own active sessions. When the last session is closed, it prints `{"status":"idle"}`. Deepscape terminates the process after a short grace period — if a new session connects during that window, termination is cancelled.
+
+Deepscape pipes stdin to managed apps. When stdin reaches EOF (meaning Deepscape exited, including via `kill -9`), the app must shut down promptly. This ensures no orphan processes are left behind.
 
 The app should handle `SIGTERM` gracefully.
 
@@ -46,9 +48,12 @@ The app should handle `SIGTERM` gracefully.
 {"status":"idle"}
 {"status":"error","message":"failed to start: port 9100 in use"}
 {"status":"error","tab":"ABC-123","message":"file not found: /path/to/file.md"}
+{"message":{"type":"fetch","url":"raw"},"tab":"ABC-123"}
 ```
 
 Errors are app-wide by default. The app may include a `tab` field to report a tab-specific error.
+
+Tab messages (`message` + `tab`) push data to a specific tab's WebView. Deepscape forwards the `message` payload via `window.postMessage()`. The web app listens for `message` events and acts on the payload. This replaces per-tab SSE connections, avoiding WebKit's per-origin connection limit.
 
 ## URL Structure
 

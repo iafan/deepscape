@@ -236,6 +236,7 @@ class PluginManager {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: registration.commandPath)
         process.arguments = ["--port", String(port), "--token", token]
+        process.standardInput = Pipe()
         process.standardOutput = Pipe()
         process.standardError = FileHandle.nullDevice
 
@@ -289,8 +290,21 @@ class PluginManager {
         debugLog("PluginManager: stdout from \(key): \(line)")
 
         guard let data = line.data(using: .utf8),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let status = json["status"] as? String else {
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return
+        }
+
+        // Tab-targeted message: forward payload to the WebView via postMessage
+        if let message = json["message"], let tab = json["tab"] as? String,
+           let tabUUID = UUID(uuidString: tab) {
+            if let payload = try? JSONSerialization.data(withJSONObject: message),
+               let jsonStr = String(data: payload, encoding: .utf8) {
+                TabViewStore.postPluginMessage(tabID: tabUUID, json: jsonStr)
+            }
+            return
+        }
+
+        guard let status = json["status"] as? String else {
             return
         }
 
