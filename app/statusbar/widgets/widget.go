@@ -85,3 +85,29 @@ func ParamOr(params map[string]string, key, def string) string {
 	}
 	return def
 }
+
+// ParamColor returns a CSS color value for key in params, or a default.
+// Accepts bare hex values (e.g. "fff") and prepends "#" if needed.
+// This avoids issues with "#" being stripped as a URL fragment.
+func ParamColor(params map[string]string, key, def string) string {
+	v, ok := params[key]
+	if !ok || v == "" {
+		return def
+	}
+	if isHexColor(v) {
+		return "#" + v
+	}
+	return v
+}
+
+func isHexColor(s string) bool {
+	if len(s) != 3 && len(s) != 4 && len(s) != 6 && len(s) != 8 {
+		return false
+	}
+	for _, c := range s {
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			return false
+		}
+	}
+	return true
+}

@@ -14,7 +14,7 @@ type projectWidget struct {
 func init() {
 	RegisterWidget("project", func(params map[string]string) Widget {
 		return &projectWidget{
-			color: ParamOr(params, "color", "#c8c8c8"),
+			color: ParamColor(params, "color", "#fff8"),
 		}
 	})
 }

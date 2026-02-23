@@ -23,9 +23,9 @@ type gitStatsWidget struct {
 func init() {
 	RegisterWidget("git-stats", func(params map[string]string) Widget {
 		return &gitStatsWidget{
-			addColor:  ParamOr(params, "addColor", "#6a6"),
-			delColor:  ParamOr(params, "delColor", "#a66"),
-			fileColor: ParamOr(params, "fileColor", "#aa8"),
+			addColor:  ParamColor(params, "addColor", "#4ec34e"),
+			delColor:  ParamColor(params, "delColor", "#e05252"),
+			fileColor: ParamColor(params, "fileColor", "#d4a942"),
 		}
 	})
 }
@@ -72,7 +72,7 @@ func (w *gitStatsWidget) render(ctx RenderContext) string {
 	totalFiles += untracked
 
 	if totalFiles == 0 && totalIns == 0 && totalDel == 0 {
-		return `<div class="w" style="color:#6a6;padding:0 8px">` +
+		return `<div class="w" style="color:#4ec34e;padding:0 8px">` +
 			`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px"><path d="M20 6 9 17l-5-5"/></svg>` +
 			`</div>`
 	}

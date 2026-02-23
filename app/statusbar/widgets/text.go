@@ -17,8 +17,8 @@ func init() {
 	RegisterWidget("text", func(params map[string]string) Widget {
 		w := &textWidget{
 			value: params["value"],
-			color: ParamOr(params, "color", "#9a9a9a"),
-			bg:    params["bg"],
+			color: ParamColor(params, "color", "#9a9a9a"),
+			bg:    ParamColor(params, "bg", ""),
 			px:    ParamOr(params, "px", "8"),
 		}
 		if params["bold"] == "true" {
