@@ -3,19 +3,22 @@ package main
 import (
 	"bufio"
 	"context"
+	"embed"
 	"encoding/json"
 	"flag"
 	"fmt"
-	"html"
 	"io"
+	"io/fs"
 	"log"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 )
+
+//go:embed frontend/dist/*
+var frontendFS embed.FS
 
 var (
 	port  = flag.Int("port", 0, "port to listen on")
@@ -32,12 +35,20 @@ type server struct {
 	token    string
 	sessions map[string]*session // keyed by tab UUID
 	mu       sync.Mutex
+	assets   http.Handler
 }
 
 func newServer(tok string) *server {
+	// Strip the "frontend/dist" prefix so files are served from root.
+	sub, err := fs.Sub(frontendFS, "frontend/dist")
+	if err != nil {
+		log.Fatalf("failed to create sub FS: %v", err)
+	}
+
 	return &server{
 		token:    tok,
 		sessions: make(map[string]*session),
+		assets:   http.FileServer(http.FS(sub)),
 	}
 }
 
@@ -88,75 +99,15 @@ func emitError(msg string) {
 	emitJSON(map[string]string{"status": "error", "message": msg})
 }
 
-func renderPage(content, filePath string) string {
-	title := filepath.Base(filePath)
-	return fmt.Sprintf(`<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
-<title>%s</title>
-<style>
-* { margin: 0; padding: 0; box-sizing: border-box; }
-body {
-  background: #1e1e1e;
-  color: #d4d4d4;
-  height: 100vh;
-  overflow: hidden;
-}
-textarea {
-  width: 100%%;
-  height: 100vh;
-  background: #1e1e1e;
-  color: #d4d4d4;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 13px;
-  line-height: 1.5;
-  padding: 16px;
-  border: none;
-  outline: none;
-  resize: none;
-  overflow-wrap: break-word;
-  word-wrap: break-word;
-  white-space: pre-wrap;
-}
-</style>
-</head>
-<body>
-<textarea id="editor" spellcheck="false">%s</textarea>
-<script>
-(function() {
-  var editor = document.getElementById('editor');
-  var lastSaved = editor.value;
-  var saveTimer = null;
-
-  function save() {
-    var content = editor.value;
-    if (content === lastSaved) return;
-    lastSaved = content;
-    fetch('save', {
-      method: 'POST',
-      headers: {'Content-Type': 'text/plain'},
-      body: content
-    });
-  }
-
-  function resetTimer() {
-    if (saveTimer) clearInterval(saveTimer);
-    saveTimer = setInterval(save, 60000);
-  }
-
-  editor.addEventListener('blur', function() { save(); });
-  editor.addEventListener('input', function() { resetTimer(); });
-
-  resetTimer();
-})();
-</script>
-</body>
-</html>`, html.EscapeString(title), html.EscapeString(content))
-}
-
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, "/")
+
+	// Serve static assets without token auth.
+	if strings.HasPrefix(path, "assets/") {
+		s.assets.ServeHTTP(w, r)
+		return
+	}
+
 	parts := strings.SplitN(path, "/", 3)
 
 	if len(parts) < 1 || parts[0] != s.token {
@@ -180,6 +131,8 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch sub {
 	case "", "/":
 		s.handlePage(w, r, uuid, filePath)
+	case "load":
+		s.handleLoad(w, r, uuid)
 	case "save":
 		s.handleSave(w, r, uuid)
 	default:
@@ -193,18 +146,37 @@ func (s *server) handlePage(w http.ResponseWriter, r *http.Request, uuid, filePa
 		return
 	}
 
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-
 	s.getOrCreateSession(uuid, filePath)
 
-	// Read the file; if it doesn't exist, start with empty content.
-	content := ""
-	data, err := os.ReadFile(filePath)
-	if err == nil {
-		content = string(data)
+	// Serve index.html from embedded frontend.
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	data, err := frontendFS.ReadFile("frontend/dist/index.html")
+	if err != nil {
+		http.Error(w, "frontend not found", http.StatusInternalServerError)
+		return
+	}
+	w.Write(data)
+}
+
+func (s *server) handleLoad(w http.ResponseWriter, r *http.Request, uuid string) {
+	s.mu.Lock()
+	sess, ok := s.sessions[uuid]
+	s.mu.Unlock()
+
+	if !ok {
+		http.NotFound(w, r)
+		return
 	}
 
-	fmt.Fprint(w, renderPage(content, filePath))
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+
+	data, err := os.ReadFile(sess.filePath)
+	if err != nil {
+		// File doesn't exist yet — return empty content.
+		w.Write([]byte(""))
+		return
+	}
+	w.Write(data)
 }
 
 func (s *server) handleSave(w http.ResponseWriter, r *http.Request, uuid string) {

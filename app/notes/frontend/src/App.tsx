@@ -1,0 +1,59 @@
+import { useEffect, useRef, useCallback } from 'react'
+import { useEditor, EditorContent } from '@tiptap/react'
+import StarterKit from '@tiptap/starter-kit'
+import { Markdown } from '@tiptap/markdown'
+import { TaskList, TaskItem } from '@tiptap/extension-list'
+
+function App() {
+  const lastSavedRef = useRef<string>('')
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  const save = useCallback((editor: ReturnType<typeof useEditor>) => {
+    if (!editor) return
+    const md = editor.getMarkdown()
+    if (md === lastSavedRef.current) return
+    lastSavedRef.current = md
+    fetch('save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: md,
+    })
+  }, [])
+
+  const editor = useEditor({
+    extensions: [StarterKit, TaskList, TaskItem.configure({ nested: true }), Markdown],
+    content: '',
+    onBlur({ editor }) {
+      save(editor)
+    },
+    onUpdate({ editor }) {
+      // Reset the auto-save timer on each edit
+      if (timerRef.current) clearInterval(timerRef.current)
+      timerRef.current = setInterval(() => save(editor), 60000)
+    },
+  })
+
+  useEffect(() => {
+    if (!editor) return
+
+    fetch('load')
+      .then((res) => res.text())
+      .then((text) => {
+        lastSavedRef.current = text
+        editor.commands.setContent(text, { contentType: 'markdown' })
+      })
+  }, [editor])
+
+  // Set up initial auto-save timer
+  useEffect(() => {
+    if (!editor) return
+    timerRef.current = setInterval(() => save(editor), 60000)
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current)
+    }
+  }, [editor, save])
+
+  return <EditorContent editor={editor} />
+}
+
+export default App

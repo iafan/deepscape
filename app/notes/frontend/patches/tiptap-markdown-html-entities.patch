@@ -1,0 +1,38 @@
+Patch: @tiptap/markdown HTML entity handling
+Date: 2026-02-22
+Bug: https://github.com/ueberdosis/tiptap/issues/4007
+
+Problem: TipTap's markdown extension doesn't handle HTML entities (&lt; &gt; &amp;)
+correctly. Raw `<` in markdown is interpreted as an HTML tag, breaking layout.
+And `&lt;` in markdown is shown as the literal 4-character string "&lt;" instead
+of being decoded to "<".
+
+Fix: Patch node_modules/@tiptap/markdown/dist/index.js in 4 places:
+
+1. Add helper functions after the imports (before "// src/utils.ts"):
+
+   function decodeHTMLEntities(text) {
+     return text.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+   }
+   function encodeHTMLEntities(text) {
+     return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+   }
+
+2. In parseInlineTokens(), wrap text token creation (search: token.type === "text"):
+   - Change: text: token.text || ""
+   - To:     text: decodeHTMLEntities(token.text || "")
+
+3. In parseFallbackToken(), case "text" (search: case "text"):
+   - Change: text: token.text || ""
+   - To:     text: decodeHTMLEntities(token.text || "")
+
+4. In renderNodeToMarkdown() (search: renderNodeToMarkdown):
+   - Change: return node.text || "";
+   - To:     return encodeHTMLEntities(node.text || "");
+
+5. In renderNodesWithMarkBoundaries() (search: let textContent = node.text):
+   - Change: let textContent = node.text || "";
+   - To:     let textContent = encodeHTMLEntities(node.text || "");
+
+To reapply after npm install:
+   node patches/apply.js
