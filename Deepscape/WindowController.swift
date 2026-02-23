@@ -21,8 +21,8 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     var alwaysOnTop = false
     var trafficLightsHidden = false
     var apps: [String: AppOverride]?
-    var isExpanded = false
-    private var preExpandFrame: NSRect?
+    var isZoomed = false
+    private var preZoomFrame: NSRect?
     private var lightboxWindow: NSWindow?
     var configPath: String?
     weak var window: NSWindow?
@@ -448,7 +448,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         overlay.collectionBehavior = [.canJoinAllSpaces, .transient]
 
         let clickView = LightboxView { [weak self] in
-            self?.toggleExpansion()
+            self?.toggleZoom()
         }
         overlay.contentView = clickView
 
@@ -479,42 +479,51 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         debugLog("WindowController: lightbox hidden")
     }
 
-    func toggleExpansion() {
+    func toggleZoom() {
         guard let window else { return }
-        if isExpanded, let savedFrame = preExpandFrame {
-            isExpanded = false
-            preExpandFrame = nil
+        let animate = AppSettings.shared.zoomAnimate.boolValue
+        if isZoomed, let savedFrame = preZoomFrame {
+            isZoomed = false
+            preZoomFrame = nil
             hideLightbox()
-            NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.25
-                window.animator().setFrame(savedFrame, display: true)
+            if animate {
+                NSAnimationContext.runAnimationGroup { ctx in
+                    ctx.duration = 0.25
+                    window.animator().setFrame(savedFrame, display: true)
+                }
+            } else {
+                window.setFrame(savedFrame, display: true)
             }
-            debugLog("WindowController: collapsed to \(NSStringFromRect(savedFrame))")
+            debugLog("WindowController: unzoomed to \(NSStringFromRect(savedFrame))")
         } else {
             let visibleFrame = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? window.frame
-            let pct = CGFloat(AppSettings.shared.expandedWindowSize.intValue) / 100.0
+            let pct = CGFloat(AppSettings.shared.zoomSize.intValue) / 100.0
             let w = visibleFrame.width * pct
             let h = visibleFrame.height * pct
             let x = visibleFrame.origin.x + (visibleFrame.width - w) / 2
             let y = visibleFrame.origin.y + (visibleFrame.height - h) / 2
             let expandedFrame = NSRect(x: x, y: y, width: w, height: h)
-            preExpandFrame = window.frame
-            isExpanded = true
-            if AppSettings.shared.lightboxOnExpand.boolValue {
+            preZoomFrame = window.frame
+            isZoomed = true
+            if AppSettings.shared.zoomLightbox.boolValue {
                 showLightbox()
             }
-            NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.25
-                window.animator().setFrame(expandedFrame, display: true)
+            if animate {
+                NSAnimationContext.runAnimationGroup { ctx in
+                    ctx.duration = 0.25
+                    window.animator().setFrame(expandedFrame, display: true)
+                }
+            } else {
+                window.setFrame(expandedFrame, display: true)
             }
-            debugLog("WindowController: expanded to \(NSStringFromRect(expandedFrame))")
+            debugLog("WindowController: zoomed to \(NSStringFromRect(expandedFrame))")
         }
     }
 
     func apply(_ config: WindowConfig) {
-        if isExpanded {
-            isExpanded = false
-            preExpandFrame = nil
+        if isZoomed {
+            isZoomed = false
+            preZoomFrame = nil
             hideLightbox()
         }
         apps = config.apps

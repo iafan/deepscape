@@ -133,11 +133,11 @@ struct DeepscapeApp: App {
                 .keyboardShortcut("n")
             }
             CommandGroup(after: .windowArrangement) {
-                Button("Toggle Window Expansion") {
+                Button("Toggle Window Zoom") {
                     guard let keyWindow = NSApp.keyWindow,
                           let controller = WindowController.allControllers.first(where: { $0.window === keyWindow })
                     else { return }
-                    controller.toggleExpansion()
+                    controller.toggleZoom()
                 }
                 .keyboardShortcut(.return, modifiers: [.command, .option])
             }

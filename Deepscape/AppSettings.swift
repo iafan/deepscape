@@ -84,17 +84,24 @@ class AppSettings {
         control: .integer(default: 1, unit: "pt")
     )
 
-    let expandedWindowSize = Setting(
-        key: "expandedWindowSize",
-        name: "Expanded window size",
-        description: "The size of the window when expanded with ⌘⌥Enter, as a percentage of the screen.\n\nDefault: 95%. Range: 60–100%.",
+    let zoomSize = Setting(
+        key: "zoomSize",
+        name: "Size",
+        description: "Percentage of the screen. Default: 95%. Range: 60–100%.",
         control: .integer(default: 95, unit: "%", range: 60...100)
     )
 
-    let lightboxOnExpand = Setting(
-        key: "lightboxOnExpand",
-        name: "Show lightbox on expand",
-        description: "Shows a semi-transparent overlay behind the expanded window to dim other windows.",
+    let zoomAnimate = Setting(
+        key: "zoomAnimate",
+        name: "Animate",
+        description: "Smoothly animate the window resize.",
+        control: .toggle(default: true)
+    )
+
+    let zoomLightbox = Setting(
+        key: "zoomLightbox",
+        name: "Lightbox",
+        description: "Dim other windows with a semi-transparent overlay.",
         control: .toggle(default: true)
     )
 
@@ -105,7 +112,8 @@ class AppSettings {
         SettingGroup(name: "Default Window Geometry", settings: [
             defaultWindowX, defaultWindowY, defaultWindowWidth, defaultWindowHeight,
         ]),
-        SettingGroup(name: "Window", settings: [windowInset, expandedWindowSize, lightboxOnExpand]),
+        SettingGroup(name: "Window", settings: [windowInset]),
+        SettingGroup(name: "Window Zoom (⌘⌥Enter)", settings: [zoomSize, zoomAnimate, zoomLightbox]),
     ]
 
     // MARK: - Init
