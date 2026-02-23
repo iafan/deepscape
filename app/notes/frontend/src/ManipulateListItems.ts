@@ -7,17 +7,29 @@ function findListItem(state: EditorState) {
   for (let depth = $from.depth; depth > 0; depth--) {
     const node = $from.node(depth)
     if (node.type.name === 'taskItem' || node.type.name === 'listItem') {
-      return { pos: $from.before(depth), depth }
+      return { node, pos: $from.before(depth), depth }
     }
   }
   return null
 }
 
-export const MoveListItem = Extension.create({
-  name: 'moveListItem',
+export const ManipulateListItems = Extension.create({
+  name: 'manipulateListItems',
 
   addKeyboardShortcuts() {
     return {
+      'Mod-Enter': ({ editor }) => {
+        const found = findListItem(editor.state)
+        if (!found || found.node.type.name !== 'taskItem') return false
+
+        const { pos, node } = found
+        const checked = node.attrs.checked
+        const { tr } = editor.state
+        tr.setNodeMarkup(pos, undefined, { ...node.attrs, checked: !checked })
+        editor.view.dispatch(tr)
+        return true
+      },
+
       'Mod-ArrowUp': ({ editor }) => {
         const found = findListItem(editor.state)
         if (!found) return false
