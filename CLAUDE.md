@@ -29,6 +29,10 @@ You can interact with the user visually by modifying the Deepscape workspace —
 
 The DeepscapePreview target only syncs the `DeepscapePreview/` folder by default. Files from `Deepscape/` are included individually via `membershipExceptions` in the pbxproj (under "Exceptions for Deepscape folder in DeepscapePreview target"). When adding a new view or file that should be previewable in the DeepscapePreview scheme, add it (and its dependencies) to that `membershipExceptions` list.
 
+## Git
+
+The `.deepscape/` directory is gitignored — it contains local workspace configs and should not be committed.
+
 ## Rules
 
 - Recompile the project every time code is changed.

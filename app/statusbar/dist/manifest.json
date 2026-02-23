@@ -1,0 +1,4 @@
+{
+    "name": "statusbar",
+    "command": "./ds-statusbar"
+}
