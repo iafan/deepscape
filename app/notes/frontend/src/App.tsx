@@ -3,6 +3,7 @@ import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Markdown } from '@tiptap/markdown'
 import { TaskList, TaskItem } from '@tiptap/extension-list'
+import { MoveListItem } from './MoveListItem'
 
 function App() {
   const lastSavedRef = useRef<string>('')
@@ -21,8 +22,12 @@ function App() {
   }, [])
 
   const editor = useEditor({
-    extensions: [StarterKit, TaskList, TaskItem.configure({ nested: true }), Markdown],
+    extensions: [StarterKit, TaskList, TaskItem.configure({ nested: true }), MoveListItem, Markdown],
     content: '',
+    editorProps: {
+      scrollMargin: { top: 80, bottom: 80, left: 0, right: 0 },
+      scrollThreshold: { top: 80, bottom: 80, left: 0, right: 0 },
+    },
     onBlur({ editor }) {
       save(editor)
     },
