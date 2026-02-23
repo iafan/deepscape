@@ -12,8 +12,9 @@ body {
 }
 
 .tiptap {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 13px;
+  font-family: 'SF Compact Display', sans-serif;
+  font-size: 16px;
+  font-weight: 300;
   line-height: 1.5;
   padding: 16px;
   height: 100vh;
@@ -31,9 +32,9 @@ body {
   margin: 1em 0 0.5em;
 }
 
-.tiptap h1 { font-size: 1.6em; }
-.tiptap h2 { font-size: 1.4em; }
-.tiptap h3 { font-size: 1.2em; }
+.tiptap h1 { font-size: 1.6em; font-weight: 400; }
+.tiptap h2 { font-size: 1.4em; font-weight: 400; }
+.tiptap h3 { font-size: 1.2em; font-weight: 400; }
 
 .tiptap p {
   margin: 0.5em 0;
@@ -116,7 +117,7 @@ body {
   -webkit-appearance: none;
   width: 16px;
   height: 16px;
-  margin-top: calc(0.5em + 2px);
+  margin-top: 12px;
   position: relative;
   left: 2px;
   cursor: pointer;
