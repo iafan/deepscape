@@ -98,7 +98,17 @@ class TabViewStore {
               let oldTab = cachedTabs[tab.id] else { return }
 
         // Nothing changed — skip.
-        if oldTab == tab { return }
+        // Plugin tabs are an exception: their URL includes a port and auth token
+        // assigned at runtime by PluginManager, which change on every binary restart.
+        // The Tab struct doesn't capture these, so two equal Tab values can map to
+        // different URLs. Let the .plugin case below resolve the current URL and
+        // reload only if it actually differs.
+        if oldTab == tab {
+            switch tab.app {
+            case .plugin: break
+            default: return
+            }
+        }
 
         // App type changed — remove stale view; view(for:) will recreate when displayed.
         if oldTab.app != tab.app {
