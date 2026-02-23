@@ -91,6 +91,13 @@ class AppSettings {
         control: .integer(default: 95, unit: "%", range: 60...100)
     )
 
+    let lightboxOnExpand = Setting(
+        key: "lightboxOnExpand",
+        name: "Show lightbox on expand",
+        description: "Shows a semi-transparent overlay behind the expanded window to dim other windows.",
+        control: .toggle(default: true)
+    )
+
     // MARK: - Groups
 
     lazy var groups: [SettingGroup] = [
@@ -98,7 +105,7 @@ class AppSettings {
         SettingGroup(name: "Default Window Geometry", settings: [
             defaultWindowX, defaultWindowY, defaultWindowWidth, defaultWindowHeight,
         ]),
-        SettingGroup(name: "Window", settings: [windowInset, expandedWindowSize]),
+        SettingGroup(name: "Window", settings: [windowInset, expandedWindowSize, lightboxOnExpand]),
     ]
 
     // MARK: - Init

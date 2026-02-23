@@ -23,6 +23,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     var apps: [String: AppOverride]?
     var isExpanded = false
     private var preExpandFrame: NSRect?
+    private var lightboxWindow: NSWindow?
     var configPath: String?
     weak var window: NSWindow?
     private var eventMonitor: Any?
@@ -262,6 +263,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             forName: NSWindow.willCloseNotification, object: window, queue: .main
         ) { [weak self] _ in
             guard let self else { return }
+            self.hideLightbox()
             debugLog("WindowController: clearing tabs on window close")
             self.tabs = []
         }
@@ -430,12 +432,63 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         }
     }
 
+    private func showLightbox() {
+        guard let window, let screen = window.screen ?? NSScreen.main else { return }
+        let overlay = NSWindow(
+            contentRect: screen.frame,
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        overlay.backgroundColor = .clear
+        overlay.isOpaque = false
+        overlay.hasShadow = false
+        overlay.level = .normal
+        overlay.ignoresMouseEvents = false
+        overlay.collectionBehavior = [.canJoinAllSpaces, .transient]
+
+        let clickView = LightboxView { [weak self] in
+            self?.toggleExpansion()
+        }
+        overlay.contentView = clickView
+
+        overlay.alphaValue = 0
+        overlay.orderFront(nil)
+        lightboxWindow = overlay
+
+        // Ensure expanded window stays above the lightbox
+        window.level = .floating
+
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.5
+            overlay.animator().alphaValue = 1
+        }
+        debugLog("WindowController: lightbox shown")
+    }
+
+    private func hideLightbox() {
+        guard let overlay = lightboxWindow else { return }
+        lightboxWindow = nil
+        window?.level = alwaysOnTop ? .floating : .normal
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.25
+            overlay.animator().alphaValue = 0
+        }, completionHandler: {
+            overlay.orderOut(nil)
+        })
+        debugLog("WindowController: lightbox hidden")
+    }
+
     func toggleExpansion() {
         guard let window else { return }
         if isExpanded, let savedFrame = preExpandFrame {
-            window.setFrame(savedFrame, display: true, animate: true)
             isExpanded = false
             preExpandFrame = nil
+            hideLightbox()
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.25
+                window.animator().setFrame(savedFrame, display: true)
+            }
             debugLog("WindowController: collapsed to \(NSStringFromRect(savedFrame))")
         } else {
             let visibleFrame = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? window.frame
@@ -447,7 +500,13 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             let expandedFrame = NSRect(x: x, y: y, width: w, height: h)
             preExpandFrame = window.frame
             isExpanded = true
-            window.setFrame(expandedFrame, display: true, animate: true)
+            if AppSettings.shared.lightboxOnExpand.boolValue {
+                showLightbox()
+            }
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.25
+                window.animator().setFrame(expandedFrame, display: true)
+            }
             debugLog("WindowController: expanded to \(NSStringFromRect(expandedFrame))")
         }
     }
@@ -456,6 +515,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         if isExpanded {
             isExpanded = false
             preExpandFrame = nil
+            hideLightbox()
         }
         apps = config.apps
         if let tabConfigs = config.tabs {
@@ -499,5 +559,25 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         for observer in focusObservers {
             NotificationCenter.default.removeObserver(observer)
         }
+    }
+}
+
+// MARK: - LightboxView
+
+private class LightboxView: NSView {
+    var onClick: (() -> Void)?
+
+    convenience init(onClick: @escaping () -> Void) {
+        self.init(frame: .zero)
+        self.onClick = onClick
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.black.withAlphaComponent(0.7).setFill()
+        dirtyRect.fill()
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        onClick?()
     }
 }
