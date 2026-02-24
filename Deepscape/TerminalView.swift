@@ -29,6 +29,7 @@ final class TerminalContainer: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
+        registerForDraggedTypes([.string, .fileURL, .URL])
     }
 
     @available(*, unavailable)
@@ -356,6 +357,62 @@ final class TerminalContainer: NSView {
         }
 
         ghostty_surface_mouse_scroll(surface, x, y, mods)
+    }
+
+    // MARK: Drag & Drop
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        let pb = sender.draggingPasteboard
+        if pb.canReadObject(forClasses: [NSURL.self, NSString.self], options: nil) {
+            return .copy
+        }
+        return []
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        guard let surface else { return false }
+        let pb = sender.draggingPasteboard
+
+        let text: String
+
+        // Priority 1: URL type (e.g. dragged from browser address bar)
+        if let urlString = pb.string(forType: .URL), !urlString.isEmpty {
+            text = escapeForShell(urlString)
+        }
+        // Priority 2: File URLs
+        else if let urls = pb.readObjects(forClasses: [NSURL.self], options: [
+            .urlReadingFileURLsOnly: true
+        ]) as? [NSURL], !urls.isEmpty {
+            text = urls.compactMap { $0.path }.map { escapeForShell($0) }.joined(separator: " ")
+        }
+        // Priority 3: Plain string — use raw (no escaping)
+        else if let str = pb.string(forType: .string), !str.isEmpty {
+            text = str
+        } else {
+            return false
+        }
+
+        let cLen = UInt(text.utf8.count)
+        text.withCString { ptr in
+            ghostty_surface_text(surface, ptr, cLen)
+        }
+        return true
+    }
+
+    private func escapeForShell(_ str: String) -> String {
+        let special: Set<Character> = [
+            "\\", " ", "(", ")", "[", "]", "{", "}", "<", ">",
+            "\"", "'", "`", "!", "#", "$", "&", ";", "|", "*", "?", "\t",
+        ]
+        var result = ""
+        result.reserveCapacity(str.count)
+        for ch in str {
+            if special.contains(ch) {
+                result.append("\\")
+            }
+            result.append(ch)
+        }
+        return result
     }
 
     // MARK: Modifier Conversion
