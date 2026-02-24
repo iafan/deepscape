@@ -63,6 +63,28 @@ class TabViewStore {
         }
     }
 
+    func reloadView(for tab: Tab, projectDir: String?) {
+        guard views[tab.id] != nil else { return }
+        switch tab.app {
+        case .browser:
+            guard let coordinator = coordinators[tab.id],
+                  let webView = coordinator.wkWebView else { return }
+            webView.reload()
+            debugLog("TabViewStore: reloaded browser tab \(tab.title)")
+
+        case .terminal:
+            guard let container = views[tab.id] as? TerminalContainer else { return }
+            container.reloadSurface()
+            debugLog("TabViewStore: reloaded terminal tab \(tab.title)")
+
+        case .plugin:
+            guard let coordinator = coordinators[tab.id],
+                  let webView = coordinator.wkWebView else { return }
+            webView.reload()
+            debugLog("TabViewStore: reloaded plugin tab \(tab.title)")
+        }
+    }
+
     func removeView(for tabID: UUID) {
         if let view = views[tabID] {
             if let container = view as? TerminalContainer {

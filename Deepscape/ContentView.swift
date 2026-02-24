@@ -128,6 +128,11 @@ struct ContentView: View {
                 }
             }
         }
+        .onChange(of: windowController.reloadToken) { _, _ in
+            if let tab = selectedTab {
+                tabViewStore.reloadView(for: tab, projectDir: projectDir)
+            }
+        }
         .onChange(of: windowController.pluginReloadToken) { _, _ in
             for tab in windowController.tabs {
                 tabViewStore.updateView(for: tab, projectDir: projectDir)

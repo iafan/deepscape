@@ -42,3 +42,4 @@ The `.deepscape/` directory is gitignored — it contains local workspace config
 - When committing changes you just made in this session, skip the git status/diff/log checks and commit directly.
 - Always check if changed functionality needs to be reflected in user-facing docs (`docs/` folder).
 - When renaming a file, use `git mv old new` first, then edit the renamed file. This preserves git history and produces a clean diff.
+- Never commit immediately — always give the user a chance to test first.

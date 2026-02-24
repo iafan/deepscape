@@ -15,6 +15,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     @Published var tabs: [Tab] = []
     @Published var selectedTabID: UUID?
     @Published var pluginReloadToken = UUID()
+    @Published var reloadToken = UUID()
     @Published var toolbarHidden = false
     @Published var toolbarStyle: ToolbarStyle = .large
     @Published var isWindowFocused = false
@@ -77,6 +78,13 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         return item
     }()
 
+    private lazy var reloadTabItem: NSMenuItem = {
+        let item = NSMenuItem(title: "Reload current tab", action: #selector(reloadCurrentTab(_:)), keyEquivalent: "")
+        item.target = self
+        item.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: "Reload current tab")
+        return item
+    }()
+
     private lazy var editTabItem: NSMenuItem = {
         let item = NSMenuItem(title: "Edit current tab\u{2026}", action: #selector(editTab(_:)), keyEquivalent: "")
         item.target = self
@@ -105,6 +113,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         m.addItem(toolbarItem)
         m.addItem(trafficLightsItem)
         m.addItem(NSMenuItem.separator())
+        m.addItem(reloadTabItem)
         m.addItem(editTabItem)
         m.addItem(NSMenuItem.separator())
         m.addItem(addTabItem)
@@ -181,6 +190,10 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         }
     }
 
+    @objc func reloadCurrentTab(_ sender: NSMenuItem) {
+        reloadToken = UUID()
+    }
+
     @objc func editTab(_ sender: NSMenuItem) {
         guard let window,
               let index = tabs.firstIndex(where: { $0.id == selectedTabID }) else { return }
@@ -243,6 +256,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         toolbarItem.title = toolbarHidden ? "Show toolbar" : "Hide toolbar"
         trafficLightsItem.title = trafficLightsHidden ? "Show traffic lights" : "Hide traffic lights"
         let hasTab = selectedTabID != nil
+        reloadTabItem.isEnabled = hasTab
         editTabItem.isEnabled = hasTab
         removeTabItem.isEnabled = hasTab
     }
