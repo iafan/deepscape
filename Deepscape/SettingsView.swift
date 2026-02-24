@@ -8,6 +8,7 @@ import SwiftUI
 struct SettingsView: View {
     @State private var activePopover: String?
     @State private var searchText = ""
+    @State private var pickerRefresh = false
 
     private var filteredGroups: [SettingGroup] {
         let tokens = searchText.lowercased().split(separator: " ").map(String.init)
@@ -84,7 +85,11 @@ struct SettingsView: View {
             }
 
         case .picker(_, let options):
-            Picker(selection: setting.stringBinding) {
+            let _ = pickerRefresh
+            Picker(selection: Binding<String>(
+                get: { setting.stringValue },
+                set: { setting.stringValue = $0; pickerRefresh.toggle() }
+            )) {
                 ForEach(options, id: \.value) { option in
                     Text(option.label).tag(option.value)
                 }

@@ -84,6 +84,17 @@ class AppSettings {
         control: .integer(default: 1, unit: "pt")
     )
 
+    let leaderKeyModifier = Setting(
+        key: "leaderKeyModifier",
+        name: "Leader key modifier",
+        description: "The modifier key held with Esc to activate command mode.",
+        control: .picker(default: "option", options: [
+            (label: "⌥ Option", value: "option"),
+            (label: "⌘ Command", value: "command"),
+            (label: "⌃ Control", value: "control"),
+        ])
+    )
+
     let zoomSize = Setting(
         key: "zoomSize",
         name: "Size",
@@ -113,7 +124,8 @@ class AppSettings {
             defaultWindowX, defaultWindowY, defaultWindowWidth, defaultWindowHeight,
         ]),
         SettingGroup(name: "Window", settings: [windowInset]),
-        SettingGroup(name: "Window Zoom (⌘⌥Enter)", settings: [zoomSize, zoomAnimate, zoomLightbox]),
+        SettingGroup(name: "Leader Key (􀪗)", settings: [leaderKeyModifier]),
+        SettingGroup(name: "Window Zoom (􀪗 Enter)", settings: [zoomSize, zoomAnimate, zoomLightbox]),
     ]
 
     // MARK: - Init

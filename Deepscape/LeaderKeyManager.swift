@@ -20,6 +20,14 @@ class LeaderKeyManager {
     private var indicatorPanel: NSPanel?
     private var bindings: [UInt16: LeaderAction] = [:]
 
+    private var leaderModifier: NSEvent.ModifierFlags {
+        switch AppSettings.shared.leaderKeyModifier.stringValue {
+        case "command": return .command
+        case "control": return .control
+        default: return .option
+        }
+    }
+
     private init() {
         registerDefaultBindings()
     }
@@ -50,17 +58,17 @@ class LeaderKeyManager {
     // MARK: - Event Handling
 
     private func handleKeyDown(_ event: NSEvent) -> NSEvent? {
-        let isOptionEsc = event.keyCode == 53 && event.modifierFlags.contains(.option)
+        let isLeaderCombo = event.keyCode == 53 && event.modifierFlags.contains(leaderModifier)
 
         if !isActive {
-            if isOptionEsc {
+            if isLeaderCombo {
                 activate()
                 return nil
             }
             return event
         }
 
-        // Active — dismiss on Esc or Option+Esc
+        // Active — dismiss on Esc or leader combo
         if event.keyCode == 53 {
             deactivate()
             return nil
@@ -72,8 +80,8 @@ class LeaderKeyManager {
                 debugLog("LeaderKeyManager: executing \(action.name)")
                 action.handler(controller)
             }
-            // Stay active if Option is still held, otherwise deactivate
-            if !event.modifierFlags.contains(.option) {
+            // Stay active if leader modifier is still held, otherwise deactivate
+            if !event.modifierFlags.contains(leaderModifier) {
                 deactivate()
             }
             return nil
@@ -85,8 +93,8 @@ class LeaderKeyManager {
 
     private func handleFlagsChanged(_ event: NSEvent) {
         guard isActive else { return }
-        // Deactivate when Option is released
-        if !event.modifierFlags.contains(.option) {
+        // Deactivate when leader modifier is released
+        if !event.modifierFlags.contains(leaderModifier) {
             deactivate()
         }
     }
