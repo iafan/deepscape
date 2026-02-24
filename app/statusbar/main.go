@@ -9,14 +9,11 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
-	debouncer "github.com/iafan/fsnotify-debouncer"
-
-	"github.com/fsnotify/fsnotify"
+	fsevents "github.com/iafan/go-fsevents"
 
 	"github.com/iafan/deepscape-statusbar/widgets"
 )
@@ -36,45 +33,11 @@ type session struct {
 
 // server holds all state for the statusbar app.
 type server struct {
-	token    string
-	sessions map[string]*session
-	mu       sync.Mutex
-	watcher  *fsnotify.Watcher
-	deb      *debouncer.Debouncer
-}
-
-func newServer(tok string) (*server, error) {
-	w, err := fsnotify.NewWatcher()
-	if err != nil {
-		return nil, err
-	}
-	s := &server{
-		token:    tok,
-		sessions: make(map[string]*session),
-		watcher:  w,
-		deb:      debouncer.NewDebouncer(200 * time.Millisecond),
-	}
-	go s.watchLoop()
-	return s, nil
-}
-
-func (s *server) watchLoop() {
-	for {
-		select {
-		case ev, ok := <-s.watcher.Events:
-			if !ok {
-				return
-			}
-			s.deb.Debounce(ev.Name, ev.Op, func(_ fsnotify.Op) {
-				s.notifyAll()
-			})
-		case err, ok := <-s.watcher.Errors:
-			if !ok {
-				return
-			}
-			log.Printf("watcher error: %v", err)
-		}
-	}
+	token      string
+	sessions   map[string]*session
+	mu         sync.Mutex
+	watcher    *fsevents.Watcher
+	watchedDir string
 }
 
 func (s *server) notifyAll() {
@@ -86,12 +49,24 @@ func (s *server) notifyAll() {
 }
 
 func (s *server) setupWatcher(projectDir string) {
-	// Watch the project directory
-	_ = s.watcher.Add(projectDir)
-
-	// Watch .git/HEAD and .git/index for branch/index changes
-	gitDir := filepath.Join(projectDir, ".git")
-	_ = s.watcher.Add(gitDir)
+	if s.watchedDir == projectDir {
+		return
+	}
+	if s.watcher != nil {
+		s.watcher.Stop()
+	}
+	s.watchedDir = projectDir
+	w := fsevents.New([]string{projectDir}, 0.2, 16, false)
+	if err := w.Start(); err != nil {
+		log.Printf("fsevents: %v", err)
+		return
+	}
+	s.watcher = w
+	go func() {
+		for range w.Events {
+			s.notifyAll()
+		}
+	}()
 }
 
 func (s *server) getOrCreateSession(uuid string, args map[string]string) *session {
@@ -228,10 +203,9 @@ func main() {
 		os.Exit(1)
 	}
 
-	srv, err := newServer(*token)
-	if err != nil {
-		emitError(fmt.Sprintf("failed to create watcher: %v", err))
-		os.Exit(1)
+	srv := &server{
+		token:    *token,
+		sessions: make(map[string]*session),
 	}
 
 	addr := fmt.Sprintf("127.0.0.1:%d", *port)
