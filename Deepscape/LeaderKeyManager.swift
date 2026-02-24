@@ -182,7 +182,7 @@ private struct LeaderIndicatorView: View {
                 .fill(Color.black.opacity(0.85))
             Text("􀪗")
                 .font(.system(size: 32))
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(.white)
         }
         .frame(width: 64, height: 64)
     }
