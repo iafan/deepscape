@@ -22,6 +22,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         _ = AppSettings.shared
         NSWindow.allowsAutomaticWindowTabbing = false
         installCLI()
+        LeaderKeyManager.shared.start()
 
         // Register Apple Event handler for warm-start URL events
         NSAppleEventManager.shared().setEventHandler(
@@ -133,13 +134,12 @@ struct DeepscapeApp: App {
                 .keyboardShortcut("n")
             }
             CommandGroup(after: .windowArrangement) {
-                Button("Toggle Window Zoom") {
+                Button("Toggle Window Zoom (􀪗 Enter)") {
                     guard let keyWindow = NSApp.keyWindow,
                           let controller = WindowController.allControllers.first(where: { $0.window === keyWindow })
                     else { return }
                     controller.toggleZoom()
                 }
-                .keyboardShortcut(.return, modifiers: [.command, .option])
             }
         }
     }

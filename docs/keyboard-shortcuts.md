@@ -1,7 +1,15 @@
 # Keyboard Shortcuts
 
+## Leader Key (􀪗)
+
+The leader key activates command mode — a vim-style shortcut layer that won't conflict with terminal or browser key bindings. Press **⌥ Esc** to activate it (indicated by the 􀪗 symbol throughout the docs and menus).
+
+Once active, a small indicator appears in the top-left corner. Keep holding **Option** and press a follow-up key to execute an action. You can chain multiple commands as long as Option is held. Releasing Option exits command mode. Pressing **Esc** while in command mode also cancels immediately.
+
+## Shortcuts
+
 | Shortcut | Action |
 |---|---|
 | ⌘ N | Open a new window |
-| ⌘ ⌥ Enter | Toggle window expansion — expands to a configurable percentage of the screen (default 95%), centered on the current monitor. Press again to restore the previous size and position. |
 | ⌘ , | Open Settings |
+| 􀪗 Enter | Toggle window expansion — expands to a configurable percentage of the screen (default 95%), centered on the current monitor. Press again to restore the previous size and position. |
