@@ -236,8 +236,8 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
                 item.target = self
                 item.tag = Self.tabMenuItemTag
                 item.representedObject = i
-                item.state = tab.id == selectedTabID ? .on : .off
-                item.image = Self.blankIcon
+                let isSelected = tab.id == selectedTabID
+                item.image = NSImage(systemSymbolName: isSelected ? "capsule.inset.filled" : "capsule", accessibilityDescription: nil)
                 menu.insertItem(item, at: 0)
             }
             let sep = NSMenuItem.separator()
