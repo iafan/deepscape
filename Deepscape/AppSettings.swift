@@ -86,12 +86,12 @@ class AppSettings {
 
     let leaderKeyModifier = Setting(
         key: "leaderKeyModifier",
-        name: "Leader key modifier",
-        description: "The modifier key held with Esc to activate command mode.",
+        name: "Leader key combination",
+        description: "The key combination that activates command mode.",
         control: .picker(default: "option", options: [
-            (label: "⌥ Option", value: "option"),
-            (label: "⌘ Command", value: "command"),
-            (label: "⌃ Control", value: "control"),
+            (label: "⌥ Esc", value: "option"),
+            (label: "⌘ Esc", value: "command"),
+            (label: "⌃ Esc", value: "control"),
         ])
     )
 
