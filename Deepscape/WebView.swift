@@ -5,17 +5,11 @@
 //  Created by Igor Afanasyev on 2/12/26.
 //
 
-import SwiftUI
 import WebKit
 
 private let customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Safari/605.1.15"
 
-struct WebView: NSViewRepresentable {
-    let url: URL
-    var injectScripts: [URL] = []
-    var onNavigationError: ((_ url: String, _ message: String) -> Void)?
-    var onNavigationSuccess: (() -> Void)?
-
+enum WebView {
     private static let consoleLoggerScript = WKUserScript(
         source: """
             (function() {
@@ -104,10 +98,6 @@ struct WebView: NSViewRepresentable {
         }
     }
 
-    func makeCoordinator() -> Coordinator {
-        Coordinator()
-    }
-
     /// Create a WKWebView with optional URL and inject scripts, hosted in a WebViewContainer.
     /// Returns the container, the webview, and the coordinator that manages navigation/downloads.
     /// Pass a `schemeHandler` to register the `deepscape://` URL scheme (used for plugin tabs).
@@ -120,6 +110,7 @@ struct WebView: NSViewRepresentable {
 
         let config = WKWebViewConfiguration()
         config.preferences.isElementFullscreenEnabled = true
+        config.preferences.setValue(true, forKey: "developerExtrasEnabled")
         config.userContentController.add(coordinator, name: "logger")
         addAllScripts(to: config.userContentController, injectScripts: injectScripts)
 
@@ -128,6 +119,7 @@ struct WebView: NSViewRepresentable {
         }
 
         let webView = WKWebView(frame: .zero, configuration: config)
+        webView.isInspectable = true
         webView.customUserAgent = customUserAgent
         webView.navigationDelegate = coordinator
         webView.uiDelegate = coordinator
@@ -139,54 +131,6 @@ struct WebView: NSViewRepresentable {
         coordinator.currentURL = url
         coordinator.currentInjectScripts = injectScripts
         return (container, webView, coordinator)
-    }
-
-    func makeNSView(context: Context) -> NSView {
-        let config = WKWebViewConfiguration()
-        config.preferences.isElementFullscreenEnabled = true
-        config.userContentController.add(context.coordinator, name: "logger")
-        Self.addAllScripts(to: config.userContentController, injectScripts: injectScripts)
-
-        let webView = WKWebView(frame: .zero, configuration: config)
-        webView.customUserAgent = customUserAgent
-        webView.navigationDelegate = context.coordinator
-        webView.uiDelegate = context.coordinator
-        Self.load(url, in: webView)
-
-        let container = WebViewContainer()
-        container.addSubview(webView)
-        context.coordinator.wkWebView = webView
-        context.coordinator.currentURL = url
-        context.coordinator.currentInjectScripts = injectScripts
-        context.coordinator.onNavigationError = onNavigationError
-        context.coordinator.onNavigationSuccess = onNavigationSuccess
-        return container
-    }
-
-    static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) {
-        guard let webView = coordinator.wkWebView else { return }
-        debugLog("WebView: dismantling, stopping media")
-        webView.stopLoading()
-        webView.loadHTMLString("", baseURL: nil)
-        webView.removeFromSuperview()
-        coordinator.wkWebView = nil
-    }
-
-    func updateNSView(_ nsView: NSView, context: Context) {
-        context.coordinator.onNavigationError = onNavigationError
-        context.coordinator.onNavigationSuccess = onNavigationSuccess
-        guard let webView = context.coordinator.wkWebView else { return }
-        let scriptsChanged = context.coordinator.currentInjectScripts != injectScripts
-        if scriptsChanged {
-            let controller = webView.configuration.userContentController
-            controller.removeAllUserScripts()
-            Self.addAllScripts(to: controller, injectScripts: injectScripts)
-            context.coordinator.currentInjectScripts = injectScripts
-        }
-        if context.coordinator.currentURL != url || scriptsChanged {
-            context.coordinator.currentURL = url
-            Self.load(url, in: webView)
-        }
     }
 
     class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
