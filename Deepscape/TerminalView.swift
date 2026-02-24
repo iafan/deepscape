@@ -17,6 +17,7 @@ final class TerminalContainer: NSView {
     var surface: ghostty_surface_t?
     var onSurfaceClosed: (() -> Void)?
     var onNotification: ((_ title: String, _ body: String) -> Void)?
+    private var windowFocusObservers: [NSObjectProtocol] = []
 
     override var acceptsFirstResponder: Bool { true }
     override var isFlipped: Bool { true }
@@ -32,6 +33,10 @@ final class TerminalContainer: NSView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    deinit {
+        removeWindowFocusObservers()
+    }
 
     // MARK: Lifecycle
 
@@ -147,13 +152,42 @@ final class TerminalContainer: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        guard let surface else { return }
-        if let window {
+        removeWindowFocusObservers()
+        if let surface, let window {
             let scale = window.backingScaleFactor
             ghostty_surface_set_content_scale(surface, scale, scale)
             updateSurfaceSize()
             ghostty_surface_set_focus(surface, window.isKeyWindow)
         }
+        if let window {
+            let nc = NotificationCenter.default
+            windowFocusObservers.append(nc.addObserver(
+                forName: NSWindow.didBecomeKeyNotification,
+                object: window,
+                queue: .main
+            ) { [weak self] _ in
+                guard let self, let surface = self.surface else { return }
+                if self.window?.firstResponder === self {
+                    ghostty_surface_set_focus(surface, true)
+                }
+            })
+            windowFocusObservers.append(nc.addObserver(
+                forName: NSWindow.didResignKeyNotification,
+                object: window,
+                queue: .main
+            ) { [weak self] _ in
+                guard let self, let surface = self.surface else { return }
+                ghostty_surface_set_focus(surface, false)
+            })
+        }
+    }
+
+    private func removeWindowFocusObservers() {
+        let nc = NotificationCenter.default
+        for observer in windowFocusObservers {
+            nc.removeObserver(observer)
+        }
+        windowFocusObservers.removeAll()
     }
 
     override func becomeFirstResponder() -> Bool {
