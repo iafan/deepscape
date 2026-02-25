@@ -113,10 +113,7 @@ class LeaderKeyManager {
         // Active — Esc pressed
         if event.keyCode == 53 {
             if isSticky {
-                // Sticky mode: only leader combo exits
-                if isLeaderCombo {
-                    deactivate()
-                }
+                deactivate()
                 return nil
             }
             // Normal mode: double-tap within 200ms enters sticky mode
