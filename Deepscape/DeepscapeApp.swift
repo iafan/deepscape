@@ -132,6 +132,14 @@ struct DeepscapeApp: App {
                     NSApp.activate(ignoringOtherApps: true)
                 }
                 .keyboardShortcut("n")
+
+                Button("New Browser Window (􀪗 B)") {
+                    WindowManager.shared.createBrowserWindow()
+                }
+
+                Button("New Terminal Window (􀪗 T)") {
+                    WindowManager.shared.createTerminalWindow()
+                }
             }
             CommandGroup(after: .windowArrangement) {
                 Button("Toggle Window Zoom (􀪗 Enter)") {

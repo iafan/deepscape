@@ -14,4 +14,6 @@ Once active, a small indicator appears in the top-left corner. Keep holding the 
 |---|---|
 | ⌘ N | Open a new window |
 | ⌘ , | Open Settings |
+| 􀪗 B | Open a new browser window (about:blank) |
+| 􀪗 T | Open a new terminal window |
 | 􀪗 Enter | Toggle window expansion — expands to a configurable percentage of the screen (default 95%), centered on the current monitor. Press again to restore the previous size and position. |

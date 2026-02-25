@@ -86,6 +86,18 @@ class WindowManager {
 
         return window
     }
+
+    func createBrowserWindow() {
+        let config = WindowConfig(tabs: [.init(title: "Browser", app: .browser, url: URL(string: "about:blank"))])
+        createWindow(config: config)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func createTerminalWindow() {
+        let config = WindowConfig(tabs: [.init(title: "Terminal", app: .terminal)])
+        createWindow(config: config)
+        NSApp.activate(ignoringOtherApps: true)
+    }
 }
 
 /// Hosting controller that owns the WindowController so it stays alive

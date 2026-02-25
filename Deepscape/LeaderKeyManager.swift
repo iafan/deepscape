@@ -39,6 +39,16 @@ class LeaderKeyManager {
         bindings[36] = LeaderAction(name: "toggleZoom") { controller in
             controller.toggleZoom()
         }
+
+        // b → new browser window
+        bindings[11] = LeaderAction(name: "newBrowserWindow") { _ in
+            WindowManager.shared.createBrowserWindow()
+        }
+
+        // t → new terminal window
+        bindings[17] = LeaderAction(name: "newTerminalWindow") { _ in
+            WindowManager.shared.createTerminalWindow()
+        }
     }
 
     // MARK: - Lifecycle

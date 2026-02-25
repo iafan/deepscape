@@ -17,12 +17,17 @@ struct TabContentContainerView: NSViewRepresentable {
     }
 
     func updateNSView(_ container: TabContentContainer, context: Context) {
-        container.subviews.forEach { $0.removeFromSuperview() }
-        guard let tab = selectedTab else { return }
+        guard let tab = selectedTab else {
+            container.subviews.forEach { $0.removeFromSuperview() }
+            return
+        }
         let child = store.view(for: tab, projectDir: projectDir)
-        container.addSubview(child)
-        child.frame = container.bounds
-        child.autoresizingMask = [.width, .height]
+        if container.subviews.first !== child {
+            container.subviews.forEach { $0.removeFromSuperview() }
+            container.addSubview(child)
+            child.frame = container.bounds
+            child.autoresizingMask = [.width, .height]
+        }
 
         // Update navigation callbacks for browser tabs
         if let coordinator = store.coordinator(for: tab.id) {
@@ -38,7 +43,13 @@ struct TabContentContainerView: NSViewRepresentable {
         // Focus the child view on tab switch (not on every SwiftUI redraw)
         if container.currentTabID != tab.id {
             container.currentTabID = tab.id
-            store.focusView(for: tab.id)
+            if container.window != nil {
+                store.focusView(for: tab.id)
+            } else {
+                // View not in window yet (new window) — defer until added
+                let tabID = tab.id
+                container.pendingFocus = { store.focusView(for: tabID) }
+            }
         }
     }
 }
@@ -47,6 +58,15 @@ struct TabContentContainerView: NSViewRepresentable {
 /// identical in purpose to WebViewContainer.
 class TabContentContainer: NSView {
     var currentTabID: UUID?
+    var pendingFocus: (() -> Void)?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil, let focus = pendingFocus {
+            pendingFocus = nil
+            DispatchQueue.main.async { focus() }
+        }
+    }
 
     override var intrinsicContentSize: NSSize {
         NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric)
