@@ -35,6 +35,10 @@ The DeepscapePreview target only syncs the `DeepscapePreview/` folder by default
 
 The `.deepscape/` directory is gitignored — it contains local workspace configs and should not be committed.
 
+## Xcode Project
+
+Xcode auto-registers new Swift files — do not manually edit `project.pbxproj` to add source files.
+
 ## Rules
 
 - Recompile the project every time code is changed.
