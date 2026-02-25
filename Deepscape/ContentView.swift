@@ -235,6 +235,14 @@ struct ContentView: View {
                 dismissFind(for: tabID)
             }
         }
+        .onChange(of: windowController.zoomCommand) { _, command in
+            guard let command, let tab = selectedTab else { return }
+            switch command.kind {
+            case .zoomIn: tabViewStore.zoomIn(for: tab)
+            case .zoomOut: tabViewStore.zoomOut(for: tab)
+            case .reset: tabViewStore.resetZoom(for: tab)
+            }
+        }
         .onChange(of: findStates[selectedTab?.id ?? UUID()]?.query) { _, newQuery in
             guard let tab = selectedTab else { return }
             tabViewStore.updateSearchQuery(for: tab, query: newQuery ?? "")

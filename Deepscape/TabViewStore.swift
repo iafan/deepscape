@@ -192,6 +192,44 @@ class TabViewStore {
         ]
     }
 
+    // MARK: - Zoom
+
+    func zoomIn(for tab: Tab) {
+        switch tab.app {
+        case .browser, .plugin:
+            guard let coordinator = coordinators[tab.id],
+                  let webView = coordinator.wkWebView else { return }
+            webView.pageZoom = min(webView.pageZoom + 0.1, 5.0)
+        case .terminal:
+            guard let container = views[tab.id] as? TerminalContainer else { return }
+            container.sendBindingAction("increase_font_size:1")
+        }
+    }
+
+    func zoomOut(for tab: Tab) {
+        switch tab.app {
+        case .browser, .plugin:
+            guard let coordinator = coordinators[tab.id],
+                  let webView = coordinator.wkWebView else { return }
+            webView.pageZoom = max(webView.pageZoom - 0.1, 0.3)
+        case .terminal:
+            guard let container = views[tab.id] as? TerminalContainer else { return }
+            container.sendBindingAction("decrease_font_size:1")
+        }
+    }
+
+    func resetZoom(for tab: Tab) {
+        switch tab.app {
+        case .browser, .plugin:
+            guard let coordinator = coordinators[tab.id],
+                  let webView = coordinator.wkWebView else { return }
+            webView.pageZoom = 1.0
+        case .terminal:
+            guard let container = views[tab.id] as? TerminalContainer else { return }
+            container.sendBindingAction("reset_font_size")
+        }
+    }
+
     // MARK: - Find / Search
 
     private struct SearchState {

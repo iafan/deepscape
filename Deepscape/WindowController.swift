@@ -14,6 +14,12 @@ struct FindCommand: Equatable {
     let id = UUID()
 }
 
+struct ZoomCommand: Equatable {
+    enum Kind { case zoomIn, zoomOut, reset }
+    let kind: Kind
+    let id = UUID()
+}
+
 class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     private static let registry = NSHashTable<WindowController>.weakObjects()
     static var allControllers: [WindowController] { registry.allObjects }
@@ -23,6 +29,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     @Published var pluginReloadToken = UUID()
     @Published var reloadToken = UUID()
     @Published var findCommand: FindCommand?
+    @Published var zoomCommand: ZoomCommand?
     @Published var toolbarHidden = false
     @Published var toolbarStyle: ToolbarStyle = .large
     @Published var isWindowFocused = false

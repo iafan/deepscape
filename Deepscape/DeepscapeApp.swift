@@ -141,6 +141,27 @@ struct DeepscapeApp: App {
                     WindowManager.shared.createTerminalWindow()
                 }
             }
+            CommandGroup(before: .toolbar) {
+                Button("Zoom In") {
+                    guard let controller = WindowController.allControllers.first(where: { $0.window === NSApp.keyWindow }) else { return }
+                    controller.zoomCommand = ZoomCommand(kind: .zoomIn)
+                }
+                .keyboardShortcut("=")
+
+                Button("Zoom Out") {
+                    guard let controller = WindowController.allControllers.first(where: { $0.window === NSApp.keyWindow }) else { return }
+                    controller.zoomCommand = ZoomCommand(kind: .zoomOut)
+                }
+                .keyboardShortcut("-")
+
+                Button("Actual Size") {
+                    guard let controller = WindowController.allControllers.first(where: { $0.window === NSApp.keyWindow }) else { return }
+                    controller.zoomCommand = ZoomCommand(kind: .reset)
+                }
+                .keyboardShortcut("0")
+
+                Divider()
+            }
             CommandGroup(after: .textEditing) {
                 Button("Find\u{2026}") {
                     guard let controller = WindowController.allControllers.first(where: { $0.window === NSApp.keyWindow }) else { return }
