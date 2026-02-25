@@ -54,17 +54,61 @@ final class TerminalApp {
                 }
             },
             action_cb: { app, target, action in
-                guard action.tag == GHOSTTY_ACTION_DESKTOP_NOTIFICATION,
-                      target.tag == GHOSTTY_TARGET_SURFACE else { return false }
+                guard target.tag == GHOSTTY_TARGET_SURFACE else { return false }
                 let surface = target.target.surface
                 guard let userdata = ghostty_surface_userdata(surface) else { return false }
-                let title = String(cString: action.action.desktop_notification.title)
-                let body = String(cString: action.action.desktop_notification.body)
-                DispatchQueue.main.async {
-                    let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
-                    container.onNotification?(title, body)
+
+                switch action.tag {
+                case GHOSTTY_ACTION_DESKTOP_NOTIFICATION:
+                    let title = String(cString: action.action.desktop_notification.title)
+                    let body = String(cString: action.action.desktop_notification.body)
+                    DispatchQueue.main.async {
+                        let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
+                        container.onNotification?(title, body)
+                    }
+                    return true
+
+                case GHOSTTY_ACTION_START_SEARCH:
+                    let needle: String?
+                    if let ptr = action.action.start_search.needle {
+                        needle = String(cString: ptr)
+                    } else {
+                        needle = nil
+                    }
+                    DispatchQueue.main.async {
+                        let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
+                        container.onSearchStart?(needle ?? "")
+                    }
+                    return true
+
+                case GHOSTTY_ACTION_END_SEARCH:
+                    DispatchQueue.main.async {
+                        let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
+                        container.onSearchEnd?()
+                    }
+                    return true
+
+                case GHOSTTY_ACTION_SEARCH_TOTAL:
+                    let total = action.action.search_total.total
+                    let value: Int? = total >= 0 ? Int(total) : nil
+                    DispatchQueue.main.async {
+                        let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
+                        container.onSearchTotal?(value)
+                    }
+                    return true
+
+                case GHOSTTY_ACTION_SEARCH_SELECTED:
+                    let selected = action.action.search_selected.selected
+                    let value: Int? = selected >= 0 ? Int(selected) : nil
+                    DispatchQueue.main.async {
+                        let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
+                        container.onSearchSelected?(value)
+                    }
+                    return true
+
+                default:
+                    return false
                 }
-                return true
             },
             read_clipboard_cb: { userdata, loc, state in
                 guard let userdata, let state else { return }
@@ -113,6 +157,28 @@ final class TerminalApp {
     func tick() {
         guard let app else { return }
         ghostty_app_tick(app)
+    }
+
+    /// Reload configuration from disk and push it to the running Ghostty app.
+    /// Existing surfaces pick up the new settings (fonts, colors, etc.) without
+    /// needing to be destroyed and recreated.
+    func reloadConfig() {
+        guard let app else { return }
+        guard let cfg = ghostty_config_new() else {
+            debugLog("TerminalApp: reloadConfig – ghostty_config_new failed")
+            return
+        }
+        ghostty_config_load_default_files(cfg)
+        ghostty_config_load_recursive_files(cfg)
+        Self.configPath.withCString { ghostty_config_load_file(cfg, $0) }
+        ghostty_config_finalize(cfg)
+
+        ghostty_app_update_config(app, cfg)
+
+        // Replace the old config so deinit frees the right one.
+        if let old = self.config { ghostty_config_free(old) }
+        self.config = cfg
+        debugLog("TerminalApp: reloaded config from \(Self.configPath)")
     }
 
     private static func ensureConfigFile() {

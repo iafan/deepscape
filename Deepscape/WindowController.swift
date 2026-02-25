@@ -8,6 +8,12 @@
 import Combine
 import SwiftUI
 
+struct FindCommand: Equatable {
+    enum Kind { case show, next, previous, useSelection, dismiss }
+    let kind: Kind
+    let id = UUID()
+}
+
 class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     private static let registry = NSHashTable<WindowController>.weakObjects()
     static var allControllers: [WindowController] { registry.allObjects }
@@ -16,9 +22,11 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     @Published var selectedTabID: UUID?
     @Published var pluginReloadToken = UUID()
     @Published var reloadToken = UUID()
+    @Published var findCommand: FindCommand?
     @Published var toolbarHidden = false
     @Published var toolbarStyle: ToolbarStyle = .large
     @Published var isWindowFocused = false
+    var isFindBarVisible = false
     var alwaysOnTop = false
     var trafficLightsHidden = false
     var apps: [String: AppOverride]?

@@ -141,6 +141,31 @@ struct DeepscapeApp: App {
                     WindowManager.shared.createTerminalWindow()
                 }
             }
+            CommandGroup(after: .textEditing) {
+                Button("Find\u{2026}") {
+                    guard let controller = WindowController.allControllers.first(where: { $0.window === NSApp.keyWindow }) else { return }
+                    controller.findCommand = FindCommand(kind: .show)
+                }
+                .keyboardShortcut("f")
+
+                Button("Find Next") {
+                    guard let controller = WindowController.allControllers.first(where: { $0.window === NSApp.keyWindow }) else { return }
+                    controller.findCommand = FindCommand(kind: .next)
+                }
+                .keyboardShortcut("g")
+
+                Button("Find Previous") {
+                    guard let controller = WindowController.allControllers.first(where: { $0.window === NSApp.keyWindow }) else { return }
+                    controller.findCommand = FindCommand(kind: .previous)
+                }
+                .keyboardShortcut("g", modifiers: [.command, .shift])
+
+                Button("Use Selection for Find") {
+                    guard let controller = WindowController.allControllers.first(where: { $0.window === NSApp.keyWindow }) else { return }
+                    controller.findCommand = FindCommand(kind: .useSelection)
+                }
+                .keyboardShortcut("e")
+            }
             CommandGroup(after: .windowArrangement) {
                 Button("Toggle Window Zoom (􀪗 Enter)") {
                     guard let keyWindow = NSApp.keyWindow,

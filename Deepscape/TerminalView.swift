@@ -17,6 +17,18 @@ final class TerminalContainer: NSView {
     var surface: ghostty_surface_t?
     var onSurfaceClosed: (() -> Void)?
     var onNotification: ((_ title: String, _ body: String) -> Void)?
+
+    // Search callbacks (set by TabViewStore)
+    var onSearchStart: ((_ needle: String) -> Void)?
+    var onSearchTotal: ((_ total: Int?) -> Void)?
+    var onSearchSelected: ((_ selected: Int?) -> Void)?
+    var onSearchEnd: (() -> Void)?
+
+    /// Send a binding action string to the Ghostty surface.
+    func sendBindingAction(_ action: String) {
+        guard let surface else { return }
+        ghostty_surface_binding_action(surface, action, UInt(action.utf8.count))
+    }
     private var windowFocusObservers: [NSObjectProtocol] = []
 
     override var acceptsFirstResponder: Bool { true }

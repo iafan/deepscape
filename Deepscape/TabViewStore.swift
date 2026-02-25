@@ -74,6 +74,7 @@ class TabViewStore {
 
         case .terminal:
             guard let container = views[tab.id] as? TerminalContainer else { return }
+            TerminalApp.shared.reloadConfig()
             container.reloadSurface()
             debugLog("TabViewStore: reloaded terminal tab \(tab.title)")
 
@@ -105,6 +106,7 @@ class TabViewStore {
             PluginManager.shared.closeTab(tabID: tabID)
         }
         cachedTabs.removeValue(forKey: tabID)
+        searchStates.removeValue(forKey: tabID)
     }
 
     func removeAll(except validIDs: Set<UUID>) {
@@ -188,6 +190,179 @@ class TabViewStore {
             (key: "DS_PORT_BASE", value: String(info.portBase)),
             (key: "DS_PATH", value: projectDir),
         ]
+    }
+
+    // MARK: - Find / Search
+
+    private struct SearchState {
+        var total: Int?
+        var selected: Int?
+    }
+    private var searchStates: [UUID: SearchState] = [:]
+
+    /// Called whenever match info changes for a tab. Set by ContentView.
+    var onSearchMatchInfo: ((_ tabID: UUID, _ matchInfo: String?) -> Void)?
+
+    func startSearch(for tab: Tab) {
+        let tabID = tab.id
+        searchStates[tabID] = SearchState()
+
+        if tab.app == .terminal {
+            guard let container = views[tabID] as? TerminalContainer else { return }
+            container.sendBindingAction("start_search")
+            container.onSearchTotal = { [weak self] total in
+                guard let self else { return }
+                self.searchStates[tabID]?.total = total
+                self.emitMatchInfo(for: tabID)
+            }
+            container.onSearchSelected = { [weak self] selected in
+                guard let self else { return }
+                self.searchStates[tabID]?.selected = selected
+                self.emitMatchInfo(for: tabID)
+            }
+        }
+    }
+
+    func updateSearchQuery(for tab: Tab, query: String) {
+        let tabID = tab.id
+        searchStates[tabID] = SearchState()
+
+        guard !query.isEmpty else {
+            onSearchMatchInfo?(tabID, nil)
+            return
+        }
+
+        switch tab.app {
+        case .browser, .plugin:
+            guard let coordinator = coordinators[tabID],
+                  let webView = coordinator.wkWebView else { return }
+            let escaped = query
+                .replacingOccurrences(of: "\\", with: "\\\\")
+                .replacingOccurrences(of: "'", with: "\\'")
+                .replacingOccurrences(of: "\n", with: "\\n")
+            let js = "(document.body.innerText.toLowerCase().split('\(escaped)'.toLowerCase()).length - 1)"
+            webView.evaluateJavaScript("window.getSelection().removeAllRanges()") { [weak self] _, _ in
+                webView.evaluateJavaScript(js) { [weak self] result, _ in
+                    let total = result as? Int ?? 0
+                    let config = WKFindConfiguration()
+                    webView.find(query, configuration: config) { [weak self] findResult in
+                        guard let self else { return }
+                        let count = findResult.matchFound ? total : 0
+                        self.searchStates[tabID] = SearchState(total: count, selected: count > 0 ? 0 : nil)
+                        self.emitMatchInfo(for: tabID)
+                    }
+                }
+            }
+        case .terminal:
+            guard let container = views[tabID] as? TerminalContainer else { return }
+            container.sendBindingAction("search:\(query)")
+        }
+    }
+
+    func findNext(for tab: Tab, query: String) {
+        guard !query.isEmpty else { return }
+        let tabID = tab.id
+        switch tab.app {
+        case .browser, .plugin:
+            guard let coordinator = coordinators[tabID],
+                  let webView = coordinator.wkWebView else { return }
+            let config = WKFindConfiguration()
+            webView.find(query, configuration: config) { _ in }
+            advancePosition(for: tabID, backwards: false)
+        case .terminal:
+            guard let container = views[tabID] as? TerminalContainer else { return }
+            container.sendBindingAction("navigate_search:next")
+        }
+    }
+
+    func findPrevious(for tab: Tab, query: String) {
+        guard !query.isEmpty else { return }
+        let tabID = tab.id
+        switch tab.app {
+        case .browser, .plugin:
+            guard let coordinator = coordinators[tabID],
+                  let webView = coordinator.wkWebView else { return }
+            var config = WKFindConfiguration()
+            config.backwards = true
+            webView.find(query, configuration: config) { _ in }
+            advancePosition(for: tabID, backwards: true)
+        case .terminal:
+            guard let container = views[tabID] as? TerminalContainer else { return }
+            container.sendBindingAction("navigate_search:previous")
+        }
+    }
+
+    func endSearch(for tab: Tab) {
+        let tabID = tab.id
+        searchStates.removeValue(forKey: tabID)
+
+        switch tab.app {
+        case .browser, .plugin:
+            guard let coordinator = coordinators[tabID],
+                  let webView = coordinator.wkWebView else { return }
+            webView.evaluateJavaScript("window.getSelection().removeAllRanges()")
+        case .terminal:
+            guard let container = views[tabID] as? TerminalContainer else { return }
+            container.sendBindingAction("end_search")
+            container.onSearchTotal = nil
+            container.onSearchSelected = nil
+        }
+    }
+
+    func useSelectionForFind(for tab: Tab, completion: @escaping (String?) -> Void) {
+        switch tab.app {
+        case .browser, .plugin:
+            guard let coordinator = coordinators[tab.id],
+                  let webView = coordinator.wkWebView else {
+                completion(nil)
+                return
+            }
+            webView.evaluateJavaScript("window.getSelection().toString()") { result, _ in
+                completion(result as? String)
+            }
+        case .terminal:
+            guard let container = views[tab.id] as? TerminalContainer else {
+                completion(nil)
+                return
+            }
+            let previousCallback = container.onSearchStart
+            container.onSearchStart = { needle in
+                container.onSearchStart = previousCallback
+                completion(needle.isEmpty ? nil : needle)
+            }
+            container.sendBindingAction("search_selection")
+        }
+    }
+
+    private func advancePosition(for tabID: UUID, backwards: Bool) {
+        guard let state = searchStates[tabID],
+              let total = state.total, total > 0,
+              let selected = state.selected else { return }
+        let next = backwards
+            ? (selected - 1 + total) % total
+            : (selected + 1) % total
+        searchStates[tabID]?.selected = next
+        emitMatchInfo(for: tabID)
+    }
+
+    private func emitMatchInfo(for tabID: UUID) {
+        guard let state = searchStates[tabID] else {
+            onSearchMatchInfo?(tabID, nil)
+            return
+        }
+        guard let total = state.total else {
+            onSearchMatchInfo?(tabID, nil)
+            return
+        }
+        if total == 0 {
+            onSearchMatchInfo?(tabID, "Not found")
+        } else if let selected = state.selected {
+            let isTerminal = cachedTabs[tabID]?.app == .terminal
+            let display = isTerminal ? total - selected : selected + 1
+            onSearchMatchInfo?(tabID, "\(display) of \(total)")
+        } else {
+            onSearchMatchInfo?(tabID, "\(total) found")
+        }
     }
 
     private func createView(for tab: Tab, projectDir: String?) -> NSView {

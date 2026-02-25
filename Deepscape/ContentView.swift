@@ -12,6 +12,15 @@ struct ContentView: View {
     @ObservedObject private var eventBus = EventBus.shared
     @State private var navigationErrors: [UUID: (url: String, message: String)] = [:]
     @State private var tabViewStore = TabViewStore()
+    @State private var findStates: [UUID: FindState] = [:]
+    @State private var escapeMonitor: Any?
+
+    private struct FindState {
+        var visible = false
+        var query = ""
+        var matchInfo: String?
+        var focusToken = UUID()
+    }
 
     private var selectedTab: Tab? {
         windowController.tabs.first { $0.id == windowController.selectedTabID }
@@ -42,8 +51,28 @@ struct ContentView: View {
         return (configDir as NSString).deletingLastPathComponent
     }
 
+    private func showFind(for tab: Tab) {
+        let tabID = tab.id
+        if findStates[tabID] == nil {
+            findStates[tabID] = FindState()
+        }
+        findStates[tabID]?.visible = true
+        findStates[tabID]?.focusToken = UUID()
+        windowController.isFindBarVisible = true
+        tabViewStore.startSearch(for: tab)
+    }
+
+    private func dismissFind(for tabID: UUID) {
+        findStates[tabID]?.visible = false
+        windowController.isFindBarVisible = false
+        if let tab = windowController.tabs.first(where: { $0.id == tabID }) {
+            tabViewStore.endSearch(for: tab)
+            tabViewStore.focusView(for: tabID)
+        }
+    }
+
     var body: some View {
-        ZStack {
+        ZStack(alignment: .topTrailing) {
             if selectedTab != nil {
                 TabContentContainerView(
                     store: tabViewStore,
@@ -77,6 +106,30 @@ struct ContentView: View {
                         .fill(.white.opacity(0.2), style: FillStyle(eoFill: true))
                         .frame(width: 40, height: 40)
                 }
+            }
+
+            if let tabID = selectedTab?.id, findStates[tabID]?.visible == true {
+                FindBar(
+                    query: Binding(
+                        get: { findStates[tabID]?.query ?? "" },
+                        set: { findStates[tabID]?.query = $0 }
+                    ),
+                    matchInfo: findStates[tabID]?.matchInfo,
+                    reverseControls: selectedTab?.app == .terminal,
+                    focusToken: findStates[tabID]?.focusToken,
+                    onCommit: { backwards in
+                        guard let tab = selectedTab else { return }
+                        let query = findStates[tabID]?.query ?? ""
+                        if backwards {
+                            tabViewStore.findPrevious(for: tab, query: query)
+                        } else {
+                            tabViewStore.findNext(for: tab, query: query)
+                        }
+                    },
+                    onDismiss: {
+                        dismissFind(for: tabID)
+                    }
+                )
             }
         }
         .padding(.top, windowController.toolbarHidden ? 0 : toolbarHeight)
@@ -119,6 +172,9 @@ struct ContentView: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
                     EventBus.shared.clear(sourceTabID: newID, type: "notification")
                 }
+                windowController.isFindBarVisible = findStates[newID]?.visible == true
+            } else {
+                windowController.isFindBarVisible = false
             }
         }
         .onChange(of: windowController.isWindowFocused) { _, focused in
@@ -143,6 +199,9 @@ struct ContentView: View {
             for id in navigationErrors.keys where !validIDs.contains(id) {
                 navigationErrors[id] = nil
             }
+            for id in findStates.keys where !validIDs.contains(id) {
+                findStates[id] = nil
+            }
             tabViewStore.projectDir = projectDir
             tabViewStore.appOverrides = windowController.apps
             tabViewStore.removeAll(except: validIDs)
@@ -150,11 +209,53 @@ struct ContentView: View {
                 tabViewStore.updateView(for: tab, projectDir: projectDir)
             }
         }
+        .onChange(of: windowController.findCommand) { _, command in
+            guard let command, let tab = selectedTab else { return }
+            let tabID = tab.id
+            switch command.kind {
+            case .show:
+                showFind(for: tab)
+            case .next:
+                let query = findStates[tabID]?.query ?? ""
+                tabViewStore.findNext(for: tab, query: query)
+            case .previous:
+                let query = findStates[tabID]?.query ?? ""
+                tabViewStore.findPrevious(for: tab, query: query)
+            case .useSelection:
+                tabViewStore.useSelectionForFind(for: tab) { text in
+                    guard let text, !text.isEmpty else { return }
+                    showFind(for: tab)
+                    findStates[tabID]?.query = text
+                    tabViewStore.updateSearchQuery(for: tab, query: text)
+                }
+            case .dismiss:
+                dismissFind(for: tabID)
+            }
+        }
+        .onChange(of: findStates[selectedTab?.id ?? UUID()]?.query) { _, newQuery in
+            guard let tab = selectedTab else { return }
+            tabViewStore.updateSearchQuery(for: tab, query: newQuery ?? "")
+        }
+        .onDisappear {
+            if let monitor = escapeMonitor {
+                NSEvent.removeMonitor(monitor)
+                escapeMonitor = nil
+            }
+        }
         .onAppear {
+            escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak windowController] event in
+                guard event.keyCode == 53,
+                      let wc = windowController,
+                      wc.isFindBarVisible,
+                      event.window === wc.window else { return event }
+                wc.findCommand = FindCommand(kind: .dismiss)
+                return nil
+            }
             tabViewStore.projectDir = projectDir
             tabViewStore.appOverrides = windowController.apps
             tabViewStore.onNavigationError = { tabID, url, message in navigationErrors[tabID] = (url, message) }
             tabViewStore.onNavigationSuccess = { tabID in navigationErrors[tabID] = nil }
+            tabViewStore.onSearchMatchInfo = { tabID, info in findStates[tabID]?.matchInfo = info }
             tabViewStore.onTabNotification = { [weak windowController] tabID, title, body, transient in
                 if transient, windowController?.selectedTabID == tabID, windowController?.isWindowFocused == true {
                     debugLog("ContentView: suppressed notification from tab \(tabID) — title: \(title), body: \(body) (tab is active and window is focused)")

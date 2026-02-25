@@ -52,6 +52,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				AppSettings.swift,
+				FindBar.swift,
 				PlaceholderPanel.swift,
 				Setting.swift,
 				SettingsView.swift,
