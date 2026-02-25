@@ -17,6 +17,7 @@ body {
   --font-weight: 200;
   --line-height: 1.5;
   --p-margin: 0.5em;
+  --inline-code-color: #F0A481;
   font-family: var(--font-family);
   font-size: var(--font-size);
   font-weight: var(--font-weight);
@@ -64,6 +65,7 @@ body {
 }
 
 .tiptap code {
+  color: var(--inline-code-color);
   background: #2d2d2d;
   border-radius: 3px;
   padding: 0.1em 0.3em;
