@@ -88,9 +88,9 @@ class AppSettings {
         key: "leaderKeyModifier",
         name: "Leader key combination",
         description: "The key combination that activates command mode.",
-        control: .picker(default: "option", options: [
-            (label: "⌥ Esc", value: "option"),
+        control: .picker(default: "command", options: [
             (label: "⌘ Esc", value: "command"),
+            (label: "⌥ Esc", value: "option"),
             (label: "⌃ Esc", value: "control"),
         ])
     )
