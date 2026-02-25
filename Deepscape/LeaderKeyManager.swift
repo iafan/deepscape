@@ -3,6 +3,7 @@
 //  Deepscape
 //
 
+import Combine
 import SwiftUI
 
 struct LeaderAction {
@@ -10,14 +11,21 @@ struct LeaderAction {
     let handler: (WindowController) -> Void
 }
 
+private class LeaderKeyState: ObservableObject {
+    @Published var isSticky = false
+}
+
 class LeaderKeyManager {
     static let shared = LeaderKeyManager()
 
     private var isActive = false
+    private var isSticky = false
+    private var lastActivationTime: Date?
     private var keyDownMonitor: Any?
     private var flagsMonitor: Any?
     private weak var lastFocusedWindow: NSWindow?
     private var indicatorPanel: NSPanel?
+    private var indicatorState = LeaderKeyState()
     private var bindings: [UInt16: LeaderAction] = [:]
 
     private var leaderModifier: NSEvent.ModifierFlags {
@@ -78,8 +86,21 @@ class LeaderKeyManager {
             return event
         }
 
-        // Active — dismiss on Esc or leader combo
+        // Active — Esc pressed
         if event.keyCode == 53 {
+            if isSticky {
+                // Sticky mode: only leader combo exits
+                if isLeaderCombo {
+                    deactivate()
+                }
+                return nil
+            }
+            // Normal mode: double-tap within 200ms enters sticky mode
+            if let activation = lastActivationTime,
+               Date().timeIntervalSince(activation) < 0.2 {
+                enterStickyMode()
+                return nil
+            }
             deactivate()
             return nil
         }
@@ -90,8 +111,8 @@ class LeaderKeyManager {
                 debugLog("LeaderKeyManager: executing \(action.name)")
                 action.handler(controller)
             }
-            // Stay active if leader modifier is still held, otherwise deactivate
-            if !event.modifierFlags.contains(leaderModifier) {
+            // Stay active if sticky, or if leader modifier is still held
+            if !isSticky && !event.modifierFlags.contains(leaderModifier) {
                 deactivate()
             }
             return nil
@@ -102,8 +123,8 @@ class LeaderKeyManager {
     }
 
     private func handleFlagsChanged(_ event: NSEvent) {
-        guard isActive else { return }
-        // Deactivate when leader modifier is released
+        guard isActive, !isSticky else { return }
+        // Deactivate when leader modifier is released (non-sticky only)
         if !event.modifierFlags.contains(leaderModifier) {
             deactivate()
         }
@@ -113,13 +134,25 @@ class LeaderKeyManager {
 
     private func activate() {
         isActive = true
+        isSticky = false
+        indicatorState.isSticky = false
+        lastActivationTime = Date()
         lastFocusedWindow = NSApp.keyWindow
         showIndicator()
         debugLog("LeaderKeyManager: activated")
     }
 
+    private func enterStickyMode() {
+        isSticky = true
+        indicatorState.isSticky = true
+        debugLog("LeaderKeyManager: sticky mode enabled")
+    }
+
     private func deactivate() {
         isActive = false
+        isSticky = false
+        indicatorState.isSticky = false
+        lastActivationTime = nil
         hideIndicator()
         debugLog("LeaderKeyManager: deactivated")
     }
@@ -149,7 +182,7 @@ class LeaderKeyManager {
             panel.collectionBehavior = [.canJoinAllSpaces, .transient]
             panel.hasShadow = false
 
-            let hostingView = NSHostingView(rootView: LeaderIndicatorView())
+            let hostingView = NSHostingView(rootView: LeaderIndicatorView(state: indicatorState))
             hostingView.frame = panel.contentView!.bounds
             panel.contentView = hostingView
 
@@ -186,14 +219,17 @@ class LeaderKeyManager {
 // MARK: - Indicator View
 
 private struct LeaderIndicatorView: View {
+    @ObservedObject var state: LeaderKeyState
+
     var body: some View {
         ZStack {
             Circle()
                 .fill(Color.black.opacity(0.85))
-            Text("􀪗")
-                .font(.system(size: 32))
-                .foregroundStyle(.white)
+            Image(systemName: "circle.tophalf.filled")
+                .font(.system(size: state.isSticky ? 42 : 32))
+                .foregroundStyle(.white.opacity(state.isSticky ? 1 : 0.6))
         }
         .frame(width: 64, height: 64)
+        .animation(.linear(duration: 0.15), value: state.isSticky)
     }
 }

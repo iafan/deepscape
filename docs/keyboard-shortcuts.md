@@ -6,7 +6,11 @@ The leader key activates command mode — a vim-style shortcut layer that won't 
 
 The modifier key is configurable in Settings under **Leader Key** — choose between Option (default), Command, or Control.
 
-Once active, a small indicator appears in the top-left corner. Keep holding the modifier and press a follow-up key to execute an action. You can chain multiple commands as long as the modifier is held. Releasing it exits command mode. Pressing **Esc** while in command mode also cancels immediately.
+Once active, a small indicator appears in the top-left corner (at 60% opacity). Keep holding the modifier and press a follow-up key to execute an action. You can chain multiple commands as long as the modifier is held. Releasing it exits command mode. Pressing **Esc** while in command mode also cancels immediately.
+
+### Sticky Mode
+
+Press **Esc** twice in quick succession (within 200ms) to enter sticky mode. The indicator becomes fully opaque with a larger symbol to show sticky mode is active. In sticky mode, command mode stays enabled even after releasing the modifier — you can press action keys without holding anything. Press **modifier + Esc** again to exit sticky mode.
 
 ## Shortcuts
 
