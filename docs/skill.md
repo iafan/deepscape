@@ -48,6 +48,7 @@ All fields are optional. Omit any field to use the default.
         "height": "50%"
     },
     "alwaysOnTop": false,
+    "focused": false,
     "toolbarStyle": "large",
     "toolbarHidden": false,
     "trafficLightsHidden": false
@@ -73,6 +74,7 @@ Position and size use a **top-left origin** with percentages or fractions relati
 - `toolbarHidden` — hides the toolbar entirely; the web content fills the window.
 - `trafficLightsHidden` — hides the close/minimize/zoom buttons.
 - `alwaysOnTop` — keeps the window floating above all others.
+- `focused` — when opening multiple windows at once, the focused window becomes the topmost (key) window.
 
 ## Tiling Layouts
 

@@ -52,16 +52,27 @@ class ConfigSyncManager {
             }
         } else {
             // Bring all workspace windows to front
-            let configPaths = Set(configs.map(\.configPath))
-            let workspaceWindows = WindowController.allControllers.compactMap { controller -> NSWindow? in
+            let focusedPaths = Set(configs.filter { $0.config.focused == true }.map(\.configPath))
+            let workspaceControllers = WindowController.allControllers.filter { controller in
                 guard let window = controller.window,
-                      let path = controller.configPath,
-                      configPaths.contains(path) else { return nil }
-                return window
+                      let path = controller.configPath else { return false }
+                return configs.contains(where: { $0.configPath == path })
             }
-            debugLog("ConfigSyncManager: bringing \(workspaceWindows.count) workspace window(s) to front")
-            for window in workspaceWindows {
-                window.orderFront(nil)
+            // Order non-focused windows first, then focused window last so it ends up on top
+            let sorted = workspaceControllers.sorted { a, b in
+                let aFocused = focusedPaths.contains(a.configPath ?? "")
+                let bFocused = focusedPaths.contains(b.configPath ?? "")
+                if aFocused != bFocused { return !aFocused }
+                return false
+            }
+            debugLog("ConfigSyncManager: bringing \(sorted.count) workspace window(s) to front (focused: \(focusedPaths.count))")
+            for controller in sorted {
+                guard let window = controller.window else { continue }
+                if focusedPaths.contains(controller.configPath ?? "") {
+                    window.makeKeyAndOrderFront(nil)
+                } else {
+                    window.orderFront(nil)
+                }
             }
         }
 
