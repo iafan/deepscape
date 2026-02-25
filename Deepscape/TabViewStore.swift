@@ -240,18 +240,13 @@ class TabViewStore {
                 .replacingOccurrences(of: "\\", with: "\\\\")
                 .replacingOccurrences(of: "'", with: "\\'")
                 .replacingOccurrences(of: "\n", with: "\\n")
-            let js = "(document.body.innerText.toLowerCase().split('\(escaped)'.toLowerCase()).length - 1)"
-            webView.evaluateJavaScript("window.getSelection().removeAllRanges()") { [weak self] _, _ in
-                webView.evaluateJavaScript(js) { [weak self] result, _ in
-                    let total = result as? Int ?? 0
-                    let config = WKFindConfiguration()
-                    webView.find(query, configuration: config) { [weak self] findResult in
-                        guard let self else { return }
-                        let count = findResult.matchFound ? total : 0
-                        self.searchStates[tabID] = SearchState(total: count, selected: count > 0 ? 0 : nil)
-                        self.emitMatchInfo(for: tabID)
-                    }
-                }
+            webView.evaluateJavaScript("window.__dsFind('\(escaped)')") { [weak self] result, _ in
+                guard let self else { return }
+                let dict = result as? [String: Any]
+                let total = dict?["total"] as? Int ?? 0
+                let selected = dict?["selected"] as? Int
+                self.searchStates[tabID] = SearchState(total: total, selected: total > 0 ? selected : nil)
+                self.emitMatchInfo(for: tabID)
             }
         case .terminal:
             guard let container = views[tabID] as? TerminalContainer else { return }
@@ -266,9 +261,14 @@ class TabViewStore {
         case .browser, .plugin:
             guard let coordinator = coordinators[tabID],
                   let webView = coordinator.wkWebView else { return }
-            let config = WKFindConfiguration()
-            webView.find(query, configuration: config) { _ in }
-            advancePosition(for: tabID, backwards: false)
+            webView.evaluateJavaScript("window.__dsFindNext()") { [weak self] result, _ in
+                guard let self else { return }
+                let dict = result as? [String: Any]
+                let total = dict?["total"] as? Int ?? 0
+                let selected = dict?["selected"] as? Int
+                self.searchStates[tabID] = SearchState(total: total, selected: total > 0 ? selected : nil)
+                self.emitMatchInfo(for: tabID)
+            }
         case .terminal:
             guard let container = views[tabID] as? TerminalContainer else { return }
             container.sendBindingAction("navigate_search:next")
@@ -282,10 +282,14 @@ class TabViewStore {
         case .browser, .plugin:
             guard let coordinator = coordinators[tabID],
                   let webView = coordinator.wkWebView else { return }
-            var config = WKFindConfiguration()
-            config.backwards = true
-            webView.find(query, configuration: config) { _ in }
-            advancePosition(for: tabID, backwards: true)
+            webView.evaluateJavaScript("window.__dsFindPrev()") { [weak self] result, _ in
+                guard let self else { return }
+                let dict = result as? [String: Any]
+                let total = dict?["total"] as? Int ?? 0
+                let selected = dict?["selected"] as? Int
+                self.searchStates[tabID] = SearchState(total: total, selected: total > 0 ? selected : nil)
+                self.emitMatchInfo(for: tabID)
+            }
         case .terminal:
             guard let container = views[tabID] as? TerminalContainer else { return }
             container.sendBindingAction("navigate_search:previous")
@@ -300,7 +304,7 @@ class TabViewStore {
         case .browser, .plugin:
             guard let coordinator = coordinators[tabID],
                   let webView = coordinator.wkWebView else { return }
-            webView.evaluateJavaScript("window.getSelection().removeAllRanges()")
+            webView.evaluateJavaScript("window.__dsFindClear()")
         case .terminal:
             guard let container = views[tabID] as? TerminalContainer else { return }
             container.sendBindingAction("end_search")
@@ -332,17 +336,6 @@ class TabViewStore {
             }
             container.sendBindingAction("search_selection")
         }
-    }
-
-    private func advancePosition(for tabID: UUID, backwards: Bool) {
-        guard let state = searchStates[tabID],
-              let total = state.total, total > 0,
-              let selected = state.selected else { return }
-        let next = backwards
-            ? (selected - 1 + total) % total
-            : (selected + 1) % total
-        searchStates[tabID]?.selected = next
-        emitMatchInfo(for: tabID)
     }
 
     private func emitMatchInfo(for tabID: UUID) {

@@ -59,6 +59,77 @@ enum WebView {
         )
     }()
 
+    private static let findHelperScript = WKUserScript(
+        source: """
+            (function() {
+                let ranges = [];
+                let index = -1;
+                const hlAll = new Highlight();
+                const hlActive = new Highlight();
+                CSS.highlights.set('ds-find', hlAll);
+                CSS.highlights.set('ds-find-active', hlActive);
+
+                function collectRanges(query) {
+                    ranges = [];
+                    index = -1;
+                    hlAll.clear();
+                    hlActive.clear();
+                    if (!query) return;
+                    const lower = query.toLowerCase();
+                    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+                    while (walker.nextNode()) {
+                        const node = walker.currentNode;
+                        const text = node.textContent.toLowerCase();
+                        let start = 0;
+                        while (true) {
+                            const pos = text.indexOf(lower, start);
+                            if (pos === -1) break;
+                            const range = new Range();
+                            range.setStart(node, pos);
+                            range.setEnd(node, pos + query.length);
+                            ranges.push(range);
+                            hlAll.add(range);
+                            start = pos + 1;
+                        }
+                    }
+                }
+
+                function activateIndex(i) {
+                    hlActive.clear();
+                    if (ranges.length === 0) return { total: 0, selected: 0 };
+                    index = ((i % ranges.length) + ranges.length) % ranges.length;
+                    hlActive.add(ranges[index]);
+                    const el = ranges[index].startContainer.parentElement;
+                    if (el) el.scrollIntoView({ block: 'center', behavior: 'instant' });
+                    return { total: ranges.length, selected: index };
+                }
+
+                window.__dsFind = function(query) {
+                    collectRanges(query);
+                    if (ranges.length === 0) return { total: 0, selected: 0 };
+                    return activateIndex(0);
+                };
+
+                window.__dsFindNext = function() {
+                    return activateIndex(index + 1);
+                };
+
+                window.__dsFindPrev = function() {
+                    return activateIndex(index - 1);
+                };
+
+                window.__dsFindClear = function() {
+                    ranges = [];
+                    index = -1;
+                    hlAll.clear();
+                    hlActive.clear();
+                };
+            })();
+            """,
+        injectionTime: .atDocumentStart,
+        forMainFrameOnly: true
+    )
+
     private static func userScript(for scriptURL: URL) -> WKUserScript {
         if scriptURL.scheme == nil || scriptURL.scheme == "file" {
             let contents = (try? String(contentsOf: scriptURL, encoding: .utf8)) ?? ""
@@ -81,6 +152,7 @@ enum WebView {
     private static func addAllScripts(to controller: WKUserContentController, injectScripts: [URL]) {
         controller.addUserScript(consoleLoggerScript)
         controller.addUserScript(injectCSSScript)
+        controller.addUserScript(findHelperScript)
         for script in DownloadManager.userScripts() {
             controller.addUserScript(script)
         }

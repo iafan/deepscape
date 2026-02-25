@@ -60,6 +60,9 @@ struct ContentView: View {
         findStates[tabID]?.focusToken = UUID()
         windowController.isFindBarVisible = true
         tabViewStore.startSearch(for: tab)
+        if let query = findStates[tabID]?.query, !query.isEmpty {
+            tabViewStore.updateSearchQuery(for: tab, query: query)
+        }
     }
 
     private func dismissFind(for tabID: UUID) {
