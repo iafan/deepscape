@@ -119,6 +119,11 @@ enum WebView {
                 };
 
                 window.__dsFindClear = function() {
+                    if (index >= 0 && index < ranges.length) {
+                        const sel = window.getSelection();
+                        sel.removeAllRanges();
+                        sel.addRange(ranges[index].cloneRange());
+                    }
                     ranges = [];
                     index = -1;
                     hlAll.clear();
