@@ -14,7 +14,7 @@ Plugin apps live under `app/<name>/`. Build output goes to `dist/` (which is sym
 cd app/preview && go build -o dist/ds-preview .
 ```
 
-After rebuilding a plugin app's frontend (without rebuilding the Go binary), `touch` the main binary in `dist/` so Deepscape detects the change and reloads the app.
+Plugin apps embed their frontend assets into the Go binary, so after any frontend change you must rebuild the Go binary — a `touch` alone is not sufficient. Deepscape detects the updated binary and reloads the app.
 
 ## Logging
 
