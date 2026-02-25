@@ -21,3 +21,10 @@ Press **Esc** twice in quick succession (within 200ms) to enter sticky mode. The
 | 􀪗 B | Open a new browser window (about:blank) |
 | 􀪗 T | Open a new terminal window |
 | 􀪗 Enter | Toggle window expansion — expands to a configurable percentage of the screen (default 95%), centered on the current monitor. Press again to restore the previous size and position. |
+| 􀪗 ← | Focus the nearest window to the left |
+| 􀪗 → | Focus the nearest window to the right |
+| 􀪗 ↑ | Focus the nearest window above |
+| 􀪗 ↓ | Focus the nearest window below |
+| 􀪗 [ | Cycle to the previous window in order |
+| 􀪗 ] | Cycle to the next window in order |
+| 􀪗 \ | Toggle between two most recently focused windows |
