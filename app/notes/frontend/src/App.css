@@ -18,6 +18,7 @@ body {
   --line-height: 1.5;
   --p-margin: 0.5em;
   --inline-code-color: #F0A481;
+  --strong-color: #fff;
   font-family: var(--font-family);
   font-size: var(--font-size);
   font-weight: var(--font-weight);
@@ -38,7 +39,7 @@ body {
   margin: 1em 0 0.5em;
 }
 
-.tiptap h1 { font-size: 1.6em; font-weight: 400; }
+.tiptap h1 { font-size: 1.6em; font-weight: 400; color: var(--strong-color); }
 .tiptap h2 { font-size: 1.4em; font-weight: 400; }
 .tiptap h3 { font-size: 1.2em; font-weight: 400; }
 
@@ -47,7 +48,7 @@ body {
 }
 
 .tiptap strong {
-  color: #e0e0e0;
+  color: var(--strong-color);
 }
 
 .tiptap em {
