@@ -265,11 +265,6 @@ class TabViewStore {
         let tabID = tab.id
         searchStates[tabID] = SearchState()
 
-        guard !query.isEmpty else {
-            onSearchMatchInfo?(tabID, nil)
-            return
-        }
-
         switch tab.app {
         case .browser, .plugin:
             guard let coordinator = coordinators[tabID],
