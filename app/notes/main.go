@@ -58,6 +58,7 @@ func (s *server) getOrCreateSession(uuid, filePath string) *session {
 
 	sess, ok := s.sessions[uuid]
 	if ok {
+		sess.filePath = filePath
 		return sess
 	}
 

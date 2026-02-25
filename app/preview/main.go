@@ -89,6 +89,12 @@ func (s *server) getOrCreateSession(uuid, filePath string) *session {
 
 	sess, ok := s.sessions[uuid]
 	if ok {
+		if sess.filePath != filePath {
+			sess.filePath = filePath
+			// Watch the new file's directory.
+			dir := filepath.Dir(filePath)
+			_ = s.watcher.Add(dir)
+		}
 		return sess
 	}
 
