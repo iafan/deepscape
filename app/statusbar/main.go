@@ -65,14 +65,23 @@ func (s *server) getOrCreateSession(uuid string, args map[string]string) *sessio
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if sess, ok := s.sessions[uuid]; ok {
-		return sess
-	}
-
 	projectDir := args["path"]
 	if projectDir == "" {
 		projectDir = os.Getenv("DS_PATH")
 	}
+
+	if sess, ok := s.sessions[uuid]; ok {
+		if sess.ctx.ProjectDir != projectDir {
+			sess.ctx.ProjectDir = projectDir
+			if sess.watcher != nil {
+				sess.watcher.Stop()
+				sess.watcher = nil
+			}
+			s.setupWatcher(uuid, sess)
+		}
+		return sess
+	}
+
 	widgetCfg := args["widgets"]
 	font := args["font"]
 	if font == "" {
