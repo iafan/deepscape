@@ -1,0 +1,5 @@
+{
+    "name": "codespace",
+    "command": "./ds-codespace",
+    "resolvePathsFor": ["file"]
+}
