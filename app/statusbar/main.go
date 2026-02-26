@@ -66,9 +66,6 @@ func (s *server) getOrCreateSession(uuid string, args map[string]string) *sessio
 	defer s.mu.Unlock()
 
 	projectDir := args["path"]
-	if projectDir == "" {
-		projectDir = os.Getenv("DS_PATH")
-	}
 
 	if sess, ok := s.sessions[uuid]; ok {
 		if sess.ctx.ProjectDir != projectDir {
