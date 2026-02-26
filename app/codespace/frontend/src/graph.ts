@@ -341,7 +341,19 @@ export function initGraph(
         const dFrom = nodeDist.get(edge.from);
         const dTo = nodeDist.get(edge.to);
         if (dFrom !== undefined && dTo !== undefined) {
-          level = Math.min(dFrom, dTo);
+          // In directional modes, the edge level is determined by the
+          // upstream node — the one that was reached earlier in the BFS.
+          // In "uses" mode the BFS follows from→to, so the source (from)
+          // determines the level; in "usedBy" mode it follows to→from, so
+          // the target (to) determines the level.  In "all" mode we keep
+          // the original min-of-both-endpoints heuristic.
+          if (mode === "uses") {
+            level = dFrom;
+          } else if (mode === "usedBy") {
+            level = dTo;
+          } else {
+            level = Math.min(dFrom, dTo);
+          }
           opacity = level < LEVEL_OPACITY.length ? LEVEL_OPACITY[level] : BASELINE_OPACITY;
         }
       }
