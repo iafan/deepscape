@@ -630,7 +630,10 @@ export function initGraph(
     cameraPositionStart = null;
   });
 
+  let pointerDownId: string | null = null;
+
   renderer.domElement.addEventListener("pointerdown", (e) => {
+    pointerDownId = null;
     mouse.x = (e.clientX / container.clientWidth) * 2 - 1;
     mouse.y = -(e.clientY / container.clientHeight) * 2 + 1;
     raycaster.setFromCamera(mouse, camera);
@@ -643,10 +646,29 @@ export function initGraph(
     if (intersects.length > 0) {
       const hit = intersects[0].object;
       const sn = simNodes.find((n) => n.mesh === hit || n.label === hit);
-      if (sn) {
+      if (sn) pointerDownId = sn.data.id;
+    }
+  });
+
+  renderer.domElement.addEventListener("pointerup", (e) => {
+    if (!pointerDownId) return;
+    mouse.x = (e.clientX / container.clientWidth) * 2 - 1;
+    mouse.y = -(e.clientY / container.clientHeight) * 2 + 1;
+    raycaster.setFromCamera(mouse, camera);
+
+    const meshes = simNodes
+      .filter((sn) => !excludedIds.has(sn.data.id))
+      .map((sn) => sn.mesh);
+    const intersects = raycaster.intersectObjects(meshes);
+
+    if (intersects.length > 0) {
+      const hit = intersects[0].object;
+      const sn = simNodes.find((n) => n.mesh === hit || n.label === hit);
+      if (sn && sn.data.id === pointerDownId) {
         selectNode(sn.data.id);
       }
     }
+    pointerDownId = null;
   });
 
   // Resize
