@@ -25,46 +25,38 @@ var (
 
 // session tracks a single tab's widget config and context.
 type session struct {
-	widgets []widgets.Widget
-	ctx     widgets.RenderContext
-	font    string
+	widgets  []widgets.Widget
+	ctx      widgets.RenderContext
+	font     string
 	fontSize string
+	watcher  *fsevents.Watcher
 }
 
 // server holds all state for the statusbar app.
 type server struct {
-	token      string
-	sessions   map[string]*session
-	mu         sync.Mutex
-	watcher    *fsevents.Watcher
-	watchedDir string
+	token    string
+	sessions map[string]*session
+	mu       sync.Mutex
 }
 
-func (s *server) notifyAll() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for uuid := range s.sessions {
-		emitTabMessage(uuid, map[string]string{"type": "fetch", "url": "widgets"})
-	}
+func (s *server) notifySession(uuid string) {
+	emitTabMessage(uuid, map[string]string{"type": "fetch", "url": "widgets"})
 }
 
-func (s *server) setupWatcher(projectDir string) {
-	if s.watchedDir == projectDir {
+func (s *server) setupWatcher(uuid string, sess *session) {
+	dir := sess.ctx.ProjectDir
+	if dir == "" {
 		return
 	}
-	if s.watcher != nil {
-		s.watcher.Stop()
-	}
-	s.watchedDir = projectDir
-	w := fsevents.New([]string{projectDir}, 0.2, 16, false)
+	w := fsevents.New([]string{dir}, 0.2, 16, false)
 	if err := w.Start(); err != nil {
 		log.Printf("fsevents: %v", err)
 		return
 	}
-	s.watcher = w
+	sess.watcher = w
 	go func() {
 		for range w.Events {
-			s.notifyAll()
+			s.notifySession(uuid)
 		}
 	}()
 }
@@ -77,7 +69,10 @@ func (s *server) getOrCreateSession(uuid string, args map[string]string) *sessio
 		return sess
 	}
 
-	projectDir := os.Getenv("DS_PATH")
+	projectDir := args["path"]
+	if projectDir == "" {
+		projectDir = os.Getenv("DS_PATH")
+	}
 	widgetCfg := args["widgets"]
 	font := args["font"]
 	if font == "" {
@@ -96,7 +91,7 @@ func (s *server) getOrCreateSession(uuid string, args map[string]string) *sessio
 	}
 	s.sessions[uuid] = sess
 
-	s.setupWatcher(projectDir)
+	s.setupWatcher(uuid, sess)
 
 	return sess
 }
@@ -104,7 +99,13 @@ func (s *server) getOrCreateSession(uuid string, args map[string]string) *sessio
 func (s *server) removeSession(uuid string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	delete(s.sessions, uuid)
+
+	if sess, ok := s.sessions[uuid]; ok {
+		if sess.watcher != nil {
+			sess.watcher.Stop()
+		}
+		delete(s.sessions, uuid)
+	}
 
 	if len(s.sessions) == 0 {
 		emitStatus("idle")

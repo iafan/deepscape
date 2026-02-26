@@ -1,4 +1,5 @@
 {
     "name": "statusbar",
-    "command": "./ds-statusbar"
+    "command": "./ds-statusbar",
+    "resolvePathsFor": ["path"]
 }
