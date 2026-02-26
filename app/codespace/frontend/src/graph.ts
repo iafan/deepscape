@@ -403,6 +403,19 @@ export function initGraph(
     colAttr.needsUpdate = true;
   }
 
+  // Selection glow — a slightly larger additive-blended sphere that pulses.
+  const glowGeo = new THREE.SphereGeometry(1, 16, 12);
+  const glowMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const glowMesh = new THREE.Mesh(glowGeo, glowMat);
+  glowMesh.visible = false;
+  scene.add(glowMesh);
+
   // Node/label opacity levels by BFS distance: 0=selected, 1=primary, 2=secondary, 3=tertiary.
   const NODE_OPACITY = [1, 0.5, 0.25, 0.15];
   const NODE_EMISSIVE = [0.5, 0.2, 0.1, 0.05];
@@ -456,6 +469,16 @@ export function initGraph(
           labelMat.opacity = LABEL_BASELINE_OPACITY;
         }
       }
+    }
+
+    // Attach glow to selected node.
+    const selNode = selectedId ? nodeMap.get(selectedId) : null;
+    if (selNode) {
+      glowMesh.visible = true;
+      glowMesh.scale.setScalar(selNode.radius * 1.6);
+      glowMat.color.copy(selNode.color);
+    } else {
+      glowMesh.visible = false;
     }
 
     updateEdges();
@@ -725,6 +748,17 @@ export function initGraph(
         const w = container.clientWidth;
         const h = container.clientHeight;
         camera.setViewOffset(w, h, viewOffsetCurrent, 0, w, h);
+      }
+    }
+
+    // Pulse glow on selected node (opacity + scale in sync).
+    if (glowMesh.visible && selectedId) {
+      const selNode = nodeMap.get(selectedId);
+      if (selNode) {
+        glowMesh.position.copy(selNode.pos);
+        const t = Math.sin(performance.now() * 0.003);
+        glowMat.opacity = 0.15 + 0.1 * t;
+        glowMesh.scale.setScalar(selNode.radius * (1.6 + 0.3 * t));
       }
     }
 
