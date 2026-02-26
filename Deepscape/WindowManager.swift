@@ -41,6 +41,7 @@ class WindowManager {
             defer: true
         )
         window.isReleasedWhenClosed = false
+        window.titleVisibility = .hidden
         window.contentViewController = hostingController
         window.setFrameAutosaveName("")
         windowController.install(on: window)

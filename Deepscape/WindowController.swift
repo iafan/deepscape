@@ -40,7 +40,9 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     var isZoomed = false
     private var preZoomFrame: NSRect?
     private var lightboxWindow: NSWindow?
-    var configPath: String?
+    var configPath: String? {
+        didSet { updateWindowTitle() }
+    }
     weak var window: NSWindow?
     private var eventMonitor: Any?
     private var focusObservers: [NSObjectProtocol] = []
@@ -307,6 +309,29 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
                 return nil
             }
             return event
+        }
+
+        updateWindowTitle()
+    }
+
+    private func updateWindowTitle() {
+        guard let window else { return }
+        guard let configPath else {
+            window.title = "Deepscape"
+            return
+        }
+        // configPath is like /path/to/project/.deepscape/main.json
+        let nsPath = configPath as NSString
+        let configName = nsPath.lastPathComponent.replacingOccurrences(of: ".json", with: "")
+        let deepscapeDir = nsPath.deletingLastPathComponent
+        let projectDir = (deepscapeDir as NSString).lastPathComponent
+        if projectDir == ".deepscape" {
+            // Parent of .deepscape is the actual project directory
+            let projectName = ((deepscapeDir as NSString).deletingLastPathComponent as NSString).lastPathComponent
+            window.title = "\(projectName) / \(configName)"
+        } else {
+            // Config is not inside a .deepscape directory
+            window.title = "\(projectDir) / \(configName)"
         }
     }
 
