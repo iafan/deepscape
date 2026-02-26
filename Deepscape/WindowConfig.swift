@@ -162,13 +162,14 @@ struct WindowConfig: Codable {
     var window: WindowFrame?
     var alwaysOnTop: Bool?
     var focused: Bool?
+    var focusable: Bool?
     var toolbarStyle: ToolbarStyle?
     var toolbarHidden: Bool?
     var trafficLightsHidden: Bool?
     var apps: [String: AppOverride]?
 
     private enum CodingKeys: String, CodingKey {
-        case tabs, window, alwaysOnTop, focused, toolbarStyle, toolbarHidden, trafficLightsHidden, apps
+        case tabs, window, alwaysOnTop, focused, focusable, toolbarStyle, toolbarHidden, trafficLightsHidden, apps
         case compactToolbar // backward compat
     }
 
@@ -177,6 +178,7 @@ struct WindowConfig: Codable {
         window: WindowFrame? = nil,
         alwaysOnTop: Bool? = nil,
         focused: Bool? = nil,
+        focusable: Bool? = nil,
         toolbarStyle: ToolbarStyle? = nil,
         toolbarHidden: Bool? = nil,
         trafficLightsHidden: Bool? = nil,
@@ -186,6 +188,7 @@ struct WindowConfig: Codable {
         self.window = window
         self.alwaysOnTop = alwaysOnTop
         self.focused = focused
+        self.focusable = focusable
         self.toolbarStyle = toolbarStyle
         self.toolbarHidden = toolbarHidden
         self.trafficLightsHidden = trafficLightsHidden
@@ -198,6 +201,7 @@ struct WindowConfig: Codable {
         window = try container.decodeIfPresent(WindowFrame.self, forKey: .window)
         alwaysOnTop = try container.decodeIfPresent(Bool.self, forKey: .alwaysOnTop)
         focused = try container.decodeIfPresent(Bool.self, forKey: .focused)
+        focusable = try container.decodeIfPresent(Bool.self, forKey: .focusable)
         toolbarHidden = try container.decodeIfPresent(Bool.self, forKey: .toolbarHidden)
         trafficLightsHidden = try container.decodeIfPresent(Bool.self, forKey: .trafficLightsHidden)
         apps = try container.decodeIfPresent([String: AppOverride].self, forKey: .apps)
@@ -215,6 +219,7 @@ struct WindowConfig: Codable {
         try container.encodeIfPresent(window, forKey: .window)
         try container.encodeIfPresent(alwaysOnTop, forKey: .alwaysOnTop)
         try container.encodeIfPresent(focused, forKey: .focused)
+        try container.encodeIfPresent(focusable, forKey: .focusable)
         try container.encodeIfPresent(toolbarStyle, forKey: .toolbarStyle)
         try container.encodeIfPresent(toolbarHidden, forKey: .toolbarHidden)
         try container.encodeIfPresent(trafficLightsHidden, forKey: .trafficLightsHidden)

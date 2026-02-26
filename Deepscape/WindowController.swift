@@ -35,6 +35,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     @Published var isWindowFocused = false
     var isFindBarVisible = false
     var alwaysOnTop = false
+    var focusable = true
     var trafficLightsHidden = false
     var apps: [String: AppOverride]?
     var isZoomed = false
@@ -581,6 +582,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             hideLightbox()
         }
         apps = config.apps
+        focusable = config.focusable ?? true
         if let tabConfigs = config.tabs {
             applyTabsDiff(tabConfigs)
         }

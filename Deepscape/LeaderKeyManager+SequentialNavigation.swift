@@ -24,7 +24,7 @@ extension LeaderKeyManager {
     }
 
     private func cycleWindow(forward: Bool) {
-        let windows = WindowController.allControllers.compactMap { $0.window }.filter {
+        let windows = WindowController.allControllers.filter { $0.focusable }.compactMap { $0.window }.filter {
             $0.isOnActiveSpace && !$0.isMiniaturized && $0.isVisible
         }.sorted { a, b in
             // Top-to-bottom (highest maxY first = top edge in macOS coords), then left-to-right, then windowNumber as tiebreaker

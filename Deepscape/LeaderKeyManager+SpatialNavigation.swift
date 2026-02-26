@@ -45,7 +45,8 @@ extension LeaderKeyManager {
         var bestDistance = CGFloat.infinity
 
         for controller in WindowController.allControllers {
-            guard let window = controller.window,
+            guard controller.focusable,
+                  let window = controller.window,
                   window !== sourceWindow,
                   window.isOnActiveSpace,
                   !window.isMiniaturized,

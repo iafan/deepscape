@@ -180,6 +180,12 @@ Type: `boolean`. Default: `false`.
 
 Keep the window floating above all other windows.
 
+### `focusable`
+
+Type: `boolean`. Default: `true`.
+
+Whether this window participates in keyboard navigation. When set to `false`, the window is excluded from arrow-key spatial navigation, `[` / `]` sequential cycling, and `\` toggle-to-previous. Useful for status banners or always-on-top overlays that should not interrupt the navigation flow.
+
 ### `toolbarStyle`
 
 Type: `string`. Default: `"large"`. Accepts: `"large"`, `"compact"`, `"tiny"`.

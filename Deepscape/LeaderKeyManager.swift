@@ -24,8 +24,8 @@ class LeaderKeyManager {
     private var keyDownMonitor: Any?
     private var flagsMonitor: Any?
     private weak var lastFocusedWindow: NSWindow?
-    private weak var togglePrevious: NSWindow?
-    private weak var toggleCurrent: NSWindow?
+    private weak var togglePrevious: WindowController?
+    private weak var toggleCurrent: WindowController?
     private var indicatorPanel: NSPanel?
     private var indicatorState = LeaderKeyState()
     private var bindings: [UInt16: LeaderAction] = [:]
@@ -88,10 +88,11 @@ class LeaderKeyManager {
         ) { [weak self] notification in
             guard let self, !self.isActive,
                   let window = notification.object as? NSWindow,
-                  WindowController.allControllers.contains(where: { $0.window === window }) else { return }
-            if window !== self.toggleCurrent {
+                  let controller = WindowController.allControllers.first(where: { $0.window === window }),
+                  controller.focusable else { return }
+            if controller !== self.toggleCurrent {
                 self.togglePrevious = self.toggleCurrent
-                self.toggleCurrent = window
+                self.toggleCurrent = controller
             }
         }
         debugLog("LeaderKeyManager: started")
@@ -171,10 +172,11 @@ class LeaderKeyManager {
 
     private func deactivate() {
         if let current = lastFocusedWindow,
-           WindowController.allControllers.contains(where: { $0.window === current }),
-           current !== toggleCurrent {
+           let controller = WindowController.allControllers.first(where: { $0.window === current }),
+           controller.focusable,
+           controller !== toggleCurrent {
             togglePrevious = toggleCurrent
-            toggleCurrent = current
+            toggleCurrent = controller
         }
         isActive = false
         isSticky = false
@@ -186,14 +188,16 @@ class LeaderKeyManager {
 
     func toggleToPreviousWindow() {
         guard let previous = togglePrevious,
-              previous.isOnActiveSpace,
-              previous.isVisible,
-              !previous.isMiniaturized else { return }
-        previous.makeKeyAndOrderFront(nil)
+              previous.focusable,
+              let window = previous.window,
+              window.isOnActiveSpace,
+              window.isVisible,
+              !window.isMiniaturized else { return }
+        window.makeKeyAndOrderFront(nil)
         togglePrevious = toggleCurrent
         toggleCurrent = previous
-        updateFocusedWindow(previous)
-        debugLog("LeaderKeyManager: toggled to window \(previous.windowNumber)")
+        updateFocusedWindow(window)
+        debugLog("LeaderKeyManager: toggled to window \(window.windowNumber)")
     }
 
     private func targetController() -> WindowController? {
