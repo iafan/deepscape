@@ -607,6 +607,7 @@ export function initGraph(
 
   // Raycasting for click interaction
   const raycaster = new THREE.Raycaster();
+  raycaster.camera = camera; // Required for sprite raycasting
   const mouse = new THREE.Vector2();
 
   // Cancel camera animation on any user interaction.
@@ -627,7 +628,7 @@ export function initGraph(
 
     if (intersects.length > 0) {
       const hit = intersects[0].object;
-      const sn = simNodes.find((n) => n.mesh === hit);
+      const sn = simNodes.find((n) => n.mesh === hit || n.label === hit);
       if (sn) {
         selectNode(sn.data.id);
       }
