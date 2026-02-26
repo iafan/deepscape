@@ -216,6 +216,15 @@ export function initGraph(
   // Camera animation
   let cameraTargetGoal: THREE.Vector3 | null = null;
   let cameraPositionGoal: THREE.Vector3 | null = null;
+  let cameraTargetStart: THREE.Vector3 | null = null;
+  let cameraPositionStart: THREE.Vector3 | null = null;
+  let cameraAnimStart = 0;
+  const CAMERA_ANIM_DURATION = 1200; // ms
+
+  // Ease-in-out quadratic
+  function easeInOut(t: number): number {
+    return t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+  }
   const SIDEBAR_PX = 320;
   let viewOffsetCurrent = 0;
   let viewOffsetGoal = 0;
@@ -461,10 +470,13 @@ export function initGraph(
     // Smoothly fly camera to the selected node.
     const sn = nodeMap.get(id);
     if (sn) {
+      cameraTargetStart = controls.target.clone();
       cameraTargetGoal = sn.pos.clone();
       const dir = new THREE.Vector3().subVectors(camera.position, controls.target).normalize();
       const flyDist = 150;
+      cameraPositionStart = camera.position.clone();
       cameraPositionGoal = new THREE.Vector3().copy(sn.pos).addScaledVector(dir, flyDist);
+      cameraAnimStart = performance.now();
 
       // Animate frustum offset so the node appears centered in the
       // visible area (left of the sidebar).
@@ -614,6 +626,8 @@ export function initGraph(
   controls.addEventListener("start", () => {
     cameraTargetGoal = null;
     cameraPositionGoal = null;
+    cameraTargetStart = null;
+    cameraPositionStart = null;
   });
 
   renderer.domElement.addEventListener("pointerdown", (e) => {
@@ -655,19 +669,23 @@ export function initGraph(
     stepSimulation();
     updateEdges();
 
-    // Smoothly animate camera target and position
-    if (cameraTargetGoal) {
-      controls.target.lerp(cameraTargetGoal, 0.08);
-      if (controls.target.distanceTo(cameraTargetGoal) < 0.01) {
-        controls.target.copy(cameraTargetGoal);
+    // Smoothly animate camera target and position with ease-in-out.
+    if (cameraTargetGoal && cameraTargetStart) {
+      const t = Math.min((performance.now() - cameraAnimStart) / CAMERA_ANIM_DURATION, 1);
+      const e = easeInOut(t);
+      controls.target.lerpVectors(cameraTargetStart, cameraTargetGoal, e);
+      if (t >= 1) {
         cameraTargetGoal = null;
+        cameraTargetStart = null;
       }
     }
-    if (cameraPositionGoal) {
-      camera.position.lerp(cameraPositionGoal, 0.08);
-      if (camera.position.distanceTo(cameraPositionGoal) < 0.01) {
-        camera.position.copy(cameraPositionGoal);
+    if (cameraPositionGoal && cameraPositionStart) {
+      const t = Math.min((performance.now() - cameraAnimStart) / CAMERA_ANIM_DURATION, 1);
+      const e = easeInOut(t);
+      camera.position.lerpVectors(cameraPositionStart, cameraPositionGoal, e);
+      if (t >= 1) {
         cameraPositionGoal = null;
+        cameraPositionStart = null;
       }
     }
 
