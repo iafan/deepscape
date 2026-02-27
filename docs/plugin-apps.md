@@ -119,6 +119,32 @@ This happens transparently — no manual window close/reopen needed. Binary chan
 
 Hot reload only applies to managed instances. External overrides (via `apps`) are not watched.
 
+## Custom Find
+
+Deepscape injects a default text-search implementation into every WebView using the CSS Highlights API. Plugin apps with structured data can provide their own Find implementation for domain-specific search.
+
+Define `window.deepscapeFindProvider` before the page finishes loading (e.g. in a module that runs at import time):
+
+```typescript
+window.deepscapeFindProvider = {
+    find(query: string): { total: number, selected: number },
+    findNext(): { total: number, selected: number },
+    findPrev(): { total: number, selected: number },
+    clear(): void,
+}
+```
+
+| Method | Description |
+|--------|-------------|
+| `find(query)` | Start a new search. Return the total number of matches and the 0-based index of the selected match. |
+| `findNext()` | Advance to the next match. Return updated `{total, selected}`. |
+| `findPrev()` | Go to the previous match. Return updated `{total, selected}`. |
+| `clear()` | Clear all highlights and reset search state. |
+
+The `selected` value is 0-based. Deepscape's Find bar, keyboard shortcuts (Cmd+G / Cmd+Shift+G), and match count display all work unchanged — they call the provider methods and read the returned values.
+
+When `window.deepscapeFindProvider` is defined, Deepscape skips injecting its default CSS Highlights-based search. Pages without the provider get the default behavior automatically.
+
 ## Configuration
 
 See [Configuration Files](configuration-files.md) for the `app`, `args`, and `apps` fields. For developing a plugin app, the `apps` override lets you point Deepscape at a manually-launched instance:

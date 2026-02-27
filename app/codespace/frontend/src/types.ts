@@ -44,6 +44,8 @@ export interface GraphAPI {
   excludeKind(kind: string): void;
   restoreNode(id: string): void;
   setMode(mode: Mode): void;
+  highlightFindMatches(matchIds: string[], activeId: string | null): void;
+  clearFindHighlights(): void;
   destroy(): void;
 }
 

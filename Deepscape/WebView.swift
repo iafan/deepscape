@@ -62,6 +62,8 @@ enum WebView {
     private static let findHelperScript = WKUserScript(
         source: """
             (function() {
+                if (window.deepscapeFindProvider) return;
+
                 let ranges = [];
                 let index = -1;
                 const hlAll = new Highlight();
@@ -104,34 +106,33 @@ enum WebView {
                     return { total: ranges.length, selected: index };
                 }
 
-                window.__dsFind = function(query) {
-                    collectRanges(query);
-                    if (ranges.length === 0) return { total: 0, selected: 0 };
-                    return activateIndex(0);
-                };
-
-                window.__dsFindNext = function() {
-                    return activateIndex(index + 1);
-                };
-
-                window.__dsFindPrev = function() {
-                    return activateIndex(index - 1);
-                };
-
-                window.__dsFindClear = function() {
-                    if (index >= 0 && index < ranges.length) {
-                        const sel = window.getSelection();
-                        sel.removeAllRanges();
-                        sel.addRange(ranges[index].cloneRange());
-                    }
-                    ranges = [];
-                    index = -1;
-                    hlAll.clear();
-                    hlActive.clear();
+                window.deepscapeFindProvider = {
+                    find: function(query) {
+                        collectRanges(query);
+                        if (ranges.length === 0) return { total: 0, selected: 0 };
+                        return activateIndex(0);
+                    },
+                    findNext: function() {
+                        return activateIndex(index + 1);
+                    },
+                    findPrev: function() {
+                        return activateIndex(index - 1);
+                    },
+                    clear: function() {
+                        if (index >= 0 && index < ranges.length) {
+                            const sel = window.getSelection();
+                            sel.removeAllRanges();
+                            sel.addRange(ranges[index].cloneRange());
+                        }
+                        ranges = [];
+                        index = -1;
+                        hlAll.clear();
+                        hlActive.clear();
+                    },
                 };
             })();
             """,
-        injectionTime: .atDocumentStart,
+        injectionTime: .atDocumentEnd,
         forMainFrameOnly: true
     )
 

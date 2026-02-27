@@ -367,6 +367,15 @@ export function initGraph(
         }
       }
 
+      // In find mode, dim edges unless at least one endpoint is a match.
+      if (findMatchIds.size > 0 && !hidden) {
+        const fromMatch = findMatchIds.has(edge.from);
+        const toMatch = findMatchIds.has(edge.to);
+        if (!fromMatch && !toMatch) {
+          opacity = BASELINE_OPACITY;
+        }
+      }
+
       // Simulate opacity by scaling color (background is near-black).
       tmpColor.copy(edgeBaseColor).multiplyScalar(opacity);
       colAttr.array[idx] = tmpColor.r;
@@ -416,6 +425,23 @@ export function initGraph(
   glowMesh.visible = false;
   scene.add(glowMesh);
 
+  // Find highlighting state
+  let findMatchIds = new Set<string>();
+  let findActiveId: string | null = null;
+
+  // Find glow — reuses the same approach as selection glow but with a distinct color.
+  const findGlowGeo = new THREE.SphereGeometry(1, 16, 12);
+  const findGlowMat = new THREE.MeshBasicMaterial({
+    color: 0xfedf89,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const findGlowMesh = new THREE.Mesh(findGlowGeo, findGlowMat);
+  findGlowMesh.visible = false;
+  scene.add(findGlowMesh);
+
   // Node/label opacity levels by BFS distance: 0=selected, 1=primary, 2=secondary, 3=tertiary.
   const NODE_OPACITY = [1, 0.5, 0.25, 0.15];
   const NODE_EMISSIVE = [0.5, 0.2, 0.1, 0.05];
@@ -430,6 +456,7 @@ export function initGraph(
   const _nodeColor = new THREE.Color();
 
   function updateSelection() {
+    const hasFindResults = findMatchIds.size > 0;
     const nodeDist = selectedId ? bfsDistances(selectedId, 3) : null;
 
     for (const sn of simNodes) {
@@ -438,7 +465,29 @@ export function initGraph(
       const mat = sn.mesh.material as THREE.MeshStandardMaterial;
       const labelMat = sn.label.material as THREE.SpriteMaterial;
 
-      if (!nodeDist) {
+      if (hasFindResults) {
+        // Find mode: matches at full opacity with emissive glow, non-matches dimmed
+        const isMatch = findMatchIds.has(sn.data.id);
+        const isActive = sn.data.id === findActiveId;
+        if (isMatch) {
+          mat.color.copy(sn.color);
+          mat.emissive.copy(sn.color);
+          mat.emissiveIntensity = isActive ? 0.5 : 0.3;
+          mat.opacity = 1;
+          mat.transparent = false;
+          labelMat.color.setHex(isActive ? 0xffffff : 0xcccccc);
+          labelMat.opacity = 1;
+        } else {
+          _nodeColor.copy(sn.color).lerp(darkGray, 1 - NODE_BASELINE_COLOR_SAT);
+          mat.color.copy(_nodeColor);
+          mat.emissive.copy(_nodeColor);
+          mat.emissiveIntensity = NODE_BASELINE_EMISSIVE;
+          mat.opacity = NODE_BASELINE_OPACITY;
+          mat.transparent = true;
+          labelMat.color.setHex(0xcccccc);
+          labelMat.opacity = LABEL_BASELINE_OPACITY;
+        }
+      } else if (!nodeDist) {
         // No selection: normal state
         mat.color.copy(sn.color);
         mat.emissive.copy(sn.color);
@@ -471,14 +520,23 @@ export function initGraph(
       }
     }
 
-    // Attach glow to selected node.
+    // Attach selection glow to selected node (hidden during find mode).
     const selNode = selectedId ? nodeMap.get(selectedId) : null;
-    if (selNode) {
+    if (selNode && !hasFindResults) {
       glowMesh.visible = true;
       glowMesh.scale.setScalar(selNode.radius * 1.6);
       glowMat.color.copy(selNode.color);
     } else {
       glowMesh.visible = false;
+    }
+
+    // Attach find glow to active find match.
+    const findNode = findActiveId ? nodeMap.get(findActiveId) : null;
+    if (findNode && hasFindResults) {
+      findGlowMesh.visible = true;
+      findGlowMesh.scale.setScalar(findNode.radius * 1.6);
+    } else {
+      findGlowMesh.visible = false;
     }
 
     updateEdges();
@@ -546,6 +604,32 @@ export function initGraph(
     if (sn) {
       sn.mesh.visible = true;
     }
+    updateSelection();
+  }
+
+  function highlightFindMatches(matchIds: string[], activeId: string | null) {
+    findMatchIds = new Set(matchIds);
+    findActiveId = activeId;
+    updateSelection();
+
+    // Fly camera to active match node
+    if (activeId) {
+      const sn = nodeMap.get(activeId);
+      if (sn) {
+        cameraTargetStart = controls.target.clone();
+        cameraTargetGoal = sn.pos.clone();
+        const dir = new THREE.Vector3().subVectors(camera.position, controls.target).normalize();
+        const flyDist = 150;
+        cameraPositionStart = camera.position.clone();
+        cameraPositionGoal = new THREE.Vector3().copy(sn.pos).addScaledVector(dir, flyDist);
+        cameraAnimStart = performance.now();
+      }
+    }
+  }
+
+  function clearFindHighlights() {
+    findMatchIds = new Set();
+    findActiveId = null;
     updateSelection();
   }
 
@@ -762,6 +846,17 @@ export function initGraph(
       }
     }
 
+    // Pulse find glow on active find match.
+    if (findGlowMesh.visible && findActiveId) {
+      const fNode = nodeMap.get(findActiveId);
+      if (fNode) {
+        findGlowMesh.position.copy(fNode.pos);
+        const t = Math.sin(performance.now() * 0.003);
+        findGlowMat.opacity = 0.2 + 0.1 * t;
+        findGlowMesh.scale.setScalar(fNode.radius * (1.6 + 0.3 * t));
+      }
+    }
+
     controls.update();
     renderer.render(scene, camera);
   }
@@ -786,6 +881,8 @@ export function initGraph(
     excludeKind,
     restoreNode,
     setMode,
+    highlightFindMatches,
+    clearFindHighlights,
     destroy,
   };
 }

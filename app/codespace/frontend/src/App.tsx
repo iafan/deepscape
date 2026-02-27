@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import type { GraphData, GraphState, GraphAPI } from "./types";
 import { initGraph } from "./graph";
+import { bindFind, unbindFind } from "./find";
 import { ModeToggle } from "./components/ModeToggle";
 import { InfoPanel } from "./components/InfoPanel";
 import { Stats } from "./components/Stats";
@@ -25,6 +26,7 @@ export function App({ data }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const apiRef = useRef<GraphAPI | null>(null);
   const [state, setState] = useState<GraphState>(initialState);
+  const [findModeIsActive, setFindModeIsActive] = useState(false);
   const [restorePanelOpen, setRestorePanelOpen] = useState(false);
 
   const onStateChange = useCallback((newState: GraphState) => {
@@ -37,8 +39,10 @@ export function App({ data }: Props) {
 
     const api = initGraph(container, data, { onStateChange });
     apiRef.current = api;
+    bindFind(data.nodes, api, setFindModeIsActive);
 
     return () => {
+      unbindFind();
       api.destroy();
       apiRef.current = null;
     };
@@ -64,6 +68,7 @@ export function App({ data }: Props) {
 
       <InfoPanel
         node={state.selectedNode}
+        findModeIsActive={findModeIsActive}
         usesNodes={state.usesNodes}
         usedByNodes={state.usedByNodes}
         onSelectNode={(id) => api?.selectNode(id)}

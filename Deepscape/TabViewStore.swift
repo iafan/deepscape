@@ -283,7 +283,7 @@ class TabViewStore {
                 .replacingOccurrences(of: "\\", with: "\\\\")
                 .replacingOccurrences(of: "'", with: "\\'")
                 .replacingOccurrences(of: "\n", with: "\\n")
-            webView.evaluateJavaScript("window.__dsFind('\(escaped)')") { [weak self] result, _ in
+            webView.evaluateJavaScript("window.deepscapeFindProvider.find('\(escaped)')") { [weak self] result, _ in
                 guard let self else { return }
                 let dict = result as? [String: Any]
                 let total = dict?["total"] as? Int ?? 0
@@ -304,7 +304,7 @@ class TabViewStore {
         case .browser, .plugin:
             guard let coordinator = coordinators[tabID],
                   let webView = coordinator.wkWebView else { return }
-            webView.evaluateJavaScript("window.__dsFindNext()") { [weak self] result, _ in
+            webView.evaluateJavaScript("window.deepscapeFindProvider.findNext()") { [weak self] result, _ in
                 guard let self else { return }
                 let dict = result as? [String: Any]
                 let total = dict?["total"] as? Int ?? 0
@@ -325,7 +325,7 @@ class TabViewStore {
         case .browser, .plugin:
             guard let coordinator = coordinators[tabID],
                   let webView = coordinator.wkWebView else { return }
-            webView.evaluateJavaScript("window.__dsFindPrev()") { [weak self] result, _ in
+            webView.evaluateJavaScript("window.deepscapeFindProvider.findPrev()") { [weak self] result, _ in
                 guard let self else { return }
                 let dict = result as? [String: Any]
                 let total = dict?["total"] as? Int ?? 0
@@ -347,7 +347,7 @@ class TabViewStore {
         case .browser, .plugin:
             guard let coordinator = coordinators[tabID],
                   let webView = coordinator.wkWebView else { return }
-            webView.evaluateJavaScript("window.__dsFindClear()")
+            webView.evaluateJavaScript("window.deepscapeFindProvider.clear()")
         case .terminal:
             guard let container = views[tabID] as? TerminalContainer else { return }
             container.sendBindingAction("end_search")

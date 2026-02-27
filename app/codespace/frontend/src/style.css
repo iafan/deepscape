@@ -80,7 +80,7 @@ canvas {
   backdrop-filter: blur(12px);
   border-left: 1px solid rgba(255,255,255,0.06);
   transform: translateX(100%);
-  transition: transform 0.2s ease;
+  transition: transform 0.2s ease, padding-top 0.2s ease;
   display: flex;
   flex-direction: column;
   z-index: 10;
@@ -88,6 +88,10 @@ canvas {
 
 #info-panel.open {
   transform: translateX(0);
+}
+
+#info-panel.find-active {
+  padding-top: 50px;
 }
 
 #info-panel .panel-sticky-header {

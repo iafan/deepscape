@@ -6,6 +6,7 @@ import { ChevronDown, ChevronRight, X } from "lucide-react";
 
 interface Props {
   node: NodeData | null;
+  findModeIsActive: boolean;
   usesNodes: ConnectedNode[];
   usedByNodes: ConnectedNode[];
   onSelectNode: (id: string) => void;
@@ -37,6 +38,7 @@ function Section({ id, title, count, children }: {
 
 export function InfoPanel({
   node,
+  findModeIsActive,
   usesNodes,
   usedByNodes,
   onSelectNode,
@@ -44,14 +46,16 @@ export function InfoPanel({
   onExcludeKind,
   onDeselect,
 }: Props) {
+  const findClass = findModeIsActive ? " find-active" : "";
+
   if (!node) {
-    return <div id="info-panel" />;
+    return <div id="info-panel" className={findClass.trim()} />;
   }
 
   const color = KIND_COLORS[node.kind] || "#888";
 
   return (
-    <div id="info-panel" className="open">
+    <div id="info-panel" className={"open" + findClass}>
       <div className="panel-sticky-header">
         <div className="panel-header">
           <h2>{node.id}</h2>
