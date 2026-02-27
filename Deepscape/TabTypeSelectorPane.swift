@@ -8,8 +8,22 @@ struct TabTypeSelectorPane: View {
 
     var body: some View {
         HStack(spacing: 32) {
-            button(icon: "globe", label: "Browser", shortcut: "B", action: onBrowser)
-            button(icon: "terminal", label: "Terminal", shortcut: "T", action: onTerminal)
+            button(label: "Browser", shortcut: "B", action: onBrowser) {
+                let globeSize: CGFloat = 36 * 0.8
+                ZStack {
+                    Image(systemName: "rectangle")
+                        .font(.system(size: 36, weight: .light))
+                    Image(systemName: "globe")
+                        .font(.system(size: globeSize, weight: .light))
+                        .offset(y: globeSize * 0.3)
+                        .frame(width: globeSize, height: globeSize)
+                        .clipped()
+                }
+            }
+            button(label: "Terminal", shortcut: "T", action: onTerminal) {
+                Image(systemName: "terminal")
+                    .font(.system(size: 36, weight: .light))
+            }
         }
         .focusable()
         .focusEffectDisabled()
@@ -19,11 +33,11 @@ struct TabTypeSelectorPane: View {
         .onAppear { isFocused = true }
     }
 
-    private func button(icon: String, label: String, shortcut: String, action: @escaping () -> Void) -> some View {
+    private func button<Icon: View>(label: String, shortcut: String, action: @escaping () -> Void, @ViewBuilder icon: () -> Icon) -> some View {
         Button(action: action) {
             VStack(spacing: 8) {
-                Image(systemName: icon)
-                    .font(.system(size: 36, weight: .light))
+                icon()
+                    .frame(height: 36)
                 Text(label)
                     .font(.system(size: 14, weight: .light))
                 Text(shortcut)
