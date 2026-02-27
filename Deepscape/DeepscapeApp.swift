@@ -70,6 +70,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         case "quit":
             debugLog("AppDelegate: received quit URL")
             NSApp.terminate(nil)
+        case "request-screen-recording-permissions":
+            debugLog("AppDelegate: requesting screen recording permissions")
+            CGRequestScreenCaptureAccess()
         default:
             debugLog("AppDelegate: unknown URL host: \(components.host ?? "nil")")
         }

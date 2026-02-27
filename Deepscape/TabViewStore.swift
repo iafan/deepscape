@@ -183,13 +183,18 @@ class TabViewStore {
     }
 
     private static func terminalEnvVars(projectDir: String?) -> [(key: String, value: String)] {
-        guard let projectDir else { return [] }
-        let info = FolderRegistry.shared.register(projectDir)
-        return [
-            (key: "DS_FOLDER_ID", value: info.id),
-            (key: "DS_PORT_BASE", value: String(info.portBase)),
-            (key: "DS_PATH", value: projectDir),
+        var vars: [(key: String, value: String)] = [
+            (key: "TERM_HOST", value: "Deepscape"),
         ]
+        if let projectDir {
+            let info = FolderRegistry.shared.register(projectDir)
+            vars += [
+                (key: "DS_FOLDER_ID", value: info.id),
+                (key: "DS_PORT_BASE", value: String(info.portBase)),
+                (key: "DS_PATH", value: projectDir),
+            ]
+        }
+        return vars
     }
 
     // MARK: - Zoom

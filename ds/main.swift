@@ -1,7 +1,8 @@
 import Foundation
 
 let help = HelpCommand()
-let commands: [Command] = [OpenCommand(), CloseCommand(), QuitCommand(), help]
+let listCommand = ListCommand(commands: [ListWindowsCommand()])
+let commands: [Command] = [OpenCommand(), CloseCommand(), QuitCommand(), listCommand, help]
 help.commands = commands
 
 let args = Array(CommandLine.arguments.dropFirst())

@@ -5,7 +5,12 @@ protocol Command {
     var aliases: [String] { get }
     var shortDescription: String { get }
     var longDescription: String { get }
+    var commands: [Command] { get }
     func run(arguments: [String]) throws
+}
+
+extension Command {
+    var commands: [Command] { [] }
 }
 
 func openURL(_ url: URL) throws {

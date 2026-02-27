@@ -14,15 +14,26 @@ class HelpCommand: Command {
     var commands: [Command] = []
 
     func run(arguments: [String]) throws {
-        if let name = arguments.first {
-            guard let command = commands.first(where: {
-                $0.name == name || $0.aliases.contains(name)
-            }) else {
-                print("Unknown command: \(name)")
-                print("Run 'ds help' for a list of commands.")
-                exit(1)
+        if !arguments.isEmpty {
+            // Walk the command tree: ds help list windows → find "list" → find "windows"
+            var remaining = arguments
+            var searchScope = commands
+            var resolved: Command?
+
+            while !remaining.isEmpty {
+                let name = remaining.removeFirst()
+                guard let found = searchScope.first(where: {
+                    $0.name == name || $0.aliases.contains(name)
+                }) else {
+                    print("Unknown command: \(name)")
+                    print("Run 'ds help' for a list of commands.")
+                    exit(1)
+                }
+                resolved = found
+                searchScope = found.commands
             }
-            print(command.longDescription)
+
+            print(resolved!.longDescription)
         } else {
             print("Usage: ds <command> [arguments]")
             print("")
