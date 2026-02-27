@@ -4,7 +4,7 @@ struct TabTypeSelectorPane: View {
     var onBrowser: () -> Void
     var onTerminal: () -> Void
 
-    @FocusState private var isFocused: Bool
+    @State private var keyMonitor: Any?
 
     var body: some View {
         HStack(spacing: 32) {
@@ -25,12 +25,22 @@ struct TabTypeSelectorPane: View {
                     .font(.system(size: 36, weight: .light))
             }
         }
-        .focusable()
-        .focusEffectDisabled()
-        .focused($isFocused)
-        .onKeyPress("b") { onBrowser(); return .handled }
-        .onKeyPress("t") { onTerminal(); return .handled }
-        .onAppear { isFocused = true }
+        .onAppear {
+            keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == [] else { return event }
+                switch event.charactersIgnoringModifiers?.lowercased() {
+                case "b": onBrowser(); return nil
+                case "t": onTerminal(); return nil
+                default: return event
+                }
+            }
+        }
+        .onDisappear {
+            if let monitor = keyMonitor {
+                NSEvent.removeMonitor(monitor)
+                keyMonitor = nil
+            }
+        }
     }
 
     private func button<Icon: View>(label: String, shortcut: String, action: @escaping () -> Void, @ViewBuilder icon: () -> Icon) -> some View {
