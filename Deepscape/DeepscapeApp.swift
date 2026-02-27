@@ -32,6 +32,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             andEventID: AEEventID(kAEGetURL)
         )
 
+
         // Defer blank window creation so `application(_:open:)` runs first
         DispatchQueue.main.async {
             if !self.coldStartHandledURL {

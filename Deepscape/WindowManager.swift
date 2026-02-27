@@ -34,7 +34,7 @@ class WindowManager {
         let contentView = ContentView(windowController: windowController)
         let hostingController = DeepscapeHostingController(windowController: windowController, rootView: contentView)
 
-        let window = NSWindow(
+        let window = DeepscapeWindow(
             contentRect: .zero,
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
@@ -98,6 +98,15 @@ class WindowManager {
         let config = WindowConfig(tabs: [.init(title: "Terminal", app: .terminal)])
         createWindow(config: config)
         NSApp.activate(ignoringOtherApps: true)
+    }
+}
+
+/// NSWindow subclass that routes Cmd+W (performClose:) to close the current
+/// tab instead of the window. The window closes when the last tab is removed.
+class DeepscapeWindow: NSWindow {
+    override func performClose(_ sender: Any?) {
+        guard let controller = WindowController.allControllers.first(where: { $0.window === self }) else { return }
+        controller.closeTab(NSMenuItem())
     }
 }
 
