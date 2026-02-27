@@ -136,6 +136,14 @@ struct DeepscapeApp: App {
                 }
                 .keyboardShortcut("n")
 
+                Button("New Tab") {
+                    guard let controller = WindowController.allControllers.first(where: { $0.window === NSApp.keyWindow }) else { return }
+                    controller.addTab(NSMenuItem())
+                }
+                .keyboardShortcut("t")
+
+                Divider()
+
                 Button("New Browser Window (􀪗 B)") {
                     WindowManager.shared.createBrowserWindow()
                 }

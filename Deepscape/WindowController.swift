@@ -111,7 +111,8 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     }()
 
     private lazy var addTabItem: NSMenuItem = {
-        let item = NSMenuItem(title: "Add tab\u{2026}", action: #selector(addTab(_:)), keyEquivalent: "")
+        let item = NSMenuItem(title: "New Tab", action: #selector(addTab(_:)), keyEquivalent: "t")
+        item.keyEquivalentModifierMask = .command
         item.target = self
         item.image = NSImage(systemSymbolName: "plus", accessibilityDescription: nil)
         return item
