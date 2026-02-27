@@ -89,7 +89,7 @@ class WindowManager {
     }
 
     func createBrowserWindow() {
-        let config = WindowConfig(tabs: [.init(title: "Browser", app: .browser, url: URL(string: "about:blank"))])
+        let config = WindowConfig(tabs: [.init(title: "Browser", app: .browser)])
         createWindow(config: config)
         NSApp.activate(ignoringOtherApps: true)
     }

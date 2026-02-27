@@ -95,12 +95,12 @@ struct ContentView: View {
                     }
                 }
 
-                if selectedTab?.app == .browser, selectedTab?.url == nil {
-                    PlaceholderPanel {
-                        PlaceholderMessage(
-                            systemImage: "globe",
-                            text: "No URL configured"
-                        )
+                if let tab = selectedTab, tab.app == .browser, tab.url == nil {
+                    StartPage { url, title in
+                        if let index = windowController.tabs.firstIndex(where: { $0.id == tab.id }) {
+                            windowController.tabs[index].url = url
+                            windowController.tabs[index].title = title
+                        }
                     }
                 }
             } else {

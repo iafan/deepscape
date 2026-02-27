@@ -69,18 +69,8 @@ class URLInputPanel: NSPanel, NSTextFieldDelegate {
     }
 
     private func resolveInput(_ input: String) -> (url: URL, defaultTitle: String)? {
-        var s = input
-        if s.hasPrefix("/") { s = "file://" + s }
-        if s.hasPrefix("file://") {
-            let path = String(s.dropFirst(7))
-            let filename = URL(fileURLWithPath: path).lastPathComponent
-            guard let url = URL(string: s) else { return nil }
-            return (url, filename.isEmpty ? "" : filename)
-        }
-        if !s.contains("://") { s = "https://" + s }
-        guard let url = URL(string: s), let host = url.host else { return nil }
-        let title = url.port != nil ? "\(host):\(url.port!)" : host
-        return (url, title)
+        guard let resolution = InputResolver.resolve(input) else { return nil }
+        return (resolution.url, resolution.defaultTitle)
     }
 
     private func updateTitlePlaceholder() {

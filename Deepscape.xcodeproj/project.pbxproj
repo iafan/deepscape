@@ -53,9 +53,11 @@
 			membershipExceptions = (
 				AppSettings.swift,
 				FindBar.swift,
+				InputResolver.swift,
 				PlaceholderPanel.swift,
 				Setting.swift,
 				SettingsView.swift,
+				StartPage.swift,
 				TabBar.swift,
 			);
 			target = 6BDE5C072F41000700B4C3D8 /* DeepscapePreview */;

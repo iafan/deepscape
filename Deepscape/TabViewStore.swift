@@ -35,10 +35,17 @@ class TabViewStore {
     var onTabNotification: ((_ tabID: UUID, _ title: String, _ body: String, _ transient: Bool) -> Void)?
 
     func view(for tab: Tab, projectDir: String?) -> NSView {
-        // If the app type changed, destroy the stale view so we recreate below.
-        if let cached = cachedTabs[tab.id], cached.app != tab.app {
-            debugLog("TabViewStore: app changed for \(tab.title) from \(cached.app) to \(tab.app), recreating view")
-            removeView(for: tab.id)
+        if let cached = cachedTabs[tab.id] {
+            // App type changed — destroy the stale view so we recreate below.
+            if cached.app != tab.app {
+                debugLog("TabViewStore: app changed for \(tab.title) from \(cached.app) to \(tab.app), recreating view")
+                removeView(for: tab.id)
+            }
+            // Browser gained a URL (StartPage submitted) — replace the bare NSView with a WKWebView.
+            else if tab.app == .browser, cached.url == nil, tab.url != nil {
+                debugLog("TabViewStore: browser tab \(tab.title) gained URL, recreating view")
+                removeView(for: tab.id)
+            }
         }
         if let existing = views[tab.id] { return existing }
         let view = createView(for: tab, projectDir: projectDir)
