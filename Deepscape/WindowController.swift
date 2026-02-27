@@ -202,7 +202,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         guard let index = tabs.firstIndex(where: { $0.id == selectedTabID }) else { return }
         tabs.remove(at: index)
         if tabs.isEmpty {
-            selectedTabID = nil
+            window?.close()
         } else {
             selectedTabID = tabs[min(index, tabs.count - 1)].id
         }
@@ -226,14 +226,9 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     }
 
     @objc func addTab(_ sender: NSMenuItem) {
-        guard let window else { return }
-        urlInputPanel.onSubmit = { [weak self] (url: URL, title: String) in
-            guard let self else { return }
-            let tab = Tab(title: title, app: .browser, url: url)
-            self.tabs.append(tab)
-            self.selectedTabID = tab.id
-        }
-        urlInputPanel.present(relativeTo: window)
+        let tab = Tab(title: "New Tab", app: .new)
+        tabs.append(tab)
+        selectedTabID = tab.id
     }
 
     private static let tabMenuItemTag = 999

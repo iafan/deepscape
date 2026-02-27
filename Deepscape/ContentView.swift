@@ -95,8 +95,23 @@ struct ContentView: View {
                     }
                 }
 
-                if let tab = selectedTab, tab.app == .browser, tab.url == nil {
-                    StartPage { url, title in
+                if let tab = selectedTab, tab.app == .new {
+                    StartPane(
+                        onBrowser: {
+                            if let index = windowController.tabs.firstIndex(where: { $0.id == tab.id }) {
+                                windowController.tabs[index].app = .browser
+                            }
+                        },
+                        onTerminal: {
+                            if let index = windowController.tabs.firstIndex(where: { $0.id == tab.id }) {
+                                windowController.tabs[index].app = .terminal
+                                windowController.tabs[index].title = "Terminal"
+                            }
+                        }
+                    )
+                }
+                else if let tab = selectedTab, tab.app == .browser, tab.url == nil {
+                    BrowserStartPane { url, title in
                         if let index = windowController.tabs.firstIndex(where: { $0.id == tab.id }) {
                             windowController.tabs[index].url = url
                             windowController.tabs[index].title = title
@@ -104,11 +119,7 @@ struct ContentView: View {
                     }
                 }
             } else {
-                PlaceholderPanel {
-                    DeepscapeLogo()
-                        .fill(.white.opacity(0.2), style: FillStyle(eoFill: true))
-                        .frame(width: 40, height: 40)
-                }
+                Color(nsColor: .windowBackgroundColor)
             }
 
             if let tabID = selectedTab?.id, findStates[tabID]?.visible == true {

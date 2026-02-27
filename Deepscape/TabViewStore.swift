@@ -41,7 +41,7 @@ class TabViewStore {
                 debugLog("TabViewStore: app changed for \(tab.title) from \(cached.app) to \(tab.app), recreating view")
                 removeView(for: tab.id)
             }
-            // Browser gained a URL (StartPage submitted) — replace the bare NSView with a WKWebView.
+            // Browser gained a URL (BrowserStartPane submitted) — replace the bare NSView with a WKWebView.
             else if tab.app == .browser, cached.url == nil, tab.url != nil {
                 debugLog("TabViewStore: browser tab \(tab.title) gained URL, recreating view")
                 removeView(for: tab.id)
@@ -73,6 +73,9 @@ class TabViewStore {
     func reloadView(for tab: Tab, projectDir: String?) {
         guard views[tab.id] != nil else { return }
         switch tab.app {
+        case .new:
+            break
+
         case .browser:
             guard let coordinator = coordinators[tab.id],
                   let webView = coordinator.wkWebView else { return }
@@ -137,7 +140,7 @@ class TabViewStore {
         if oldTab == tab {
             switch tab.app {
             case .plugin: break
-            default: return
+            case .new, .browser, .terminal: return
             }
         }
 
@@ -149,6 +152,9 @@ class TabViewStore {
 
         // Same app type, config changed — update in-place.
         switch tab.app {
+        case .new:
+            break
+
         case .browser:
             guard let coordinator = coordinators[tab.id],
                   let webView = coordinator.wkWebView else { return }
@@ -208,6 +214,8 @@ class TabViewStore {
 
     func zoomIn(for tab: Tab) {
         switch tab.app {
+        case .new:
+            break
         case .browser, .plugin:
             guard let coordinator = coordinators[tab.id],
                   let webView = coordinator.wkWebView else { return }
@@ -220,6 +228,8 @@ class TabViewStore {
 
     func zoomOut(for tab: Tab) {
         switch tab.app {
+        case .new:
+            break
         case .browser, .plugin:
             guard let coordinator = coordinators[tab.id],
                   let webView = coordinator.wkWebView else { return }
@@ -232,6 +242,8 @@ class TabViewStore {
 
     func resetZoom(for tab: Tab) {
         switch tab.app {
+        case .new:
+            break
         case .browser, .plugin:
             guard let coordinator = coordinators[tab.id],
                   let webView = coordinator.wkWebView else { return }
@@ -283,6 +295,8 @@ class TabViewStore {
         }
 
         switch tab.app {
+        case .new:
+            break
         case .browser, .plugin:
             guard let coordinator = coordinators[tabID],
                   let webView = coordinator.wkWebView else { return }
@@ -308,6 +322,8 @@ class TabViewStore {
         guard !query.isEmpty else { return }
         let tabID = tab.id
         switch tab.app {
+        case .new:
+            break
         case .browser, .plugin:
             guard let coordinator = coordinators[tabID],
                   let webView = coordinator.wkWebView else { return }
@@ -329,6 +345,8 @@ class TabViewStore {
         guard !query.isEmpty else { return }
         let tabID = tab.id
         switch tab.app {
+        case .new:
+            break
         case .browser, .plugin:
             guard let coordinator = coordinators[tabID],
                   let webView = coordinator.wkWebView else { return }
@@ -351,6 +369,8 @@ class TabViewStore {
         searchStates.removeValue(forKey: tabID)
 
         switch tab.app {
+        case .new:
+            break
         case .browser, .plugin:
             guard let coordinator = coordinators[tabID],
                   let webView = coordinator.wkWebView else { return }
@@ -365,6 +385,8 @@ class TabViewStore {
 
     func useSelectionForFind(for tab: Tab, completion: @escaping (String?) -> Void) {
         switch tab.app {
+        case .new:
+            completion(nil)
         case .browser, .plugin:
             guard let coordinator = coordinators[tab.id],
                   let webView = coordinator.wkWebView else {
@@ -410,6 +432,9 @@ class TabViewStore {
 
     private func createView(for tab: Tab, projectDir: String?) -> NSView {
         switch tab.app {
+        case .new:
+            return NSView()
+
         case .browser:
             guard let url = tab.url else {
                 debugLog("TabViewStore: browser tab has no URL")

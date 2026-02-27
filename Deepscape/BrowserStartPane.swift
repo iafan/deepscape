@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct StartPage: View {
+struct BrowserStartPane: View {
     var onSubmit: (URL, String) -> Void
 
     @State private var input = ""
@@ -46,7 +46,7 @@ struct StartPage: View {
 }
 
 #Preview {
-    StartPage { url, title in
+    BrowserStartPane { url, title in
         print("Navigate to \(url) with title \(title)")
     }
     .preferredColorScheme(.dark)

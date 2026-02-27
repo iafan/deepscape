@@ -46,7 +46,7 @@ class WindowManager {
         window.setFrameAutosaveName("")
         windowController.install(on: window)
 
-        var resolvedConfig = config ?? WindowConfig()
+        var resolvedConfig = config ?? WindowConfig(tabs: [.init(title: "New Tab", app: .new)])
         ConfigSyncManager.shared.applyDefaultWindowFrame(to: &resolvedConfig)
         windowController.apply(resolvedConfig)
 

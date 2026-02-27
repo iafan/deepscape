@@ -8,6 +8,7 @@
 import Foundation
 
 enum TabApp: Hashable, Codable {
+    case new
     case browser
     case terminal
     case plugin(String)
@@ -16,6 +17,7 @@ enum TabApp: Hashable, Codable {
         let container = try decoder.singleValueContainer()
         let raw = try container.decode(String.self)
         switch raw {
+        case "new": self = .new
         case "browser": self = .browser
         case "terminal", "libghostty": self = .terminal
         default: self = .plugin(raw)
@@ -25,6 +27,7 @@ enum TabApp: Hashable, Codable {
     func encode(to encoder: Encoder) throws {
         var container = encoder.singleValueContainer()
         switch self {
+        case .new: try container.encode("new")
         case .browser: try container.encode("browser")
         case .terminal: try container.encode("terminal")
         case .plugin(let name): try container.encode(name)

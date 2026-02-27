@@ -52,13 +52,15 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				AppSettings.swift,
+				BrowserStartPane.swift,
 				FindBar.swift,
 				InputResolver.swift,
 				PlaceholderPanel.swift,
 				Setting.swift,
 				SettingsView.swift,
-				StartPage.swift,
+				StartPane.swift,
 				TabBar.swift,
+				TabTypeSelectorPane.swift,
 			);
 			target = 6BDE5C072F41000700B4C3D8 /* DeepscapePreview */;
 		};
