@@ -27,6 +27,8 @@ struct TabContentContainerView: NSViewRepresentable {
             container.addSubview(child)
             child.frame = container.bounds
             child.autoresizingMask = [.width, .height]
+            // Reset so focus logic re-triggers (e.g. app type changed from .new to .terminal)
+            container.currentTabID = nil
         }
 
         // Update navigation callbacks for browser tabs
