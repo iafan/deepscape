@@ -1,7 +1,7 @@
 import Foundation
 
 let help = HelpCommand()
-let listCommand = ListCommand(commands: [ListWindowsCommand(), ListDisplaysCommand()])
+let listCommand = ListCommand(commands: [ListWindowsCommand(), ListDisplaysCommand(), ListDesktopsCommand()])
 let commands: [Command] = [OpenCommand(), CloseCommand(), QuitCommand(), listCommand, help]
 help.commands = commands
 
