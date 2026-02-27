@@ -100,6 +100,7 @@ struct ContentView: View {
                         onBrowser: {
                             if let index = windowController.tabs.firstIndex(where: { $0.id == tab.id }) {
                                 windowController.tabs[index].app = .browser
+                                windowController.tabs[index].title = "Browser"
                             }
                         },
                         onTerminal: {

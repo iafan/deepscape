@@ -41,7 +41,7 @@ struct BrowserStartPane: View {
                     .frame(height: titleSpacing + titleHeight)
             }
         }
-        .onAppear { isFocused = true }
+        .background(FocusGrabber(isFocused: $isFocused))
     }
 }
 
