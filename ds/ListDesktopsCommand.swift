@@ -49,7 +49,7 @@ class ListDesktopsCommand: Command {
                 if desktop.isCurrent { tags.append("active") }
                 if desktop.isFullscreen { tags.append("fullscreen") }
                 let suffix = tags.isEmpty ? "" : " (\(tags.joined(separator: ", ")))"
-                print("  {\(desktop.uuid)} Desktop \(desktop.number)\(suffix)")
+                print("    {\(desktop.uuid)} Desktop \(desktop.number)\(suffix)")
             }
         }
     }

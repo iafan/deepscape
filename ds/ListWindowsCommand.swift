@@ -42,14 +42,27 @@ class ListWindowsCommand: Command {
             if index > 0 { print("") }
             print("Desktop \(group.space)")
 
-            for win in group.windows {
+            // Group windows by app, sorted by app name
+            let byApp = Dictionary(grouping: group.windows, by: { $0.appName })
+            let sortedApps = byApp.keys.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+
+            for appName in sortedApps {
+                let windows = byApp[appName]!.sorted {
+                    $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
+                }
                 if verbose {
-                    let bundleSuffix = win.bundleID.isEmpty ? "" : " (\(win.bundleID))"
-                    print("  {\(win.windowID)} \(win.appName)\(bundleSuffix)")
-                    print("    \(win.title)")
-                    print("    \(win.width)x\(win.height) at (\(win.x), \(win.y))")
+                    let bundleSuffix = windows[0].bundleID.isEmpty ? "" : " (\(windows[0].bundleID))"
+                    print("    \(appName)\(bundleSuffix)")
                 } else {
-                    print("  {\(win.windowID)} [\(win.appName)] \(win.title)")
+                    print("    \(appName)")
+                }
+                for win in windows {
+                    let prefix = all && !win.isOnScreen ? "      x " : "        "
+                    if verbose {
+                        print("\(prefix){\(win.windowID)} \(win.title) (X: \(win.x), Y: \(win.y), W: \(win.width), H: \(win.height))")
+                    } else {
+                        print("\(prefix){\(win.windowID)} \(win.title)")
+                    }
                 }
             }
         }

@@ -19,6 +19,7 @@ struct WindowEntry {
     let y: Int
     let width: Int
     let height: Int
+    let isOnScreen: Bool
 }
 
 enum WindowQuery {
@@ -107,6 +108,8 @@ enum WindowQuery {
             let appName = pidToAppName[pid] ?? (info[kCGWindowOwnerName] as? String) ?? "Unknown"
             let bundleID = pidToBundleID[pid] ?? ""
 
+            let isOnScreen = (info[kCGWindowIsOnscreen] as? Bool) ?? false
+
             let entry = WindowEntry(
                 windowID: windowID,
                 appName: appName,
@@ -115,7 +118,8 @@ enum WindowQuery {
                 x: Int(x),
                 y: Int(y),
                 width: Int(w),
-                height: Int(h)
+                height: Int(h),
+                isOnScreen: isOnScreen
             )
 
             // Determine desktop number for this window

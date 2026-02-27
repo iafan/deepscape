@@ -34,10 +34,10 @@ class ListDisplaysCommand: Command {
             }
 
             print("{\(displayID ?? 0)} \(name)\(isMain ? " (main)" : "")")
-            print("  uuid: \(uuidString)")
-            print("  \(Int(frame.width))x\(Int(frame.height)) @ \(Int(backing))x (\(pixelW)x\(pixelH) px)")
-            print("  origin: (\(Int(frame.origin.x)), \(Int(frame.origin.y)))")
-            print("  visible: \(Int(visible.width))x\(Int(visible.height)) at (\(Int(visible.origin.x)), \(Int(visible.origin.y)))")
+            print("    uuid: \(uuidString)")
+            print("    \(Int(frame.width))x\(Int(frame.height)) @ \(Int(backing))x (\(pixelW)x\(pixelH) px)")
+            print("    origin: (\(Int(frame.origin.x)), \(Int(frame.origin.y)))")
+            print("    visible: \(Int(visible.width))x\(Int(visible.height)) at (\(Int(visible.origin.x)), \(Int(visible.origin.y)))")
             if index < screens.count - 1 { print("") }
         }
     }
