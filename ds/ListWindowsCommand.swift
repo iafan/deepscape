@@ -5,18 +5,21 @@ class ListWindowsCommand: Command {
     let aliases = ["win"]
     let shortDescription = "List windows grouped by desktop"
     let longDescription = """
-        Usage: ds list windows [--verbose]
+        Usage: ds list windows [--all] [--verbose]
 
-        Lists all on-screen windows grouped by desktop (space).
+        Lists on-screen windows grouped by desktop (space).
+        By default only shows windows on the current screen.
 
         Options:
+          -a, --all        Include minimized, hidden and other-desktop windows
           -v, --verbose    Show bundle IDs and window geometry
         """
 
     func run(arguments: [String]) throws {
         let verbose = arguments.contains("--verbose") || arguments.contains("-v")
+        let all = arguments.contains("--all") || arguments.contains("-a")
 
-        guard let groups = WindowQuery.allWindows() else {
+        guard let groups = WindowQuery.allWindows(onScreenOnly: !all) else {
             if ProcessInfo.processInfo.environment["TERM_HOST"] == "Deepscape" {
                 print("Running in Deepscape terminal, requesting Screen Recording permission for Deepscape...")
                 try openURL(URL(string: "deepscape://request-screen-recording-permissions")!)

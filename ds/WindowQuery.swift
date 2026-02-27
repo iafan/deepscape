@@ -19,7 +19,7 @@ enum WindowQuery {
     private typealias CGSCopyManagedDisplaySpacesFunc = @convention(c) (CGSConnectionID) -> CFArray?
 
     /// Returns `nil` when Screen Recording permission is missing.
-    static func allWindows() -> [(space: Int, windows: [WindowEntry])]? {
+    static func allWindows(onScreenOnly: Bool = true) -> [(space: Int, windows: [WindowEntry])]? {
         // Load CGS private symbols
         let handle = dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_LAZY)
 
@@ -61,8 +61,11 @@ enum WindowQuery {
         }
 
         // Enumerate windows
+        let listOption: CGWindowListOption = onScreenOnly
+            ? [.optionOnScreenOnly, .excludeDesktopElements]
+            : [.optionAll, .excludeDesktopElements]
         guard let windowList = CGWindowListCopyWindowInfo(
-            [.optionOnScreenOnly, .excludeDesktopElements],
+            listOption,
             kCGNullWindowID
         ) as? [[CFString: Any]] else {
             return nil
