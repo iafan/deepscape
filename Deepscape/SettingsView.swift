@@ -9,6 +9,7 @@ struct SettingsView: View {
     @State private var activePopover: String?
     @State private var searchText = ""
     @State private var pickerRefresh = false
+    @State private var formID = UUID()
 
     private var filteredGroups: [SettingGroup] {
         let tokens = searchText.lowercased().split(separator: " ").map(String.init)
@@ -57,6 +58,12 @@ struct SettingsView: View {
                 }
             }
             .formStyle(.grouped)
+            // Force SwiftUI to recreate the Form when the settings window
+            // reappears. Toggle/Picker bindings read from UserDefaults via
+            // closures, but macOS state restoration can cache stale widget
+            // state across window close/reopen cycles.
+            .id(formID)
+            .onAppear { formID = UUID() }
         }
         .navigationTitle("Deepscape Settings")
         .frame(minWidth: 380)
