@@ -130,6 +130,13 @@ class AppSettings {
         control: .toggle(default: true)
     )
 
+    let showNavigationCursor = Setting(
+        key: "showNavigationCursor",
+        name: "Window navigation dot indicator",
+        description: "Show a dot at the virtual cursor position used by spatial navigation in command mode.",
+        control: .toggle(default: false)
+    )
+
     // MARK: - Groups
 
     lazy var groups: [SettingGroup] = [
@@ -140,6 +147,7 @@ class AppSettings {
         SettingGroup(name: "Window Appearance", settings: [windowInset, highlightWhenNavigating]),
         SettingGroup(name: "Leader Key (􀪗)", settings: [leaderKeyModifier]),
         SettingGroup(name: "Window Zoom (􀪗 Enter)", settings: [zoomSize, zoomAnimate, zoomLightbox]),
+        SettingGroup(name: "Debug", settings: [showNavigationCursor]),
     ]
 
     // MARK: - Init

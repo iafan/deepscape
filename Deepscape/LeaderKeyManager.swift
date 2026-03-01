@@ -36,7 +36,12 @@ class LeaderKeyManager {
     private var indicatorPanel: NSPanel?
     private var indicatorState = LeaderKeyState()
     private var highlightPanel: NSPanel?
+    private var cursorDotPanel: NSPanel?
     private var bindings: [UInt16: LeaderAction] = [:]
+    /// Virtual cursor for spatial navigation — preserves the cross-axis
+    /// position from the previous window so retracing a direction returns
+    /// to the window you came from.
+    var navigationCursor: CGPoint?
 
     private var leaderModifier: NSEvent.ModifierFlags {
         switch AppSettings.shared.leaderKeyModifier.stringValue {
@@ -60,6 +65,9 @@ class LeaderKeyManager {
         lastFocusedWindow = window
         if isActive && AppSettings.shared.highlightWhenNavigating.boolValue {
             showWindowHighlight(for: window)
+            if AppSettings.shared.showNavigationCursor.boolValue {
+                showCursorDot()
+            }
         }
     }
 
@@ -174,6 +182,9 @@ class LeaderKeyManager {
         indicatorState.isSticky = false
         lastActivationTime = Date()
         lastFocusedWindow = NSApp.keyWindow
+        if let window = lastFocusedWindow {
+            navigationCursor = CGPoint(x: window.frame.midX, y: window.frame.midY)
+        }
         showIndicator()
         debugLog("LeaderKeyManager: activated")
     }
@@ -196,6 +207,7 @@ class LeaderKeyManager {
         isSticky = false
         indicatorState.isSticky = false
         lastActivationTime = nil
+        navigationCursor = nil
         hideIndicator()
         hideWindowHighlight()
         debugLog("LeaderKeyManager: deactivated")
@@ -260,6 +272,49 @@ class LeaderKeyManager {
 
     private func hideWindowHighlight() {
         guard let panel = highlightPanel else { return }
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.1
+            panel.animator().alphaValue = 0
+        }, completionHandler: {
+            panel.orderOut(nil)
+        })
+        hideCursorDot()
+    }
+
+    // MARK: - Cursor Dot
+
+    private func showCursorDot() {
+        guard let cursor = navigationCursor else { return }
+        let dotSize: CGFloat = 8
+
+        if cursorDotPanel == nil {
+            let panel = NSPanel(
+                contentRect: NSRect(x: 0, y: 0, width: dotSize, height: dotSize),
+                styleMask: [.borderless, .nonactivatingPanel],
+                backing: .buffered,
+                defer: false
+            )
+            panel.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 2)
+            panel.isOpaque = false
+            panel.backgroundColor = .clear
+            panel.ignoresMouseEvents = true
+            panel.collectionBehavior = [.canJoinAllSpaces, .transient]
+            panel.hasShadow = false
+
+            let hostingView = NSHostingView(rootView: CursorDotView(size: dotSize))
+            panel.contentView = hostingView
+
+            cursorDotPanel = panel
+        }
+
+        let origin = NSPoint(x: cursor.x - dotSize / 2, y: cursor.y - dotSize / 2)
+        cursorDotPanel?.setFrameOrigin(origin)
+        cursorDotPanel?.alphaValue = 1
+        cursorDotPanel?.orderFront(nil)
+    }
+
+    private func hideCursorDot() {
+        guard let panel = cursorDotPanel else { return }
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.1
             panel.animator().alphaValue = 0
@@ -346,5 +401,17 @@ private struct WindowHighlightView: View {
     var body: some View {
         RoundedRectangle(cornerRadius: cornerRadius)
             .strokeBorder(Color.white.opacity(0.7), lineWidth: borderWidth)
+    }
+}
+
+// MARK: - Cursor Dot View
+
+private struct CursorDotView: View {
+    let size: CGFloat
+
+    var body: some View {
+        Circle()
+            .fill(Color.white)
+            .frame(width: size, height: size)
     }
 }

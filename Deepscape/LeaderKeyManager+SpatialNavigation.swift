@@ -37,12 +37,13 @@ extension LeaderKeyManager {
 
     private func navigateToWindow(direction: NavigationDirection) {
         guard let sourceWindow = NSApp.keyWindow else { return }
-        let sourceCenter = CGPoint(x: sourceWindow.frame.midX, y: sourceWindow.frame.midY)
+        let cursor = navigationCursor ?? CGPoint(x: sourceWindow.frame.midX, y: sourceWindow.frame.midY)
         let dirVec = direction.vector
         let cosThreshold: CGFloat = 0.707 // cos(45°)
 
         var bestWindow: NSWindow?
-        var bestDistance = CGFloat.infinity
+        var bestPerpDist = CGFloat.infinity
+        var bestAlongDist = CGFloat.infinity
 
         for controller in WindowController.allControllers {
             guard controller.focusable,
@@ -52,24 +53,44 @@ extension LeaderKeyManager {
                   !window.isMiniaturized,
                   window.isVisible else { continue }
 
-            let dx = window.frame.midX - sourceCenter.x
-            let dy = window.frame.midY - sourceCenter.y
-            let distance = sqrt(dx * dx + dy * dy)
-            guard distance > 0 else { continue }
+            let dx = window.frame.midX - cursor.x
+            let dy = window.frame.midY - cursor.y
+            let centerDist = sqrt(dx * dx + dy * dy)
+            guard centerDist > 0 else { continue }
 
             let projection = dx * dirVec.x + dy * dirVec.y
             guard projection > 0 else { continue }
 
-            let cosAngle = projection / distance
+            let cosAngle = projection / centerDist
             guard cosAngle >= cosThreshold else { continue }
 
-            if distance < bestDistance {
-                bestDistance = distance
+            // Perpendicular distance from the direction line to the nearest
+            // edge of the candidate window. Windows whose range spans the
+            // cursor on the cross-axis get perpDist=0, so nearby windows
+            // aren't penalized for a 1px center offset.
+            let perpDist: CGFloat
+            if abs(dirVec.x) > 0 {
+                perpDist = max(0, window.frame.minY - cursor.y, cursor.y - window.frame.maxY)
+            } else {
+                perpDist = max(0, window.frame.minX - cursor.x, cursor.x - window.frame.maxX)
+            }
+
+            if perpDist < bestPerpDist || (perpDist == bestPerpDist && projection < bestAlongDist) {
+                bestPerpDist = perpDist
+                bestAlongDist = projection
                 bestWindow = window
             }
         }
 
         if let target = bestWindow {
+            // Update virtual cursor: snap the movement axis to the new
+            // window's center, preserve the cross-axis from where we were.
+            let isHorizontal = (direction == .left || direction == .right)
+            let newCursor = CGPoint(
+                x: isHorizontal ? target.frame.midX : cursor.x,
+                y: isHorizontal ? cursor.y : target.frame.midY
+            )
+            navigationCursor = newCursor
             target.makeKeyAndOrderFront(nil)
             updateFocusedWindow(target)
             debugLog("LeaderKeyManager: navigated \(direction) to window \(target.windowNumber)")
