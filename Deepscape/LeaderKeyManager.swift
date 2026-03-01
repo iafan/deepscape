@@ -8,7 +8,14 @@ import SwiftUI
 
 struct LeaderAction {
     let name: String
+    let isNavigation: Bool
     let handler: (WindowController) -> Void
+
+    init(name: String, isNavigation: Bool = false, handler: @escaping (WindowController) -> Void) {
+        self.name = name
+        self.isNavigation = isNavigation
+        self.handler = handler
+    }
 }
 
 private class LeaderKeyState: ObservableObject {
@@ -28,6 +35,7 @@ class LeaderKeyManager {
     private weak var toggleCurrent: WindowController?
     private var indicatorPanel: NSPanel?
     private var indicatorState = LeaderKeyState()
+    private var highlightPanel: NSPanel?
     private var bindings: [UInt16: LeaderAction] = [:]
 
     private var leaderModifier: NSEvent.ModifierFlags {
@@ -50,6 +58,9 @@ class LeaderKeyManager {
 
     func updateFocusedWindow(_ window: NSWindow) {
         lastFocusedWindow = window
+        if isActive {
+            showWindowHighlight(for: window)
+        }
     }
 
     // MARK: - Bindings
@@ -129,6 +140,9 @@ class LeaderKeyManager {
 
         // Active — check for mapped action
         if let action = bindings[event.keyCode] {
+            if !action.isNavigation {
+                hideWindowHighlight()
+            }
             if let controller = targetController() {
                 debugLog("LeaderKeyManager: executing \(action.name)")
                 action.handler(controller)
@@ -183,6 +197,7 @@ class LeaderKeyManager {
         indicatorState.isSticky = false
         lastActivationTime = nil
         hideIndicator()
+        hideWindowHighlight()
         debugLog("LeaderKeyManager: deactivated")
     }
 
@@ -206,6 +221,51 @@ class LeaderKeyManager {
             return controller
         }
         return WindowController.allControllers.first
+    }
+
+    // MARK: - Window Highlight
+
+    private func showWindowHighlight(for window: NSWindow) {
+        let borderWidth: CGFloat = 3
+        let cornerRadius: CGFloat = 16
+        let frame = window.frame
+
+        if highlightPanel == nil {
+            let panel = NSPanel(
+                contentRect: frame,
+                styleMask: [.borderless, .nonactivatingPanel],
+                backing: .buffered,
+                defer: false
+            )
+            panel.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
+            panel.isOpaque = false
+            panel.backgroundColor = .clear
+            panel.ignoresMouseEvents = true
+            panel.collectionBehavior = [.canJoinAllSpaces, .transient]
+            panel.hasShadow = false
+
+            let hostingView = NSHostingView(rootView: WindowHighlightView(
+                cornerRadius: cornerRadius,
+                borderWidth: borderWidth
+            ))
+            panel.contentView = hostingView
+
+            highlightPanel = panel
+        }
+
+        highlightPanel?.setFrame(frame, display: true)
+        highlightPanel?.alphaValue = 1
+        highlightPanel?.orderFront(nil)
+    }
+
+    private func hideWindowHighlight() {
+        guard let panel = highlightPanel else { return }
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.1
+            panel.animator().alphaValue = 0
+        }, completionHandler: {
+            panel.orderOut(nil)
+        })
     }
 
     // MARK: - Indicator
@@ -274,5 +334,17 @@ private struct LeaderIndicatorView: View {
         }
         .frame(width: 64, height: 64)
         .animation(.linear(duration: 0.15), value: state.isSticky)
+    }
+}
+
+// MARK: - Window Highlight View
+
+private struct WindowHighlightView: View {
+    let cornerRadius: CGFloat
+    let borderWidth: CGFloat
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: cornerRadius)
+            .strokeBorder(Color.white.opacity(0.7), lineWidth: borderWidth)
     }
 }

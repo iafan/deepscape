@@ -8,17 +8,17 @@ import Cocoa
 extension LeaderKeyManager {
     func registerSequentialNavigationBindings() {
         // [ → previous window in order
-        registerBinding(keyCode: 33, action: LeaderAction(name: "cyclePrevious") { [weak self] _ in
+        registerBinding(keyCode: 33, action: LeaderAction(name: "cyclePrevious", isNavigation: true) { [weak self] _ in
             self?.cycleWindow(forward: false)
         })
 
         // ] → next window in order
-        registerBinding(keyCode: 30, action: LeaderAction(name: "cycleNext") { [weak self] _ in
+        registerBinding(keyCode: 30, action: LeaderAction(name: "cycleNext", isNavigation: true) { [weak self] _ in
             self?.cycleWindow(forward: true)
         })
 
         // \ → toggle between two most recently focused windows
-        registerBinding(keyCode: 42, action: LeaderAction(name: "togglePrevious") { [weak self] _ in
+        registerBinding(keyCode: 42, action: LeaderAction(name: "togglePrevious", isNavigation: true) { [weak self] _ in
             self?.toggleToPreviousWindow()
         })
     }

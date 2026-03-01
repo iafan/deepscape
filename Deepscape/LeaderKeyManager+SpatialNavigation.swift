@@ -21,16 +21,16 @@ private enum NavigationDirection {
 extension LeaderKeyManager {
     func registerSpatialNavigationBindings() {
         // Arrow keys → spatial window navigation
-        registerBinding(keyCode: 123, action: LeaderAction(name: "navigateLeft") { [weak self] _ in
+        registerBinding(keyCode: 123, action: LeaderAction(name: "navigateLeft", isNavigation: true) { [weak self] _ in
             self?.navigateToWindow(direction: .left)
         })
-        registerBinding(keyCode: 124, action: LeaderAction(name: "navigateRight") { [weak self] _ in
+        registerBinding(keyCode: 124, action: LeaderAction(name: "navigateRight", isNavigation: true) { [weak self] _ in
             self?.navigateToWindow(direction: .right)
         })
-        registerBinding(keyCode: 125, action: LeaderAction(name: "navigateDown") { [weak self] _ in
+        registerBinding(keyCode: 125, action: LeaderAction(name: "navigateDown", isNavigation: true) { [weak self] _ in
             self?.navigateToWindow(direction: .down)
         })
-        registerBinding(keyCode: 126, action: LeaderAction(name: "navigateUp") { [weak self] _ in
+        registerBinding(keyCode: 126, action: LeaderAction(name: "navigateUp", isNavigation: true) { [weak self] _ in
             self?.navigateToWindow(direction: .up)
         })
     }
