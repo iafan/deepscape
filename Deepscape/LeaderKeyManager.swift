@@ -58,7 +58,7 @@ class LeaderKeyManager {
 
     func updateFocusedWindow(_ window: NSWindow) {
         lastFocusedWindow = window
-        if isActive {
+        if isActive && AppSettings.shared.highlightWhenNavigating.boolValue {
             showWindowHighlight(for: window)
         }
     }

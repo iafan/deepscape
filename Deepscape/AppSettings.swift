@@ -123,6 +123,13 @@ class AppSettings {
         control: .toggle(default: true)
     )
 
+    let highlightWhenNavigating = Setting(
+        key: "highlightWhenNavigating",
+        name: "Highlight when navigating",
+        description: "Show a border around the focused window when navigating with keyboard in command mode.",
+        control: .toggle(default: true)
+    )
+
     // MARK: - Groups
 
     lazy var groups: [SettingGroup] = [
@@ -130,7 +137,7 @@ class AppSettings {
         SettingGroup(name: "Default Window Geometry", settings: [
             defaultWindowX, defaultWindowY, defaultWindowWidth, defaultWindowHeight,
         ]),
-        SettingGroup(name: "Window", settings: [windowInset]),
+        SettingGroup(name: "Window Appearance", settings: [windowInset, highlightWhenNavigating]),
         SettingGroup(name: "Leader Key (􀪗)", settings: [leaderKeyModifier]),
         SettingGroup(name: "Window Zoom (􀪗 Enter)", settings: [zoomSize, zoomAnimate, zoomLightbox]),
     ]
