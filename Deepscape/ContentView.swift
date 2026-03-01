@@ -10,7 +10,6 @@ import SwiftUI
 struct ContentView: View {
     @ObservedObject var windowController: WindowController
     @ObservedObject private var eventBus = EventBus.shared
-    @State private var navigationErrors: [UUID: (url: String, message: String)] = [:]
     @State private var tabViewStore = TabViewStore()
     @State private var findStates: [UUID: FindState] = [:]
     @State private var escapeMonitor: Any?
@@ -84,17 +83,6 @@ struct ContentView: View {
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                if let app = selectedTab?.app, (app == .browser || isPlugin(app)),
-                   let tabID = selectedTab?.id, let error = navigationErrors[tabID] {
-                    PlaceholderPanel {
-                        PlaceholderMessage(
-                            systemImage: "exclamationmark.triangle",
-                            text: error.message,
-                            detail: error.url
-                        )
-                    }
-                }
-
                 if let tab = selectedTab, tab.app == .new {
                     StartPane(
                         onBrowser: {
@@ -151,7 +139,8 @@ struct ContentView: View {
         .ignoresSafeArea(.container, edges: .top)
         .overlay(alignment: .top) {
             if windowController.toolbarHidden {
-                WindowDragStrip(showGrabCursor: true)
+                WindowDragStrip()
+                    .overlay(CursorArea(cursor: .openHand))
                     .frame(height: 10)
                     .ignoresSafeArea(.container, edges: .top)
             } else {
@@ -211,9 +200,6 @@ struct ContentView: View {
         }
         .onChange(of: windowController.tabs) { _, newTabs in
             let validIDs = Set(newTabs.map(\.id))
-            for id in navigationErrors.keys where !validIDs.contains(id) {
-                navigationErrors[id] = nil
-            }
             for id in findStates.keys where !validIDs.contains(id) {
                 findStates[id] = nil
             }
@@ -276,8 +262,6 @@ struct ContentView: View {
             }
             tabViewStore.projectDir = projectDir
             tabViewStore.appOverrides = windowController.apps
-            tabViewStore.onNavigationError = { tabID, url, message in navigationErrors[tabID] = (url, message) }
-            tabViewStore.onNavigationSuccess = { tabID in navigationErrors[tabID] = nil }
             tabViewStore.onSearchMatchInfo = { tabID, info in findStates[tabID]?.matchInfo = info }
             tabViewStore.onTabNotification = { [weak windowController] tabID, title, body, transient in
                 if transient, windowController?.selectedTabID == tabID, windowController?.isWindowFocused == true {

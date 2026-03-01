@@ -29,9 +29,6 @@ class TabViewStore {
     var projectDir: String?
     var appOverrides: [String: AppOverride]?
 
-    /// Navigation error callback, updated by TabContentContainerView on each SwiftUI pass.
-    var onNavigationError: ((_ tabID: UUID, _ url: String, _ message: String) -> Void)?
-    var onNavigationSuccess: ((_ tabID: UUID) -> Void)?
     var onTabNotification: ((_ tabID: UUID, _ title: String, _ body: String, _ transient: Bool) -> Void)?
 
     func view(for tab: Tab, projectDir: String?) -> NSView {
@@ -443,13 +440,6 @@ class TabViewStore {
             let (container, _, coordinator) = WebView.createWebView(
                 url: url, injectScripts: tab.injectScripts
             )
-            let tabID = tab.id
-            coordinator.onNavigationError = { [weak self] url, message in
-                self?.onNavigationError?(tabID, url, message)
-            }
-            coordinator.onNavigationSuccess = { [weak self] in
-                self?.onNavigationSuccess?(tabID)
-            }
             coordinators[tab.id] = coordinator
             debugLog("TabViewStore: created webview for \(tab.title)")
             return container
@@ -487,12 +477,6 @@ class TabViewStore {
 
             let (container, _, coordinator) = WebView.createWebView(schemeHandler: schemeHandler)
             let tabID = tab.id
-            coordinator.onNavigationError = { [weak self] url, message in
-                self?.onNavigationError?(tabID, url, message)
-            }
-            coordinator.onNavigationSuccess = { [weak self] in
-                self?.onNavigationSuccess?(tabID)
-            }
             coordinators[tab.id] = coordinator
             Self.pluginCoordinators[tab.id] = coordinator
 
@@ -514,7 +498,7 @@ class TabViewStore {
                     debugLog("TabViewStore: plugin \(name) ready, navigated to \(tabURL)")
                 } catch {
                     debugLog("TabViewStore: plugin launch failed for \(name): \(error)")
-                    self.onNavigationError?(tabID, title, error.localizedDescription)
+                    container.showError(message: error.localizedDescription, detail: title)
                 }
             }
 

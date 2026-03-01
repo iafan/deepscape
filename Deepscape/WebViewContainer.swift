@@ -6,6 +6,8 @@
 //
 
 import AppKit
+import SwiftUI
+import WebKit
 
 /// An NSView container that isolates WKWebView layout from SwiftUI's hosting view.
 ///
@@ -23,6 +25,16 @@ import AppKit
 /// - Using `.onSetNeedsDisplay` redraw policy to prevent synchronous layer redraws
 ///   during live resize from triggering additional layout passes.
 class WebViewContainer: NSView {
+    private var errorOverlay: NSView?
+
+    var coordinator: WebView.Coordinator? {
+        didSet {
+            coordinator?.onNavigationErrorChanged = { [weak self] in
+                self?.updateErrorOverlay()
+            }
+        }
+    }
+
     override var intrinsicContentSize: NSSize {
         NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric)
     }
@@ -38,6 +50,66 @@ class WebViewContainer: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     override func layout() {
-        subviews.first?.frame = bounds
+        for subview in subviews {
+            subview.frame = bounds
+        }
+    }
+
+    // MARK: - Error Overlay
+
+    func showError(message: String, detail: String?, buttonTitle: String? = nil, onButtonTap: (() -> Void)? = nil) {
+        errorOverlay?.removeFromSuperview()
+        coordinator?.wkWebView?.isHidden = true
+        let hosting = NSHostingView(rootView:
+            PlaceholderPanel {
+                PlaceholderMessage(
+                    systemImage: "exclamationmark.triangle",
+                    text: message,
+                    detail: detail,
+                    buttonTitle: buttonTitle,
+                    onButtonTap: onButtonTap
+                )
+            }
+        )
+        addSubview(hosting)
+        hosting.frame = bounds
+        errorOverlay = hosting
+    }
+
+    func hideError() {
+        errorOverlay?.removeFromSuperview()
+        errorOverlay = nil
+        coordinator?.wkWebView?.isHidden = false
+    }
+
+    private func updateErrorOverlay() {
+        guard let error = coordinator?.navigationError else {
+            hideError()
+            return
+        }
+
+        let webView = coordinator?.wkWebView
+
+        // Provisional failure: navigation failed before committing, previous page is still loaded.
+        // Committed failure: webview navigated away, need goBack() to return.
+        let showButton: Bool
+        if error.isProvisional {
+            showButton = webView?.url != nil
+        } else {
+            showButton = webView?.canGoBack == true
+        }
+
+        showError(
+            message: error.message,
+            detail: error.detail,
+            buttonTitle: showButton ? "Go Back" : nil,
+            onButtonTap: showButton ? { [weak self] in
+                if !error.isProvisional {
+                    webView?.goBack()
+                }
+                self?.coordinator?.navigationError = nil
+            } : nil
+        )
     }
 }
+

@@ -11,6 +11,7 @@ struct PlaceholderPanel<Content: View>: View {
     var body: some View {
         ZStack {
             Color(nsColor: .windowBackgroundColor)
+                .overlay(CursorArea())
             content
             VStack {
                 EllipticalGradient(
@@ -32,6 +33,8 @@ struct PlaceholderMessage: View {
     var systemImage: String
     var text: String
     var detail: String?
+    var buttonTitle: String?
+    var onButtonTap: (() -> Void)?
 
     var body: some View {
         VStack(spacing: 12) {
@@ -49,6 +52,10 @@ struct PlaceholderMessage: View {
                     .multilineTextAlignment(.center)
                     .lineLimit(3)
                     .padding(.horizontal, 40)
+            }
+            if let buttonTitle, let onButtonTap {
+                Button(buttonTitle, action: onButtonTap)
+                    .controlSize(.regular)
             }
         }
     }

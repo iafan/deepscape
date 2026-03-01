@@ -205,19 +205,31 @@ enum WebView {
 
         let container = WebViewContainer()
         container.addSubview(webView)
+        container.coordinator = coordinator
         coordinator.wkWebView = webView
         coordinator.currentURL = url
         coordinator.currentInjectScripts = injectScripts
         return (container, webView, coordinator)
     }
 
+    struct NavigationError {
+        let message: String
+        let detail: String?
+        /// True when the navigation failed before committing (didFailProvisionalNavigation).
+        /// The previous page is still loaded in the webview.
+        let isProvisional: Bool
+    }
+
     class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
         weak var wkWebView: WKWebView?
         var currentURL: URL?
         var currentInjectScripts: [URL] = []
-        var onNavigationError: ((_ url: String, _ message: String) -> Void)?
-        var onNavigationSuccess: (() -> Void)?
         let downloadManager = DownloadManager()
+
+        var navigationError: NavigationError? {
+            didSet { onNavigationErrorChanged?() }
+        }
+        var onNavigationErrorChanged: (() -> Void)?
 
         func userContentController(_ userContentController: WKUserContentController,
                                    didReceive message: WKScriptMessage) {
@@ -225,17 +237,17 @@ enum WebView {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            onNavigationSuccess?()
+            navigationError = nil
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!,
                       withError error: Error) {
-            reportNavigationError(error, webView: webView)
+            reportNavigationError(error, webView: webView, isProvisional: false)
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
                       withError error: Error) {
-            reportNavigationError(error, webView: webView)
+            reportNavigationError(error, webView: webView, isProvisional: true)
         }
 
         // MARK: - Download Policy
@@ -279,7 +291,7 @@ enum WebView {
 
         // MARK: - Navigation Errors
 
-        private func reportNavigationError(_ error: Error, webView: WKWebView) {
+        private func reportNavigationError(_ error: Error, webView: WKWebView, isProvisional: Bool) {
             let nsError = error as NSError
             // -999 (NSURLErrorCancelled) fires whenever one navigation supersedes another
             // (e.g. clicking a link while a page is still loading, or going back/forward).
@@ -301,7 +313,7 @@ enum WebView {
                 debugLog("WebView: navigation failed – \(displayURL) – \(message)")
             }
 
-            onNavigationError?(displayURL, message)
+            navigationError = NavigationError(message: message, detail: displayURL, isProvisional: isProvisional)
         }
     }
 }
