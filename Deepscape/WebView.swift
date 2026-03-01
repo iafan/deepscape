@@ -280,7 +280,13 @@ enum WebView {
         // MARK: - Navigation Errors
 
         private func reportNavigationError(_ error: Error, webView: WKWebView) {
-            let failingURL = (error as NSError).userInfo[NSURLErrorFailingURLErrorKey] as? URL
+            let nsError = error as NSError
+            // -999 (NSURLErrorCancelled) fires whenever one navigation supersedes another
+            // (e.g. clicking a link while a page is still loading, or going back/forward).
+            // It is benign and should never surface as a user-visible error.
+            if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled { return }
+
+            let failingURL = nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL
                 ?? webView.url
             let displayURL: String
             let message: String
