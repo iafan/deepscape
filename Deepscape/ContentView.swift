@@ -156,12 +156,12 @@ struct ContentView: View {
         .overlay(alignment: .top) {
             if windowController.toolbarHidden {
                 WindowDragStrip()
-                    .overlay(CursorArea(cursor: .openHand))
+                    .overlay(CursorArea(cursor: .openHand, contextMenu: windowController.menu))
                     .frame(height: 10)
                     .ignoresSafeArea(.container, edges: .top)
             } else {
                 ZStack {
-                    WindowDragStrip()
+                    WindowDragStrip(contextMenu: windowController.menu)
                     TabBar(
                         style: windowController.toolbarStyle.tabBarStyle,
                         items: windowController.tabs.isEmpty

@@ -45,7 +45,6 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         didSet { updateWindowTitle() }
     }
     weak var window: NSWindow?
-    private var eventMonitor: Any?
     private var focusObservers: [NSObjectProtocol] = []
     private lazy var urlInputPanel = URLInputPanel()
 
@@ -296,17 +295,6 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             self.tabs = []
         }
         focusObservers = [becomeKey, resignKey, willClose]
-
-        eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown) { [weak self] event in
-            guard let self, let window = self.window, event.window === window else { return event }
-            let contentRect = window.contentLayoutRect
-            if event.locationInWindow.y > contentRect.maxY {
-                let point = window.contentView!.convert(event.locationInWindow, from: nil)
-                self.menu.popUp(positioning: nil, at: point, in: window.contentView!)
-                return nil
-            }
-            return event
-        }
 
         updateWindowTitle()
     }
@@ -614,9 +602,6 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     }
 
     deinit {
-        if let monitor = eventMonitor {
-            NSEvent.removeMonitor(monitor)
-        }
         for observer in focusObservers {
             NotificationCenter.default.removeObserver(observer)
         }
