@@ -135,6 +135,22 @@ struct ContentView: View {
                 )
             }
         }
+        .overlay(alignment: .top) {
+            if !windowController.toolbarHidden && AppSettings.shared.showShadow.boolValue {
+                VStack {
+                    EllipticalGradient(
+                        colors: [.black.opacity(0.2), .clear],
+                        center: .init(x: 0.5, y: -0.5),
+                        startRadiusFraction: 0,
+                        endRadiusFraction: 1
+                    )
+                    .frame(height: 40)
+                    Spacer()
+                }
+                .allowsHitTesting(false)
+            }
+        }
+        .clipped()
         .padding(.top, windowController.toolbarHidden ? 0 : toolbarHeight)
         .ignoresSafeArea(.container, edges: .top)
         .overlay(alignment: .top) {

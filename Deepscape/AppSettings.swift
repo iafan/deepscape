@@ -19,7 +19,7 @@ class AppSettings {
 
     let toolbarStyle = Setting(
         key: "toolbarStyle",
-        name: "Default toolbar style",
+        name: "Default style",
         description: "The toolbar style used for new windows",
         control: .picker(default: "large", options: [
             (label: "Large", value: "large"),
@@ -77,6 +77,13 @@ class AppSettings {
         control: .color(default: "#007AFF")
     )
 
+    let showShadow = Setting(
+        key: "showShadow",
+        name: "Show shadow",
+        description: "Draws a subtle shadow below the toolbar to add depth.",
+        control: .toggle(default: true)
+    )
+
     let windowInset = Setting(
         key: "windowInset",
         name: "Window inset",
@@ -119,7 +126,7 @@ class AppSettings {
     // MARK: - Groups
 
     lazy var groups: [SettingGroup] = [
-        SettingGroup(name: "Appearance", settings: [toolbarStyle, controlTrafficLightsSeparately, dimInactiveWindowTabs, highlightActiveTab, highlightColor]),
+        SettingGroup(name: "Toolbar Appearance", settings: [toolbarStyle, showShadow, controlTrafficLightsSeparately, dimInactiveWindowTabs, highlightActiveTab, highlightColor]),
         SettingGroup(name: "Default Window Geometry", settings: [
             defaultWindowX, defaultWindowY, defaultWindowWidth, defaultWindowHeight,
         ]),

@@ -13,18 +13,8 @@ struct PlaceholderPanel<Content: View>: View {
             Color(nsColor: .windowBackgroundColor)
                 .overlay(CursorArea())
             content
-            VStack {
-                EllipticalGradient(
-                    colors: [.black.opacity(0.4), .clear],
-                    center: .init(x: 0.5, y: -0.5),
-                    startRadiusFraction: 0,
-                    endRadiusFraction: 1
-                )
-                .frame(height: 60)
-                Spacer()
-            }
-            .allowsHitTesting(false)
         }
+        .ignoresSafeArea()
     }
 }
 
