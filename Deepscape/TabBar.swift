@@ -107,6 +107,22 @@ struct TabBar: View {
     }
 }
 
+private struct PulseAnimator: ViewModifier {
+    var active: Bool
+
+    func body(content: Content) -> some View {
+        if active {
+            content.phaseAnimator([1.0, 0.2, 1.0, 0.2, 0.19]) { view, phase in
+                view.opacity(phase)
+            } animation: { phase in
+                phase == 0.19 ? .linear(duration: 1.0) : .easeInOut(duration: 0.15)
+            }
+        } else {
+            content
+        }
+    }
+}
+
 private struct NotificationDot: View {
     var visible: Bool
     var fontSize: CGFloat = 15
@@ -119,11 +135,7 @@ private struct NotificationDot: View {
         Circle()
             .fill(.red)
             .frame(width: dotSize, height: dotSize)
-            .phaseAnimator([1.0, 0.2, 1.0, 0.2, 0.19]) { content, phase in
-                content.opacity(phase)
-            } animation: { phase in
-                phase == 0.19 ? .linear(duration: 1.0) : .easeInOut(duration: 0.15)
-            }
+            .modifier(PulseAnimator(active: visible))
             .scaleEffect(visible ? 1 : 0)
             .frame(width: width, alignment: .leading)
             .onChange(of: visible) { _, newValue in
