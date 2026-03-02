@@ -79,10 +79,7 @@ class WindowManager {
         DispatchQueue.main.async {
             windowController.applyWindowFrame(resolvedConfig)
             debugLog("WindowManager: deferred frame=\(NSStringFromRect(window.frame))")
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.5
-                window.animator().alphaValue = 1
-            }
+            window.alphaValue = 1
         }
 
         return window
