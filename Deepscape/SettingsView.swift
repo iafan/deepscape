@@ -8,7 +8,7 @@ import SwiftUI
 struct SettingsView: View {
     @State private var activePopover: String?
     @State private var searchText = ""
-    @State private var pickerRefresh = false
+    @State private var refreshToken = false
     @State private var formID = UUID()
 
     private var filteredGroups: [SettingGroup] {
@@ -49,6 +49,7 @@ struct SettingsView: View {
             .padding(.vertical, 8)
 
             Form {
+                let _ = refreshToken
                 ForEach(filteredGroups) { group in
                     Section(group.name) {
                         ForEach(group.settings) { setting in
@@ -58,12 +59,17 @@ struct SettingsView: View {
                 }
             }
             .formStyle(.grouped)
-            // Force SwiftUI to recreate the Form when the settings window
-            // reappears. Toggle/Picker bindings read from UserDefaults via
-            // closures, but macOS state restoration can cache stale widget
-            // state across window close/reopen cycles.
+            // Recreate the Form when the settings window reappears (handles
+            // macOS state restoration caching stale widget state).
             .id(formID)
-            .onAppear { formID = UUID() }
+            .onAppear {
+                formID = UUID()
+                SettingsStore.shared.onExternalChange = {
+                    // Toggle instead of recreating — triggers re-render
+                    // without destroying the Form, preserving scroll position.
+                    DispatchQueue.main.async { self.refreshToken.toggle() }
+                }
+            }
         }
         .navigationTitle("Deepscape Settings")
         .frame(minWidth: 380)
@@ -92,10 +98,9 @@ struct SettingsView: View {
             }
 
         case .picker(_, let options):
-            let _ = pickerRefresh
             Picker(selection: Binding<String>(
                 get: { setting.stringValue },
-                set: { setting.stringValue = $0; pickerRefresh.toggle() }
+                set: { setting.stringValue = $0; refreshToken.toggle() }
             )) {
                 ForEach(options, id: \.value) { option in
                     Text(option.label).tag(option.value)

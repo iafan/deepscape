@@ -37,26 +37,26 @@ class Setting: Identifiable {
     // MARK: - Value Accessors
 
     var boolValue: Bool {
-        get { UserDefaults.standard.bool(forKey: id) }
-        set { UserDefaults.standard.set(newValue, forKey: id) }
+        get { SettingsStore.shared.bool(forKey: id) }
+        set { SettingsStore.shared.set(newValue, forKey: id) }
     }
 
     var intValue: Int {
         get {
-            let v = UserDefaults.standard.integer(forKey: id)
+            let v = SettingsStore.shared.integer(forKey: id)
             if case .integer(_, _, let range) = control, let range { return v.clamped(to: range) }
             return v
         }
         set {
             var v = newValue
             if case .integer(_, _, let range) = control, let range { v = v.clamped(to: range) }
-            UserDefaults.standard.set(v, forKey: id)
+            SettingsStore.shared.set(v, forKey: id)
         }
     }
 
     var stringValue: String {
-        get { UserDefaults.standard.string(forKey: id) ?? "" }
-        set { UserDefaults.standard.set(newValue, forKey: id) }
+        get { SettingsStore.shared.string(forKey: id) }
+        set { SettingsStore.shared.set(newValue, forKey: id) }
     }
 
     // MARK: - SwiftUI Bindings

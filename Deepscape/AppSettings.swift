@@ -153,22 +153,28 @@ class AppSettings {
     // MARK: - Init
 
     init() {
-        // Migrate legacy compactToolbar bool before registering defaults
-        if UserDefaults.standard.bool(forKey: "compactToolbar") {
-            if UserDefaults.standard.string(forKey: "toolbarStyle") == nil {
-                UserDefaults.standard.set("compact", forKey: "toolbarStyle")
-            }
-            UserDefaults.standard.removeObject(forKey: "compactToolbar")
-        }
+        let store = SettingsStore.shared
 
-        // Register defaults derived from setting descriptors
+        // Read existing settings.json (no-op if file doesn't exist yet)
+        store.load()
+
+        // Build defaults from setting descriptors and register them
         var defaults: [String: Any] = [:]
         for group in groups {
             for setting in group.settings {
                 defaults[setting.id] = setting.defaultValue
             }
         }
-        UserDefaults.standard.register(defaults: defaults)
+        store.registerDefaults(defaults)
+
+        // Log any unrecognized keys from the JSON file
+        store.reportUnknownKeys(knownKeys: Set(defaults.keys))
+
+        // Create/update the file so all keys are present on disk
+        store.save()
+
+        // Begin watching for external edits
+        store.startWatching()
     }
 
     // MARK: - Convenience
