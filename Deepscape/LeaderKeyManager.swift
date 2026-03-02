@@ -89,6 +89,14 @@ class LeaderKeyManager {
             WindowManager.shared.createTerminalWindow()
         }
 
+        // Tab / Shift+Tab → cycle tabs
+        bindings[48] = LeaderAction(name: "cycleTab") { controller in
+            if NSEvent.modifierFlags.contains(.shift) {
+                controller.selectPreviousTab()
+            } else {
+                controller.selectNextTab()
+            }
+        }
     }
 
     // MARK: - Lifecycle

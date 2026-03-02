@@ -231,6 +231,20 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         selectedTabID = tab.id
     }
 
+    func selectPreviousTab() {
+        guard tabs.count > 1,
+              let index = tabs.firstIndex(where: { $0.id == selectedTabID }) else { return }
+        let prev = (index - 1 + tabs.count) % tabs.count
+        selectedTabID = tabs[prev].id
+    }
+
+    func selectNextTab() {
+        guard tabs.count > 1,
+              let index = tabs.firstIndex(where: { $0.id == selectedTabID }) else { return }
+        let next = (index + 1) % tabs.count
+        selectedTabID = tabs[next].id
+    }
+
     private static let tabMenuItemTag = 999
 
     @objc func selectTab(_ sender: NSMenuItem) {
