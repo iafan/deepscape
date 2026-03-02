@@ -74,7 +74,7 @@ struct SettingsView: View {
         .navigationTitle("Deepscape Settings")
         .frame(minWidth: 380)
         .preferredColorScheme(.dark)
-        .background(SettingsWindowModifier())
+        .background(SettingsWindowModifier(formID: formID))
     }
 
     @ViewBuilder
@@ -142,12 +142,12 @@ struct SettingsView: View {
 }
 
 private class SettingsHostView: NSView {
-    private var didConfigure = false
+    private var didConfigureWindow = false
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        guard !didConfigure, let window else { return }
-        didConfigure = true
+        guard !didConfigureWindow, let window else { return }
+        didConfigureWindow = true
 
         // Allow resizing and set initial width
         window.styleMask.insert(.resizable)
@@ -155,7 +155,14 @@ private class SettingsHostView: NSView {
         let newFrame = NSRect(x: frame.midX - 190, y: frame.origin.y, width: 380, height: frame.height)
         window.setFrame(newFrame, display: false)
 
-        // Use thin semi-transparent overlay scrollers (deferred — SwiftUI hasn't built the Form yet)
+        applyScrollerStyle()
+    }
+
+    /// Re-apply overlay scroller style. Called after every Form recreation
+    /// since `.id(formID)` rebuilds the underlying NSScrollView.
+    func applyScrollerStyle() {
+        guard let window else { return }
+        // Deferred — SwiftUI may not have built the new Form's scroll view yet.
         DispatchQueue.main.async {
             guard let scrollView = Self.findScrollView(in: window.contentView) else { return }
             scrollView.scrollerStyle = .overlay
@@ -174,8 +181,14 @@ private class SettingsHostView: NSView {
 }
 
 private struct SettingsWindowModifier: NSViewRepresentable {
+    /// Changing formID triggers updateNSView so we can re-apply scroller style.
+    var formID: UUID
+
     func makeNSView(context: Context) -> SettingsHostView { SettingsHostView() }
-    func updateNSView(_ nsView: SettingsHostView, context: Context) {}
+
+    func updateNSView(_ nsView: SettingsHostView, context: Context) {
+        nsView.applyScrollerStyle()
+    }
 }
 
 #Preview {
