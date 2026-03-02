@@ -24,6 +24,65 @@ final class TerminalContainer: NSView {
     var onSearchSelected: ((_ selected: Int?) -> Void)?
     var onSearchEnd: (() -> Void)?
 
+    /// Send raw text to the terminal's PTY input.
+    func sendText(_ text: String) {
+        guard let surface else { return }
+        let len = UInt(text.utf8.count)
+        text.withCString { ptr in
+            ghostty_surface_text(surface, ptr, len)
+        }
+    }
+
+    /// Send a synthetic key event to the terminal surface.
+    func sendKeyEvent(keycode: UInt32, mods: Set<KeySpec.Modifier>, action: ghostty_input_action_e) {
+        guard let surface else { return }
+        var keyEvent = ghostty_input_key_s()
+        keyEvent.action = action
+        keyEvent.keycode = keycode
+        keyEvent.composing = false
+        var rawMods = GHOSTTY_MODS_NONE.rawValue
+        for mod in mods {
+            switch mod {
+            case .ctrl:  rawMods |= GHOSTTY_MODS_CTRL.rawValue
+            case .shift: rawMods |= GHOSTTY_MODS_SHIFT.rawValue
+            case .alt:   rawMods |= GHOSTTY_MODS_ALT.rawValue
+            case .cmd:   rawMods |= GHOSTTY_MODS_SUPER.rawValue
+            }
+        }
+        keyEvent.mods = ghostty_input_mods_e(rawValue: rawMods)
+        _ = ghostty_surface_key(surface, keyEvent)
+    }
+
+    /// Execute a sequence of send steps (text, key presses, pauses).
+    func executeSendSequence(_ steps: [SendStep]) {
+        guard surface != nil, !steps.isEmpty else { return }
+        executeSendStep(steps, index: 0)
+    }
+
+    private func executeSendStep(_ steps: [SendStep], index: Int) {
+        guard index < steps.count, surface != nil else { return }
+        let step = steps[index]
+        switch step {
+        case .text(let text):
+            sendText(text)
+            executeSendStep(steps, index: index + 1)
+        case .press(let key):
+            sendKeyEvent(keycode: key.keycode, mods: key.modifiers, action: GHOSTTY_ACTION_PRESS)
+            sendKeyEvent(keycode: key.keycode, mods: key.modifiers, action: GHOSTTY_ACTION_RELEASE)
+            executeSendStep(steps, index: index + 1)
+        case .keydown(let key):
+            sendKeyEvent(keycode: key.keycode, mods: key.modifiers, action: GHOSTTY_ACTION_PRESS)
+            executeSendStep(steps, index: index + 1)
+        case .keyup(let key):
+            sendKeyEvent(keycode: key.keycode, mods: key.modifiers, action: GHOSTTY_ACTION_RELEASE)
+            executeSendStep(steps, index: index + 1)
+        case .pause(let ms):
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(ms) / 1000.0) { [weak self] in
+                self?.executeSendStep(steps, index: index + 1)
+            }
+        }
+    }
+
     /// Send a binding action string to the Ghostty surface.
     func sendBindingAction(_ action: String) {
         guard let surface else { return }

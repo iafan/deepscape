@@ -446,22 +446,25 @@ class TabViewStore {
 
         case .terminal:
             let envVars = Self.terminalEnvVars(projectDir: projectDir)
+            let sendSequence = tab.sendSequence
             let container = TerminalContainer(frame: .zero)
+            let startSurface: (TerminalContainer) -> Void = { container in
+                container.createSurface(
+                    workingDirectory: projectDir,
+                    command: tab.command,
+                    envVars: envVars
+                )
+                if let sendSequence {
+                    container.executeSendSequence(sendSequence)
+                }
+            }
             container.onSurfaceClosed = { [weak container] in
                 guard let container else { return }
                 container.destroySurface()
-                container.createSurface(
-                    workingDirectory: projectDir,
-                    command: tab.command,
-                    envVars: envVars
-                )
+                startSurface(container)
             }
             DispatchQueue.main.async {
-                container.createSurface(
-                    workingDirectory: projectDir,
-                    command: tab.command,
-                    envVars: envVars
-                )
+                startSurface(container)
             }
             container.onNotification = { [weak self] title, body in
                 self?.onTabNotification?(tab.id, title, body, true)

@@ -62,6 +62,13 @@ All fields are optional. Omit any field to use the default.
 - `app` — `"browser"` (default), `"terminal"`, or a plugin app name (e.g. `"preview"`).
 - `url` — a web URL, a file path (relative to the project root), or a `data:text/html` URI for inline HTML.
 - `args` — key-value string pairs passed to plugin apps as URL query parameters. Relative paths in values are resolved relative to `.deepscape/`.
+- `sendSequence` — an array of steps to execute after the terminal surface is created. Each step is a single-key JSON object. Step types:
+  - `{"text": "..."}` — send raw text to the PTY.
+  - `{"press": "keyname"}` — simulate a key press and release (e.g. `"enter"`, `"tab"`, `"ctrl+c"`).
+  - `{"keydown": "keyname"}` — send only the key-down event (for holding modifier keys across steps).
+  - `{"keyup": "keyname"}` — send only the key-up event.
+  - `{"pause": ms}` — wait the given number of milliseconds before the next step.
+  Key values can be a name string or a raw macOS keycode number. Modifier prefixes: `ctrl`, `shift`, `alt`/`opt`, `cmd`/`super`, joined with `+`. Named keys: `enter`/`return`, `tab`, `space`, `backspace`, `delete`, `escape`/`esc`, arrow keys, `home`, `end`, `pageup`, `pagedown`, letters `a`-`z`, digits `0`-`9`, and `f1`-`f12`. Only applies to `"terminal"` tabs.
 - `injectScripts` — array of `.js` file paths (relative to `.deepscape/`) or URLs to inject at page load.
 
 ### Window Geometry
@@ -209,6 +216,24 @@ Use the `command` field to run a specific command instead of the default shell:
 {
     "tabs": [
         { "title": "Server", "app": "terminal", "command": "npm run dev" }
+    ]
+}
+```
+
+Use `sendSequence` to type text and simulate key presses after the shell starts:
+
+```json
+{
+    "tabs": [
+        {
+            "title": "Shell",
+            "app": "terminal",
+            "sendSequence": [
+                {"pause": 200},
+                {"text": "echo hello"},
+                {"press": "enter"}
+            ]
+        }
     ]
 }
 ```

@@ -13,19 +13,34 @@ struct Tab: Identifiable, Hashable {
     var app: TabApp
     var url: URL?
     var command: String?
+    var sendSequence: [SendStep]?
     var injectScripts: [URL]
     var args: [String: String]
     var configKey: String
 
     init(id: UUID = UUID(), title: String, app: TabApp = .browser, url: URL? = nil,
-         command: String? = nil, injectScripts: [URL] = [], args: [String: String] = [:], configKey: String = "") {
+         command: String? = nil, sendSequence: [SendStep]? = nil,
+         injectScripts: [URL] = [], args: [String: String] = [:], configKey: String = "") {
         self.id = id
         self.title = title
         self.app = app
         self.url = url
         self.command = command
+        self.sendSequence = sendSequence
         self.injectScripts = injectScripts
         self.args = args
+        self.configKey = configKey
+    }
+
+    init(id: UUID = UUID(), from config: WindowConfig.TabConfig, configKey: String) {
+        self.id = id
+        self.title = config.title
+        self.app = config.app ?? .browser
+        self.url = config.url
+        self.command = config.command
+        self.sendSequence = config.sendSequence
+        self.injectScripts = config.injectScripts ?? []
+        self.args = config.args ?? [:]
         self.configKey = configKey
     }
 
@@ -39,6 +54,7 @@ struct Tab: Identifiable, Hashable {
             && lhs.app == rhs.app
             && lhs.url == rhs.url
             && lhs.command == rhs.command
+            && lhs.sendSequence == rhs.sendSequence
             && lhs.injectScripts == rhs.injectScripts
             && lhs.args == rhs.args
             && lhs.configKey == rhs.configKey

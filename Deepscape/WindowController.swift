@@ -440,16 +440,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         // Phase 1 — Key match
         for (i, key) in newKeys.enumerated() {
             if !key.isEmpty, let oldTab = oldByKey[key], !matchedOldIDs.contains(oldTab.id) {
-                result[i] = Tab(
-                    id: oldTab.id,
-                    title: tabConfigs[i].title,
-                    app: tabConfigs[i].app ?? .browser,
-                    url: tabConfigs[i].url,
-                    command: tabConfigs[i].command,
-                    injectScripts: tabConfigs[i].injectScripts ?? [],
-                    args: tabConfigs[i].args ?? [:],
-                    configKey: key
-                )
+                result[i] = Tab(id: oldTab.id, from: tabConfigs[i], configKey: key)
                 matchedOldIDs.insert(oldTab.id)
                 matchedNewIndices.insert(i)
             }
@@ -458,16 +449,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         // Phase 2 — Index fallback: match unmatched old[i] ↔ new[i]
         for i in 0..<min(oldTabs.count, tabConfigs.count) {
             if !matchedNewIndices.contains(i) && !matchedOldIDs.contains(oldTabs[i].id) {
-                result[i] = Tab(
-                    id: oldTabs[i].id,
-                    title: tabConfigs[i].title,
-                    app: tabConfigs[i].app ?? .browser,
-                    url: tabConfigs[i].url,
-                    command: tabConfigs[i].command,
-                    injectScripts: tabConfigs[i].injectScripts ?? [],
-                    args: tabConfigs[i].args ?? [:],
-                    configKey: newKeys[i]
-                )
+                result[i] = Tab(id: oldTabs[i].id, from: tabConfigs[i], configKey: newKeys[i])
                 matchedOldIDs.insert(oldTabs[i].id)
                 matchedNewIndices.insert(i)
             }
@@ -476,15 +458,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         // Phase 3 — Create: remaining unmatched new configs get fresh UUIDs
         var created = 0
         for i in 0..<tabConfigs.count where result[i] == nil {
-            result[i] = Tab(
-                title: tabConfigs[i].title,
-                app: tabConfigs[i].app ?? .browser,
-                url: tabConfigs[i].url,
-                command: tabConfigs[i].command,
-                injectScripts: tabConfigs[i].injectScripts ?? [],
-                args: tabConfigs[i].args ?? [:],
-                configKey: newKeys[i]
-            )
+            result[i] = Tab(from: tabConfigs[i], configKey: newKeys[i])
             created += 1
         }
 

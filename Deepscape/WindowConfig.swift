@@ -7,6 +7,49 @@
 
 import Foundation
 
+/// A single step in a terminal send sequence.
+enum SendStep: Equatable, Codable {
+    case text(String)
+    case press(KeySpec)
+    case keydown(KeySpec)
+    case keyup(KeySpec)
+    case pause(Int)
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        if let value = try container.decodeIfPresent(String.self, forKey: .text) {
+            self = .text(value)
+        } else if let value = try container.decodeIfPresent(KeySpec.self, forKey: .press) {
+            self = .press(value)
+        } else if let value = try container.decodeIfPresent(KeySpec.self, forKey: .keydown) {
+            self = .keydown(value)
+        } else if let value = try container.decodeIfPresent(KeySpec.self, forKey: .keyup) {
+            self = .keyup(value)
+        } else if let value = try container.decodeIfPresent(Int.self, forKey: .pause) {
+            self = .pause(value)
+        } else {
+            throw DecodingError.dataCorrupted(
+                DecodingError.Context(codingPath: decoder.codingPath,
+                                      debugDescription: "Unknown SendStep type"))
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .text(let v): try container.encode(v, forKey: .text)
+        case .press(let v): try container.encode(v, forKey: .press)
+        case .keydown(let v): try container.encode(v, forKey: .keydown)
+        case .keyup(let v): try container.encode(v, forKey: .keyup)
+        case .pause(let v): try container.encode(v, forKey: .pause)
+        }
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case text, press, keydown, keyup, pause
+    }
+}
+
 enum TabApp: Hashable, Codable {
     case new
     case browser
@@ -109,6 +152,7 @@ struct WindowConfig: Codable {
         var app: TabApp?
         var url: URL?
         var command: String?
+        var sendSequence: [SendStep]?
         var injectScripts: [URL]?
         var id: String?
         var args: [String: String]?
@@ -116,14 +160,15 @@ struct WindowConfig: Codable {
         var rawURLString: String?
 
         private enum CodingKeys: String, CodingKey {
-            case title, app, url, command, injectScripts, id, args
+            case title, app, url, command, sendSequence, injectScripts, id, args
         }
 
-        init(title: String, app: TabApp? = nil, url: URL? = nil, command: String? = nil, injectScripts: [URL]? = nil, id: String? = nil, args: [String: String]? = nil) {
+        init(title: String, app: TabApp? = nil, url: URL? = nil, command: String? = nil, sendSequence: [SendStep]? = nil, injectScripts: [URL]? = nil, id: String? = nil, args: [String: String]? = nil) {
             self.title = title
             self.app = app
             self.url = url
             self.command = command
+            self.sendSequence = sendSequence
             self.injectScripts = injectScripts
             self.id = id
             self.args = args
@@ -135,6 +180,7 @@ struct WindowConfig: Codable {
             app = try container.decodeIfPresent(TabApp.self, forKey: .app)
             id = try container.decodeIfPresent(String.self, forKey: .id)
             command = try container.decodeIfPresent(String.self, forKey: .command)
+            sendSequence = try container.decodeIfPresent([SendStep].self, forKey: .sendSequence)
             args = try container.decodeIfPresent([String: String].self, forKey: .args)
             if let urlString = try container.decodeIfPresent(String.self, forKey: .url) {
                 rawURLString = urlString
