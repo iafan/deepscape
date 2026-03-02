@@ -89,6 +89,16 @@ class LeaderKeyManager {
             WindowManager.shared.createTerminalWindow()
         }
 
+        // / → content context menu
+        bindings[44] = LeaderAction(name: "contentContextMenu") { controller in
+            controller.showContentContextMenu()
+        }
+
+        // ' → toolbar menu
+        bindings[39] = LeaderAction(name: "toolbarMenu") { controller in
+            controller.showToolbarMenu()
+        }
+
         // Tab / Shift+Tab → cycle tabs
         bindings[48] = LeaderAction(name: "cycleTab") { controller in
             if NSEvent.modifierFlags.contains(.shift) {
