@@ -47,6 +47,7 @@ function App() {
       .then((text) => {
         lastSavedRef.current = text
         editor.commands.setContent(text, { contentType: 'markdown' })
+        editor.commands.focus('start')
       })
   }, [editor])
 
