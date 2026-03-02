@@ -130,6 +130,13 @@ struct DeepscapeApp: App {
             SettingsView()
         }
         .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button {
+                    AboutWindowController.shared.show()
+                } label: {
+                    Label("About Deepscape", systemImage: "info.circle")
+                }
+            }
             CommandGroup(replacing: .newItem) {
                 Button("New Window") {
                     WindowManager.shared.createWindow()
