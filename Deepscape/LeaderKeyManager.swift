@@ -9,11 +9,13 @@ import SwiftUI
 struct LeaderAction {
     let name: String
     let isNavigation: Bool
+    let exitsCommandMode: Bool
     let handler: (WindowController) -> Void
 
-    init(name: String, isNavigation: Bool = false, handler: @escaping (WindowController) -> Void) {
+    init(name: String, isNavigation: Bool = false, exitsCommandMode: Bool = false, handler: @escaping (WindowController) -> Void) {
         self.name = name
         self.isNavigation = isNavigation
+        self.exitsCommandMode = exitsCommandMode
         self.handler = handler
     }
 }
@@ -90,12 +92,12 @@ class LeaderKeyManager {
         }
 
         // / → content context menu
-        bindings[44] = LeaderAction(name: "contentContextMenu") { controller in
+        bindings[44] = LeaderAction(name: "contentContextMenu", exitsCommandMode: true) { controller in
             controller.showContentContextMenu()
         }
 
         // ' → toolbar menu
-        bindings[39] = LeaderAction(name: "toolbarMenu") { controller in
+        bindings[39] = LeaderAction(name: "toolbarMenu", exitsCommandMode: true) { controller in
             controller.showToolbarMenu()
         }
 
@@ -169,12 +171,15 @@ class LeaderKeyManager {
             if !action.isNavigation {
                 hideWindowHighlight()
             }
+            if action.exitsCommandMode {
+                deactivate()
+            }
             if let controller = targetController() {
                 debugLog("LeaderKeyManager: executing \(action.name)")
                 action.handler(controller)
             }
             // Stay active if sticky, or if leader modifier is still held
-            if !isSticky && !event.modifierFlags.contains(leaderModifier) {
+            if !action.exitsCommandMode && !isSticky && !event.modifierFlags.contains(leaderModifier) {
                 deactivate()
             }
             return nil
