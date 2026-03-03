@@ -199,6 +199,7 @@ enum WebView {
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.isInspectable = true
         webView.customUserAgent = customUserAgent
+        webView.setValue(false, forKey: "drawsBackground")
         webView.navigationDelegate = coordinator
         webView.uiDelegate = coordinator
         if let url { load(url, in: webView) }
