@@ -191,6 +191,35 @@ window.addEventListener('message', function(e) {
 </html>`, html.EscapeString(title), content)
 }
 
+func renderHTMLPage(filePath string) string {
+	title := filepath.Base(filePath)
+	return fmt.Sprintf(`<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>%s</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { width: 100vw; height: 100vh; overflow: hidden; background: transparent; }
+iframe { width: 100%%; height: 100%%; border: none; background: transparent; color-scheme: normal; }
+</style>
+</head>
+<body>
+<iframe id="frame" src="raw"></iframe>
+<script>
+window.addEventListener('message', function(e) {
+  if (e.data && e.data.type === 'fetch' && e.data.url) {
+    fetch(e.data.url).then(function(r) { return r.text(); }).then(function(html) {
+      var frame = document.getElementById("frame");
+      frame.srcdoc = html;
+    });
+  }
+});
+</script>
+</body>
+</html>`, html.EscapeString(title))
+}
+
 func renderUnsupported(filePath string) string {
 	ext := filepath.Ext(filePath)
 	if ext == "" {
@@ -272,6 +301,11 @@ func (s *server) handlePage(w http.ResponseWriter, r *http.Request, uuid, filePa
 	sess := s.getOrCreateSession(uuid, filePath)
 	_ = sess
 
+	if isHTMLFile(filePath) {
+		fmt.Fprint(w, renderHTMLPage(filePath))
+		return
+	}
+
 	content, err := renderMarkdown(filePath)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -292,6 +326,17 @@ func (s *server) handleRaw(w http.ResponseWriter, r *http.Request, uuid string) 
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+
+	if isHTMLFile(sess.filePath) {
+		data, err := os.ReadFile(sess.filePath)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		fmt.Fprint(w, string(data))
+		return
+	}
+
 	content, err := renderMarkdown(sess.filePath)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -300,8 +345,17 @@ func (s *server) handleRaw(w http.ResponseWriter, r *http.Request, uuid string) 
 	fmt.Fprint(w, content)
 }
 
-func isSupportedExt(path string) bool {
+func isMarkdownFile(path string) bool {
 	return strings.EqualFold(filepath.Ext(path), ".md")
+}
+
+func isHTMLFile(path string) bool {
+	ext := strings.ToLower(filepath.Ext(path))
+	return ext == ".html" || ext == ".htm"
+}
+
+func isSupportedExt(path string) bool {
+	return isMarkdownFile(path) || isHTMLFile(path)
 }
 
 func main() {
