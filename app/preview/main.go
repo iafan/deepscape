@@ -249,18 +249,44 @@ func renderHTMLPage(filePath string) string {
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body { width: 100vw; height: 100vh; overflow: hidden; background: transparent; }
-iframe { width: 100%%; height: 100%%; border: none; background: transparent; color-scheme: normal; }
+iframe {
+  position: absolute; top: 0; left: 0;
+  width: 100%%; height: 100%%;
+  border: none; background: transparent; color-scheme: normal;
+}
+.hidden { visibility: hidden; }
 </style>
 </head>
 <body>
-<iframe id="frame" src="raw"></iframe>
+<iframe id="f0" src="raw"></iframe>
+<iframe id="f1" class="hidden"></iframe>
 <script>
-window.addEventListener('message', function(e) {
-  if (e.data && e.data.type === 'fetch' && e.data.url) {
-    var frame = document.getElementById("frame");
-    frame.src = e.data.url + "?" + Date.now();
-  }
-});
+(function() {
+  var frames = [document.getElementById("f0"), document.getElementById("f1")];
+  var active = 0;
+  var loading = false;
+
+  window.addEventListener('message', function(e) {
+    if (!(e.data && e.data.type === 'fetch' && e.data.url)) return;
+    if (loading) return;
+    loading = true;
+    var next = 1 - active;
+    var nextFrame = frames[next];
+    nextFrame.onload = function() {
+      nextFrame.onload = null;
+      frames[active].classList.add("hidden");
+      nextFrame.classList.remove("hidden");
+      active = next;
+      loading = false;
+    };
+    var url = e.data.url;
+    if (nextFrame.contentWindow && nextFrame.contentWindow.location.pathname.endsWith("/" + url)) {
+      nextFrame.contentWindow.location.reload();
+    } else {
+      nextFrame.src = url;
+    }
+  });
+})();
 </script>
 </body>
 </html>`, html.EscapeString(title))
@@ -383,6 +409,7 @@ func (s *server) handleRaw(w http.ResponseWriter, r *http.Request, uuid string) 
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
 
 	if isHTMLFile(sess.filePath) {
 		data, err := os.ReadFile(sess.filePath)
@@ -432,6 +459,7 @@ func (s *server) handleFile(w http.ResponseWriter, r *http.Request, uuid, sub st
 		return
 	}
 
+	w.Header().Set("Cache-Control", "no-store")
 	http.ServeFile(w, r, absRequested)
 }
 
