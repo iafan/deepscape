@@ -327,6 +327,22 @@ Plugin apps are external executables that serve rendered content to Deepscape's 
 }
 ```
 
+The preview app also supports a `watch` arg for live-reloading when sibling files change. Pass comma-separated glob patterns (relative to the HTML file's directory):
+
+```json
+{
+    "tabs": [
+        {
+            "title": "Components",
+            "app": "preview",
+            "args": { "file": "../test/components/index.html", "watch": "ui/*.js" }
+        }
+    ]
+}
+```
+
+HTML files can reference sibling files via relative paths (e.g. `<script src="ui/index.js">`), and the preview app will serve them. The `watch` patterns use `filepath.Match` syntax (`*` and `?`, single-level only — no `**` recursive globs).
+
 **For development — connect to an externally running app:**
 
 ```json

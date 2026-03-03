@@ -2,11 +2,4 @@ module github.com/iafan/deepscape-preview
 
 go 1.23
 
-require (
-	github.com/fsnotify/fsnotify v1.9.0
-	github.com/iafan/fsnotify-debouncer v0.0.0
-)
-
-require golang.org/x/sys v0.13.0 // indirect
-
-replace github.com/iafan/fsnotify-debouncer => /Users/igorafanasyev/Documents/Projects/SpawnTown/shared/fsnotify-debouncer
+require github.com/iafan/go-fsevents v0.0.0-20260224020648-aa75468acdc3

@@ -15,9 +15,7 @@ import (
 	"sync"
 	"time"
 
-	debouncer "github.com/iafan/fsnotify-debouncer"
-
-	"github.com/fsnotify/fsnotify"
+	fsevents "github.com/iafan/go-fsevents"
 )
 
 var (
@@ -27,85 +25,134 @@ var (
 
 // session tracks a single tab's file preview.
 type session struct {
-	filePath string
+	filePath      string
+	baseDir       string   // filepath.Dir(filePath)
+	watchPatterns []string // glob patterns relative to baseDir
 }
 
 // server holds all state for the preview app.
 type server struct {
-	token    string
-	sessions map[string]*session // keyed by tab UUID
-	mu       sync.Mutex
-	watcher  *fsnotify.Watcher
-	deb      *debouncer.Debouncer
+	token       string
+	sessions    map[string]*session // keyed by tab UUID
+	mu          sync.Mutex
+	watcher     *fsevents.Watcher
+	watchedDirs map[string]bool // dirs currently watched
 }
 
-func newServer(tok string) (*server, error) {
-	w, err := fsnotify.NewWatcher()
-	if err != nil {
-		return nil, err
+func newServer(tok string) *server {
+	return &server{
+		token:       tok,
+		sessions:    make(map[string]*session),
+		watchedDirs: make(map[string]bool),
 	}
-	s := &server{
-		token:    tok,
-		sessions: make(map[string]*session),
-		watcher:  w,
-		deb:      debouncer.NewDebouncer(50 * time.Millisecond),
-	}
-	go s.watchLoop()
-	return s, nil
 }
 
-func (s *server) watchLoop() {
-	for {
-		select {
-		case ev, ok := <-s.watcher.Events:
-			if !ok {
-				return
+// updateWatcher rebuilds the FSEvents watcher when the set of watched
+// directories changes. Must be called with s.mu held.
+func (s *server) updateWatcher() {
+	// Collect unique baseDirs from all sessions.
+	dirs := make(map[string]bool)
+	for _, sess := range s.sessions {
+		dirs[sess.baseDir] = true
+	}
+
+	// Check if anything changed.
+	if len(dirs) == len(s.watchedDirs) {
+		same := true
+		for d := range dirs {
+			if !s.watchedDirs[d] {
+				same = false
+				break
 			}
-			s.deb.Debounce(ev.Name, ev.Op, func(_ fsnotify.Op) {
-				s.notifyFile(ev.Name)
-			})
-		case err, ok := <-s.watcher.Errors:
-			if !ok {
-				return
-			}
-			log.Printf("watcher error: %v", err)
+		}
+		if same {
+			return
 		}
 	}
+
+	// Stop old watcher.
+	if s.watcher != nil {
+		s.watcher.Stop()
+		s.watcher = nil
+	}
+	s.watchedDirs = dirs
+
+	if len(dirs) == 0 {
+		return
+	}
+
+	paths := make([]string, 0, len(dirs))
+	for d := range dirs {
+		paths = append(paths, d)
+	}
+
+	w := fsevents.New(paths, 0.2, 16, true)
+	if err := w.Start(); err != nil {
+		log.Printf("fsevents: %v", err)
+		return
+	}
+	s.watcher = w
+	go func() {
+		for ev := range w.Events {
+			s.notifyBatch(ev.Paths)
+		}
+	}()
 }
 
-func (s *server) notifyFile(path string) {
+func (s *server) notifyBatch(paths []string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for uuid, sess := range s.sessions {
-		if sess.filePath == path {
-			emitTabMessage(uuid, map[string]string{"type": "fetch", "url": "raw"})
+		for _, p := range paths {
+			if s.shouldReload(sess, p) {
+				emitTabMessage(uuid, map[string]string{"type": "fetch", "url": "raw"})
+				break // one reload per session per batch
+			}
 		}
 	}
 }
 
-func (s *server) getOrCreateSession(uuid, filePath string) *session {
+func (s *server) shouldReload(sess *session, changedPath string) bool {
+	if sess.filePath == changedPath {
+		return true
+	}
+	rel, err := filepath.Rel(sess.baseDir, changedPath)
+	if err != nil {
+		return false
+	}
+	for _, pattern := range sess.watchPatterns {
+		if matched, _ := filepath.Match(pattern, rel); matched {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *server) getOrCreateSession(uuid, filePath string, watchPatterns []string) *session {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	baseDir := filepath.Dir(filePath)
+
 	sess, ok := s.sessions[uuid]
 	if ok {
-		if sess.filePath != filePath {
-			sess.filePath = filePath
-			// Watch the new file's directory.
-			dir := filepath.Dir(filePath)
-			_ = s.watcher.Add(dir)
+		oldDir := sess.baseDir
+		sess.filePath = filePath
+		sess.baseDir = baseDir
+		sess.watchPatterns = watchPatterns
+		if oldDir != baseDir {
+			s.updateWatcher()
 		}
 		return sess
 	}
 
 	sess = &session{
-		filePath: filePath,
+		filePath:      filePath,
+		baseDir:       baseDir,
+		watchPatterns: watchPatterns,
 	}
 	s.sessions[uuid] = sess
-
-	// Watch the file's directory so we catch renames/recreates.
-	dir := filepath.Dir(filePath)
-	_ = s.watcher.Add(dir)
+	s.updateWatcher()
 
 	return sess
 }
@@ -114,6 +161,7 @@ func (s *server) removeSession(uuid string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.sessions, uuid)
+	s.updateWatcher()
 
 	if len(s.sessions) == 0 {
 		emitStatus("idle")
@@ -209,10 +257,8 @@ iframe { width: 100%%; height: 100%%; border: none; background: transparent; col
 <script>
 window.addEventListener('message', function(e) {
   if (e.data && e.data.type === 'fetch' && e.data.url) {
-    fetch(e.data.url).then(function(r) { return r.text(); }).then(function(html) {
-      var frame = document.getElementById("frame");
-      frame.srcdoc = html;
-    });
+    var frame = document.getElementById("frame");
+    frame.src = e.data.url + "?" + Date.now();
   }
 });
 </script>
@@ -281,7 +327,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "raw":
 		s.handleRaw(w, r, uuid)
 	default:
-		http.NotFound(w, r)
+		s.handleFile(w, r, uuid, sub)
 	}
 }
 
@@ -298,7 +344,18 @@ func (s *server) handlePage(w http.ResponseWriter, r *http.Request, uuid, filePa
 		return
 	}
 
-	sess := s.getOrCreateSession(uuid, filePath)
+	// Parse watch patterns from query param (comma-separated globs).
+	var watchPatterns []string
+	if watchParam := r.URL.Query().Get("watch"); watchParam != "" {
+		for _, p := range strings.Split(watchParam, ",") {
+			p = strings.TrimSpace(p)
+			if p != "" {
+				watchPatterns = append(watchPatterns, p)
+			}
+		}
+	}
+
+	sess := s.getOrCreateSession(uuid, filePath, watchPatterns)
 	_ = sess
 
 	if isHTMLFile(filePath) {
@@ -345,6 +402,39 @@ func (s *server) handleRaw(w http.ResponseWriter, r *http.Request, uuid string) 
 	fmt.Fprint(w, content)
 }
 
+func (s *server) handleFile(w http.ResponseWriter, r *http.Request, uuid, sub string) {
+	s.mu.Lock()
+	sess, ok := s.sessions[uuid]
+	s.mu.Unlock()
+
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+
+	// Resolve the requested path relative to the HTML file's directory.
+	baseDir := filepath.Dir(sess.filePath)
+	requested := filepath.Join(baseDir, sub)
+
+	// Path traversal protection: ensure resolved path is under baseDir.
+	absRequested, err := filepath.Abs(requested)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	absBase, err := filepath.Abs(baseDir)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if !strings.HasPrefix(absRequested, absBase+string(filepath.Separator)) {
+		http.NotFound(w, r)
+		return
+	}
+
+	http.ServeFile(w, r, absRequested)
+}
+
 func isMarkdownFile(path string) bool {
 	return strings.EqualFold(filepath.Ext(path), ".md")
 }
@@ -370,11 +460,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	srv, err := newServer(*token)
-	if err != nil {
-		emitError(fmt.Sprintf("failed to create watcher: %v", err))
-		os.Exit(1)
-	}
+	srv := newServer(*token)
 
 	addr := fmt.Sprintf("127.0.0.1:%d", *port)
 	httpSrv := &http.Server{
