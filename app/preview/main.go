@@ -274,6 +274,12 @@ iframe {
     var nextFrame = frames[next];
     nextFrame.onload = function() {
       nextFrame.onload = null;
+      try {
+        var oldDoc = frames[active].contentDocument.documentElement;
+        var newDoc = nextFrame.contentDocument.documentElement;
+        newDoc.scrollTop = oldDoc.scrollTop;
+        newDoc.scrollLeft = oldDoc.scrollLeft;
+      } catch(e) {}
       frames[active].classList.add("hidden");
       nextFrame.classList.remove("hidden");
       active = next;
