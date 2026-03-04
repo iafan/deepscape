@@ -15,6 +15,10 @@ HTML files in this directory are prototypes for Deepscape UI windows. They use a
 - **Components are web components** registered via `customElements.define()`. They set up their own styles and children in `connectedCallback()`. Attributes are the public API.
 - **Avoid inline styles.** For flex layouts, use `<ui-hstack>` and `<ui-vstack>` with `gap` attributes. Use `<ui-spacer size="N">` for fixed spacing or `<ui-spacer>` (no size) to fill remaining space. If you find yourself adding inline styles, that's a sign a component is missing or an existing component is not customizable enough.
 
+## Icons
+
+Lucide icons are available in `designs/.lucide/icons/`. To use an icon in a prototype, copy the needed SVG into `designs/icons/` (e.g. `cp .lucide/icons/type.svg icons/type.svg`), then reference it via `<ui-icon name="type">`.
+
 ## Preview
 
 These files are served by the Deepscape preview app with live reload. Changes to `components/*.js` and `*.css` are watched and trigger automatic reload across all open UI tabs.

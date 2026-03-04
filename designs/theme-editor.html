@@ -21,135 +21,140 @@
           <theme-pane mode="dark"></theme-pane>
         </ui-hstack>
       </ui-scroll-area>
-      <ui-spacer size="8"></ui-spacer>
-      <!-- Colors section -->
-      <ui-hstack gap="8" style="padding: 8px 12px; flex-shrink: 0; ">
-        <section-heading>Colors</section-heading>
-        <ui-spacer></ui-spacer>
-        <span style="font-size: 12px; color: var(--text-secondary); flex-shrink: 0;">Theme:</span>
-        <ui-select value="Default" options="Default,Solarized,Nord,Catppuccin" stretch style="max-width: 300px;"></ui-select>
-        <ui-button>Save as…</ui-button>
-        <ui-button primary>Save</ui-button>
-      </ui-hstack>
-      <ui-hstack style="flex-shrink: 0; padding: 0 14px;">
-        <!-- Mode icons -->
-        <palette-group>
-          <div style="visibility: hidden; font-size: 10px; line-height: 1.4;">&nbsp;</div>
-          <div style="visibility: hidden; font-size: 9px; line-height: 1.4;">&nbsp;</div>
-          <div style="height: 18px; display: flex; align-items: center;"><ui-icon name="sun" size="12" style="color: var(--text-secondary); opacity: 0.7;"></ui-icon></div>
-          <div style="height: 18px; display: flex; align-items: center;"><ui-icon name="moon" size="12" style="color: var(--text-secondary); opacity: 0.7;"></ui-icon></div>
-        </palette-group>
-
-        <ui-spacer></ui-spacer>
-
-        <!-- Surface -->
-        <palette-group>
-          <ui-label uppercase center>Surface</ui-label>
-          <ui-hstack gap="8">
-            <ui-label size="xs" center width="50px">Background</ui-label>
-          </ui-hstack>
-          <ui-hstack gap="8"><ui-swatch color="#ffffff"></ui-swatch></ui-hstack>
-          <ui-hstack gap="8"><ui-swatch color="#0f0f14"></ui-swatch></ui-hstack>
-        </palette-group>
-
-        <ui-spacer></ui-spacer>
-
-        <!-- Text -->
-        <palette-group>
-          <ui-label uppercase center>Text</ui-label>
-          <ui-hstack gap="8">
-            <ui-label size="xs" center width="50px">Headings</ui-label>
-            <ui-label size="xs" center width="50px">Subheadings</ui-label>
-            <ui-label size="xs" center width="50px">Text</ui-label>
-          </ui-hstack>
-          <ui-hstack gap="8"><ui-swatch color="#0f0f1a"></ui-swatch><ui-swatch color="#6b7280"></ui-swatch><ui-swatch color="#374151"></ui-swatch></ui-hstack>
-          <ui-hstack gap="8"><ui-swatch color="#f5f5f7"></ui-swatch><ui-swatch color="#6b6b78"></ui-swatch><ui-swatch color="#b0b0b8"></ui-swatch></ui-hstack>
-        </palette-group>
-
-        <ui-spacer></ui-spacer>
-
-        <!-- Inline Code -->
-        <palette-group>
-          <ui-label uppercase center>Inline Code</ui-label>
-          <ui-hstack gap="8">
-            <ui-label size="xs" center width="50px">Background</ui-label>
-            <ui-label size="xs" center width="50px">Text</ui-label>
-          </ui-hstack>
-          <ui-hstack gap="8"><ui-swatch color="#f3f4f6"></ui-swatch><ui-swatch color="#be185d"></ui-swatch></ui-hstack>
-          <ui-hstack gap="8"><ui-swatch color="#1e1e26"></ui-swatch><ui-swatch color="#f472b6"></ui-swatch></ui-hstack>
-        </palette-group>
-
-        <ui-spacer></ui-spacer>
-
-        <!-- Syntax -->
-        <palette-group>
-          <ui-label uppercase center>Syntax</ui-label>
-          <ui-hstack gap="8">
-            <ui-label size="xs" center width="50px">Keyword</ui-label>
-            <ui-label size="xs" center width="50px">String</ui-label>
-            <ui-label size="xs" center width="50px">Comment</ui-label>
-            <ui-label size="xs" center width="50px">Function</ui-label>
-            <ui-label size="xs" center width="50px">Type</ui-label>
-            <ui-label size="xs" center width="50px">Number</ui-label>
-            <ui-label size="xs" center width="50px">Constant</ui-label>
-            <ui-label size="xs" center width="50px">Property</ui-label>
-          </ui-hstack>
-          <ui-hstack gap="8"><ui-swatch color="#8b5cf6"></ui-swatch><ui-swatch color="#059669"></ui-swatch><ui-swatch color="#9ca3af"></ui-swatch><ui-swatch color="#2563eb"></ui-swatch><ui-swatch color="#0891b2"></ui-swatch><ui-swatch color="#c026d3"></ui-swatch><ui-swatch color="#d97706"></ui-swatch><ui-swatch color="#0369a1"></ui-swatch></ui-hstack>
-          <ui-hstack gap="8"><ui-swatch color="#c084fc"></ui-swatch><ui-swatch color="#34d399"></ui-swatch><ui-swatch color="#525264"></ui-swatch><ui-swatch color="#60a5fa"></ui-swatch><ui-swatch color="#22d3ee"></ui-swatch><ui-swatch color="#e879f9"></ui-swatch><ui-swatch color="#fbbf24"></ui-swatch><ui-swatch color="#38bdf8"></ui-swatch></ui-hstack>
-        </palette-group>
-      </ui-hstack>
-      <!-- Typography section -->
-      <ui-hdivider gap="8"></ui-hdivider>
-      <ui-spacer size="8"></ui-spacer>
-      <ui-hstack gap="8" style="padding: 0 12px 8px; flex-shrink: 0;">
-        <section-heading>Typography</section-heading>
-        <ui-spacer></ui-spacer>
-        <span style="font-size: 12px; color: var(--text-secondary); flex-shrink: 0;">Theme:</span>
-        <ui-select value="Default" options="Default,Compact,Monospace,Editorial" stretch style="max-width: 300px;"></ui-select>
-        <ui-button>Save as…</ui-button>
-        <ui-button primary>Save</ui-button>
-      </ui-hstack>
-      <ui-hstack gap="16" style="padding: 10px 14px; flex-shrink: 0;">
-        <ui-vstack gap="4" style="flex: 1;">
-          <ui-label uppercase center>Accent font</ui-label>
-          <ui-hstack gap="8">
-            <ui-select value="Charter" stretch style="font-family: Charter, serif;"></ui-select>
-            <ui-number-input value="16" suffix="px"></ui-number-input>
-          </ui-hstack>
-        </ui-vstack>
-        <ui-vstack gap="4" style="flex: 1;">
-          <ui-label uppercase center>Regular font</ui-label>
-          <ui-hstack gap="8">
-            <ui-select value="SF Pro Text" stretch style="font-family: 'SF Pro Text', system-ui;"></ui-select>
-            <ui-number-input value="14" suffix="px"></ui-number-input>
-          </ui-hstack>
-        </ui-vstack>
-        <ui-vstack gap="4" style="flex: 1;">
-          <ui-label uppercase center>Monospace font</ui-label>
-          <ui-hstack gap="8">
-            <ui-select value="SF Mono" stretch style="font-family: 'SF Mono', monospace;"></ui-select>
-            <ui-number-input value="13" suffix="px"></ui-number-input>
-          </ui-hstack>
-        </ui-vstack>
-      </ui-hstack>
-      <div style="display: flex; flex-direction: column; flex-shrink: 0; padding: 10px 14px; gap: 4px; overflow-x: auto;">
-
-        <!-- Column headers -->
-        <ui-hstack gap="8">
-          <div style="width: 90px; flex-shrink: 0;"></div>
-          <ui-label size="xs" style="flex: 1;">Font</ui-label>
-          <ui-label size="xs" width="100px">Weight</ui-label>
-          <ui-label size="xs" width="64px">Size</ui-label>
-          <ui-label size="xs" width="64px">Line height</ui-label>
-          <ui-label size="xs" width="64px">Top margin</ui-label>
-          <ui-label size="xs" width="64px">Bottom margin</ui-label>
-        </ui-hstack>
-
-        <font-row label="Headings" font="Accent font" size="1.5" line-height="1.2" weight="Bold" margin-top="1.5" margin-bottom="0.5"></font-row>
-        <font-row label="Subheadings" font="Regular font" size="1.2" line-height="1.3" weight="Semibold" margin-top="1.2" margin-bottom="0.4"></font-row>
-        <font-row label="Paragraph" font="Regular font" size="1" line-height="1.65" weight="Regular" margin-top="0" margin-bottom="0.8"></font-row>
-
-        <font-row label="Code" font="Monospace font" size="1" line-height="1.6" weight="Regular" margin-top="0.5" margin-bottom="0.5"></font-row>
+      <div style="display: flex; flex: 1; min-height: 0;">
+        <ui-sidebar for="editor-tabs" width="140">
+          <ui-sidebar-button value="colors" icon="palette" selected>Colors</ui-sidebar-button>
+          <ui-sidebar-button value="typography" icon="type">Typography</ui-sidebar-button>
+        </ui-sidebar>
+        <ui-tabstack id="editor-tabs" value="colors">
+          <ui-tabsheet name="colors">
+            <ui-scroll-area>
+              <ui-vstack gap="16">
+                <ui-hstack gap="8" style="flex-shrink: 0;">
+                  <span style="font-size: 12px; color: var(--text-secondary); flex-shrink: 0;">Color theme:</span>
+                  <ui-select value="Default" options="Default,Solarized,Nord,Catppuccin" stretch style="max-width: 300px;"></ui-select>
+                  <ui-button>Save as…</ui-button>
+                  <ui-button primary>Save</ui-button>
+                </ui-hstack>
+                <ui-hstack gap="20" style="flex-shrink: 0;">
+                  <!-- Mode icons -->
+                  <palette-group>
+                    <div style="visibility: hidden; font-size: 10px; line-height: 1.4;">&nbsp;</div>
+                    <div style="visibility: hidden; font-size: 9px; line-height: 1.4;">&nbsp;</div>
+                    <div style="height: 18px; display: flex; align-items: center;"><ui-icon name="sun" size="12" style="color: var(--text-secondary); opacity: 0.7;"></ui-icon></div>
+                    <div style="height: 18px; display: flex; align-items: center;"><ui-icon name="moon" size="12" style="color: var(--text-secondary); opacity: 0.7;"></ui-icon></div>
+                  </palette-group>
+                  <!-- Surface -->
+                  <palette-group>
+                    <ui-label uppercase center>Surface</ui-label>
+                    <ui-hstack gap="8">
+                      <ui-label size="xs" center width="50px">Background</ui-label>
+                    </ui-hstack>
+                    <ui-hstack gap="8"><ui-swatch color="#ffffff"></ui-swatch></ui-hstack>
+                    <ui-hstack gap="8"><ui-swatch color="#0f0f14"></ui-swatch></ui-hstack>
+                  </palette-group>
+                  <!-- Text -->
+                  <palette-group>
+                    <ui-label uppercase center>Text</ui-label>
+                    <ui-hstack gap="8">
+                      <ui-label size="xs" center width="50px">Headings</ui-label>
+                      <ui-label size="xs" center width="50px">Subheadings</ui-label>
+                      <ui-label size="xs" center width="50px">Text</ui-label>
+                      <ui-label size="xs" center width="50px">Link</ui-label>
+                    </ui-hstack>
+                    <ui-hstack gap="8"><ui-swatch color="#0f0f1a"></ui-swatch><ui-swatch color="#6b7280"></ui-swatch><ui-swatch color="#374151"></ui-swatch><ui-swatch color="#2563eb"></ui-swatch></ui-hstack>
+                    <ui-hstack gap="8"><ui-swatch color="#f5f5f7"></ui-swatch><ui-swatch color="#6b6b78"></ui-swatch><ui-swatch color="#b0b0b8"></ui-swatch><ui-swatch color="#60a5fa"></ui-swatch></ui-hstack>
+                  </palette-group>
+                  <!-- Inline Code -->
+                  <palette-group>
+                    <ui-label uppercase center>Inline Code</ui-label>
+                    <ui-hstack gap="8">
+                      <ui-label size="xs" center width="50px">Background</ui-label>
+                      <ui-label size="xs" center width="50px">Text</ui-label>
+                    </ui-hstack>
+                    <ui-hstack gap="8"><ui-swatch color="#f3f4f6"></ui-swatch><ui-swatch color="#be185d"></ui-swatch></ui-hstack>
+                    <ui-hstack gap="8"><ui-swatch color="#1e1e26"></ui-swatch><ui-swatch color="#f472b6"></ui-swatch></ui-hstack>
+                  </palette-group>
+                </ui-hstack>
+                <!-- Syntax -->
+                <ui-hstack gap="20" style="flex-shrink: 0;">
+                  <palette-group>
+                    <div style="visibility: hidden; font-size: 10px; line-height: 1.4;">&nbsp;</div>
+                    <div style="visibility: hidden; font-size: 9px; line-height: 1.4;">&nbsp;</div>
+                    <div style="height: 18px; display: flex; align-items: center;"><ui-icon name="sun" size="12" style="color: var(--text-secondary); opacity: 0.7;"></ui-icon></div>
+                    <div style="height: 18px; display: flex; align-items: center;"><ui-icon name="moon" size="12" style="color: var(--text-secondary); opacity: 0.7;"></ui-icon></div>
+                  </palette-group>
+                  <palette-group>
+                    <ui-label uppercase center>Syntax</ui-label>
+                    <ui-hstack gap="8">
+                      <ui-label size="xs" center width="50px">Keyword</ui-label>
+                      <ui-label size="xs" center width="50px">String</ui-label>
+                      <ui-label size="xs" center width="50px">Comment</ui-label>
+                      <ui-label size="xs" center width="50px">Function</ui-label>
+                      <ui-label size="xs" center width="50px">Type</ui-label>
+                      <ui-label size="xs" center width="50px">Number</ui-label>
+                      <ui-label size="xs" center width="50px">Constant</ui-label>
+                      <ui-label size="xs" center width="50px">Property</ui-label>
+                    </ui-hstack>
+                    <ui-hstack gap="8"><ui-swatch color="#8b5cf6"></ui-swatch><ui-swatch color="#059669"></ui-swatch><ui-swatch color="#9ca3af"></ui-swatch><ui-swatch color="#2563eb"></ui-swatch><ui-swatch color="#0891b2"></ui-swatch><ui-swatch color="#c026d3"></ui-swatch><ui-swatch color="#d97706"></ui-swatch><ui-swatch color="#0369a1"></ui-swatch></ui-hstack>
+                    <ui-hstack gap="8"><ui-swatch color="#c084fc"></ui-swatch><ui-swatch color="#34d399"></ui-swatch><ui-swatch color="#525264"></ui-swatch><ui-swatch color="#60a5fa"></ui-swatch><ui-swatch color="#22d3ee"></ui-swatch><ui-swatch color="#e879f9"></ui-swatch><ui-swatch color="#fbbf24"></ui-swatch><ui-swatch color="#38bdf8"></ui-swatch></ui-hstack>
+                  </palette-group>
+                </ui-hstack>
+              </ui-vstack>
+            </ui-scroll-area>
+          </ui-tabsheet>
+          <ui-tabsheet name="typography">
+            <ui-scroll-area style="overflow-x: hidden;">
+              <ui-vstack gap="16">
+                <ui-hstack gap="8" style="flex-shrink: 0;">
+                  <span style="font-size: 12px; color: var(--text-secondary); flex-shrink: 0;">Typography theme:</span>
+                  <ui-select value="Default" options="Default,Compact,Monospace,Editorial" stretch style="max-width: 300px;"></ui-select>
+                  <ui-button>Save as…</ui-button>
+                  <ui-button primary>Save</ui-button>
+                </ui-hstack>
+                <ui-hstack gap="16" style="flex-shrink: 0;">
+                  <ui-vstack gap="4" style="flex: 1;">
+                    <ui-label uppercase center>Accent font</ui-label>
+                    <ui-hstack gap="8">
+                      <ui-select value="Charter" stretch style="font-family: Charter, serif;"></ui-select>
+                      <ui-number-input value="16" suffix="px"></ui-number-input>
+                    </ui-hstack>
+                  </ui-vstack>
+                  <ui-vstack gap="4" style="flex: 1;">
+                    <ui-label uppercase center>Regular font</ui-label>
+                    <ui-hstack gap="8">
+                      <ui-select value="SF Pro Text" stretch style="font-family: 'SF Pro Text', system-ui;"></ui-select>
+                      <ui-number-input value="14" suffix="px"></ui-number-input>
+                    </ui-hstack>
+                  </ui-vstack>
+                  <ui-vstack gap="4" style="flex: 1;">
+                    <ui-label uppercase center>Monospace font</ui-label>
+                    <ui-hstack gap="8">
+                      <ui-select value="SF Mono" stretch style="font-family: 'SF Mono', monospace;"></ui-select>
+                      <ui-number-input value="13" suffix="px"></ui-number-input>
+                    </ui-hstack>
+                  </ui-vstack>
+                </ui-hstack>
+                <div style="display: flex; flex-direction: column; flex-shrink: 0; gap: 4px;">
+                  <!-- Column headers -->
+                  <ui-hstack gap="8">
+                    <div style="width: 90px; flex-shrink: 0;"></div>
+                    <ui-label size="xs" style="flex: 1;">Font</ui-label>
+                    <ui-label size="xs" width="100px">Weight</ui-label>
+                    <ui-label size="xs" width="64px">Size</ui-label>
+                    <ui-label size="xs" width="64px">Line height</ui-label>
+                    <ui-label size="xs" width="64px">Top margin</ui-label>
+                    <ui-label size="xs" width="64px">Bottom margin</ui-label>
+                  </ui-hstack>
+                  <font-row label="Headings" font="Accent font" size="1.5" line-height="1.2" weight="Bold" margin-top="1.5" margin-bottom="0.5"></font-row>
+                  <font-row label="Subheadings" font="Regular font" size="1.2" line-height="1.3" weight="Semibold" margin-top="1.2" margin-bottom="0.4"></font-row>
+                  <font-row label="Paragraph" font="Regular font" size="1" line-height="1.65" weight="Regular" margin-top="0" margin-bottom="0.8"></font-row>
+                  <font-row label="Code" font="Monospace font" size="1" line-height="1.6" weight="Regular" margin-top="0.5" margin-bottom="0.5"></font-row>
+                </div>
+              </ui-vstack>
+            </ui-scroll-area>
+          </ui-tabsheet>
+        </ui-tabstack>
       </div>
     </div>
   </ui-panel>
@@ -169,6 +174,7 @@ const THEMES = {
     heading: '#0f0f1a',
     text: '#374151',
     textSecondary: '#6b7280',
+    link: '#2563eb',
     inlineCodeBg: '#f3f4f6',
     inlineCodeFg: '#be185d',
     codeBg: '#f8f9fa',
@@ -203,6 +209,7 @@ const THEMES = {
     heading: '#f5f5f7',
     text: '#b0b0b8',
     textSecondary: '#6b6b78',
+    link: '#60a5fa',
     inlineCodeBg: '#1e1e26',
     inlineCodeFg: '#f472b6',
     codeBg: '#16161e',
@@ -271,7 +278,8 @@ class ThemePane extends HTMLElement {
     para.style.cssText = `font-size: 14px; line-height: 1.65; color: ${t.text};`;
     para.innerHTML = `
       A paragraph of <strong style="font-weight:600;color:${t.heading}">body text</strong> with
-      <em style="font-style:italic">italic emphasis</em> and
+      <em style="font-style:italic">italic emphasis</em>,
+      <a style="color:${t.link};text-decoration:underline;cursor:pointer;">a hyperlink</a>, and
       <code style="font-family:'SF Mono',Menlo,monospace;font-size:13px;padding:1px 5px;border-radius:4px;background:${t.inlineCodeBg};color:${t.inlineCodeFg}">inline code</code>
       rendered in the theme.
     `;

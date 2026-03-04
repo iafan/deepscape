@@ -409,6 +409,113 @@ class UiAppIcon extends HTMLElement {
 }
 customElements.define('ui-app-icon', UiAppIcon);
 
+// --- <ui-sidebar> ---
+// Attributes: for (optional, ID of linked tabstack), width (default 180)
+class UiSidebar extends HTMLElement {
+  connectedCallback() {
+    const width = this.getAttribute('width') || '180';
+    this.style.cssText = `
+      display: flex; flex-direction: column; gap: 2px;
+      width: ${width}px; flex-shrink: 0; padding: 12px 8px;
+      background: color-mix(in srgb, var(--surface) 60%, var(--bg));
+      border-right: 1px solid var(--border);
+    `;
+    this.addEventListener('click', (e) => {
+      const btn = e.target.closest('ui-sidebar-button');
+      if (!btn || !this.contains(btn)) return;
+      for (const child of this.querySelectorAll('ui-sidebar-button')) {
+        child.setSelected(child === btn);
+      }
+      const tabstackId = this.getAttribute('for');
+      if (tabstackId) {
+        const tabstack = document.getElementById(tabstackId);
+        if (tabstack && tabstack.show) tabstack.show(btn.getAttribute('value'));
+      }
+    });
+  }
+}
+customElements.define('ui-sidebar', UiSidebar);
+
+// --- <ui-sidebar-button> ---
+// Attributes: value, icon (optional), selected (boolean, initial state only)
+class UiSidebarButton extends HTMLElement {
+  connectedCallback() {
+    const selected = this.hasAttribute('selected');
+    const icon = this.getAttribute('icon') || '';
+    const label = this.textContent;
+    this.textContent = '';
+
+    this._wrapper = document.createElement('div');
+    this._selected = selected;
+
+    this._wrapper.style.cssText = `
+      display: flex; align-items: center; gap: 8px;
+      padding: 6px 10px; border-radius: var(--radius-sm);
+      cursor: pointer; font-size: 13px; user-select: none;
+    `;
+    this._applyStyles();
+
+    this._wrapper.onmouseenter = () => { if (!this._selected) this._wrapper.style.background = 'var(--surface-hover)'; };
+    this._wrapper.onmouseleave = () => { if (!this._selected) this._wrapper.style.background = 'transparent'; };
+
+    if (icon) {
+      const iconEl = document.createElement('ui-icon');
+      iconEl.setAttribute('name', icon);
+      iconEl.setAttribute('size', '16');
+      iconEl.style.cssText = `opacity: 0.9; color: currentColor;`;
+      this._wrapper.appendChild(iconEl);
+    }
+
+    const text = document.createElement('span');
+    text.textContent = label;
+    this._wrapper.appendChild(text);
+
+    this.appendChild(this._wrapper);
+  }
+
+  _applyStyles() {
+    this._wrapper.style.background = this._selected ? 'var(--accent)' : 'transparent';
+    this._wrapper.style.color = this._selected ? '#fff' : 'var(--text-secondary)';
+  }
+
+  setSelected(bool) {
+    this._selected = bool;
+    this._applyStyles();
+  }
+}
+customElements.define('ui-sidebar-button', UiSidebarButton);
+
+// --- <ui-tabstack> ---
+// Attributes: value (name of the active tab)
+class UiTabstack extends HTMLElement {
+  connectedCallback() {
+    this.style.cssText = `display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0;`;
+    requestAnimationFrame(() => {
+      const active = this.getAttribute('value');
+      if (active) this.show(active);
+    });
+  }
+
+  show(name) {
+    this.setAttribute('value', name);
+    for (const child of this.children) {
+      if (child.tagName === 'UI-TABSHEET') {
+        child.style.display = child.getAttribute('name') === name ? 'flex' : 'none';
+      }
+    }
+  }
+}
+customElements.define('ui-tabstack', UiTabstack);
+
+// --- <ui-tabsheet> ---
+// Attributes: name
+class UiTabsheet extends HTMLElement {
+  connectedCallback() {
+    this.style.cssText = `display: none; flex-direction: column; flex: 1; min-height: 0; min-width: 0; padding: 12px 8px;`;
+  }
+}
+customElements.define('ui-tabsheet', UiTabsheet);
+
 // --- <ui-squircle> ---
 class UiSquircle extends HTMLElement {
   static _mask = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'%3E%3Cpath d='M1 .5.9997.4107.9986.3674.9969.333.9945.3035.9914.2772.9876.2534.9831.2315.9779.2112.972.1923.9654.1747.958.1581.95.1426.9411.1281.9316.1145.9213.1017.9102.0898.8983.0787.8855.0684.8719.0589.8574.05.8419.042.8253.0346.8077.028.7888.0221.7685.0169.7466.0124.7228.0086.6965.0055.667.0031.6326.0014.5893.0003.5 0 .4107.0003.3674.0014.333.0031.3035.0055.2772.0086.2534.0124.2315.0169.2112.0221.1923.028.1747.0346.1581.042.1426.05.1281.0589.1145.0684.1017.0787.0898.0898.0787.1017.0684.1145.0589.1281.05.1426.042.1581.0346.1747.028.1923.0221.2112.0169.2315.0124.2534.0086.2772.0055.3035.0031.333.0014.3674.0003.4107 0 .5.0003.5893.0014.6326.0031.667.0055.6965.0086.7228.0124.7466.0169.7685.0221.7888.028.8077.0346.8253.042.8419.05.8574.0589.8719.0684.8855.0787.8983.0898.9102.1017.9213.1145.9316.1281.9411.1426.95.1581.958.1747.9654.1923.972.2112.9779.2315.9831.2534.9876.2772.9914.3035.9945.333.9969.3674.9986.4107.9997.5 1 .5893.9997.6326.9986.667.9969.6965.9945.7228.9914.7466.9876.7685.9831.7888.9779.8077.972.8253.9654.8419.958.8574.95.8719.9411.8855.9316.8983.9213.9102.9102.9213.8983.9316.8855.9411.8719.95.8574.958.8419.9654.8253.972.8077.9779.7888.9831.7685.9876.7466.9914.7228.9945.6965.9969.667.9986.6326.9997.5893Z'/%3E%3C/svg%3E")`;

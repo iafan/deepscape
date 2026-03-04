@@ -14,12 +14,12 @@
   <ui-titlebar>Settings</ui-titlebar>
   <ui-panel>
     <ui-sidebar>
-    <ui-nav-item icon="settings" selected>General</ui-nav-item>
-    <ui-nav-item icon="palette">Appearance</ui-nav-item>
-    <ui-nav-item icon="keyboard">Shortcuts</ui-nav-item>
-    <ui-nav-item icon="terminal-square">Terminal</ui-nav-item>
-    <ui-nav-item icon="puzzle">Plugins</ui-nav-item>
-    <ui-nav-item icon="arrow-up-circle">Updates</ui-nav-item>
+    <ui-sidebar-button value="general" icon="settings" selected>General</ui-sidebar-button>
+    <ui-sidebar-button value="appearance" icon="palette">Appearance</ui-sidebar-button>
+    <ui-sidebar-button value="shortcuts" icon="keyboard">Shortcuts</ui-sidebar-button>
+    <ui-sidebar-button value="terminal" icon="terminal-square">Terminal</ui-sidebar-button>
+    <ui-sidebar-button value="plugins" icon="puzzle">Plugins</ui-sidebar-button>
+    <ui-sidebar-button value="updates" icon="arrow-up-circle">Updates</ui-sidebar-button>
   </ui-sidebar>
 
   <ui-scroll-area style="gap: 28px; padding: 24px;">
@@ -58,52 +58,6 @@
 
 <script type="module" src="components/ui.js"></script>
 <script>
-// --- <ui-sidebar> ---
-class UiSidebar extends HTMLElement {
-  connectedCallback() {
-    this.style.cssText = `
-      display: flex; flex-direction: column; gap: 2px;
-      width: 180px; padding: 12px 8px;
-      background: color-mix(in srgb, var(--surface) 60%, var(--bg));
-      border-right: 1px solid var(--border);
-    `;
-  }
-}
-customElements.define('ui-sidebar', UiSidebar);
-
-// --- <ui-nav-item> ---
-class UiNavItem extends HTMLElement {
-  connectedCallback() {
-    const selected = this.hasAttribute('selected');
-    const icon = this.getAttribute('icon') || '';
-    const label = this.textContent;
-    this.textContent = '';
-
-    const wrapper = document.createElement('div');
-    wrapper.style.cssText = `
-      display: flex; align-items: center; gap: 8px;
-      padding: 6px 10px; border-radius: var(--radius-sm);
-      cursor: pointer; font-size: 13px; user-select: none;
-      background: ${selected ? 'var(--accent)' : 'transparent'};
-      color: ${selected ? '#fff' : 'var(--text-secondary)'};
-    `;
-    wrapper.onmouseenter = () => { if (!selected) wrapper.style.background = 'var(--surface-hover)'; };
-    wrapper.onmouseleave = () => { if (!selected) wrapper.style.background = 'transparent'; };
-
-    const iconEl = document.createElement('ui-icon');
-    iconEl.setAttribute('name', icon);
-    iconEl.setAttribute('size', '16');
-    iconEl.style.cssText = `opacity: 0.9; color: currentColor;`;
-
-    const text = document.createElement('span');
-    text.textContent = label;
-
-    wrapper.append(iconEl, text);
-    this.appendChild(wrapper);
-  }
-}
-customElements.define('ui-nav-item', UiNavItem);
-
 // --- <ui-section> ---
 class UiSection extends HTMLElement {
   connectedCallback() {
