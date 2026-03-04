@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>About</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<ui-bg-grid for="window"></ui-bg-grid>
+<ui-bg-noise for="window"></ui-bg-noise>
+<ui-window id="window" width="320" height="420">
+  <ui-modal-titlebar></ui-modal-titlebar>
+  <ui-panel>
+    <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; padding: 24px; gap: 16px; text-align: center;">
+
+      <ui-spacer size="10"></ui-spacer>
+
+      <!-- App icon -->
+      <ui-app-icon src="images/app-icon.png" size="80"></ui-app-icon>
+
+      <!-- App name -->
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <div style="font-size: 18px; font-weight: 700; color: var(--text);">Deepscape</div>
+        <div style="font-size: 12px; color: var(--text-secondary);">Version 1.0 (222)</div>
+        <div style="font-size: 11px; color: var(--text-secondary); opacity: 0.7; font-family: 'SF Mono', Menlo, monospace;">81c5aa5</div>
+      </div>
+
+      <!-- Description -->
+      <div style="font-size: 12px; color: var(--text-secondary); line-height: 1.6; max-width: 240px;">
+        Combine browser windows, terminals, and apps into composable agentic productivity environments.
+      </div>
+
+      <!-- Link -->
+      <a href="#" style="font-size: 12px; color: var(--accent); text-decoration: none;">Visit Website</a>
+
+      <!-- Copyright -->
+      <div style="font-size: 11px; color: var(--text-secondary); opacity: 0.6; margin-top: auto; line-height: 1.5;">
+        Copyright &copy; 2026 ITTYLab.<br>All rights reserved.
+      </div>
+
+    </div>
+  </ui-panel>
+</ui-window>
+
+<script type="module" src="components/ui.js"></script>
+
+</body>
+</html>

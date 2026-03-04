@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UI Components</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+  body {
+    align-items: stretch;
+    justify-content: flex-start;
+    overflow: auto;
+    padding: 40px;
+  }
+</style>
+<script type="module" src="components/ui.js"></script>
+</head>
+<body>
+
+<ui-bg-grid></ui-bg-grid>
+<ui-bg-noise></ui-bg-noise>
+
+<demo-board>
+
+  <!-- ui-icon -->
+  <demo-section title="ui-icon">
+    <demo-variant label='size="16" (default)'>
+      <ui-hstack gap="10">
+        <ui-icon name="settings"></ui-icon>
+        <ui-icon name="sun"></ui-icon>
+        <ui-icon name="moon"></ui-icon>
+        <ui-icon name="palette"></ui-icon>
+        <ui-icon name="keyboard"></ui-icon>
+        <ui-icon name="puzzle"></ui-icon>
+        <ui-icon name="chevron-down"></ui-icon>
+      </ui-hstack>
+    </demo-variant>
+    <demo-variant label='size="12"'>
+      <ui-hstack gap="10">
+        <ui-icon name="settings" size="12"></ui-icon>
+        <ui-icon name="sun" size="12"></ui-icon>
+        <ui-icon name="moon" size="12"></ui-icon>
+      </ui-hstack>
+    </demo-variant>
+    <demo-variant label='size="24"'>
+      <ui-hstack gap="10">
+        <ui-icon name="settings" size="24"></ui-icon>
+        <ui-icon name="sun" size="24"></ui-icon>
+        <ui-icon name="moon" size="24"></ui-icon>
+      </ui-hstack>
+    </demo-variant>
+  </demo-section>
+
+  <!-- ui-button -->
+  <demo-section title="ui-button">
+    <demo-variant label="default">
+      <ui-button>Cancel</ui-button>
+    </demo-variant>
+    <demo-variant label="primary">
+      <ui-button primary>Save Changes</ui-button>
+    </demo-variant>
+    <demo-variant label="destructive">
+      <ui-button destructive>Delete</ui-button>
+    </demo-variant>
+  </demo-section>
+
+  <!-- ui-select -->
+  <demo-section title="ui-select">
+    <demo-variant label="default">
+      <ui-select value="Option"></ui-select>
+    </demo-variant>
+    <demo-variant label='width="160"'>
+      <ui-select value="Longer Option" width="160"></ui-select>
+    </demo-variant>
+  </demo-section>
+
+  <!-- ui-number-input -->
+  <demo-section title="ui-number-input">
+    <demo-variant label="value + suffix">
+      <ui-hstack gap="8">
+        <ui-number-input value="100" suffix="%"></ui-number-input>
+        <ui-number-input value="16" suffix="px"></ui-number-input>
+        <ui-number-input value="1.5" suffix="x"></ui-number-input>
+      </ui-hstack>
+    </demo-variant>
+  </demo-section>
+
+  <!-- ui-swatch -->
+  <demo-section title="ui-swatch">
+    <ui-hstack gap="8">
+      <ui-swatch color="var(--accent)"></ui-swatch>
+      <ui-swatch color="var(--destructive)"></ui-swatch>
+      <ui-swatch color="#28c840"></ui-swatch>
+      <ui-swatch color="#febc2e"></ui-swatch>
+      <ui-swatch color="var(--surface-hover)"></ui-swatch>
+    </ui-hstack>
+  </demo-section>
+
+  <!-- ui-hstack / ui-vstack / ui-spacer -->
+  <demo-section title="ui-hstack / ui-vstack / ui-spacer">
+    <demo-variant label='hstack gap="8"'>
+      <ui-hstack gap="8" style="padding: 8px; width: 320px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+        <ui-button>A</ui-button>
+        <ui-button>B</ui-button>
+        <ui-spacer></ui-spacer>
+        <ui-button primary>C</ui-button>
+      </ui-hstack>
+    </demo-variant>
+    <demo-variant label='vstack gap="8"'>
+      <ui-vstack gap="8" style="padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+        <ui-button>First</ui-button>
+        <ui-button>Second</ui-button>
+        <ui-button>Third</ui-button>
+      </ui-vstack>
+    </demo-variant>
+  </demo-section>
+
+  <!-- ui-window + ui-titlebar + ui-panel -->
+  <demo-section title="ui-window / ui-titlebar / ui-panel">
+    <ui-window width="320" height="160">
+      <ui-titlebar>Window Title</ui-titlebar>
+      <ui-panel>
+        <div style="padding: 16px; color: var(--text-secondary); font-size: 12px;">
+          Panel content goes here.
+        </div>
+      </ui-panel>
+    </ui-window>
+  </demo-section>
+
+  <!-- ui-modal-titlebar -->
+  <demo-section title="ui-modal-titlebar">
+    <ui-window width="320" height="120">
+      <ui-modal-titlebar></ui-modal-titlebar>
+      <ui-panel>
+        <div style="padding: 16px; color: var(--text-secondary); font-size: 12px;">
+          Modal window (close button only).
+        </div>
+      </ui-panel>
+    </ui-window>
+  </demo-section>
+
+  <!-- ui-app-icon + ui-squircle -->
+  <demo-section title="ui-app-icon / ui-squircle">
+    <demo-variant label='app-icon size="80"'>
+      <ui-app-icon src="images/app-icon.png" size="80"></ui-app-icon>
+    </demo-variant>
+    <demo-variant label='app-icon size="48"'>
+      <ui-app-icon src="images/app-icon.png" size="48"></ui-app-icon>
+    </demo-variant>
+    <demo-variant label="squircle color">
+      <ui-hstack gap="8">
+        <ui-squircle size="48" color="var(--accent)"></ui-squircle>
+        <ui-squircle size="48" color="var(--destructive)"></ui-squircle>
+        <ui-squircle size="48" color="#28c840"></ui-squircle>
+      </ui-hstack>
+    </demo-variant>
+  </demo-section>
+
+  <!-- ui-label -->
+  <demo-section title="ui-label">
+    <demo-variant label='size="xs"'>
+      <ui-label size="xs">Extra small label</ui-label>
+    </demo-variant>
+    <demo-variant label='size="s" (default)'>
+      <ui-label>Small label</ui-label>
+    </demo-variant>
+    <demo-variant label='size="m"'>
+      <ui-label size="m">Medium label</ui-label>
+    </demo-variant>
+    <demo-variant label='size="l"'>
+      <ui-label size="l">Large label</ui-label>
+    </demo-variant>
+    <demo-variant label='size="xl"'>
+      <ui-label size="xl">Extra large label</ui-label>
+    </demo-variant>
+    <demo-variant label="uppercase">
+      <ui-label uppercase>Uppercase label</ui-label>
+    </demo-variant>
+    <demo-variant label='color="var(--accent)"'>
+      <ui-label color="var(--accent)">Accent label</ui-label>
+    </demo-variant>
+  </demo-section>
+
+  <!-- ui-toggle -->
+  <demo-section title="ui-toggle">
+    <demo-variant label="default (off)">
+      <ui-toggle></ui-toggle>
+    </demo-variant>
+    <demo-variant label="checked (on)">
+      <ui-toggle checked></ui-toggle>
+    </demo-variant>
+  </demo-section>
+
+  <!-- ui-hdivider -->
+  <demo-section title="ui-hdivider" column>
+    <demo-variant label='default (gap="0")'>
+      <ui-label>Above</ui-label>
+      <ui-hdivider></ui-hdivider>
+      <ui-label>Below</ui-label>
+    </demo-variant>
+    <demo-variant label='gap="8"'>
+      <ui-label>Above</ui-label>
+      <ui-hdivider gap="8"></ui-hdivider>
+      <ui-label>Below</ui-label>
+    </demo-variant>
+  </demo-section>
+
+  <!-- ui-bg-grid + ui-bg-noise -->
+  <demo-section title="ui-bg-grid / ui-bg-noise">
+    <demo-variant label="Used as page background (see other windows)"></demo-variant>
+  </demo-section>
+
+  <!-- ui-scroll-area -->
+  <demo-section title="ui-scroll-area">
+    <ui-window width="240" height="140">
+      <ui-titlebar>Scrollable</ui-titlebar>
+      <ui-panel>
+        <ui-scroll-area style="padding: 12px; font-size: 12px; color: var(--text-secondary);">
+          <div>Line 1</div>
+          <div>Line 2</div>
+          <div>Line 3</div>
+          <div>Line 4</div>
+          <div>Line 5</div>
+          <div>Line 6</div>
+          <div>Line 7</div>
+          <div>Line 8</div>
+        </ui-scroll-area>
+      </ui-panel>
+    </ui-window>
+  </demo-section>
+
+</demo-board>
+
+<script>
+// --- <demo-board> ---
+class DemoBoard extends HTMLElement {
+  connectedCallback() {
+    this.style.cssText = `
+      display: flex; flex-direction: column; gap: 40px;
+      max-width: 900px; margin: 0 auto; width: 100%;
+    `;
+  }
+}
+customElements.define('demo-board', DemoBoard);
+
+// --- <demo-section> ---
+// Attributes: title, column
+class DemoSection extends HTMLElement {
+  connectedCallback() {
+    const title = this.getAttribute('title');
+    const column = this.hasAttribute('column');
+
+    this.style.cssText = `display: flex; flex-direction: column; gap: 12px;`;
+
+    const heading = document.createElement('ui-label');
+    heading.setAttribute('uppercase', '');
+    heading.textContent = `<${title}>`;
+    this.prepend(heading);
+
+    // Wrap existing children (except the heading) in a body container
+    const body = document.createElement('div');
+    body.style.cssText = `
+      display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px;
+      ${column ? 'flex-direction: column;' : ''}
+    `;
+    while (this.children.length > 1) {
+      body.appendChild(this.children[1]);
+    }
+    this.appendChild(body);
+  }
+}
+customElements.define('demo-section', DemoSection);
+
+// --- <demo-variant> ---
+// Attributes: label
+class DemoVariant extends HTMLElement {
+  connectedCallback() {
+    const label = this.getAttribute('label');
+    this.style.cssText = `display: flex; flex-direction: column; gap: 6px;`;
+
+    if (label) {
+      const lbl = document.createElement('ui-label');
+      lbl.setAttribute('size', 'xs');
+      lbl.style.opacity = '0.7';
+      lbl.textContent = label;
+      this.prepend(lbl);
+    }
+  }
+}
+customElements.define('demo-variant', DemoVariant);
+</script>
+
+</body>
+</html>

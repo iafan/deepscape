@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Settings</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<ui-bg-grid for="window"></ui-bg-grid>
+<ui-bg-noise for="window"></ui-bg-noise>
+<ui-window id="window" width="680" height="460">
+  <ui-titlebar>Settings</ui-titlebar>
+  <ui-panel>
+    <ui-sidebar>
+    <ui-nav-item icon="settings" selected>General</ui-nav-item>
+    <ui-nav-item icon="palette">Appearance</ui-nav-item>
+    <ui-nav-item icon="keyboard">Shortcuts</ui-nav-item>
+    <ui-nav-item icon="terminal-square">Terminal</ui-nav-item>
+    <ui-nav-item icon="puzzle">Plugins</ui-nav-item>
+    <ui-nav-item icon="arrow-up-circle">Updates</ui-nav-item>
+  </ui-sidebar>
+
+  <ui-scroll-area style="gap: 28px; padding: 24px;">
+    <ui-section title="Startup">
+      <ui-row label="Open at login">
+        <ui-toggle checked></ui-toggle>
+      </ui-row>
+      <ui-row label="Default workspace" description="Workspace loaded when no session is restored">
+        <ui-select value="Last used" options="Last used,Empty,Main"></ui-select>
+      </ui-row>
+      <ui-row label="Restore windows on launch">
+        <ui-toggle></ui-toggle>
+      </ui-row>
+    </ui-section>
+
+    <ui-section title="Behavior">
+      <ui-row label="Confirm before closing" description="Show a prompt when quitting with active terminals">
+        <ui-toggle checked></ui-toggle>
+      </ui-row>
+      <ui-row label="Analytics">
+        <ui-select value="Off" options="Off,Basic,Full"></ui-select>
+      </ui-row>
+    </ui-section>
+
+    <ui-section title="Storage">
+      <ui-row label="Config location" description="~/.deepscape">
+        <ui-button>Change...</ui-button>
+      </ui-row>
+      <ui-row label="Cache" description="124 MB used">
+        <ui-button destructive>Clear</ui-button>
+      </ui-row>
+    </ui-section>
+  </ui-scroll-area>
+  </ui-panel>
+</ui-window>
+
+<script type="module" src="components/ui.js"></script>
+<script>
+// --- <ui-sidebar> ---
+class UiSidebar extends HTMLElement {
+  connectedCallback() {
+    this.style.cssText = `
+      display: flex; flex-direction: column; gap: 2px;
+      width: 180px; padding: 12px 8px;
+      background: color-mix(in srgb, var(--surface) 60%, var(--bg));
+      border-right: 1px solid var(--border);
+    `;
+  }
+}
+customElements.define('ui-sidebar', UiSidebar);
+
+// --- <ui-nav-item> ---
+class UiNavItem extends HTMLElement {
+  connectedCallback() {
+    const selected = this.hasAttribute('selected');
+    const icon = this.getAttribute('icon') || '';
+    const label = this.textContent;
+    this.textContent = '';
+
+    const wrapper = document.createElement('div');
+    wrapper.style.cssText = `
+      display: flex; align-items: center; gap: 8px;
+      padding: 6px 10px; border-radius: var(--radius-sm);
+      cursor: pointer; font-size: 13px; user-select: none;
+      background: ${selected ? 'var(--accent)' : 'transparent'};
+      color: ${selected ? '#fff' : 'var(--text-secondary)'};
+    `;
+    wrapper.onmouseenter = () => { if (!selected) wrapper.style.background = 'var(--surface-hover)'; };
+    wrapper.onmouseleave = () => { if (!selected) wrapper.style.background = 'transparent'; };
+
+    const iconEl = document.createElement('ui-icon');
+    iconEl.setAttribute('name', icon);
+    iconEl.setAttribute('size', '16');
+    iconEl.style.cssText = `opacity: 0.9; color: currentColor;`;
+
+    const text = document.createElement('span');
+    text.textContent = label;
+
+    wrapper.append(iconEl, text);
+    this.appendChild(wrapper);
+  }
+}
+customElements.define('ui-nav-item', UiNavItem);
+
+// --- <ui-section> ---
+class UiSection extends HTMLElement {
+  connectedCallback() {
+    const title = this.getAttribute('title');
+    const children = [...this.childNodes];
+
+    this.style.cssText = `display: flex; flex-direction: column; gap: 0;`;
+
+    if (title) {
+      const heading = document.createElement('div');
+      heading.textContent = title;
+      heading.style.cssText = `
+        font-size: 11px; font-weight: 600; text-transform: uppercase;
+        letter-spacing: 0.05em; color: var(--text-secondary);
+        padding: 0 0 8px 0;
+      `;
+      this.prepend(heading);
+    }
+  }
+}
+customElements.define('ui-section', UiSection);
+
+// --- <ui-row> ---
+class UiRow extends HTMLElement {
+  connectedCallback() {
+    const label = this.getAttribute('label');
+    const desc = this.getAttribute('description');
+    const control = this.firstElementChild;
+
+    this.innerHTML = '';
+    this.style.cssText = `
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+      min-height: 40px;
+    `;
+
+    const left = document.createElement('div');
+    left.style.cssText = `display: flex; flex-direction: column; gap: 2px;`;
+
+    const labelEl = document.createElement('span');
+    labelEl.textContent = label;
+    labelEl.style.cssText = `font-size: 13px; color: var(--text);`;
+    left.appendChild(labelEl);
+
+    if (desc) {
+      const descEl = document.createElement('span');
+      descEl.textContent = desc;
+      descEl.style.cssText = `font-size: 11px; color: var(--text-secondary);`;
+      left.appendChild(descEl);
+    }
+
+    this.append(left);
+    if (control) this.append(control);
+  }
+}
+customElements.define('ui-row', UiRow);
+
+</script>
+
+</body>
+</html>

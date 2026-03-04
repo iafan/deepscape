@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Theme Editor</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<ui-bg-grid for="window"></ui-bg-grid>
+<ui-bg-noise for="window"></ui-bg-noise>
+<ui-window id="window" width="960" height="740">
+  <ui-titlebar>Theme Editor</ui-titlebar>
+  <ui-panel>
+    <div id="editor-root" style="display: flex; flex-direction: column; flex: 1; min-height: 0;">
+      <!-- Panes row -->
+      <ui-scroll-area>
+        <ui-hstack style="flex-shrink: 0;">
+          <theme-pane mode="light"></theme-pane>
+          <theme-pane mode="dark"></theme-pane>
+        </ui-hstack>
+      </ui-scroll-area>
+      <ui-spacer size="8"></ui-spacer>
+      <!-- Colors section -->
+      <ui-hstack gap="8" style="padding: 8px 12px; flex-shrink: 0; ">
+        <section-heading>Colors</section-heading>
+        <ui-spacer></ui-spacer>
+        <span style="font-size: 12px; color: var(--text-secondary); flex-shrink: 0;">Theme:</span>
+        <ui-select value="Default" options="Default,Solarized,Nord,Catppuccin" stretch style="max-width: 300px;"></ui-select>
+        <ui-button>Save as…</ui-button>
+        <ui-button primary>Save</ui-button>
+      </ui-hstack>
+      <ui-hstack style="flex-shrink: 0; padding: 0 14px;">
+        <!-- Mode icons -->
+        <palette-group>
+          <div style="visibility: hidden; font-size: 10px; line-height: 1.4;">&nbsp;</div>
+          <div style="visibility: hidden; font-size: 9px; line-height: 1.4;">&nbsp;</div>
+          <div style="height: 18px; display: flex; align-items: center;"><ui-icon name="sun" size="12" style="color: var(--text-secondary); opacity: 0.7;"></ui-icon></div>
+          <div style="height: 18px; display: flex; align-items: center;"><ui-icon name="moon" size="12" style="color: var(--text-secondary); opacity: 0.7;"></ui-icon></div>
+        </palette-group>
+
+        <ui-spacer></ui-spacer>
+
+        <!-- Surface -->
+        <palette-group>
+          <ui-label uppercase center>Surface</ui-label>
+          <ui-hstack gap="8">
+            <ui-label size="xs" center width="50px">Background</ui-label>
+          </ui-hstack>
+          <ui-hstack gap="8"><ui-swatch color="#ffffff"></ui-swatch></ui-hstack>
+          <ui-hstack gap="8"><ui-swatch color="#0f0f14"></ui-swatch></ui-hstack>
+        </palette-group>
+
+        <ui-spacer></ui-spacer>
+
+        <!-- Text -->
+        <palette-group>
+          <ui-label uppercase center>Text</ui-label>
+          <ui-hstack gap="8">
+            <ui-label size="xs" center width="50px">Headings</ui-label>
+            <ui-label size="xs" center width="50px">Subheadings</ui-label>
+            <ui-label size="xs" center width="50px">Text</ui-label>
+          </ui-hstack>
+          <ui-hstack gap="8"><ui-swatch color="#0f0f1a"></ui-swatch><ui-swatch color="#6b7280"></ui-swatch><ui-swatch color="#374151"></ui-swatch></ui-hstack>
+          <ui-hstack gap="8"><ui-swatch color="#f5f5f7"></ui-swatch><ui-swatch color="#6b6b78"></ui-swatch><ui-swatch color="#b0b0b8"></ui-swatch></ui-hstack>
+        </palette-group>
+
+        <ui-spacer></ui-spacer>
+
+        <!-- Inline Code -->
+        <palette-group>
+          <ui-label uppercase center>Inline Code</ui-label>
+          <ui-hstack gap="8">
+            <ui-label size="xs" center width="50px">Background</ui-label>
+            <ui-label size="xs" center width="50px">Text</ui-label>
+          </ui-hstack>
+          <ui-hstack gap="8"><ui-swatch color="#f3f4f6"></ui-swatch><ui-swatch color="#be185d"></ui-swatch></ui-hstack>
+          <ui-hstack gap="8"><ui-swatch color="#1e1e26"></ui-swatch><ui-swatch color="#f472b6"></ui-swatch></ui-hstack>
+        </palette-group>
+
+        <ui-spacer></ui-spacer>
+
+        <!-- Syntax -->
+        <palette-group>
+          <ui-label uppercase center>Syntax</ui-label>
+          <ui-hstack gap="8">
+            <ui-label size="xs" center width="50px">Keyword</ui-label>
+            <ui-label size="xs" center width="50px">String</ui-label>
+            <ui-label size="xs" center width="50px">Comment</ui-label>
+            <ui-label size="xs" center width="50px">Function</ui-label>
+            <ui-label size="xs" center width="50px">Type</ui-label>
+            <ui-label size="xs" center width="50px">Number</ui-label>
+            <ui-label size="xs" center width="50px">Constant</ui-label>
+            <ui-label size="xs" center width="50px">Property</ui-label>
+          </ui-hstack>
+          <ui-hstack gap="8"><ui-swatch color="#8b5cf6"></ui-swatch><ui-swatch color="#059669"></ui-swatch><ui-swatch color="#9ca3af"></ui-swatch><ui-swatch color="#2563eb"></ui-swatch><ui-swatch color="#0891b2"></ui-swatch><ui-swatch color="#c026d3"></ui-swatch><ui-swatch color="#d97706"></ui-swatch><ui-swatch color="#0369a1"></ui-swatch></ui-hstack>
+          <ui-hstack gap="8"><ui-swatch color="#c084fc"></ui-swatch><ui-swatch color="#34d399"></ui-swatch><ui-swatch color="#525264"></ui-swatch><ui-swatch color="#60a5fa"></ui-swatch><ui-swatch color="#22d3ee"></ui-swatch><ui-swatch color="#e879f9"></ui-swatch><ui-swatch color="#fbbf24"></ui-swatch><ui-swatch color="#38bdf8"></ui-swatch></ui-hstack>
+        </palette-group>
+      </ui-hstack>
+      <!-- Typography section -->
+      <ui-hdivider gap="8"></ui-hdivider>
+      <ui-spacer size="8"></ui-spacer>
+      <ui-hstack gap="8" style="padding: 0 12px 8px; flex-shrink: 0;">
+        <section-heading>Typography</section-heading>
+        <ui-spacer></ui-spacer>
+        <span style="font-size: 12px; color: var(--text-secondary); flex-shrink: 0;">Theme:</span>
+        <ui-select value="Default" options="Default,Compact,Monospace,Editorial" stretch style="max-width: 300px;"></ui-select>
+        <ui-button>Save as…</ui-button>
+        <ui-button primary>Save</ui-button>
+      </ui-hstack>
+      <ui-hstack gap="16" style="padding: 10px 14px; flex-shrink: 0;">
+        <ui-vstack gap="4" style="flex: 1;">
+          <ui-label uppercase center>Accent font</ui-label>
+          <ui-hstack gap="8">
+            <ui-select value="Charter" stretch style="font-family: Charter, serif;"></ui-select>
+            <ui-number-input value="16" suffix="px"></ui-number-input>
+          </ui-hstack>
+        </ui-vstack>
+        <ui-vstack gap="4" style="flex: 1;">
+          <ui-label uppercase center>Regular font</ui-label>
+          <ui-hstack gap="8">
+            <ui-select value="SF Pro Text" stretch style="font-family: 'SF Pro Text', system-ui;"></ui-select>
+            <ui-number-input value="14" suffix="px"></ui-number-input>
+          </ui-hstack>
+        </ui-vstack>
+        <ui-vstack gap="4" style="flex: 1;">
+          <ui-label uppercase center>Monospace font</ui-label>
+          <ui-hstack gap="8">
+            <ui-select value="SF Mono" stretch style="font-family: 'SF Mono', monospace;"></ui-select>
+            <ui-number-input value="13" suffix="px"></ui-number-input>
+          </ui-hstack>
+        </ui-vstack>
+      </ui-hstack>
+      <div style="display: flex; flex-direction: column; flex-shrink: 0; padding: 10px 14px; gap: 4px; overflow-x: auto;">
+
+        <!-- Column headers -->
+        <ui-hstack gap="8">
+          <div style="width: 90px; flex-shrink: 0;"></div>
+          <ui-label size="xs" style="flex: 1;">Font</ui-label>
+          <ui-label size="xs" width="100px">Weight</ui-label>
+          <ui-label size="xs" width="64px">Size</ui-label>
+          <ui-label size="xs" width="64px">Line height</ui-label>
+          <ui-label size="xs" width="64px">Top margin</ui-label>
+          <ui-label size="xs" width="64px">Bottom margin</ui-label>
+        </ui-hstack>
+
+        <font-row label="Headings" font="Accent font" size="1.5" line-height="1.2" weight="Bold" margin-top="1.5" margin-bottom="0.5"></font-row>
+        <font-row label="Subheadings" font="Regular font" size="1.2" line-height="1.3" weight="Semibold" margin-top="1.2" margin-bottom="0.4"></font-row>
+        <font-row label="Paragraph" font="Regular font" size="1" line-height="1.65" weight="Regular" margin-top="0" margin-bottom="0.8"></font-row>
+
+        <font-row label="Code" font="Monospace font" size="1" line-height="1.6" weight="Regular" margin-top="0.5" margin-bottom="0.5"></font-row>
+      </div>
+    </div>
+  </ui-panel>
+</ui-window>
+
+<script type="module" src="components/ui.js"></script>
+<script>
+// ============================================================
+// Theme definitions
+// ============================================================
+
+const THEMES = {
+  light: {
+    name: 'Light',
+    bg: '#ffffff',
+    fg: '#1a1a2e',
+    heading: '#0f0f1a',
+    text: '#374151',
+    textSecondary: '#6b7280',
+    inlineCodeBg: '#f3f4f6',
+    inlineCodeFg: '#be185d',
+    codeBg: '#f8f9fa',
+    codeBorder: '#e5e7eb',
+    code: {
+      keyword:      '#8b5cf6',
+      string:       '#059669',
+      comment:      '#9ca3af',
+      function:     '#2563eb',
+      variable:     '#374151',
+      type:         '#0891b2',
+      constant:     '#d97706',
+      number:       '#c026d3',
+      operator:     '#6b7280',
+      punctuation:  '#9ca3af',
+      property:     '#0369a1',
+      attribute:    '#9333ea',
+      tag:          '#dc2626',
+      escape:       '#ea580c',
+      regex:        '#16a34a',
+      namespace:    '#6366f1',
+      builtin:      '#0284c7',
+      parameter:    '#92400e',
+      constructor:  '#7c3aed',
+      label:        '#4f46e5',
+    }
+  },
+  dark: {
+    name: 'Dark',
+    bg: '#0f0f14',
+    fg: '#e4e4e8',
+    heading: '#f5f5f7',
+    text: '#b0b0b8',
+    textSecondary: '#6b6b78',
+    inlineCodeBg: '#1e1e26',
+    inlineCodeFg: '#f472b6',
+    codeBg: '#16161e',
+    codeBorder: '#2a2a36',
+    code: {
+      keyword:      '#c084fc',
+      string:       '#34d399',
+      comment:      '#525264',
+      function:     '#60a5fa',
+      variable:     '#b0b0b8',
+      type:         '#22d3ee',
+      constant:     '#fbbf24',
+      number:       '#e879f9',
+      operator:     '#7c7c8a',
+      punctuation:  '#525264',
+      property:     '#38bdf8',
+      attribute:    '#a78bfa',
+      tag:          '#f87171',
+      escape:       '#fb923c',
+      regex:        '#4ade80',
+      namespace:    '#818cf8',
+      builtin:      '#38bdf8',
+      parameter:    '#fbbf24',
+      constructor:  '#a78bfa',
+      label:        '#818cf8',
+    }
+  }
+};
+
+
+// ============================================================
+// <theme-pane>
+// ============================================================
+
+class ThemePane extends HTMLElement {
+  connectedCallback() {
+    const mode = this.getAttribute('mode');
+    const t = THEMES[mode];
+
+    this.style.cssText = `
+      display: flex; flex-direction: column; flex: 1; min-width: 0;
+      background: ${t.bg};
+    `;
+
+    // Content area
+    const content = document.createElement('div');
+    content.style.cssText = `
+      display: flex; flex-direction: column; gap: 16px;
+      padding: 20px;
+    `;
+
+    // H1
+    const h1 = document.createElement('div');
+    h1.textContent = 'The quick brown fox';
+    h1.style.cssText = `font-family: Charter, serif; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; color: ${t.heading};`;
+    content.appendChild(h1);
+
+    // H2
+    const h2 = document.createElement('div');
+    h2.textContent = 'Jumps over the lazy dog';
+    h2.style.cssText = `font-family: 'SF Pro Text', system-ui; font-size: 16.8px; font-weight: 600; line-height: 1.3; color: ${t.textSecondary};`;
+    content.appendChild(h2);
+
+    // Paragraph with inline code, bold, italic
+    const para = document.createElement('div');
+    para.style.cssText = `font-size: 14px; line-height: 1.65; color: ${t.text};`;
+    para.innerHTML = `
+      A paragraph of <strong style="font-weight:600;color:${t.heading}">body text</strong> with
+      <em style="font-style:italic">italic emphasis</em> and
+      <code style="font-family:'SF Mono',Menlo,monospace;font-size:13px;padding:1px 5px;border-radius:4px;background:${t.inlineCodeBg};color:${t.inlineCodeFg}">inline code</code>
+      rendered in the theme.
+    `;
+    content.appendChild(para);
+
+    // Code block
+    const codeWrap = document.createElement('div');
+    codeWrap.style.cssText = `
+      background: ${t.codeBg}; border: 1px solid ${t.codeBorder};
+      border-radius: 8px; padding: 14px 16px; overflow-x: auto;
+      font-family: 'SF Mono', Menlo, monospace; font-size: 13px;
+      line-height: 1.6; white-space: pre; color: ${t.code.variable};
+    `;
+    codeWrap.innerHTML = this._buildCodeSample(t.code);
+    content.appendChild(codeWrap);
+
+    this.appendChild(content);
+  }
+
+  _buildCodeSample(c) {
+    const s = (color, text) => `<span style="color:${color}">${text}</span>`;
+    return [
+      `${s(c.comment, '// Parse source code into an abstract syntax tree')}`,
+      `${s(c.keyword, 'import')} ${s(c.punctuation, '{')} ${s(c.variable, 'Parser')}${s(c.punctuation, ',')} ${s(c.type, 'Language')} ${s(c.punctuation, '}')} ${s(c.keyword, 'from')} ${s(c.string, "'@core/parser'")}${s(c.punctuation, ';')}`,
+      ``,
+      `${s(c.keyword, 'const')} ${s(c.constant, 'MAX_DEPTH')} ${s(c.operator, '=')} ${s(c.number, '256')}${s(c.punctuation, ';')}`,
+      `${s(c.keyword, 'const')} ${s(c.variable, 'pattern')} ${s(c.operator, '=')} ${s(c.regex, '/\\b[A-Z]\\w*/g')}${s(c.punctuation, ';')}`,
+      ``,
+      `${s(c.comment, '/* @type, @constructor, @namespace */')}`,
+      `${s(c.keyword, 'class')} ${s(c.type, 'SyntaxNode')} ${s(c.keyword, 'extends')} ${s(c.type, 'BaseNode')} ${s(c.punctuation, '{')}`,
+      `  ${s(c.keyword, 'constructor')}${s(c.punctuation, '(')}${s(c.parameter, 'kind')}${s(c.punctuation, ',')} ${s(c.parameter, 'text')}${s(c.punctuation, ')')} ${s(c.punctuation, '{')}`,
+      `    ${s(c.builtin, 'super')}${s(c.punctuation, '(')}${s(c.punctuation, ')')}${s(c.punctuation, ';')}`,
+      `    ${s(c.keyword, 'this')}${s(c.punctuation, '.')}${s(c.property, 'kind')} ${s(c.operator, '=')} ${s(c.parameter, 'kind')}${s(c.punctuation, ';')}`,
+      `    ${s(c.keyword, 'this')}${s(c.punctuation, '.')}${s(c.property, 'text')} ${s(c.operator, '=')} ${s(c.string, '`node:')} ${s(c.escape, '\\t')}${s(c.string, '${text}`')}${s(c.punctuation, ';')}`,
+      `  ${s(c.punctuation, '}')}`,
+      `${s(c.punctuation, '}')}`,
+      ``,
+      `${s(c.comment, '// @function, @label, @keyword')}`,
+      `${s(c.keyword, 'async function')} ${s(c.function, 'parse')}${s(c.punctuation, '(')}${s(c.parameter, 'source')}${s(c.punctuation, ')')} ${s(c.punctuation, '{')}`,
+      `  ${s(c.keyword, 'const')} ${s(c.variable, 'tree')} ${s(c.operator, '=')} ${s(c.keyword, 'await')} ${s(c.variable, 'parser')}${s(c.punctuation, '.')}${s(c.function, 'parse')}${s(c.punctuation, '(')}${s(c.parameter, 'source')}${s(c.punctuation, ')')}${s(c.punctuation, ';')}`,
+      `  ${s(c.keyword, 'if')} ${s(c.punctuation, '(')}${s(c.keyword, 'typeof')} ${s(c.variable, 'tree')} ${s(c.operator, '===')} ${s(c.string, '"undefined"')}${s(c.punctuation, ')')} ${s(c.keyword, 'return')} ${s(c.constant, 'null')}${s(c.punctuation, ';')}`,
+      `  ${s(c.label, 'walk')}${s(c.punctuation, ':')} ${s(c.keyword, 'for')} ${s(c.punctuation, '(')}${s(c.keyword, 'const')} ${s(c.variable, 'node')} ${s(c.keyword, 'of')} ${s(c.variable, 'tree')}${s(c.punctuation, ')')} ${s(c.punctuation, '{')}`,
+      `    ${s(c.builtin, 'console')}${s(c.punctuation, '.')}${s(c.function, 'log')}${s(c.punctuation, '(')}${s(c.variable, 'node')}${s(c.punctuation, '.')}${s(c.property, 'type')}${s(c.punctuation, ',')} ${s(c.variable, 'node')}${s(c.punctuation, '.')}${s(c.property, 'startPosition')}${s(c.punctuation, ')')}${s(c.punctuation, ';')}`,
+      `  ${s(c.punctuation, '}')}`,
+      `  ${s(c.keyword, 'return')} ${s(c.variable, 'tree')}${s(c.punctuation, ';')}`,
+      `${s(c.punctuation, '}')}`,
+    ].join('\n');
+  }
+}
+customElements.define('theme-pane', ThemePane);
+
+
+// --- <palette-group> ---
+class PaletteGroup extends HTMLElement {
+  connectedCallback() {
+    this.style.cssText = `
+      display: flex; flex-direction: column; gap: 6px;
+      padding: 10px 0;
+      flex-shrink: 0;
+    `;
+  }
+}
+customElements.define('palette-group', PaletteGroup);
+
+// --- <section-heading> ---
+class SectionHeading extends HTMLElement {
+  connectedCallback() {
+    this.style.cssText = `
+      flex-shrink: 0; white-space: nowrap;
+      font-size: 11px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--accent);
+    `;
+  }
+}
+customElements.define('section-heading', SectionHeading);
+
+// --- <font-row> ---
+class FontRow extends HTMLElement {
+  connectedCallback() {
+    const label = this.getAttribute('label');
+    const font = this.getAttribute('font');
+    const size = this.getAttribute('size');
+    const lineHeight = this.getAttribute('line-height');
+    const weight = this.getAttribute('weight');
+    const marginTop = this.getAttribute('margin-top');
+    const marginBottom = this.getAttribute('margin-bottom');
+
+    this.style.cssText = `display: flex; align-items: center; gap: 8px;`;
+
+    // Row label
+    const lbl = document.createElement('div');
+    lbl.textContent = label;
+    lbl.style.cssText = `width: 90px; flex-shrink: 0; font-size: 12px; color: var(--text-secondary);`;
+
+    // Font selector
+    const fontSelect = document.createElement('ui-select');
+    fontSelect.setAttribute('value', font);
+    fontSelect.setAttribute('options', 'Accent font,Regular font,Monospace font');
+    fontSelect.setAttribute('stretch', '');
+
+    // Weight
+    const weightSelect = document.createElement('ui-select');
+    weightSelect.setAttribute('value', weight);
+    weightSelect.setAttribute('options', 'Thin,Extra Light,Light,Regular,Medium,Semibold,Bold,Extra Bold,Black');
+    weightSelect.setAttribute('width', '100');
+
+    // Top margin
+    const mtInput = document.createElement('ui-number-input');
+    mtInput.setAttribute('value', marginTop);
+    mtInput.setAttribute('suffix', 'em');
+
+    // Bottom margin
+    const mbInput = document.createElement('ui-number-input');
+    mbInput.setAttribute('value', marginBottom);
+    mbInput.setAttribute('suffix', 'em');
+
+    // Size
+    const sizeInput = document.createElement('ui-number-input');
+    sizeInput.setAttribute('value', size);
+    sizeInput.setAttribute('suffix', 'x');
+
+    // Line height
+    const lhInput = document.createElement('ui-number-input');
+    lhInput.setAttribute('value', lineHeight);
+    lhInput.setAttribute('suffix', '');
+
+    this.append(lbl, fontSelect, weightSelect, sizeInput, lhInput, mtInput, mbInput);
+  }
+}
+customElements.define('font-row', FontRow);
+</script>
+
+</body>
+</html>
