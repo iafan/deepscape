@@ -473,7 +473,7 @@ class TabViewStore {
             return container
 
         case .plugin(let name):
-            // Create WebView with deepscape:// scheme handler for nestable apps
+            // Create WebView with deepscape://app/… scheme handler for nestable apps
             let schemeHandler = DeepscapeSchemeHandler()
             schemeHandler.projectDir = projectDir
             schemeHandler.appOverrides = appOverrides

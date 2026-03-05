@@ -97,12 +97,12 @@ Managed apps receive these environment variables when launched:
 
 Apps must not rely on the current working directory — it is undefined. Resolve bundled assets relative to the executable path.
 
-## Nestable Apps via `deepscape://`
+## Nestable Apps via `deepscape://app/`
 
-Apps can embed other apps in iframes using the `deepscape://` URL scheme:
+Apps can embed other apps in iframes using the `deepscape://app/` URL scheme:
 
 ```html
-<iframe src="deepscape://preview/SESSION-ID/?file=README.md"></iframe>
+<iframe src="deepscape://app/preview/SESSION-ID/?file=README.md"></iframe>
 ```
 
 Deepscape's WebView intercepts this and redirects to the resolved HTTP URL, automatically injecting the token. The embedding app never needs to know the token or port. If the target app isn't running yet, Deepscape launches it on demand.

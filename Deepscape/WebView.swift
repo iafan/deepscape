@@ -178,7 +178,7 @@ enum WebView {
 
     /// Create a WKWebView with optional URL and inject scripts, hosted in a WebViewContainer.
     /// Returns the container, the webview, and the coordinator that manages navigation/downloads.
-    /// Pass a `schemeHandler` to register the `deepscape://` URL scheme (used for plugin tabs).
+    /// Pass a `schemeHandler` to register the `deepscape://` URL scheme (e.g. `deepscape://app/<name>/…` for plugin tabs).
     static func createWebView(
         url: URL? = nil,
         injectScripts: [URL] = [],
@@ -321,7 +321,7 @@ enum WebView {
 
 // MARK: - deepscape:// URL Scheme Handler
 
-/// Intercepts `deepscape://appname/session-id?args` URLs and redirects to the
+/// Intercepts `deepscape://app/<appName>/<path>?<query>` URLs and redirects to the
 /// resolved HTTP URL, injecting the security token automatically.
 /// Registered only on WebViews created for plugin tabs.
 class DeepscapeSchemeHandler: NSObject, WKURLSchemeHandler {
@@ -330,10 +330,19 @@ class DeepscapeSchemeHandler: NSObject, WKURLSchemeHandler {
 
     func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
         guard let url = urlSchemeTask.request.url,
-              let appName = url.host, !appName.isEmpty else {
+              url.host == "app" else {
             urlSchemeTask.didFailWithError(
                 NSError(domain: "DeepscapeScheme", code: -1,
-                        userInfo: [NSLocalizedDescriptionKey: "Invalid deepscape:// URL"]))
+                        userInfo: [NSLocalizedDescriptionKey: "Invalid deepscape:// URL (expected deepscape://app/...)"]))
+            return
+        }
+
+        // Path is /<appName>/... — extract app name from the first path component
+        let pathComponents = url.pathComponents.filter { $0 != "/" }
+        guard let appName = pathComponents.first, !appName.isEmpty else {
+            urlSchemeTask.didFailWithError(
+                NSError(domain: "DeepscapeScheme", code: -1,
+                        userInfo: [NSLocalizedDescriptionKey: "Missing app name in deepscape://app/ URL"]))
             return
         }
 
@@ -351,7 +360,7 @@ class DeepscapeSchemeHandler: NSObject, WKURLSchemeHandler {
                         projectDir: self.projectDir,
                         appOverrides: self.appOverrides
                     )
-                    let redirectURL = self.buildRedirectURL(base: base, original: url)
+                    let redirectURL = self.buildRedirectURL(base: base, original: url, appName: appName)
                     self.sendRedirect(urlSchemeTask: urlSchemeTask, to: redirectURL)
                 } catch {
                     urlSchemeTask.didFailWithError(error)
@@ -360,7 +369,7 @@ class DeepscapeSchemeHandler: NSObject, WKURLSchemeHandler {
             return
         }
 
-        let redirectURL = buildRedirectURL(base: base, original: url)
+        let redirectURL = buildRedirectURL(base: base, original: url, appName: appName)
         sendRedirect(urlSchemeTask: urlSchemeTask, to: redirectURL)
     }
 
@@ -368,12 +377,20 @@ class DeepscapeSchemeHandler: NSObject, WKURLSchemeHandler {
         // Nothing to cancel
     }
 
-    private func buildRedirectURL(base: URL, original: URL) -> URL {
+    private func buildRedirectURL(base: URL, original: URL, appName: String) -> URL {
         var redirectPath = base.absoluteString
         if !redirectPath.hasSuffix("/") { redirectPath += "/" }
 
-        // Append the path (session-id and sub-paths) from the deepscape URL
-        let path = original.path.hasPrefix("/") ? String(original.path.dropFirst()) : original.path
+        // Strip the leading /appName from the path to get the remainder
+        let fullPath = original.path.hasPrefix("/") ? String(original.path.dropFirst()) : original.path
+        let path: String
+        if fullPath == appName {
+            path = ""
+        } else if fullPath.hasPrefix(appName + "/") {
+            path = String(fullPath.dropFirst(appName.count + 1))
+        } else {
+            path = fullPath
+        }
         redirectPath += path
 
         // Ensure trailing slash for relative URL resolution in the browser
