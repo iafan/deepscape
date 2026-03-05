@@ -61,8 +61,8 @@
 			membershipExceptions = (
 				AboutWindow.swift,
 				AppSettings.swift,
-				BuildInfo.swift,
 				BrowserStartPane.swift,
+				BuildInfo.swift,
 				CursorArea.swift,
 				DebugLog.swift,
 				FindBar.swift,

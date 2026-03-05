@@ -1,0 +1,114 @@
+/* Default element styles for Deepscape content — maps theme.css variables
+   to standard HTML elements. Import after theme.css. */
+
+/* ── Base ───────────────────────────────────────────────────── */
+
+body {
+  font-family: var(--deepscape-paragraph-font);
+  font-size: calc(var(--deepscape-font-size-regular) * var(--deepscape-paragraph-size));
+  font-weight: var(--deepscape-paragraph-weight);
+  line-height: var(--deepscape-paragraph-line-height);
+  color: var(--deepscape-text);
+  background: var(--deepscape-bg);
+}
+
+/* ── Headings ───────────────────────────────────────────────── */
+
+h1 {
+  font-family: var(--deepscape-heading-font);
+  font-size: calc(var(--deepscape-font-size-accent) * var(--deepscape-heading-size));
+  font-weight: var(--deepscape-heading-weight);
+  line-height: var(--deepscape-heading-line-height);
+  color: var(--deepscape-heading);
+  margin-top: var(--deepscape-heading-margin-top);
+  margin-bottom: var(--deepscape-heading-margin-bottom);
+}
+
+h2, h3, h4, h5, h6 {
+  font-family: var(--deepscape-subheading-font);
+  font-weight: var(--deepscape-subheading-weight);
+  line-height: var(--deepscape-subheading-line-height);
+  color: var(--deepscape-text-secondary);
+  margin-top: var(--deepscape-subheading-margin-top);
+  margin-bottom: var(--deepscape-subheading-margin-bottom);
+}
+
+h2 { font-size: calc(var(--deepscape-font-size-accent) * var(--deepscape-subheading-size)); }
+h3 { font-size: calc(var(--deepscape-font-size-accent) * var(--deepscape-subheading-size) * 0.75); }
+h4 { font-size: calc(var(--deepscape-font-size-accent) * var(--deepscape-subheading-size) * 0.65); }
+h5 { font-size: calc(var(--deepscape-font-size-accent) * var(--deepscape-subheading-size) * 0.55); }
+h6 { font-size: calc(var(--deepscape-font-size-accent) * var(--deepscape-subheading-size) * 0.5); }
+
+/* ── Paragraph ──────────────────────────────────────────────── */
+
+p {
+  font-family: var(--deepscape-paragraph-font);
+  font-size: calc(var(--deepscape-font-size-regular) * var(--deepscape-paragraph-size));
+  font-weight: var(--deepscape-paragraph-weight);
+  line-height: var(--deepscape-paragraph-line-height);
+  color: var(--deepscape-text);
+  margin-bottom: var(--deepscape-paragraph-margin-bottom);
+}
+
+strong { font-weight: 600; color: var(--deepscape-heading); }
+a { color: var(--deepscape-link); text-decoration: underline; cursor: pointer; }
+
+/* ── Inline code ────────────────────────────────────────────── */
+
+code {
+  font-family: var(--deepscape-code-font);
+  font-size: var(--deepscape-font-size-mono);
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--deepscape-bg) 97%, var(--deepscape-text));
+  color: var(--deepscape-inline-code-fg);
+}
+
+/* ── Code block ─────────────────────────────────────────────── */
+
+pre {
+  background: color-mix(in srgb, var(--deepscape-bg) 97%, var(--deepscape-text));
+  border: 1px solid color-mix(in srgb, var(--deepscape-bg) 90%, var(--deepscape-text));
+  border-radius: 8px;
+  padding: 14px 16px;
+  overflow-x: auto;
+  font-family: var(--deepscape-code-font);
+  font-size: var(--deepscape-font-size-mono);
+  font-weight: var(--deepscape-code-weight);
+  line-height: var(--deepscape-code-line-height);
+  color: var(--deepscape-syntax-variable);
+  margin-top: var(--deepscape-code-margin-top);
+  margin-bottom: var(--deepscape-code-margin-bottom);
+}
+
+/* Reset inline code styles inside pre */
+pre code {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+}
+
+/* ── Syntax tokens ──────────────────────────────────────────── */
+
+.s-kw   { color: var(--deepscape-syntax-keyword); }
+.s-str  { color: var(--deepscape-syntax-string); }
+.s-cmt  { color: var(--deepscape-syntax-comment); }
+.s-fn   { color: var(--deepscape-syntax-function); }
+.s-var  { color: var(--deepscape-syntax-variable); }
+.s-typ  { color: var(--deepscape-syntax-type); }
+.s-con  { color: var(--deepscape-syntax-constant); }
+.s-num  { color: var(--deepscape-syntax-number); }
+.s-op   { color: var(--deepscape-syntax-operator); }
+.s-pun  { color: var(--deepscape-syntax-punctuation); }
+.s-prp  { color: var(--deepscape-syntax-property); }
+.s-atr  { color: var(--deepscape-syntax-attribute); }
+.s-tag  { color: var(--deepscape-syntax-tag); }
+.s-esc  { color: var(--deepscape-syntax-escape); }
+.s-rgx  { color: var(--deepscape-syntax-regex); }
+.s-ns   { color: var(--deepscape-syntax-namespace); }
+.s-blt  { color: var(--deepscape-syntax-builtin); }
+.s-par  { color: var(--deepscape-syntax-parameter); }
+.s-ctor { color: var(--deepscape-syntax-constructor); }
+.s-lbl  { color: var(--deepscape-syntax-label); }
