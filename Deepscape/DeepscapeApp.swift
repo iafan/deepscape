@@ -214,6 +214,13 @@ struct DeepscapeApp: App {
                     controller.toggleZoom()
                 }
             }
+            CommandGroup(replacing: .help) {
+                Button("Preview Theme") {
+                    let config = WindowConfig(tabs: [.init(title: "Theme Preview", app: .browser, url: URL(string: "deepscape://theme-preview"))])
+                    WindowManager.shared.createWindow(config: config)
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+            }
         }
     }
 }
