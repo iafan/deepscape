@@ -437,8 +437,11 @@ class TabViewStore {
                 debugLog("TabViewStore: browser tab has no URL")
                 return NSView()
             }
+            let schemeHandler = DeepscapeSchemeHandler()
+            schemeHandler.projectDir = projectDir
+            schemeHandler.appOverrides = appOverrides
             let (container, _, coordinator) = WebView.createWebView(
-                url: url, injectScripts: tab.injectScripts
+                url: url, injectScripts: tab.injectScripts, schemeHandler: schemeHandler
             )
             coordinators[tab.id] = coordinator
             debugLog("TabViewStore: created webview for \(tab.title)")

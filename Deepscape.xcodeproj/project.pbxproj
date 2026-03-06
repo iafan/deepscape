@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		6B33B1A92F3EDB2A00B4C3D8 /* ds in Embed ds CLI */ = {isa = PBXBuildFile; fileRef = 6B33B1A02F3EDB2A00B4C3D8 /* ds */; };
+		D4E3606E647A9C18EA291D1D /* resources in Resources */ = {isa = PBXBuildFile; fileRef = 9867BF9C585FA94E4F9F3832 /* resources */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -46,6 +47,7 @@
 		6B33B1A02F3EDB2A00B4C3D8 /* ds */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = ds; sourceTree = BUILT_PRODUCTS_DIR; };
 		6BDE5C012F41000100B4C3D8 /* DeepscapePreview.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DeepscapePreview.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		6BEA68C72F5567A3007EB165 /* DeepscapeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DeepscapeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		9867BF9C585FA94E4F9F3832 /* resources */ = {isa = PBXFileReference; lastKnownFileType = folder; path = resources; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -148,6 +150,7 @@
 				6BDE5C022F41000200B4C3D8 /* DeepscapePreview */,
 				6B33B1A42F3EDB2A00B4C3D8 /* ds */,
 				6BEA68C82F5567A3007EB165 /* DeepscapeTests */,
+				9867BF9C585FA94E4F9F3832 /* resources */,
 				6B33B14D2F3EDB2A00B4C3D8 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -306,6 +309,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D4E3606E647A9C18EA291D1D /* resources in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

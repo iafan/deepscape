@@ -107,6 +107,8 @@ Apps can embed other apps in iframes using the `deepscape://app/` URL scheme:
 
 Deepscape's WebView intercepts this and redirects to the resolved HTTP URL, automatically injecting the token. The embedding app never needs to know the token or port. If the target app isn't running yet, Deepscape launches it on demand.
 
+Any other `deepscape://` URL (not under `deepscape://app/`) serves bundled resources from the app's `resources/` directory. For example, `deepscape://theme-preview` serves `resources/theme-preview/index.html`.
+
 ## Hot Reload
 
 Deepscape watches managed plugin binaries for changes. When a binary is recompiled on disk, Deepscape automatically:

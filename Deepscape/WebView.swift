@@ -178,7 +178,7 @@ enum WebView {
 
     /// Create a WKWebView with optional URL and inject scripts, hosted in a WebViewContainer.
     /// Returns the container, the webview, and the coordinator that manages navigation/downloads.
-    /// Pass a `schemeHandler` to register the `deepscape://` URL scheme (e.g. `deepscape://app/<name>/…` for plugin tabs).
+    /// Pass a `schemeHandler` to register the `deepscape://` URL scheme (e.g. `deepscape://app/<name>/…`, `deepscape://resources/…`).
     static func createWebView(
         url: URL? = nil,
         injectScripts: [URL] = [],
@@ -321,38 +321,47 @@ enum WebView {
 
 // MARK: - deepscape:// URL Scheme Handler
 
-/// Intercepts `deepscape://app/<appName>/<path>?<query>` URLs and redirects to the
-/// resolved HTTP URL, injecting the security token automatically.
-/// Registered only on WebViews created for plugin tabs.
+/// Handles `deepscape://` URLs:
+/// - `deepscape://app/<appName>/<path>?<query>` — redirects to the plugin's HTTP server
+/// - `deepscape://<path>` — serves bundled files from the app's resources/ directory
 class DeepscapeSchemeHandler: NSObject, WKURLSchemeHandler {
     var projectDir: String?
     var appOverrides: [String: AppOverride]?
 
     func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
         guard let url = urlSchemeTask.request.url,
-              url.host == "app" else {
-            urlSchemeTask.didFailWithError(
-                NSError(domain: "DeepscapeScheme", code: -1,
-                        userInfo: [NSLocalizedDescriptionKey: "Invalid deepscape:// URL (expected deepscape://app/...)"]))
+              let host = url.host, !host.isEmpty else {
+            urlSchemeTask.didFailWithError(schemeError("Invalid deepscape:// URL"))
             return
         }
 
-        // Path is /<appName>/... — extract app name from the first path component
+        if host == "app" {
+            handleAppURL(url: url, urlSchemeTask: urlSchemeTask)
+        } else {
+            // deepscape://host/path → resource path is [host] + path components
+            let pathComponents = [host] + url.pathComponents.filter { $0 != "/" }
+            ResourceServer.handle(url: url, pathComponents: pathComponents, urlSchemeTask: urlSchemeTask)
+        }
+    }
+
+    func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {
+        // Nothing to cancel
+    }
+
+    // MARK: - deepscape://app/
+
+    private func handleAppURL(url: URL, urlSchemeTask: WKURLSchemeTask) {
         let pathComponents = url.pathComponents.filter { $0 != "/" }
         guard let appName = pathComponents.first, !appName.isEmpty else {
-            urlSchemeTask.didFailWithError(
-                NSError(domain: "DeepscapeScheme", code: -1,
-                        userInfo: [NSLocalizedDescriptionKey: "Missing app name in deepscape://app/ URL"]))
+            urlSchemeTask.didFailWithError(schemeError("Missing app name in deepscape://app/ URL"))
             return
         }
 
-        // Resolve app to base URL (must already be running or have external override)
         guard let base = PluginManager.shared.resolveBaseURL(
             appName: appName,
             projectDir: projectDir,
             appOverrides: appOverrides
         ) else {
-            // App not running yet — try to launch it asynchronously
             Task {
                 do {
                     let base = try await PluginManager.shared.acquireInstance(
@@ -360,7 +369,7 @@ class DeepscapeSchemeHandler: NSObject, WKURLSchemeHandler {
                         projectDir: self.projectDir,
                         appOverrides: self.appOverrides
                     )
-                    let redirectURL = self.buildRedirectURL(base: base, original: url, appName: appName)
+                    let redirectURL = self.buildAppRedirectURL(base: base, original: url, appName: appName)
                     self.sendRedirect(urlSchemeTask: urlSchemeTask, to: redirectURL)
                 } catch {
                     urlSchemeTask.didFailWithError(error)
@@ -369,19 +378,14 @@ class DeepscapeSchemeHandler: NSObject, WKURLSchemeHandler {
             return
         }
 
-        let redirectURL = buildRedirectURL(base: base, original: url, appName: appName)
+        let redirectURL = buildAppRedirectURL(base: base, original: url, appName: appName)
         sendRedirect(urlSchemeTask: urlSchemeTask, to: redirectURL)
     }
 
-    func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {
-        // Nothing to cancel
-    }
-
-    private func buildRedirectURL(base: URL, original: URL, appName: String) -> URL {
+    private func buildAppRedirectURL(base: URL, original: URL, appName: String) -> URL {
         var redirectPath = base.absoluteString
         if !redirectPath.hasSuffix("/") { redirectPath += "/" }
 
-        // Strip the leading /appName from the path to get the remainder
         let fullPath = original.path.hasPrefix("/") ? String(original.path.dropFirst()) : original.path
         let path: String
         if fullPath == appName {
@@ -393,18 +397,18 @@ class DeepscapeSchemeHandler: NSObject, WKURLSchemeHandler {
         }
         redirectPath += path
 
-        // Ensure trailing slash for relative URL resolution in the browser
         if !path.isEmpty && !redirectPath.hasSuffix("/") {
             redirectPath += "/"
         }
 
-        // Append query string
         if let query = original.query {
             redirectPath += "?\(query)"
         }
 
         return URL(string: redirectPath) ?? base
     }
+
+    // MARK: - Helpers
 
     private func sendRedirect(urlSchemeTask: WKURLSchemeTask, to redirectURL: URL) {
         debugLog("DeepscapeSchemeHandler: redirecting \(urlSchemeTask.request.url?.absoluteString ?? "?") → \(redirectURL)")
@@ -416,5 +420,10 @@ class DeepscapeSchemeHandler: NSObject, WKURLSchemeHandler {
         )!
         urlSchemeTask.didReceive(response)
         urlSchemeTask.didFinish()
+    }
+
+    private func schemeError(_ message: String) -> NSError {
+        NSError(domain: "DeepscapeScheme", code: -1,
+                userInfo: [NSLocalizedDescriptionKey: message])
     }
 }
