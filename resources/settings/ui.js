@@ -13,6 +13,17 @@ class DsSearch extends HTMLElement {
           padding: 16px 0 12px;
           background: var(--deepscape-bg);
         }
+        :host::after {
+          content: '';
+          display: block;
+          position: absolute;
+          left: 0;
+          right: 0;
+          top: 100%;
+          height: 16px;
+          background: linear-gradient(var(--deepscape-bg), transparent);
+          pointer-events: none;
+        }
         .field {
           display: flex;
           align-items: center;

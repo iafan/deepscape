@@ -126,10 +126,18 @@ struct DeepscapeApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
     var body: some Scene {
-        Settings {
-            SettingsView()
-        }
+        Settings { EmptyView() }
         .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button {
+                    let config = WindowConfig(tabs: [.init(title: "Settings", app: .browser, url: URL(string: "deepscape://settings"))])
+                    WindowManager.shared.createWindow(config: config)
+                    NSApp.activate(ignoringOtherApps: true)
+                } label: {
+                    Label("Settings\u{2026}", systemImage: "gear")
+                }
+                .keyboardShortcut(",")
+            }
             CommandGroup(replacing: .appInfo) {
                 Button {
                     AboutWindowController.shared.show()
