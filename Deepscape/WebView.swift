@@ -159,6 +159,7 @@ enum WebView {
         controller.addUserScript(consoleLoggerScript)
         controller.addUserScript(injectCSSScript)
         controller.addUserScript(findHelperScript)
+        controller.addUserScript(DeepscapeBridge.userScript)
         for script in DownloadManager.userScripts() {
             controller.addUserScript(script)
         }
@@ -190,6 +191,7 @@ enum WebView {
         config.preferences.isElementFullscreenEnabled = true
         config.preferences.setValue(true, forKey: "developerExtrasEnabled")
         config.userContentController.add(coordinator, name: "logger")
+        config.userContentController.addScriptMessageHandler(coordinator.bridge, contentWorld: .page, name: "deepscape")
         addAllScripts(to: config.userContentController, injectScripts: injectScripts)
 
         if let schemeHandler {
@@ -226,6 +228,7 @@ enum WebView {
         var currentURL: URL?
         var currentInjectScripts: [URL] = []
         let downloadManager = DownloadManager()
+        let bridge = DeepscapeBridge()
 
         var navigationError: NavigationError? {
             didSet { onNavigationErrorChanged?() }
@@ -257,6 +260,14 @@ enum WebView {
                       decidePolicyFor navigationAction: WKNavigationAction,
                       preferences: WKWebpagePreferences,
                       decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
+            // Prevent deepscape:// pages from navigating to external URLs.
+            // Allow blob:/data: for client-side downloads.
+            if let currentURL = webView.url, currentURL.scheme == "deepscape",
+               let targetScheme = navigationAction.request.url?.scheme,
+               !["deepscape", "blob", "data"].contains(targetScheme) {
+                decisionHandler(.cancel, preferences)
+                return
+            }
             downloadManager.handleNavigationAction(navigationAction, preferences: preferences, decisionHandler: decisionHandler)
         }
 

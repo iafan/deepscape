@@ -27,6 +27,10 @@ class SettingsStore {
 
     // MARK: - Read
 
+    func allValues() -> [String: Any] { dict }
+
+    func value(forKey key: String) -> Any? { dict[key] }
+
     func bool(forKey key: String) -> Bool {
         if let v = dict[key] as? Bool { return v }
         return defaults[key] as? Bool ?? false
