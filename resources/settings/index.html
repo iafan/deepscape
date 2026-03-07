@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<title>Settings</title>
+<link rel="stylesheet" href="deepscape://theme.css">
+<link rel="stylesheet" href="deepscape://default.css">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    padding: 24px 32px;
+    max-width: 720px;
+    margin: 0 auto;
+  }
+</style>
+<script src="ui.js"></script>
+</head>
+<body>
+
+<ds-search></ds-search>
+<ds-section-list id="content"></ds-section-list>
+<ds-empty id="empty"></ds-empty>
+
+<script>
+(async function() {
+  const bridge = window.deepscape || null;
+  const schema = await fetch('settings.json').then(r => r.json());
+  const values = bridge ? await bridge.getSettings().catch(() => ({})) : {};
+
+  function setSetting(key, value) {
+    if (bridge) bridge.setSettingValue(key, value).catch(() => {});
+  }
+
+  const content = document.getElementById('content');
+  const emptyEl = document.getElementById('empty');
+  const rows = [];
+
+  for (const group of schema) {
+    const section = document.createElement('ds-section');
+    section.setAttribute('label', group.name);
+    const sectionRows = [];
+
+    for (const setting of group.settings) {
+      const value = values[setting.key] ?? setting.default;
+      const row = document.createElement('ds-row');
+      row.setAttribute('label', setting.name);
+      if (setting.description) row.setAttribute('description', setting.description);
+      row.setAttribute('key', setting.key);
+
+      const control = createControl(setting, value);
+      row.appendChild(control);
+      section.appendChild(row);
+
+      const searchText = (group.name + ' ' + setting.name).toLowerCase();
+      sectionRows.push({ el: row, searchText });
+      rows.push({ el: row, searchText });
+    }
+
+    section._rows = sectionRows;
+    content.appendChild(section);
+  }
+
+  function createControl(setting, value) {
+    let el;
+    if (setting.control === 'toggle') {
+      el = document.createElement('ds-toggle');
+      if (value) el.setAttribute('checked', '');
+      el.addEventListener('change', (e) => setSetting(setting.key, e.detail));
+    } else if (setting.control === 'integer') {
+      el = document.createElement('ds-number');
+      el.setAttribute('value', value);
+      if (setting.unit) el.setAttribute('unit', setting.unit);
+      if (setting.min != null) el.setAttribute('min', setting.min);
+      if (setting.max != null) el.setAttribute('max', setting.max);
+      el.addEventListener('change', (e) => setSetting(setting.key, e.detail));
+    } else if (setting.control === 'picker') {
+      el = document.createElement('ds-picker');
+      el.setAttribute('value', value);
+      el.setAttribute('options', JSON.stringify(setting.options));
+      el.addEventListener('change', (e) => setSetting(setting.key, e.detail));
+    } else if (setting.control === 'color') {
+      el = document.createElement('ds-color');
+      el.setAttribute('value', value);
+      el.addEventListener('change', (e) => setSetting(setting.key, e.detail));
+    }
+    return el;
+  }
+
+  function matchesTokens(text, tokens) {
+    let start = 0;
+    for (const token of tokens) {
+      const pos = text.indexOf(token, start);
+      if (pos === -1) return false;
+      start = pos + token.length;
+    }
+    return true;
+  }
+
+  document.querySelector('ds-search').addEventListener('search', (e) => {
+    const raw = e.detail.toLowerCase().trim();
+    const tokens = raw ? raw.split(/\s+/) : [];
+    let anyVisible = false;
+
+    for (const row of rows) {
+      const match = tokens.length === 0 || matchesTokens(row.searchText, tokens);
+      row.el.toggleAttribute('hidden', !match);
+      if (match) anyVisible = true;
+    }
+
+    for (const section of content.querySelectorAll('ds-section')) {
+      const sectionRows = section._rows;
+      if (!sectionRows) continue;
+      const hasVisible = sectionRows.some(r => !r.el.hasAttribute('hidden'));
+      section.toggleAttribute('hidden', !hasVisible);
+    }
+
+    emptyEl.toggleAttribute('visible', !anyVisible);
+  });
+})();
+</script>
+</body>
+</html>

@@ -6,10 +6,18 @@
 import WebKit
 
 class DeepscapeBridge: NSObject, WKScriptMessageHandlerWithReply {
+    weak var webView: WKWebView?
+
+    private var colorPickerReplyHandler: ((Any?, String?) -> Void)?
+    private var colorPickerCallbackId: String?
+
     static let userScript = WKUserScript(
         source: """
             (function() {
                 if (window.location.protocol !== 'deepscape:') return;
+
+                const colorCallbacks = {};
+
                 window.deepscape = {
                     getSettings() {
                         return window.webkit.messageHandlers.deepscape.postMessage(
@@ -25,6 +33,17 @@ class DeepscapeBridge: NSObject, WKScriptMessageHandlerWithReply {
                         return window.webkit.messageHandlers.deepscape.postMessage(
                             { action: 'setSettingValue', key: key, value: value }
                         );
+                    },
+                    showColorPicker(color, onChange) {
+                        const id = 'cp_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+                        if (onChange) colorCallbacks[id] = onChange;
+                        return window.webkit.messageHandlers.deepscape.postMessage(
+                            { action: 'showColorPicker', color: color, callbackId: id }
+                        ).finally(() => { delete colorCallbacks[id]; });
+                    },
+                    _onColorChange(id, color) {
+                        const cb = colorCallbacks[id];
+                        if (cb) cb(color);
                     }
                 };
             })();
@@ -75,8 +94,87 @@ class DeepscapeBridge: NSObject, WKScriptMessageHandlerWithReply {
             SettingsStore.shared.set(value as Any, forKey: key)
             replyHandler(value, nil)
 
+        case "showColorPicker":
+            guard let callbackId = body["callbackId"] as? String else {
+                replyHandler(nil, "Missing callbackId")
+                return
+            }
+            let hexString = body["color"] as? String ?? "#000000"
+
+            // If there's an existing session, resolve old replyHandler with nil
+            if let oldReply = colorPickerReplyHandler {
+                oldReply(nil, nil)
+                cleanUpColorPicker()
+            }
+
+            let panel = NSColorPanel.shared
+            if let color = NSColor(hex: hexString) {
+                panel.color = color
+            }
+            panel.isContinuous = true
+            panel.setTarget(self)
+            panel.setAction(#selector(colorDidChange(_:)))
+
+            colorPickerReplyHandler = replyHandler
+            colorPickerCallbackId = callbackId
+
+            NotificationCenter.default.addObserver(
+                self,
+                selector: #selector(colorPanelWillClose(_:)),
+                name: NSWindow.willCloseNotification,
+                object: panel
+            )
+
+            panel.orderFront(nil)
+
         default:
             replyHandler(nil, "Unknown action: \(action)")
         }
+    }
+
+    @objc private func colorDidChange(_ sender: NSColorPanel) {
+        guard let callbackId = colorPickerCallbackId,
+              let webView = webView else { return }
+        let hex = sender.color.hexString
+        let js = "window.deepscape._onColorChange('\(callbackId)','\(hex)')"
+        webView.evaluateJavaScript(js, completionHandler: nil)
+    }
+
+    @objc private func colorPanelWillClose(_ notification: Notification) {
+        let finalHex = NSColorPanel.shared.color.hexString
+        colorPickerReplyHandler?(finalHex, nil)
+        cleanUpColorPicker()
+    }
+
+    private func cleanUpColorPicker() {
+        NotificationCenter.default.removeObserver(
+            self,
+            name: NSWindow.willCloseNotification,
+            object: NSColorPanel.shared
+        )
+        NSColorPanel.shared.setTarget(nil)
+        NSColorPanel.shared.setAction(nil)
+        colorPickerReplyHandler = nil
+        colorPickerCallbackId = nil
+    }
+}
+
+private extension NSColor {
+    var hexString: String {
+        guard let c = usingColorSpace(.sRGB) else { return "#000000" }
+        let r = Int(round(c.redComponent * 255))
+        let g = Int(round(c.greenComponent * 255))
+        let b = Int(round(c.blueComponent * 255))
+        return String(format: "#%02X%02X%02X", r, g, b)
+    }
+
+    convenience init?(hex: String) {
+        var h = hex.trimmingCharacters(in: .whitespacesAndNewlines)
+        if h.hasPrefix("#") { h.removeFirst() }
+        guard h.count == 6, let int = UInt64(h, radix: 16) else { return nil }
+        let r = CGFloat((int >> 16) & 0xFF) / 255
+        let g = CGFloat((int >> 8) & 0xFF) / 255
+        let b = CGFloat(int & 0xFF) / 255
+        self.init(srgbRed: r, green: g, blue: b, alpha: 1)
     }
 }

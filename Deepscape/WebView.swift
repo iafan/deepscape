@@ -210,6 +210,7 @@ enum WebView {
         container.addSubview(webView)
         container.coordinator = coordinator
         coordinator.wkWebView = webView
+        coordinator.bridge.webView = webView
         coordinator.currentURL = url
         coordinator.currentInjectScripts = injectScripts
         return (container, webView, coordinator)

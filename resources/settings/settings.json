@@ -1,0 +1,169 @@
+[
+  {
+    "name": "Toolbar Appearance",
+    "settings": [
+      {
+        "key": "toolbarStyle",
+        "name": "Default style",
+        "description": "The toolbar style used for new windows",
+        "control": "picker",
+        "default": "large",
+        "options": [
+          { "label": "Large", "value": "large" },
+          { "label": "Compact", "value": "compact" },
+          { "label": "Tiny", "value": "tiny" }
+        ]
+      },
+      {
+        "key": "showShadow",
+        "name": "Show shadow",
+        "description": "Draws a subtle shadow below the toolbar to add depth.",
+        "control": "toggle",
+        "default": true
+      },
+      {
+        "key": "controlTrafficLightsSeparately",
+        "name": "Control traffic lights separately",
+        "description": "When off, hiding the toolbar also hides the traffic lights.\nWhen on, adds a separate \"Show/Hide traffic lights\" option to the toolbar context menu.",
+        "control": "toggle",
+        "default": false
+      },
+      {
+        "key": "dimInactiveWindowTabs",
+        "name": "Dim tabs on inactive windows",
+        "description": "When enabled, the tab bar on unfocused windows is rendered at reduced opacity.",
+        "control": "toggle",
+        "default": true
+      },
+      {
+        "key": "highlightActiveTab",
+        "name": "Highlight active tab in focused window",
+        "description": "When enabled, the selected tab in the focused window uses a colored highlight instead of the default white capsule.",
+        "control": "toggle",
+        "default": false
+      },
+      {
+        "key": "highlightColor",
+        "name": "Highlight color",
+        "description": "The color used to highlight the active tab in the focused window.",
+        "control": "color",
+        "default": "#007AFF"
+      }
+    ]
+  },
+  {
+    "name": "Default Window Geometry",
+    "settings": [
+      {
+        "key": "defaultWindowX",
+        "name": "X",
+        "description": "Horizontal position of new windows",
+        "control": "integer",
+        "default": 25,
+        "unit": "%"
+      },
+      {
+        "key": "defaultWindowY",
+        "name": "Y",
+        "description": "Vertical position of new windows",
+        "control": "integer",
+        "default": 25,
+        "unit": "%"
+      },
+      {
+        "key": "defaultWindowWidth",
+        "name": "Width",
+        "description": "Default width of new windows",
+        "control": "integer",
+        "default": 50,
+        "unit": "%"
+      },
+      {
+        "key": "defaultWindowHeight",
+        "name": "Height",
+        "description": "Default height of new windows",
+        "control": "integer",
+        "default": 50,
+        "unit": "%"
+      }
+    ]
+  },
+  {
+    "name": "Window Appearance",
+    "settings": [
+      {
+        "key": "windowInset",
+        "name": "Window inset",
+        "description": "Shrinks each window by this many points on all sides.\nThe default of 1 pt gives flush tiling. Setting to 0 will cause a slight overlap because windows have a 1 pt outline.",
+        "control": "integer",
+        "default": 1,
+        "unit": "pt"
+      },
+      {
+        "key": "highlightWhenNavigating",
+        "name": "Highlight when navigating",
+        "description": "Show a border around the focused window when navigating with keyboard in command mode.",
+        "control": "toggle",
+        "default": true
+      }
+    ]
+  },
+  {
+    "name": "Leader Key (<ds-leader-key></ds-leader-key>)",
+    "settings": [
+      {
+        "key": "leaderKeyModifier",
+        "name": "Leader key combination",
+        "description": "The key combination that activates command mode.",
+        "control": "picker",
+        "default": "command",
+        "options": [
+          { "label": "\u2318 Esc", "value": "command" },
+          { "label": "\u2325 Esc", "value": "option" },
+          { "label": "\u2303 Esc", "value": "control" }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Window Zoom (<ds-leader-key></ds-leader-key> Enter)",
+    "settings": [
+      {
+        "key": "zoomSize",
+        "name": "Size",
+        "description": "Percentage of the screen. Default: 95%. Range: 60\u2013100%.",
+        "control": "integer",
+        "default": 95,
+        "unit": "%",
+        "min": 60,
+        "max": 100
+      },
+      {
+        "key": "zoomAnimate",
+        "name": "Animate",
+        "description": "Smoothly animate the window resize.",
+        "control": "toggle",
+        "default": true
+      },
+      {
+        "key": "zoomLightbox",
+        "name": "Lightbox",
+        "description": "Dim other windows with a semi-transparent overlay.",
+        "control": "toggle",
+        "default": true
+      }
+    ]
+  },
+  {
+    "name": "Debug",
+    "settings": [
+      {
+        "key": "showNavigationCursor",
+        "name": "Window navigation dot indicator",
+        "description": "Show a dot at the virtual cursor position used by spatial navigation in command mode.",
+        "control": "toggle",
+        "default": false
+      }
+    ]
+  }
+]
