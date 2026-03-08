@@ -17,7 +17,7 @@ func init() {
 	RegisterWidget("text", func(params map[string]string) Widget {
 		w := &textWidget{
 			value: params["value"],
-			color: ParamColor(params, "color", "#9a9a9a"),
+			color: ParamColor(params, "color", "var(--deepscape-text)"),
 			bg:    ParamColor(params, "bg", ""),
 			px:    ParamOr(params, "px", "8"),
 		}

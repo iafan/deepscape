@@ -1,6 +1,13 @@
 /* Default element styles for Deepscape content — maps theme.css variables
    to standard HTML elements. Import after theme.css. */
 
+/* ── Selection (inverted colors) ───────────────────────────── */
+
+::selection {
+  background: var(--deepscape-text);
+  color: var(--deepscape-bg);
+}
+
 /* ── Base ───────────────────────────────────────────────────── */
 
 body {
@@ -60,15 +67,15 @@ code {
   font-size: var(--deepscape-font-size-mono);
   padding: 1px 5px;
   border-radius: 4px;
-  background: color-mix(in srgb, var(--deepscape-bg) 97%, var(--deepscape-text));
+  background: var(--deepscape-inline-code-bg);
   color: var(--deepscape-inline-code-fg);
 }
 
 /* ── Code block ─────────────────────────────────────────────── */
 
 pre {
-  background: color-mix(in srgb, var(--deepscape-bg) 97%, var(--deepscape-text));
-  border: 1px solid color-mix(in srgb, var(--deepscape-bg) 90%, var(--deepscape-text));
+  background: var(--deepscape-code-bg);
+  border: 1px solid var(--deepscape-code-border);
   border-radius: 8px;
   padding: 14px 16px;
   overflow-x: auto;

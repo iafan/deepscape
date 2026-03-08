@@ -53,7 +53,9 @@ class SettingsStore {
     func set(_ value: Any, forKey key: String) {
         dict[key] = value
         save()
+        ResourceServer.invalidateTemplateCache()
     }
+
 
     // MARK: - Defaults
 
@@ -117,6 +119,7 @@ class SettingsStore {
                 dict[key] = value
             }
         }
+        ResourceServer.invalidateTemplateCache()
         onExternalChange?()
     }
 

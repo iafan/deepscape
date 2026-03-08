@@ -17,16 +17,16 @@ func renderWidgets(ws []widgets.Widget, ctx widgets.RenderContext) string {
 
 func renderPage(inner, font, fontSize string) string {
 	return fmt.Sprintf(`<!DOCTYPE html>
-<html>
+<html data-theme="dark">
 <head>
 <meta charset="utf-8">
 <title>Statusbar</title>
+<link rel="stylesheet" href="deepscape://theme.css">
+<link rel="stylesheet" href="deepscape://default.css">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { height: 100%%; overflow: hidden; }
 body {
-  background: #1e1d1a;
-  color: #9a9a9a;
   font-family: %s;
   font-size: %spx;
   -webkit-font-smoothing: antialiased;

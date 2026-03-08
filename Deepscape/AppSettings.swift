@@ -10,34 +10,25 @@ class AppSettings {
 
     // MARK: - Settings
 
-    let controlTrafficLightsSeparately = Setting(key: "controlTrafficLightsSeparately", control: .toggle(default: false))
-    let toolbarStyle = Setting(key: "toolbarStyle", control: .string(default: "large"))
-    let defaultWindowX = Setting(key: "defaultWindowX", control: .integer(default: 25))
-    let defaultWindowY = Setting(key: "defaultWindowY", control: .integer(default: 25))
-    let defaultWindowWidth = Setting(key: "defaultWindowWidth", control: .integer(default: 50))
-    let defaultWindowHeight = Setting(key: "defaultWindowHeight", control: .integer(default: 50))
-    let dimInactiveWindowTabs = Setting(key: "dimInactiveWindowTabs", control: .toggle(default: true))
-    let highlightActiveTab = Setting(key: "highlightActiveTab", control: .toggle(default: false))
-    let highlightColor = Setting(key: "highlightColor", control: .color(default: "#007AFF"))
-    let showShadow = Setting(key: "showShadow", control: .toggle(default: true))
-    let windowInset = Setting(key: "windowInset", control: .integer(default: 1))
-    let leaderKeyModifier = Setting(key: "leaderKeyModifier", control: .string(default: "command"))
-    let zoomSize = Setting(key: "zoomSize", control: .integer(default: 95, range: 60...100))
-    let zoomAnimate = Setting(key: "zoomAnimate", control: .toggle(default: true))
-    let zoomLightbox = Setting(key: "zoomLightbox", control: .toggle(default: true))
-    let highlightWhenNavigating = Setting(key: "highlightWhenNavigating", control: .toggle(default: true))
-    let showNavigationCursor = Setting(key: "showNavigationCursor", control: .toggle(default: false))
+    let controlTrafficLightsSeparately = Setting(key: "controlTrafficLightsSeparately")
+    let toolbarStyle = Setting(key: "toolbarStyle")
+    let defaultWindowX = Setting(key: "defaultWindowX")
+    let defaultWindowY = Setting(key: "defaultWindowY")
+    let defaultWindowWidth = Setting(key: "defaultWindowWidth")
+    let defaultWindowHeight = Setting(key: "defaultWindowHeight")
+    let dimInactiveWindowTabs = Setting(key: "dimInactiveWindowTabs")
+    let highlightActiveTab = Setting(key: "highlightActiveTab")
+    let highlightColor = Setting(key: "highlightColor")
+    let showShadow = Setting(key: "showShadow")
+    let windowInset = Setting(key: "windowInset")
+    let leaderKeyModifier = Setting(key: "leaderKeyModifier")
+    let zoomSize = Setting(key: "zoomSize")
+    let zoomAnimate = Setting(key: "zoomAnimate")
+    let zoomLightbox = Setting(key: "zoomLightbox")
+    let highlightWhenNavigating = Setting(key: "highlightWhenNavigating")
+    let showNavigationCursor = Setting(key: "showNavigationCursor")
 
     // MARK: - Init
-
-    private lazy var allSettings: [Setting] = [
-        controlTrafficLightsSeparately, toolbarStyle,
-        defaultWindowX, defaultWindowY, defaultWindowWidth, defaultWindowHeight,
-        dimInactiveWindowTabs, highlightActiveTab, highlightColor, showShadow,
-        windowInset, leaderKeyModifier,
-        zoomSize, zoomAnimate, zoomLightbox,
-        highlightWhenNavigating, showNavigationCursor,
-    ]
 
     init() {
         let store = SettingsStore.shared
@@ -45,15 +36,43 @@ class AppSettings {
         // Read existing settings.json (no-op if file doesn't exist yet)
         store.load()
 
-        // Build defaults from setting descriptors and register them
+        // Load defaults from the settings schema (covers all settings including
+        // color-pairs and typography that have no Swift-side Setting mapping)
         var defaults: [String: Any] = [:]
-        for setting in allSettings {
-            defaults[setting.id] = setting.defaultValue
+        var knownKeys = Set<String>()
+        if let schemaURL = Bundle.main.resourceURL?
+            .appendingPathComponent("resources/settings/settings.json"),
+           let data = try? Data(contentsOf: schemaURL),
+           let groups = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
+            for group in groups {
+                guard let settings = group["settings"] as? [[String: Any]] else { continue }
+                for entry in settings {
+                    guard let key = entry["key"] as? String,
+                          let defaultValue = entry["default"] else { continue }
+
+                    // Color-pair entries with suffixes: expand the default array
+                    // into flat keys (e.g. "colors.bg" + ["light","dark"] →
+                    // "colors.bg.light" and "colors.bg.dark")
+                    if let suffixes = entry["suffixes"] as? [String],
+                       let values = defaultValue as? [Any],
+                       suffixes.count == values.count {
+                        for (i, suffix) in suffixes.enumerated() {
+                            let flatKey = "\(key).\(suffix)"
+                            defaults[flatKey] = values[i]
+                            knownKeys.insert(flatKey)
+                        }
+                    } else {
+                        defaults[key] = defaultValue
+                        knownKeys.insert(key)
+                    }
+                }
+            }
         }
+
         store.registerDefaults(defaults)
 
         // Log any unrecognized keys from the JSON file
-        store.reportUnknownKeys(knownKeys: Set(defaults.keys))
+        store.reportUnknownKeys(knownKeys: knownKeys)
 
         // Create/update the file so all keys are present on disk
         store.save()

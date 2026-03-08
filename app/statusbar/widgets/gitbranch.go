@@ -19,7 +19,7 @@ type gitBranchWidget struct {
 func init() {
 	RegisterWidget("git-branch", func(params map[string]string) Widget {
 		return &gitBranchWidget{
-			color: ParamColor(params, "color", "#4ec34e"),
+			color: ParamColor(params, "color", "var(--deepscape-syntax-string)"),
 		}
 	})
 }

@@ -5,29 +5,11 @@
 
 import SwiftUI
 
-enum SettingControl {
-    case toggle(default: Bool)
-    case integer(default: Int, range: ClosedRange<Int>? = nil)
-    case string(default: String)
-    case color(default: String)
-}
-
 class Setting: Identifiable {
     let id: String
-    let control: SettingControl
 
-    init(key: String, control: SettingControl) {
+    init(key: String) {
         self.id = key
-        self.control = control
-    }
-
-    var defaultValue: Any {
-        switch control {
-        case .toggle(let d): return d
-        case .integer(let d, _): return d
-        case .string(let d): return d
-        case .color(let d): return d
-        }
     }
 
     // MARK: - Value Accessors
@@ -38,16 +20,8 @@ class Setting: Identifiable {
     }
 
     var intValue: Int {
-        get {
-            let v = SettingsStore.shared.integer(forKey: id)
-            if case .integer(_, let range) = control, let range { return v.clamped(to: range) }
-            return v
-        }
-        set {
-            var v = newValue
-            if case .integer(_, let range) = control, let range { v = v.clamped(to: range) }
-            SettingsStore.shared.set(v, forKey: id)
-        }
+        get { SettingsStore.shared.integer(forKey: id) }
+        set { SettingsStore.shared.set(newValue, forKey: id) }
     }
 
     var stringValue: String {
@@ -77,12 +51,6 @@ extension Color {
         let r = Int(round(c.redComponent * 255))
         let g = Int(round(c.greenComponent * 255))
         let b = Int(round(c.blueComponent * 255))
-        return String(format: "#%02X%02X%02X", r, g, b)
-    }
-}
-
-private extension Comparable {
-    func clamped(to range: ClosedRange<Self>) -> Self {
-        min(max(self, range.lowerBound), range.upperBound)
+        return String(format: "#%02x%02x%02x", r, g, b)
     }
 }

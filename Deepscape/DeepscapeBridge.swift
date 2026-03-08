@@ -99,7 +99,7 @@ class DeepscapeBridge: NSObject, WKScriptMessageHandlerWithReply {
                 replyHandler(nil, "Missing callbackId")
                 return
             }
-            let hexString = body["color"] as? String ?? "#000000"
+            let hexString = (body["color"] as? String ?? "#000000").lowercased()
 
             // If there's an existing session, resolve old replyHandler with nil
             if let oldReply = colorPickerReplyHandler {
@@ -165,7 +165,7 @@ private extension NSColor {
         let r = Int(round(c.redComponent * 255))
         let g = Int(round(c.greenComponent * 255))
         let b = Int(round(c.blueComponent * 255))
-        return String(format: "#%02X%02X%02X", r, g, b)
+        return String(format: "#%02x%02x%02x", r, g, b)
     }
 
     convenience init?(hex: String) {

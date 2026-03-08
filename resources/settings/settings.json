@@ -9,9 +9,18 @@
         "control": "picker",
         "default": "large",
         "options": [
-          { "label": "Large", "value": "large" },
-          { "label": "Compact", "value": "compact" },
-          { "label": "Tiny", "value": "tiny" }
+          {
+            "label": "Large",
+            "value": "large"
+          },
+          {
+            "label": "Compact",
+            "value": "compact"
+          },
+          {
+            "label": "Tiny",
+            "value": "tiny"
+          }
         ]
       },
       {
@@ -47,7 +56,7 @@
         "name": "Highlight color",
         "description": "The color used to highlight the active tab in the focused window.",
         "control": "color",
-        "default": "#007AFF"
+        "default": "#007aff"
       }
     ]
   },
@@ -118,9 +127,18 @@
         "control": "picker",
         "default": "command",
         "options": [
-          { "label": "\u2318 Esc", "value": "command" },
-          { "label": "\u2325 Esc", "value": "option" },
-          { "label": "\u2303 Esc", "value": "control" }
+          {
+            "label": "⌘ Esc",
+            "value": "command"
+          },
+          {
+            "label": "⌥ Esc",
+            "value": "option"
+          },
+          {
+            "label": "⌃ Esc",
+            "value": "control"
+          }
         ]
       }
     ]
@@ -131,12 +149,12 @@
       {
         "key": "zoomSize",
         "name": "Size",
-        "description": "Percentage of the screen. Default: 95%. Range: 60\u2013100%.",
+        "description": "Percentage of the screen. Default: 95%. Range: 60–100%.",
         "control": "integer",
         "default": 95,
         "unit": "%",
-        "min": 60,
-        "max": 100
+        "minValue": 60,
+        "maxValue": 100
       },
       {
         "key": "zoomAnimate",
@@ -151,6 +169,903 @@
         "description": "Dim other windows with a semi-transparent overlay.",
         "control": "toggle",
         "default": true
+      }
+    ]
+  },
+  {
+    "name": "Colors",
+    "settings": [
+      {
+        "key": "colors.bg",
+        "name": "Background",
+        "description": "Main surface background color.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#e2ded6",
+          "#1e1e1e"
+        ]
+      },
+      {
+        "key": "colors.fg",
+        "name": "Foreground",
+        "description": "Main surface foreground color.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#37352f",
+          "#e6e1dc"
+        ]
+      },
+      {
+        "key": "colors.heading",
+        "name": "Heading",
+        "description": "Heading text color.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#37352f",
+          "#f5f0e8"
+        ]
+      },
+      {
+        "key": "colors.textSecondary",
+        "name": "Secondary text",
+        "description": "Secondary/muted text color.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#6b6b6b",
+          "#8a8480"
+        ]
+      },
+      {
+        "key": "colors.text",
+        "name": "Text",
+        "description": "Body text color.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#37352f",
+          "#ccc7c1"
+        ]
+      },
+      {
+        "key": "colors.link",
+        "name": "Link",
+        "description": "Hyperlink color.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#2e6fba",
+          "#9fcef0"
+        ]
+      },
+      {
+        "key": "colors.inlineCodeBg",
+        "name": "Inline code background",
+        "description": "Background of inline code spans.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#eeede9",
+          "#2b2a28"
+        ]
+      },
+      {
+        "key": "colors.inlineCodeFg",
+        "name": "Inline code foreground",
+        "description": "Text color of inline code spans.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#be185d",
+          "#e84d8a"
+        ]
+      },
+      {
+        "key": "colors.codeBg",
+        "name": "Code block background",
+        "description": "Background color for code blocks.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#edece8",
+          "#232322"
+        ]
+      },
+      {
+        "key": "colors.codeBorder",
+        "name": "Code block border",
+        "description": "Border color for code blocks.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#e4e3e0",
+          "#393836"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Colors: Search Matches",
+    "settings": [
+      {
+        "key": "colors.matchFg",
+        "name": "Search match text",
+        "description": "Text color for search matches.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#000000",
+          "#000000"
+        ]
+      },
+      {
+        "key": "colors.matchBg",
+        "name": "Search match background",
+        "description": "Background color for search matches.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#fde047",
+          "#fde047"
+        ]
+      },
+      {
+        "key": "colors.matchActiveBg",
+        "name": "Active search match background",
+        "description": "Background color for the currently active search match.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#f4a67a",
+          "#f4a67a"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Colors: Syntax",
+    "settings": [
+      {
+        "key": "colors.syntaxKeyword",
+        "name": "Keyword",
+        "description": "Color for language keywords.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#8b5cf6",
+          "#c2b5ff"
+        ]
+      },
+      {
+        "key": "colors.syntaxString",
+        "name": "String",
+        "description": "Color for string literals.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#059669",
+          "#519f50"
+        ]
+      },
+      {
+        "key": "colors.syntaxComment",
+        "name": "Comment",
+        "description": "Color for comments.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#9ca3af",
+          "#585858"
+        ]
+      },
+      {
+        "key": "colors.syntaxFunction",
+        "name": "Function",
+        "description": "Color for function names.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#2e6fba",
+          "#6eaaf0"
+        ]
+      },
+      {
+        "key": "colors.syntaxVariable",
+        "name": "Variable",
+        "description": "Color for variables.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#37352f",
+          "#e6e1dc"
+        ]
+      },
+      {
+        "key": "colors.syntaxType",
+        "name": "Type",
+        "description": "Color for type names.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#0891b2",
+          "#2cc1d8"
+        ]
+      },
+      {
+        "key": "colors.syntaxConstant",
+        "name": "Constant",
+        "description": "Color for constants.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#d97706",
+          "#e9a445"
+        ]
+      },
+      {
+        "key": "colors.syntaxNumber",
+        "name": "Number",
+        "description": "Color for numeric literals.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#c026d3",
+          "#e88bd7"
+        ]
+      },
+      {
+        "key": "colors.syntaxOperator",
+        "name": "Operator",
+        "description": "Color for operators.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#6b6b6b",
+          "#8a8480"
+        ]
+      },
+      {
+        "key": "colors.syntaxPunctuation",
+        "name": "Punctuation",
+        "description": "Color for punctuation.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#9ca3af",
+          "#585858"
+        ]
+      },
+      {
+        "key": "colors.syntaxProperty",
+        "name": "Property",
+        "description": "Color for object properties.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#0369a1",
+          "#9fcef0"
+        ]
+      },
+      {
+        "key": "colors.syntaxAttribute",
+        "name": "Attribute",
+        "description": "Color for attributes.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#9333ea",
+          "#d0d0ff"
+        ]
+      },
+      {
+        "key": "colors.syntaxTag",
+        "name": "Tag",
+        "description": "Color for HTML/XML tags.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#dc2626",
+          "#da4939"
+        ]
+      },
+      {
+        "key": "colors.syntaxEscape",
+        "name": "Escape",
+        "description": "Color for escape sequences.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#ea580c",
+          "#ff7b6b"
+        ]
+      },
+      {
+        "key": "colors.syntaxRegex",
+        "name": "Regex",
+        "description": "Color for regular expressions.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#16a34a",
+          "#83d182"
+        ]
+      },
+      {
+        "key": "colors.syntaxNamespace",
+        "name": "Namespace",
+        "description": "Color for namespaces.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#6366f1",
+          "#d0d0ff"
+        ]
+      },
+      {
+        "key": "colors.syntaxBuiltin",
+        "name": "Builtin",
+        "description": "Color for built-in functions/types.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#0284c7",
+          "#9fcef0"
+        ]
+      },
+      {
+        "key": "colors.syntaxParameter",
+        "name": "Parameter",
+        "description": "Color for function parameters.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#92400e",
+          "#e6e1dc"
+        ]
+      },
+      {
+        "key": "colors.syntaxConstructor",
+        "name": "Constructor",
+        "description": "Color for constructors.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#7c3aed",
+          "#d0d0ff"
+        ]
+      },
+      {
+        "key": "colors.syntaxLabel",
+        "name": "Label",
+        "description": "Color for labels.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#4f46e5",
+          "#6d9cbe"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Typography",
+    "settings": [
+      {
+        "key": "typography.fontAccent",
+        "name": "Accent font",
+        "description": "Font family used for headings and accents.",
+        "control": "text",
+        "default": "Charter, serif"
+      },
+      {
+        "key": "typography.fontRegular",
+        "name": "Regular font",
+        "description": "Font family used for body text.",
+        "control": "text",
+        "default": "'SF Pro Text', system-ui, sans-serif"
+      },
+      {
+        "key": "typography.fontMono",
+        "name": "Monospace font",
+        "description": "Font family used for code.",
+        "control": "text",
+        "default": "'JetBrains Mono', monospace"
+      },
+      {
+        "key": "typography.fontSizeAccent",
+        "name": "Accent font size",
+        "description": "Base size for the accent font.",
+        "control": "integer",
+        "unit": "px",
+        "default": 16
+      },
+      {
+        "key": "typography.fontSizeRegular",
+        "name": "Regular font size",
+        "description": "Base size for the regular font.",
+        "control": "integer",
+        "unit": "px",
+        "default": 15
+      },
+      {
+        "key": "typography.fontSizeMono",
+        "name": "Monospace font size",
+        "description": "Base size for the monospace font.",
+        "control": "integer",
+        "unit": "px",
+        "default": 13
+      }
+    ]
+  },
+  {
+    "name": "Typography: Headings",
+    "settings": [
+      {
+        "key": "typography.headingFont",
+        "name": "Font",
+        "description": "Font family for H1 headings.",
+        "control": "picker",
+        "default": "accent",
+        "options": [
+          {
+            "label": "Accent",
+            "value": "accent"
+          },
+          {
+            "label": "Regular",
+            "value": "regular"
+          },
+          {
+            "label": "Mono",
+            "value": "mono"
+          }
+        ]
+      },
+      {
+        "key": "typography.headingSize",
+        "name": "Size",
+        "description": "Font size multiplier for H1 headings.",
+        "control": "number",
+        "default": 2.5
+      },
+      {
+        "key": "typography.headingLineHeight",
+        "name": "Line height",
+        "description": "Line height for H1 headings.",
+        "control": "number",
+        "default": 1.2
+      },
+      {
+        "key": "typography.headingWeight",
+        "name": "Weight",
+        "description": "Font weight for H1 headings.",
+        "control": "picker",
+        "default": "400",
+        "options": [
+          {
+            "label": "100 — Thin",
+            "value": "100"
+          },
+          {
+            "label": "200 — Extra Light",
+            "value": "200"
+          },
+          {
+            "label": "300 — Light",
+            "value": "300"
+          },
+          {
+            "label": "400 — Normal",
+            "value": "400"
+          },
+          {
+            "label": "500 — Medium",
+            "value": "500"
+          },
+          {
+            "label": "600 — Semi Bold",
+            "value": "600"
+          },
+          {
+            "label": "700 — Bold",
+            "value": "700"
+          },
+          {
+            "label": "800 — Extra Bold",
+            "value": "800"
+          },
+          {
+            "label": "900 — Black",
+            "value": "900"
+          }
+        ]
+      },
+      {
+        "key": "typography.headingMarginTop",
+        "name": "Margin top",
+        "description": "Top margin for H1 headings.",
+        "control": "number",
+        "unit": "em",
+        "default": 0
+      },
+      {
+        "key": "typography.headingMarginBottom",
+        "name": "Margin bottom",
+        "description": "Bottom margin for H1 headings.",
+        "control": "number",
+        "unit": "em",
+        "default": 0.5
+      }
+    ]
+  },
+  {
+    "name": "Typography: Subheadings",
+    "settings": [
+      {
+        "key": "typography.subheadingFont",
+        "name": "Font",
+        "description": "Font family for H2 subheadings.",
+        "control": "picker",
+        "default": "accent",
+        "options": [
+          {
+            "label": "Accent",
+            "value": "accent"
+          },
+          {
+            "label": "Regular",
+            "value": "regular"
+          },
+          {
+            "label": "Mono",
+            "value": "mono"
+          }
+        ]
+      },
+      {
+        "key": "typography.subheadingSize",
+        "name": "Size",
+        "description": "Font size multiplier for H2 subheadings.",
+        "control": "number",
+        "default": 1.8
+      },
+      {
+        "key": "typography.subheadingLineHeight",
+        "name": "Line height",
+        "description": "Line height for H2 subheadings.",
+        "control": "number",
+        "default": 1.2
+      },
+      {
+        "key": "typography.subheadingWeight",
+        "name": "Weight",
+        "description": "Font weight for H2 subheadings.",
+        "control": "picker",
+        "default": "400",
+        "options": [
+          {
+            "label": "100 — Thin",
+            "value": "100"
+          },
+          {
+            "label": "200 — Extra Light",
+            "value": "200"
+          },
+          {
+            "label": "300 — Light",
+            "value": "300"
+          },
+          {
+            "label": "400 — Normal",
+            "value": "400"
+          },
+          {
+            "label": "500 — Medium",
+            "value": "500"
+          },
+          {
+            "label": "600 — Semi Bold",
+            "value": "600"
+          },
+          {
+            "label": "700 — Bold",
+            "value": "700"
+          },
+          {
+            "label": "800 — Extra Bold",
+            "value": "800"
+          },
+          {
+            "label": "900 — Black",
+            "value": "900"
+          }
+        ]
+      },
+      {
+        "key": "typography.subheadingMarginTop",
+        "name": "Margin top",
+        "description": "Top margin for H2 subheadings.",
+        "control": "number",
+        "unit": "em",
+        "default": 1
+      },
+      {
+        "key": "typography.subheadingMarginBottom",
+        "name": "Margin bottom",
+        "description": "Bottom margin for H2 subheadings.",
+        "control": "number",
+        "unit": "em",
+        "default": 1
+      }
+    ]
+  },
+  {
+    "name": "Typography: Paragraphs",
+    "settings": [
+      {
+        "key": "typography.paragraphFont",
+        "name": "Font",
+        "description": "Font family for body paragraphs.",
+        "control": "picker",
+        "default": "regular",
+        "options": [
+          {
+            "label": "Accent",
+            "value": "accent"
+          },
+          {
+            "label": "Regular",
+            "value": "regular"
+          },
+          {
+            "label": "Mono",
+            "value": "mono"
+          }
+        ]
+      },
+      {
+        "key": "typography.paragraphSize",
+        "name": "Size",
+        "description": "Font size multiplier for body paragraphs.",
+        "control": "number",
+        "default": 1
+      },
+      {
+        "key": "typography.paragraphLineHeight",
+        "name": "Line height",
+        "description": "Line height for body paragraphs.",
+        "control": "number",
+        "default": 1.65
+      },
+      {
+        "key": "typography.paragraphWeight",
+        "name": "Weight",
+        "description": "Font weight for body paragraphs.",
+        "control": "picker",
+        "default": "400",
+        "options": [
+          {
+            "label": "100 — Thin",
+            "value": "100"
+          },
+          {
+            "label": "200 — Extra Light",
+            "value": "200"
+          },
+          {
+            "label": "300 — Light",
+            "value": "300"
+          },
+          {
+            "label": "400 — Normal",
+            "value": "400"
+          },
+          {
+            "label": "500 — Medium",
+            "value": "500"
+          },
+          {
+            "label": "600 — Semi Bold",
+            "value": "600"
+          },
+          {
+            "label": "700 — Bold",
+            "value": "700"
+          },
+          {
+            "label": "800 — Extra Bold",
+            "value": "800"
+          },
+          {
+            "label": "900 — Black",
+            "value": "900"
+          }
+        ]
+      },
+      {
+        "key": "typography.paragraphMarginTop",
+        "name": "Margin top",
+        "description": "Top margin for body paragraphs.",
+        "control": "number",
+        "unit": "em",
+        "default": 0
+      },
+      {
+        "key": "typography.paragraphMarginBottom",
+        "name": "Margin bottom",
+        "description": "Bottom margin for body paragraphs.",
+        "control": "number",
+        "unit": "em",
+        "default": 0.8
+      }
+    ]
+  },
+  {
+    "name": "Typography: Code",
+    "settings": [
+      {
+        "key": "typography.codeFont",
+        "name": "Font",
+        "description": "Font family for code blocks.",
+        "control": "picker",
+        "default": "mono",
+        "options": [
+          {
+            "label": "Accent",
+            "value": "accent"
+          },
+          {
+            "label": "Regular",
+            "value": "regular"
+          },
+          {
+            "label": "Mono",
+            "value": "mono"
+          }
+        ]
+      },
+      {
+        "key": "typography.codeSize",
+        "name": "Size",
+        "description": "Font size multiplier for code blocks.",
+        "control": "number",
+        "default": 1
+      },
+      {
+        "key": "typography.codeLineHeight",
+        "name": "Line height",
+        "description": "Line height for code blocks.",
+        "control": "number",
+        "default": 1.3
+      },
+      {
+        "key": "typography.codeWeight",
+        "name": "Weight",
+        "description": "Font weight for code blocks.",
+        "control": "picker",
+        "default": "200",
+        "options": [
+          {
+            "label": "100 — Thin",
+            "value": "100"
+          },
+          {
+            "label": "200 — Extra Light",
+            "value": "200"
+          },
+          {
+            "label": "300 — Light",
+            "value": "300"
+          },
+          {
+            "label": "400 — Normal",
+            "value": "400"
+          },
+          {
+            "label": "500 — Medium",
+            "value": "500"
+          },
+          {
+            "label": "600 — Semi Bold",
+            "value": "600"
+          },
+          {
+            "label": "700 — Bold",
+            "value": "700"
+          },
+          {
+            "label": "800 — Extra Bold",
+            "value": "800"
+          },
+          {
+            "label": "900 — Black",
+            "value": "900"
+          }
+        ]
+      },
+      {
+        "key": "typography.codeMarginTop",
+        "name": "Margin top",
+        "description": "Top margin for code blocks.",
+        "control": "number",
+        "unit": "em",
+        "default": 0.5
+      },
+      {
+        "key": "typography.codeMarginBottom",
+        "name": "Margin bottom",
+        "description": "Bottom margin for code blocks.",
+        "control": "number",
+        "unit": "em",
+        "default": 0.5
+      }
+    ]
+  },
+  {
+    "name": "Typography: Terminal",
+    "settings": [
+      {
+        "key": "typography.terminalFontSize",
+        "name": "Font size",
+        "description": "Font size for the terminal.",
+        "control": "integer",
+        "unit": "px",
+        "default": 13
+      },
+      {
+        "key": "typography.terminalFontWeight",
+        "name": "Font weight",
+        "description": "Font weight for the terminal.",
+        "control": "picker",
+        "default": "200",
+        "options": [
+          {
+            "label": "100 — Thin",
+            "value": "100"
+          },
+          {
+            "label": "200 — Extra Light",
+            "value": "200"
+          },
+          {
+            "label": "300 — Light",
+            "value": "300"
+          },
+          {
+            "label": "400 — Normal",
+            "value": "400"
+          },
+          {
+            "label": "500 — Medium",
+            "value": "500"
+          },
+          {
+            "label": "600 — Semi Bold",
+            "value": "600"
+          },
+          {
+            "label": "700 — Bold",
+            "value": "700"
+          },
+          {
+            "label": "800 — Extra Bold",
+            "value": "800"
+          },
+          {
+            "label": "900 — Black",
+            "value": "900"
+          }
+        ]
+      },
+      {
+        "key": "typography.terminalLineHeight",
+        "name": "Line height",
+        "description": "Line height for the terminal.",
+        "control": "number",
+        "default": 1.3
       }
     ]
   },

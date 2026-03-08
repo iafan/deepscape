@@ -1,0 +1,151 @@
+/* Default Deepscape theme — light & dark color schemes + typography tokens.
+   Generated from the theme editor prototype (designs/theme-editor.html).
+   Color scheme is selected via [data-theme="light"] or [data-theme="dark"]
+   on any ancestor element (typically :root). */
+
+/* ── Colors ─────────────────────────────────────────────────── */
+
+:root, [data-theme="light"] {
+  /* Surface */
+  --deepscape-bg: {{colors.bg.light}};
+  --deepscape-fg: {{colors.fg.light}};
+
+  /* Text */
+  --deepscape-heading: {{colors.heading.light}};
+  --deepscape-text-secondary: {{colors.textSecondary.light}};
+  --deepscape-text: {{colors.text.light}};
+  --deepscape-link: {{colors.link.light}};
+
+  /* Inline code */
+  --deepscape-inline-code-bg: {{colors.inlineCodeBg.light}};
+  --deepscape-inline-code-fg: {{colors.inlineCodeFg.light}};
+
+  /* Search highlights */
+  --deepscape-match-fg: {{colors.matchFg.light}};
+  --deepscape-match-bg: {{colors.matchBg.light}};
+  --deepscape-match-active-bg: {{colors.matchActiveBg.light}};
+
+  /* Code block */
+  --deepscape-code-bg: {{colors.codeBg.light}};
+  --deepscape-code-border: {{colors.codeBorder.light}};
+
+  /* Syntax */
+  --deepscape-syntax-keyword: {{colors.syntaxKeyword.light}};
+  --deepscape-syntax-string: {{colors.syntaxString.light}};
+  --deepscape-syntax-comment: {{colors.syntaxComment.light}};
+  --deepscape-syntax-function: {{colors.syntaxFunction.light}};
+  --deepscape-syntax-variable: {{colors.syntaxVariable.light}};
+  --deepscape-syntax-type: {{colors.syntaxType.light}};
+  --deepscape-syntax-constant: {{colors.syntaxConstant.light}};
+  --deepscape-syntax-number: {{colors.syntaxNumber.light}};
+  --deepscape-syntax-operator: {{colors.syntaxOperator.light}};
+  --deepscape-syntax-punctuation: {{colors.syntaxPunctuation.light}};
+  --deepscape-syntax-property: {{colors.syntaxProperty.light}};
+  --deepscape-syntax-attribute: {{colors.syntaxAttribute.light}};
+  --deepscape-syntax-tag: {{colors.syntaxTag.light}};
+  --deepscape-syntax-escape: {{colors.syntaxEscape.light}};
+  --deepscape-syntax-regex: {{colors.syntaxRegex.light}};
+  --deepscape-syntax-namespace: {{colors.syntaxNamespace.light}};
+  --deepscape-syntax-builtin: {{colors.syntaxBuiltin.light}};
+  --deepscape-syntax-parameter: {{colors.syntaxParameter.light}};
+  --deepscape-syntax-constructor: {{colors.syntaxConstructor.light}};
+  --deepscape-syntax-label: {{colors.syntaxLabel.light}};
+}
+
+[data-theme="dark"] {
+  /* Surface */
+  --deepscape-bg: {{colors.bg.dark}};
+  --deepscape-fg: {{colors.fg.dark}};
+
+  /* Text */
+  --deepscape-heading: {{colors.heading.dark}};
+  --deepscape-text-secondary: {{colors.textSecondary.dark}};
+  --deepscape-text: {{colors.text.dark}};
+  --deepscape-link: {{colors.link.dark}};
+
+  /* Inline code */
+  --deepscape-inline-code-bg: {{colors.inlineCodeBg.dark}};
+  --deepscape-inline-code-fg: {{colors.inlineCodeFg.dark}};
+
+  /* Search highlights */
+  --deepscape-match-fg: {{colors.matchFg.dark}};
+  --deepscape-match-bg: {{colors.matchBg.dark}};
+  --deepscape-match-active-bg: {{colors.matchActiveBg.dark}};
+
+  /* Code block */
+  --deepscape-code-bg: {{colors.codeBg.dark}};
+  --deepscape-code-border: {{colors.codeBorder.dark}};
+
+  /* Syntax */
+  --deepscape-syntax-keyword: {{colors.syntaxKeyword.dark}};
+  --deepscape-syntax-string: {{colors.syntaxString.dark}};
+  --deepscape-syntax-comment: {{colors.syntaxComment.dark}};
+  --deepscape-syntax-function: {{colors.syntaxFunction.dark}};
+  --deepscape-syntax-variable: {{colors.syntaxVariable.dark}};
+  --deepscape-syntax-type: {{colors.syntaxType.dark}};
+  --deepscape-syntax-constant: {{colors.syntaxConstant.dark}};
+  --deepscape-syntax-number: {{colors.syntaxNumber.dark}};
+  --deepscape-syntax-operator: {{colors.syntaxOperator.dark}};
+  --deepscape-syntax-punctuation: {{colors.syntaxPunctuation.dark}};
+  --deepscape-syntax-property: {{colors.syntaxProperty.dark}};
+  --deepscape-syntax-attribute: {{colors.syntaxAttribute.dark}};
+  --deepscape-syntax-tag: {{colors.syntaxTag.dark}};
+  --deepscape-syntax-escape: {{colors.syntaxEscape.dark}};
+  --deepscape-syntax-regex: {{colors.syntaxRegex.dark}};
+  --deepscape-syntax-namespace: {{colors.syntaxNamespace.dark}};
+  --deepscape-syntax-builtin: {{colors.syntaxBuiltin.dark}};
+  --deepscape-syntax-parameter: {{colors.syntaxParameter.dark}};
+  --deepscape-syntax-constructor: {{colors.syntaxConstructor.dark}};
+  --deepscape-syntax-label: {{colors.syntaxLabel.dark}};
+}
+
+/* ── Typography ─────────────────────────────────────────────── */
+
+:root {
+  /* Font families */
+  --deepscape-font-accent: {{typography.fontAccent}};
+  --deepscape-font-regular: {{typography.fontRegular}};
+  --deepscape-font-mono: {{typography.fontMono}};
+
+  /* Base sizes */
+  --deepscape-font-size-accent: {{typography.fontSizeAccent}}px;
+  --deepscape-font-size-regular: {{typography.fontSizeRegular}}px;
+  --deepscape-font-size-mono: {{typography.fontSizeMono}}px;
+
+  /* Headings */
+  --deepscape-heading-font: var(--deepscape-font-{{typography.headingFont}});
+  --deepscape-heading-size: {{typography.headingSize}};
+  --deepscape-heading-line-height: {{typography.headingLineHeight}};
+  --deepscape-heading-weight: {{typography.headingWeight}};
+  --deepscape-heading-margin-top: {{typography.headingMarginTop}}em;
+  --deepscape-heading-margin-bottom: {{typography.headingMarginBottom}}em;
+
+  /* Subheadings */
+  --deepscape-subheading-font: var(--deepscape-font-{{typography.subheadingFont}});
+  --deepscape-subheading-size: {{typography.subheadingSize}};
+  --deepscape-subheading-line-height: {{typography.subheadingLineHeight}};
+  --deepscape-subheading-weight: {{typography.subheadingWeight}};
+  --deepscape-subheading-margin-top: {{typography.subheadingMarginTop}}em;
+  --deepscape-subheading-margin-bottom: {{typography.subheadingMarginBottom}}em;
+
+  /* Paragraph */
+  --deepscape-paragraph-font: var(--deepscape-font-{{typography.paragraphFont}});
+  --deepscape-paragraph-size: {{typography.paragraphSize}};
+  --deepscape-paragraph-line-height: {{typography.paragraphLineHeight}};
+  --deepscape-paragraph-weight: {{typography.paragraphWeight}};
+  --deepscape-paragraph-margin-top: {{typography.paragraphMarginTop}}em;
+  --deepscape-paragraph-margin-bottom: {{typography.paragraphMarginBottom}}em;
+
+  /* Code */
+  --deepscape-code-font: var(--deepscape-font-{{typography.codeFont}});
+  --deepscape-code-size: {{typography.codeSize}};
+  --deepscape-code-line-height: {{typography.codeLineHeight}};
+  --deepscape-code-weight: {{typography.codeWeight}};
+  --deepscape-code-margin-top: {{typography.codeMarginTop}}em;
+  --deepscape-code-margin-bottom: {{typography.codeMarginBottom}}em;
+
+  /* Terminal */
+  --deepscape-terminal-font-size: {{typography.terminalFontSize}}px;
+  --deepscape-terminal-font-weight: {{typography.terminalFontWeight}};
+  --deepscape-terminal-line-height: {{typography.terminalLineHeight}};
+}

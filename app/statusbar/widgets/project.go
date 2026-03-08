@@ -14,14 +14,14 @@ type projectWidget struct {
 func init() {
 	RegisterWidget("project", func(params map[string]string) Widget {
 		return &projectWidget{
-			color: ParamColor(params, "color", "#fff8"),
+			color: ParamColor(params, "color", "var(--deepscape-text-secondary)"),
 		}
 	})
 }
 
 func (w *projectWidget) Render(ctx RenderContext) string {
 	if ctx.ProjectDir == "" {
-		return `<div class="w" style="color:#a66;padding:0 8px;white-space:nowrap">Project path must be defined via DS_PATH</div>`
+		return `<div class="w" style="color:var(--deepscape-syntax-keyword);padding:0 8px;white-space:nowrap">Project path must be defined via DS_PATH</div>`
 	}
 	return fmt.Sprintf(`<div class="w" style="color:%s;padding:0 8px;white-space:nowrap">%s<span class="selectable">%s</span></div>`,
 		w.color, folderIcon, html.EscapeString(ctx.ProjectDir))

@@ -82,9 +82,33 @@
       el.setAttribute('value', value);
       el.setAttribute('options', JSON.stringify(setting.options));
       el.addEventListener('change', (e) => setSetting(setting.key, e.detail));
+    } else if (setting.control === 'number') {
+      el = document.createElement('ds-number');
+      el.setAttribute('value', value);
+      el.setAttribute('decimals', '2');
+      if (setting.unit) el.setAttribute('unit', setting.unit);
+      if (setting.min != null) el.setAttribute('min', setting.min);
+      if (setting.max != null) el.setAttribute('max', setting.max);
+      el.addEventListener('change', (e) => setSetting(setting.key, e.detail));
     } else if (setting.control === 'color') {
       el = document.createElement('ds-color');
       el.setAttribute('value', value);
+      el.addEventListener('change', (e) => setSetting(setting.key, e.detail));
+    } else if (setting.control === 'color-pair') {
+      el = document.createElement('ds-color-pair');
+      const suffixes = setting.suffixes || ['light', 'dark'];
+      const defaults = setting.default || ['#000000', '#000000'];
+      const lightVal = values[setting.key + '.' + suffixes[0]] ?? defaults[0];
+      const darkVal = values[setting.key + '.' + suffixes[1]] ?? defaults[1];
+      el.setAttribute('light', lightVal);
+      el.setAttribute('dark', darkVal);
+      el.addEventListener('change', (e) => {
+        setSetting(setting.key + '.' + suffixes[0], e.detail.light);
+        setSetting(setting.key + '.' + suffixes[1], e.detail.dark);
+      });
+    } else if (setting.control === 'text') {
+      el = document.createElement('ds-text');
+      el.setAttribute('value', value ?? '');
       el.addEventListener('change', (e) => setSetting(setting.key, e.detail));
     }
     return el;
