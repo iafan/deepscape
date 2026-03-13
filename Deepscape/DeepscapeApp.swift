@@ -229,6 +229,13 @@ struct DeepscapeApp: App {
                     NSApp.activate(ignoringOtherApps: true)
                 }
             }
+            CommandGroup(replacing: .appTermination) {
+                Button {
+                    NSApp.terminate(nil)
+                } label: {
+                    Label("Quit Deepscape", systemImage: "xmark.rectangle")
+                }
+            }
         }
     }
 }
