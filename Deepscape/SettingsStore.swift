@@ -54,6 +54,7 @@ class SettingsStore {
         dict[key] = value
         save()
         ResourceServer.invalidateTemplateCache()
+        onExternalChange?()
     }
 
 

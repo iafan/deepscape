@@ -292,7 +292,8 @@ class DsToggle extends HTMLElement {
     this.innerHTML = `<input type="checkbox" tabindex="0">`;
     this._input = this.querySelector('input');
     this._input.checked = this.hasAttribute('checked');
-    this._input.addEventListener('change', () => {
+    this._input.addEventListener('change', (e) => {
+      e.stopPropagation();
       this.toggleAttribute('checked', this._input.checked);
       this.dispatchEvent(new CustomEvent('change', { detail: this._input.checked }));
     });
@@ -316,7 +317,8 @@ class DsNumber extends HTMLElement {
     this._input.value = this.getAttribute('value') || '';
     if (this.hasAttribute('min')) this._input.min = this.getAttribute('min');
     if (this.hasAttribute('max')) this._input.max = this.getAttribute('max');
-    this._input.addEventListener('change', () => {
+    this._input.addEventListener('change', (e) => {
+      e.stopPropagation();
       const parse = this._decimals > 0 ? parseFloat : (s) => parseInt(s, 10);
       let v = parse(this._input.value);
       const def = parse(this.getAttribute('value')) || 0;
@@ -348,7 +350,8 @@ class DsPicker extends HTMLElement {
       if (opt.value === current) el.selected = true;
       this._select.appendChild(el);
     }
-    this._select.addEventListener('change', () => {
+    this._select.addEventListener('change', (e) => {
+      e.stopPropagation();
       this.dispatchEvent(new CustomEvent('change', { detail: this._select.value }));
     });
   }
@@ -372,7 +375,8 @@ class DsColor extends HTMLElement {
     this._lastValid = initial;
     this._swatch.style.background = initial;
     this._input.value = initial;
-    this._input.addEventListener('change', () => {
+    this._input.addEventListener('change', (e) => {
+      e.stopPropagation();
       const v = this._input.value.trim().toLowerCase();
       if (/^#[0-9a-f]{6}$/.test(v)) {
         this._lastValid = v;
@@ -410,7 +414,8 @@ class DsText extends HTMLElement {
     this.innerHTML = `<input type="text">`;
     this._input = this.querySelector('input');
     this._input.value = this.getAttribute('value') || '';
-    this._input.addEventListener('change', () => {
+    this._input.addEventListener('change', (e) => {
+      e.stopPropagation();
       this.dispatchEvent(new CustomEvent('change', { detail: this._input.value }));
     });
   }

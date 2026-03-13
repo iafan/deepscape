@@ -3,6 +3,7 @@
 //  Deepscape
 //
 
+import Combine
 import Foundation
 
 class AppSettings {
@@ -76,6 +77,15 @@ class AppSettings {
 
         // Create/update the file so all keys are present on disk
         store.save()
+
+        // Notify all window controllers when any setting changes
+        store.onExternalChange = {
+            DispatchQueue.main.async {
+                for wc in WindowController.allControllers {
+                    wc.objectWillChange.send()
+                }
+            }
+        }
 
         // Begin watching for external edits
         store.startWatching()
