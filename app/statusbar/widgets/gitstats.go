@@ -73,7 +73,7 @@ func (w *gitStatsWidget) render(ctx RenderContext) string {
 
 	if totalFiles == 0 && totalIns == 0 && totalDel == 0 {
 		return fmt.Sprintf(`<div class="w" style="color:%s;padding:0 8px">`, w.addColor) +
-			`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px"><path d="M20 6 9 17l-5-5"/></svg>` +
+			`clean <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;position:relative;top:-1px"><path d="M20 6 9 17l-5-5"/></svg>` +
 			`</div>`
 	}
 
