@@ -29,11 +29,12 @@ extension WindowController {
 
     func closeTab(id tabID: UUID) {
         guard let index = tabs.firstIndex(where: { $0.id == tabID }) else { return }
+        let wasSelected = tabID == selectedTabID
         tabs.remove(at: index)
         if tabs.isEmpty {
             window?.close()
-        } else {
-            selectedTabID = tabs[min(index, tabs.count - 1)].id
+        } else if wasSelected {
+            selectedTabID = tabs[max(index - 1, 0)].id
         }
     }
 
