@@ -23,9 +23,9 @@ type gitStatsWidget struct {
 func init() {
 	RegisterWidget("git-stats", func(params map[string]string) Widget {
 		return &gitStatsWidget{
-			addColor:  ParamColor(params, "addColor", "#4ec34e"),
-			delColor:  ParamColor(params, "delColor", "#e05252"),
-			fileColor: ParamColor(params, "fileColor", "#d4a942"),
+			addColor:  ParamColor(params, "addColor", "terminal-green"),
+			delColor:  ParamColor(params, "delColor", "terminal-red"),
+			fileColor: ParamColor(params, "fileColor", "terminal-yellow"),
 		}
 	})
 }

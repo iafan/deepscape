@@ -92,7 +92,10 @@ func ParamOr(params map[string]string, key, def string) string {
 func ParamColor(params map[string]string, key, def string) string {
 	v, ok := params[key]
 	if !ok || v == "" {
-		return def
+		v = def
+	}
+	if v == "" {
+		return v
 	}
 	if isHexColor(v) {
 		return "#" + v

@@ -48,6 +48,24 @@
   --deepscape-terminal-ansi-14: {{colors.terminalAnsi14.light}};
   --deepscape-terminal-ansi-15: {{colors.terminalAnsi15.light}};
 
+  /* ANSI semantic aliases */
+  --deepscape-terminal-black: var(--deepscape-terminal-ansi-0);
+  --deepscape-terminal-red: var(--deepscape-terminal-ansi-1);
+  --deepscape-terminal-green: var(--deepscape-terminal-ansi-2);
+  --deepscape-terminal-yellow: var(--deepscape-terminal-ansi-3);
+  --deepscape-terminal-blue: var(--deepscape-terminal-ansi-4);
+  --deepscape-terminal-magenta: var(--deepscape-terminal-ansi-5);
+  --deepscape-terminal-cyan: var(--deepscape-terminal-ansi-6);
+  --deepscape-terminal-white: var(--deepscape-terminal-ansi-7);
+  --deepscape-terminal-bright-black: var(--deepscape-terminal-ansi-8);
+  --deepscape-terminal-bright-red: var(--deepscape-terminal-ansi-9);
+  --deepscape-terminal-bright-green: var(--deepscape-terminal-ansi-10);
+  --deepscape-terminal-bright-yellow: var(--deepscape-terminal-ansi-11);
+  --deepscape-terminal-bright-blue: var(--deepscape-terminal-ansi-12);
+  --deepscape-terminal-bright-magenta: var(--deepscape-terminal-ansi-13);
+  --deepscape-terminal-bright-cyan: var(--deepscape-terminal-ansi-14);
+  --deepscape-terminal-bright-white: var(--deepscape-terminal-ansi-15);
+
   /* Code block */
   --deepscape-code-bg: {{colors.codeBg.light}};
   --deepscape-code-border: {{colors.codeBorder.light}};

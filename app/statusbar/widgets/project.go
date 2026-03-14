@@ -14,7 +14,7 @@ type projectWidget struct {
 func init() {
 	RegisterWidget("project", func(params map[string]string) Widget {
 		return &projectWidget{
-			color: ParamColor(params, "color", "var(--deepscape-text-secondary)"),
+			color: ParamColor(params, "color", "text-secondary"),
 		}
 	})
 }

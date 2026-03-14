@@ -30,7 +30,7 @@ Static text label.
 | Param   | Default   | Description              |
 |---------|-----------|--------------------------|
 | `value` | (empty)   | Text to display          |
-| `color` | `#9a9a9a` | Text color               |
+| `color` | `fg`      | Text color               |
 | `bg`    | (none)    | Background color         |
 | `bold`  | (flag)    | Bold font weight         |
 | `px`    | `8`       | Horizontal padding in px |
@@ -50,7 +50,7 @@ Displays the full project path with a folder icon. Path comes from the `DS_PATH`
 
 | Param   | Default  | Description |
 |---------|----------|-------------|
-| `color` | `#fff8`  | Text color  |
+| `color` | `text-secondary` | Text color  |
 
 ### `git-branch`
 
@@ -58,7 +58,7 @@ Shows the current git branch name (or short hash if detached) with a branch icon
 
 | Param   | Default   | Description |
 |---------|-----------|-------------|
-| `color` | `#4ec34e` | Text color  |
+| `color` | `fg` | Text color  |
 
 ### `git-stats`
 
@@ -66,9 +66,9 @@ Shows uncommitted file count, insertions, and deletions. Displays a checkmark wh
 
 | Param       | Default   | Description              |
 |-------------|-----------|--------------------------|
-| `fileColor` | `#d4a942` | Color for file count     |
-| `addColor`  | `#4ec34e` | Color for insertions (+) |
-| `delColor`  | `#e05252` | Color for deletions (-)  |
+| `fileColor` | `terminal-yellow` | Color for file count     |
+| `addColor`  | `terminal-green`  | Color for insertions (+) |
+| `delColor`  | `terminal-red`    | Color for deletions (-)  |
 
 ## Global Tab Args
 
