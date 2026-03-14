@@ -1,7 +1,2 @@
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-track { background: #1e1e1e; }
-::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 4px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.3); }
-::-webkit-scrollbar-corner { background: #1e1e1e; }
 ::highlight(ds-find) { background-color: #FEDF89; color: black; }
 ::highlight(ds-find-active) { background-color: #F0A481; color: black; }
