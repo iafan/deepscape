@@ -97,6 +97,10 @@ func ParamColor(params map[string]string, key, def string) string {
 	if isHexColor(v) {
 		return "#" + v
 	}
+	// Allow referencing theme CSS variables by short name, e.g. "heading" → "var(--deepscape-heading)"
+	if !strings.Contains(v, "(") && !strings.Contains(v, " ") {
+		return "var(--deepscape-" + v + ")"
+	}
 	return v
 }
 

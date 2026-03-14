@@ -6,6 +6,7 @@
 import Combine
 import Foundation
 import SwiftUI
+import WebKit
 
 class AppSettings {
     static let shared = AppSettings()
@@ -91,8 +92,13 @@ class AppSettings {
         // Notify all window controllers when any setting changes
         store.onExternalChange = {
             GhosttyConfigSync.sync()
+            let isDark = AppSettings.shared.style.stringValue != "light"
+            let appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
             DispatchQueue.main.async {
                 for wc in WindowController.allControllers {
+                    if let contentView = wc.window?.contentView {
+                        Self.setAppearance(appearance, on: contentView)
+                    }
                     wc.objectWillChange.send()
                 }
             }
@@ -100,5 +106,16 @@ class AppSettings {
 
         // Begin watching for external edits
         store.startWatching()
+    }
+
+    // MARK: - Private
+
+    private static func setAppearance(_ appearance: NSAppearance?, on view: NSView) {
+        if view is WKWebView {
+            view.appearance = appearance
+        }
+        for child in view.subviews {
+            setAppearance(appearance, on: child)
+        }
     }
 }

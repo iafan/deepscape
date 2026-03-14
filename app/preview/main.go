@@ -211,9 +211,10 @@ func renderPage(content, filePath string) string {
 <head>
 <meta charset="utf-8">
 <title>%s</title>
+<link rel="stylesheet" href="deepscape://theme.css">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
-body { background: #1e1e1e; color: #d4d4d4; }
+body { background: var(--deepscape-bg); color: var(--deepscape-fg); }
 pre {
   font-family: 'JetBrains Mono', monospace;
   font-size: 13px;
@@ -309,11 +310,12 @@ func renderUnsupported(filePath string) string {
 <head>
 <meta charset="utf-8">
 <title>%s</title>
+<link rel="stylesheet" href="deepscape://theme.css">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body {
-  background: #1e1e1e;
-  color: #888;
+  background: var(--deepscape-bg);
+  color: var(--deepscape-text-secondary);
   display: flex;
   align-items: center;
   justify-content: center;

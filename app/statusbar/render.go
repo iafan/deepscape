@@ -17,7 +17,7 @@ func renderWidgets(ws []widgets.Widget, ctx widgets.RenderContext) string {
 
 func renderPage(inner, font, fontSize string) string {
 	return fmt.Sprintf(`<!DOCTYPE html>
-<html data-theme="dark">
+<html>
 <head>
 <meta charset="utf-8">
 <title>Statusbar</title>

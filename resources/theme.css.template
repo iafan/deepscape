@@ -145,6 +145,80 @@
   --deepscape-syntax-label: {{colors.syntaxLabel.dark}};
 }
 
+/* Auto dark theme via prefers-color-scheme — applies when no explicit
+   data-theme attribute is set (data-theme still wins as an override). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    /* Surface */
+    --deepscape-bg: {{colors.bg.dark}};
+    --deepscape-fg: {{colors.fg.dark}};
+
+    /* Text */
+    --deepscape-heading: {{colors.heading.dark}};
+    --deepscape-text-secondary: {{colors.textSecondary.dark}};
+    --deepscape-link: {{colors.link.dark}};
+
+    /* Inline code */
+    --deepscape-inline-code-bg: {{colors.inlineCodeBg.dark}};
+    --deepscape-inline-code-fg: {{colors.inlineCodeFg.dark}};
+
+    /* Search highlights */
+    --deepscape-match-fg: {{colors.matchFg.dark}};
+    --deepscape-match-bg: {{colors.matchBg.dark}};
+    --deepscape-match-active-bg: {{colors.matchActiveBg.dark}};
+
+    /* Selection */
+    --deepscape-selection-bg: {{colors.selectionBg.dark}};
+    --deepscape-selection-fg: {{colors.selectionFg.dark}};
+
+    /* Terminal */
+    --deepscape-terminal-cursor: {{colors.terminalCursor.dark}};
+    --deepscape-terminal-cursor-text: {{colors.terminalCursorText.dark}};
+    --deepscape-terminal-ansi-0: {{colors.terminalAnsi0.dark}};
+    --deepscape-terminal-ansi-1: {{colors.terminalAnsi1.dark}};
+    --deepscape-terminal-ansi-2: {{colors.terminalAnsi2.dark}};
+    --deepscape-terminal-ansi-3: {{colors.terminalAnsi3.dark}};
+    --deepscape-terminal-ansi-4: {{colors.terminalAnsi4.dark}};
+    --deepscape-terminal-ansi-5: {{colors.terminalAnsi5.dark}};
+    --deepscape-terminal-ansi-6: {{colors.terminalAnsi6.dark}};
+    --deepscape-terminal-ansi-7: {{colors.terminalAnsi7.dark}};
+    --deepscape-terminal-ansi-8: {{colors.terminalAnsi8.dark}};
+    --deepscape-terminal-ansi-9: {{colors.terminalAnsi9.dark}};
+    --deepscape-terminal-ansi-10: {{colors.terminalAnsi10.dark}};
+    --deepscape-terminal-ansi-11: {{colors.terminalAnsi11.dark}};
+    --deepscape-terminal-ansi-12: {{colors.terminalAnsi12.dark}};
+    --deepscape-terminal-ansi-13: {{colors.terminalAnsi13.dark}};
+    --deepscape-terminal-ansi-14: {{colors.terminalAnsi14.dark}};
+    --deepscape-terminal-ansi-15: {{colors.terminalAnsi15.dark}};
+
+    /* Code block */
+    --deepscape-code-bg: {{colors.codeBg.dark}};
+    --deepscape-code-border: {{colors.codeBorder.dark}};
+
+    /* Syntax */
+    --deepscape-syntax-keyword: {{colors.syntaxKeyword.dark}};
+    --deepscape-syntax-string: {{colors.syntaxString.dark}};
+    --deepscape-syntax-comment: {{colors.syntaxComment.dark}};
+    --deepscape-syntax-function: {{colors.syntaxFunction.dark}};
+    --deepscape-syntax-variable: {{colors.syntaxVariable.dark}};
+    --deepscape-syntax-type: {{colors.syntaxType.dark}};
+    --deepscape-syntax-constant: {{colors.syntaxConstant.dark}};
+    --deepscape-syntax-number: {{colors.syntaxNumber.dark}};
+    --deepscape-syntax-operator: {{colors.syntaxOperator.dark}};
+    --deepscape-syntax-punctuation: {{colors.syntaxPunctuation.dark}};
+    --deepscape-syntax-property: {{colors.syntaxProperty.dark}};
+    --deepscape-syntax-attribute: {{colors.syntaxAttribute.dark}};
+    --deepscape-syntax-tag: {{colors.syntaxTag.dark}};
+    --deepscape-syntax-escape: {{colors.syntaxEscape.dark}};
+    --deepscape-syntax-regex: {{colors.syntaxRegex.dark}};
+    --deepscape-syntax-namespace: {{colors.syntaxNamespace.dark}};
+    --deepscape-syntax-builtin: {{colors.syntaxBuiltin.dark}};
+    --deepscape-syntax-parameter: {{colors.syntaxParameter.dark}};
+    --deepscape-syntax-constructor: {{colors.syntaxConstructor.dark}};
+    --deepscape-syntax-label: {{colors.syntaxLabel.dark}};
+  }
+}
+
 /* ── Typography ─────────────────────────────────────────────── */
 
 :root {

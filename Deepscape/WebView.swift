@@ -202,6 +202,7 @@ enum WebView {
         webView.isInspectable = true
         webView.customUserAgent = customUserAgent
         webView.setValue(false, forKey: "drawsBackground")
+        webView.appearance = NSAppearance(named: AppSettings.shared.style.stringValue == "light" ? .aqua : .darkAqua)
         webView.navigationDelegate = coordinator
         webView.uiDelegate = coordinator
         if let url { load(url, in: webView) }

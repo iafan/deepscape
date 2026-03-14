@@ -5,8 +5,8 @@
 }
 
 body {
-  background: #1e1e1e;
-  color: #d4d4d4;
+  background: var(--deepscape-bg);
+  color: var(--deepscape-fg);
   height: 100vh;
   overflow: hidden;
 }
@@ -17,8 +17,8 @@ body {
   --font-weight: 200;
   --line-height: 1.5;
   --p-margin: 0.5em;
-  --inline-code-color: #F0A481;
-  --strong-color: #fff;
+  --inline-code-color: var(--deepscape-inline-code-fg);
+  --strong-color: var(--deepscape-heading);
   font-family: var(--font-family);
   font-size: var(--font-size);
   font-weight: var(--font-weight);
@@ -35,7 +35,7 @@ body {
 .tiptap h4,
 .tiptap h5,
 .tiptap h6 {
-  color: #e0e0e0;
+  color: var(--deepscape-heading);
   margin: 1em 0 0.5em;
 }
 
@@ -67,7 +67,7 @@ body {
 
 .tiptap code {
   color: var(--inline-code-color);
-  background: #2d2d2d;
+  background: var(--deepscape-inline-code-bg);
   border-radius: 3px;
   padding: 0.1em 0.3em;
   font-family: 'JetBrains Mono', monospace;
@@ -75,7 +75,7 @@ body {
 }
 
 .tiptap pre {
-  background: #2d2d2d;
+  background: var(--deepscape-code-bg);
   border-radius: 4px;
   padding: 0.75em 1em;
   margin: 0.5em 0;
@@ -88,20 +88,20 @@ body {
 }
 
 .tiptap blockquote {
-  border-left: 3px solid #555;
+  border-left: 3px solid var(--deepscape-text-secondary);
   padding-left: 1em;
   margin: 0.5em 0;
-  color: #999;
+  color: var(--deepscape-text-secondary);
 }
 
 .tiptap hr {
   border: none;
-  border-top: 1px solid #444;
+  border-top: 1px solid var(--deepscape-text-secondary);
   margin: 1em 0;
 }
 
 .tiptap a {
-  color: #6c9bd2;
+  color: var(--deepscape-link);
   text-decoration: underline;
 }
 
