@@ -161,7 +161,7 @@ struct ContentView: View {
                     .ignoresSafeArea(.container, edges: .top)
             } else {
                 ZStack {
-                    WindowDragStrip(contextMenu: windowController.menu)
+                    WindowDragStrip()
                     TabBar(
                         style: windowController.toolbarStyle.tabBarStyle,
                         items: windowController.tabs.isEmpty
@@ -182,6 +182,9 @@ struct ContentView: View {
                         },
                         onRightClick: windowController.tabs.isEmpty ? nil : { index, view, event in
                             windowController.showTabContextMenu(tabIndex: index, from: view, event: event)
+                        },
+                        onBackgroundRightClick: { view, event in
+                            NSMenu.popUpContextMenu(windowController.menu, with: event, for: view)
                         },
                         accentedIndex: windowController.accentedTabIndex
                     )

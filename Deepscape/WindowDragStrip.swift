@@ -8,33 +8,23 @@
 import SwiftUI
 
 class WindowDragView: NSView {
-    var contextMenu: NSMenu?
-
     override var mouseDownCanMoveWindow: Bool { true }
 
     override func mouseDown(with event: NSEvent) {
         window?.performDrag(with: event)
     }
 
-    override func rightMouseDown(with event: NSEvent) {
-        if let contextMenu {
-            NSMenu.popUpContextMenu(contextMenu, with: event, for: self)
-        } else {
-            super.rightMouseDown(with: event)
-        }
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        // Pass through right-clicks so the tab bar's right-click overlay handles them
+        if let event = NSApp.currentEvent, event.type == .rightMouseDown { return nil }
+        return super.hitTest(point)
     }
 }
 
 struct WindowDragStrip: NSViewRepresentable {
-    var contextMenu: NSMenu? = nil
-
     func makeNSView(context: Context) -> WindowDragView {
-        let view = WindowDragView()
-        view.contextMenu = contextMenu
-        return view
+        WindowDragView()
     }
 
-    func updateNSView(_ nsView: WindowDragView, context: Context) {
-        nsView.contextMenu = contextMenu
-    }
+    func updateNSView(_ nsView: WindowDragView, context: Context) {}
 }

@@ -27,7 +27,10 @@ struct TabBar: View {
     var onSelect: (Int) -> Void
     var onReselect: ((Int) -> Void)?
     var onRightClick: ((Int, NSView, NSEvent) -> Void)? = nil
+    var onBackgroundRightClick: ((NSView, NSEvent) -> Void)? = nil
     var accentedIndex: Int? = nil
+
+    @State private var tabFrames: [Int: CGRect] = [:]
 
     private var fontSize: CGFloat {
         switch style {
@@ -85,12 +88,15 @@ struct TabBar: View {
                     .contentShape(Rectangle())
                     .matchedGeometryEffect(id: index, in: highlight, isSource: true)
                 }
-                .overlay {
-                    if onRightClick != nil {
-                        RightClickArea { view, event in onRightClick?(index, view, event) }
-                    }
-                }
                 .buttonStyle(.plain)
+                .background(
+                    GeometryReader { geo in
+                        Color.clear.preference(
+                            key: TabFramePreference.self,
+                            value: [index: geo.frame(in: .named("tabBar"))]
+                        )
+                    }
+                )
                 .background {
                     if accentedIndex == index && !isSelected {
                         if let highlightColor {
@@ -119,7 +125,37 @@ struct TabBar: View {
         }
         .padding(1)
         .background(Capsule().fill(.white.opacity(0.06)))
+        .onPreferenceChange(TabFramePreference.self) { tabFrames = $0 }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .coordinateSpace(name: "tabBar")
+        .overlay {
+            if onRightClick != nil || onBackgroundRightClick != nil {
+                RightClickArea { view, event in
+                    handleRightClick(view: view, event: event)
+                }
+            }
+        }
         .onAppear { DispatchQueue.main.async { animationsEnabled = true } }
+    }
+
+    private func handleRightClick(view: NSView, event: NSEvent) {
+        let locationInView = view.convert(event.locationInWindow, from: nil)
+        // NSView Y is flipped relative to SwiftUI
+        let point = CGPoint(x: locationInView.x, y: view.bounds.height - locationInView.y)
+        for (index, frame) in tabFrames {
+            if frame.contains(point) {
+                onRightClick?(index, view, event)
+                return
+            }
+        }
+        onBackgroundRightClick?(view, event)
+    }
+}
+
+private struct TabFramePreference: PreferenceKey {
+    static var defaultValue: [Int: CGRect] = [:]
+    static func reduce(value: inout [Int: CGRect], nextValue: () -> [Int: CGRect]) {
+        value.merge(nextValue(), uniquingKeysWith: { $1 })
     }
 }
 
@@ -140,8 +176,6 @@ private struct RightClickArea: NSViewRepresentable {
 private class RightClickAreaView: NSView {
     var action: ((NSView, NSEvent) -> Void)?
 
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { false }
-
     override func hitTest(_ point: NSPoint) -> NSView? {
         // Only capture right-clicks; let left-clicks pass through
         guard let event = NSApp.currentEvent, event.type == .rightMouseDown else { return nil }
@@ -149,6 +183,7 @@ private class RightClickAreaView: NSView {
     }
 
     override func rightMouseDown(with event: NSEvent) {
+        window?.makeKeyAndOrderFront(nil)
         action?(self, event)
     }
 }
