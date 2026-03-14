@@ -168,8 +168,11 @@ struct ContentView: View {
                             ? [.init(content: .image(systemName: "plus"))]
                             : windowController.tabs.map { .init(content: .text($0.title)) },
                         selectedIndex: windowController.tabs.firstIndex { $0.id == windowController.selectedTabID },
-                        highlightColor: AppSettings.shared.highlightActiveTab.boolValue && windowController.isWindowFocused
-                            ? AppSettings.shared.highlightColor.colorValue
+                        highlightBgColor: AppSettings.shared.highlightActiveTab.boolValue && windowController.isWindowFocused
+                            ? AppSettings.shared.themeColor("colors.selectionBg")
+                            : nil,
+                        highlightFgColor: AppSettings.shared.highlightActiveTab.boolValue && windowController.isWindowFocused
+                            ? AppSettings.shared.themeColor("colors.selectionFg")
                             : nil,
                         fgColor: AppSettings.shared.themeColor("colors.fg"),
                         headingColor: AppSettings.shared.themeColor("colors.heading"),

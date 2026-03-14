@@ -92,14 +92,7 @@
         "name": "Highlight active tab in focused window",
         "description": "When enabled, the selected tab in the focused window uses a colored highlight instead of the default white capsule.",
         "control": "toggle",
-        "default": false
-      },
-      {
-        "key": "highlightColor",
-        "name": "Highlight color",
-        "description": "The color used to highlight the active tab in the focused window.",
-        "control": "color",
-        "default": "#007aff"
+        "default": true
       }
     ]
   },
@@ -367,8 +360,8 @@
         "control": "color-pair",
         "suffixes": ["light", "dark"],
         "default": [
-          "#b4d5fe",
-          "#5a647e"
+          "#0c67d2",
+          "#0c67d2"
         ]
       },
       {
@@ -378,8 +371,8 @@
         "control": "color-pair",
         "suffixes": ["light", "dark"],
         "default": [
-          "#37352f",
-          "#e6e1dc"
+          "#ffffff",
+          "#ffffff"
         ]
       }
     ]

@@ -22,7 +22,8 @@ struct TabBar: View {
     var style: Style
     var items: [Item]
     var selectedIndex: Int?
-    var highlightColor: Color? = nil
+    var highlightBgColor: Color? = nil
+    var highlightFgColor: Color? = nil
     var fgColor: Color = .white
     var headingColor: Color = .white
     var highlightedTabs: Set<Int> = []
@@ -84,7 +85,7 @@ struct TabBar: View {
                         }
                     }
                     .font(.system(size: fontSize, weight: .light))
-                    .foregroundStyle(isSelected ? headingColor : fgColor.opacity(0.7))
+                    .foregroundStyle(isSelected && highlightFgColor != nil ? highlightFgColor! : isSelected ? headingColor : fgColor.opacity(0.7))
                     .padding(.horizontal, horizontalPadding)
                     .padding(.vertical, verticalPadding)
                     .contentShape(Rectangle())
@@ -101,8 +102,8 @@ struct TabBar: View {
                 )
                 .background {
                     if accentedIndex == index && !isSelected {
-                        if let highlightColor {
-                            Capsule().fill(highlightColor.opacity(0.2))
+                        if let highlightBgColor {
+                            Capsule().fill(highlightBgColor.opacity(0.2))
                         } else {
                             Capsule().fill(fgColor.opacity(0.05))
                         }
@@ -112,13 +113,12 @@ struct TabBar: View {
         }
         .background {
             if let selectedIndex {
-                if let highlightColor {
-                    Capsule().fill(highlightColor)
-                        .opacity(0.7)
+                if let highlightBgColor {
+                    Capsule().fill(highlightBgColor)
                         .matchedGeometryEffect(id: selectedIndex, in: highlight, isSource: false)
                         .animation(animationsEnabled ? .spring(response: 0.35, dampingFraction: 0.75) : .none, value: selectedIndex)
                 } else {
-                    Capsule().fill(fgColor.opacity(0.05))
+                    Capsule().fill(fgColor.opacity(0.3))
                         .matchedGeometryEffect(id: selectedIndex, in: highlight, isSource: false)
                         .animation(animationsEnabled ? .spring(response: 0.35, dampingFraction: 0.75) : .none, value: selectedIndex)
                 }
@@ -251,7 +251,7 @@ private struct TabBarPreview: View {
                         style: style,
                         items: Self.items,
                         selectedIndex: selectedIndices[style],
-                        highlightColor: style == .compact ? .orange : nil,
+                        highlightBgColor: style == .compact ? .orange : nil,
                         highlightedTabs: showNotification ? [1] : [],
                         onSelect: { selectedIndices[style] = $0 },
                         accentedIndex: style == .large ? 2 : nil

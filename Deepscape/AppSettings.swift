@@ -20,7 +20,6 @@ class AppSettings {
     let defaultWindowHeight = Setting(key: "defaultWindowHeight")
     let dimInactiveWindowTabs = Setting(key: "dimInactiveWindowTabs")
     let highlightActiveTab = Setting(key: "highlightActiveTab")
-    let highlightColor = Setting(key: "highlightColor")
     let showShadow = Setting(key: "showShadow")
     let windowInset = Setting(key: "windowInset")
     let leaderKeyModifier = Setting(key: "leaderKeyModifier")
