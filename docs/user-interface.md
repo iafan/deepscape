@@ -45,7 +45,7 @@ Right-click the toolbar area and select **Edit current tab...** to change the UR
 
 ### Removing a tab
 
-Right-click the toolbar area and select **Remove current tab** to close the active tab.
+Right-click the toolbar area and select **Close current tab** to close the active tab.
 
 ## Context Menu
 
@@ -57,7 +57,7 @@ Right-click the toolbar area to open the context menu. It contains:
 - **Hide traffic lights / Show traffic lights** — toggle the close, minimize, and zoom buttons.
 - **Edit current tab...** — edit the active tab's URL and title.
 - **Add tab...** — add a new tab.
-- **Remove current tab** — close the active tab.
+- **Close current tab** — close the active tab.
 
 When the toolbar is hidden, the context menu also lists all open tabs at the top so you can switch between them.
 

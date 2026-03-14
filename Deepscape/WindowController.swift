@@ -118,9 +118,9 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     }()
 
     private lazy var removeTabItem: NSMenuItem = {
-        let item = NSMenuItem(title: "Remove current tab", action: #selector(closeTab(_:)), keyEquivalent: "")
+        let item = NSMenuItem(title: "Close current tab", action: #selector(closeTab(_:)), keyEquivalent: "")
         item.target = self
-        item.image = NSImage(systemSymbolName: "trash", accessibilityDescription: nil)
+        item.image = NSImage(systemSymbolName: "xmark.rectangle", accessibilityDescription: nil)
         return item
     }()
 
