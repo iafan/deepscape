@@ -103,7 +103,9 @@ enum ResourceServer {
     // MARK: - Template Rendering
 
     /// Replace `{{key}}` placeholders with values from SettingsStore.
-    private static func renderTemplate(_ template: String) -> String {
+    /// When `variant` is non-nil and a key isn't found directly, the renderer
+    /// tries `key.{variant}` as a fallback (e.g. `colors.bg` → `colors.bg.dark`).
+    static func renderTemplate(_ template: String, variant: String? = nil) -> String {
         let allValues = SettingsStore.shared.allValues()
 
         guard let regex = try? NSRegularExpression(pattern: "\\{\\{([^}]+)\\}\\}") else {
@@ -126,6 +128,8 @@ enum ResourceServer {
             let placeholder = nsTemplate.substring(with: keyRange)
 
             if let value = allValues[placeholder] {
+                result += formatValue(value)
+            } else if let variant, let value = allValues["\(placeholder).\(variant)"] {
                 result += formatValue(value)
             } else {
                 debugLog("ResourceServer: unresolved template placeholder: {{\(placeholder)}}")

@@ -13,6 +13,8 @@ final class TerminalApp {
 
     private(set) var app: ghostty_app_t?
     private var config: ghostty_config_t?
+    private let configWatcher = FSEventWatcher()
+    private let configDebouncer = FSEventDebouncer()
 
     private static let configPath: String = {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
@@ -20,8 +22,8 @@ final class TerminalApp {
     }()
 
     private init() {
-        // Pre-populate ~/.deepscape/ghostty.conf from bundled default on first launch.
-        Self.ensureConfigFile()
+        // Ensure ghostty.conf exists and reflects current settings.
+        GhosttyConfigSync.sync()
 
         // ghostty_init must be called once before anything else.
         let argc = UInt(CommandLine.argc)
@@ -152,6 +154,9 @@ final class TerminalApp {
         }
         self.app = ghosttyApp
         debugLog("TerminalApp: initialized successfully")
+
+        // Watch ghostty.conf for changes (from settings sync or manual edits)
+        startConfigWatcher()
     }
 
     func tick() {
@@ -181,20 +186,16 @@ final class TerminalApp {
         debugLog("TerminalApp: reloaded config from \(Self.configPath)")
     }
 
-    private static func ensureConfigFile() {
-        let fm = FileManager.default
-        guard !fm.fileExists(atPath: configPath) else { return }
-        guard let bundled = Bundle.main.path(forResource: "ghostty", ofType: "conf") else {
-            debugLog("TerminalApp: bundled ghostty.conf not found")
-            return
-        }
-        let dir = (configPath as NSString).deletingLastPathComponent
-        try? fm.createDirectory(atPath: dir, withIntermediateDirectories: true)
-        do {
-            try fm.copyItem(atPath: bundled, toPath: configPath)
-            debugLog("TerminalApp: created \(configPath) from bundled default")
-        } catch {
-            debugLog("TerminalApp: failed to copy config: \(error)")
+    private func startConfigWatcher() {
+        let dir = (Self.configPath as NSString).deletingLastPathComponent
+        configWatcher.start(path: dir) { [weak self] paths in
+            guard let self else { return }
+            for path in paths where path == Self.configPath {
+                self.configDebouncer.debounce(path: path) {
+                    debugLog("TerminalApp: ghostty.conf changed on disk, reloading")
+                    self.reloadConfig()
+                }
+            }
         }
     }
 

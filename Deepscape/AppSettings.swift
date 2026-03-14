@@ -28,6 +28,8 @@ class AppSettings {
     let zoomLightbox = Setting(key: "zoomLightbox")
     let highlightWhenNavigating = Setting(key: "highlightWhenNavigating")
     let showNavigationCursor = Setting(key: "showNavigationCursor")
+    let style = Setting(key: "style")
+    let terminalStyle = Setting(key: "terminalStyle")
 
     // MARK: - Init
 
@@ -80,6 +82,7 @@ class AppSettings {
 
         // Notify all window controllers when any setting changes
         store.onExternalChange = {
+            GhosttyConfigSync.sync()
             DispatchQueue.main.async {
                 for wc in WindowController.allControllers {
                     wc.objectWillChange.send()

@@ -75,7 +75,6 @@
 				PlaceholderPanel.swift,
 				Setting.swift,
 				SettingsStore.swift,
-				SettingsView.swift,
 				StartPane.swift,
 				TabBar.swift,
 				TabTypeSelectorPane.swift,

@@ -1,5 +1,48 @@
 [
   {
+    "name": "Theme",
+    "settings": [
+      {
+        "key": "style",
+        "name": "Style",
+        "description": "Overall color scheme for the UI and browser windows.",
+        "control": "picker",
+        "default": "dark",
+        "options": [
+          {
+            "label": "Light",
+            "value": "light"
+          },
+          {
+            "label": "Dark",
+            "value": "dark"
+          }
+        ]
+      },
+      {
+        "key": "terminalStyle",
+        "name": "Terminal style",
+        "description": "Color scheme for terminal windows. \"Follow\" uses the style setting above.",
+        "control": "picker",
+        "default": "follow",
+        "options": [
+          {
+            "label": "Follow",
+            "value": "follow"
+          },
+          {
+            "label": "Light",
+            "value": "light"
+          },
+          {
+            "label": "Dark",
+            "value": "dark"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "name": "Toolbar Appearance",
     "settings": [
       {
