@@ -360,8 +360,8 @@
         "control": "color-pair",
         "suffixes": ["light", "dark"],
         "default": [
-          "#0c67d2",
-          "#0c67d2"
+          "#41a1d9",
+          "#3685b4"
         ]
       },
       {
