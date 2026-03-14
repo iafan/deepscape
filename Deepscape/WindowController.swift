@@ -33,6 +33,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     @Published var toolbarHidden = false
     @Published var toolbarStyle: ToolbarStyle = .large
     @Published var isWindowFocused = false
+    @Published var accentedTabIndex: Int?
     var isFindBarVisible = false
     var alwaysOnTop = false
     var focusable = true

@@ -63,7 +63,9 @@ extension WindowController {
         closeItem.image = NSImage(systemSymbolName: "xmark.rectangle", accessibilityDescription: nil)
         menu.addItem(closeItem)
 
+        accentedTabIndex = tabIndex
         NSMenu.popUpContextMenu(menu, with: event, for: view)
+        accentedTabIndex = nil
     }
 
     @objc private func tabContextReload(_ sender: NSMenuItem) {

@@ -93,7 +93,11 @@ struct TabBar: View {
                 .buttonStyle(.plain)
                 .background {
                     if accentedIndex == index && !isSelected {
-                        Capsule().fill(.white.opacity(0.08))
+                        if let highlightColor {
+                            Capsule().fill(highlightColor.opacity(0.2))
+                        } else {
+                            Capsule().fill(.white).blendMode(.softLight).opacity(0.2)
+                        }
                     }
                 }
             }

@@ -182,7 +182,8 @@ struct ContentView: View {
                         },
                         onRightClick: windowController.tabs.isEmpty ? nil : { index, view, event in
                             windowController.showTabContextMenu(tabIndex: index, from: view, event: event)
-                        }
+                        },
+                        accentedIndex: windowController.accentedTabIndex
                     )
                     .opacity(AppSettings.shared.dimInactiveWindowTabs.boolValue && !windowController.isWindowFocused ? 0.5 : 1)
                 }
