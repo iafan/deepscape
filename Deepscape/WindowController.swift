@@ -46,133 +46,15 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     }
     weak var window: NSWindow?
     private var focusObservers: [NSObjectProtocol] = []
-    private lazy var urlInputPanel = URLInputPanel()
+    var toolbarMenuItems: [String: NSMenuItem] = [:]
+    lazy var menu: NSMenu = buildToolbarMenu()
+    lazy var urlInputPanel = URLInputPanel()
 
     override init() {
         super.init()
         toolbarStyle = ToolbarStyle(rawValue: AppSettings.shared.toolbarStyle.stringValue) ?? .large
         Self.registry.add(self)
         selectedTabID = tabs.first?.id
-    }
-
-    private static let blankIcon: NSImage = {
-        let size = NSImage(systemSymbolName: "trash", accessibilityDescription: nil)?.size ?? NSSize(width: 16, height: 16)
-        return NSImage(size: size)
-    }()
-
-    private lazy var alwaysOnTopItem: NSMenuItem = {
-        let item = NSMenuItem(title: "Always on top", action: #selector(toggleAlwaysOnTop(_:)), keyEquivalent: "")
-        item.target = self
-        item.image = NSImage(systemSymbolName: "pin", accessibilityDescription: "Always on top")
-        return item
-    }()
-
-    private lazy var toolbarStyleItem: NSMenuItem = {
-        let item = NSMenuItem(title: "Toolbar style", action: nil, keyEquivalent: "")
-        item.image = Self.blankIcon
-        let sub = NSMenu()
-        for style in ToolbarStyle.allCases {
-            let mi = NSMenuItem(title: style.rawValue.capitalized, action: #selector(setToolbarStyle(_:)), keyEquivalent: "")
-            mi.target = self
-            mi.representedObject = style.rawValue
-            sub.addItem(mi)
-        }
-        item.submenu = sub
-        return item
-    }()
-
-    private lazy var toolbarItem: NSMenuItem = {
-        let item = NSMenuItem(title: "Hide toolbar", action: #selector(toggleToolbar(_:)), keyEquivalent: "")
-        item.target = self
-        item.image = Self.blankIcon
-        return item
-    }()
-
-    private lazy var trafficLightsItem: NSMenuItem = {
-        let item = NSMenuItem(title: "Hide traffic lights", action: #selector(toggleTrafficLights(_:)), keyEquivalent: "")
-        item.target = self
-        item.image = Self.blankIcon
-        return item
-    }()
-
-    private lazy var reloadTabItem: NSMenuItem = {
-        let item = NSMenuItem(title: "Reload current tab", action: #selector(reloadCurrentTab(_:)), keyEquivalent: "")
-        item.target = self
-        item.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: "Reload current tab")
-        return item
-    }()
-
-    private lazy var editTabItem: NSMenuItem = {
-        let item = NSMenuItem(title: "Edit current tab\u{2026}", action: #selector(editTab(_:)), keyEquivalent: "")
-        item.target = self
-        item.image = NSImage(systemSymbolName: "character.textbox", accessibilityDescription: nil)
-        return item
-    }()
-
-    private lazy var addTabItem: NSMenuItem = {
-        let item = NSMenuItem(title: "New Tab", action: #selector(addTab(_:)), keyEquivalent: "t")
-        item.keyEquivalentModifierMask = .command
-        item.target = self
-        item.image = NSImage(systemSymbolName: "plus", accessibilityDescription: nil)
-        return item
-    }()
-
-    private lazy var removeTabItem: NSMenuItem = {
-        let item = NSMenuItem(title: "Close current tab", action: #selector(closeTab(_:)), keyEquivalent: "")
-        item.target = self
-        item.image = NSImage(systemSymbolName: "xmark.rectangle", accessibilityDescription: nil)
-        return item
-    }()
-
-    lazy var menu: NSMenu = {
-        let m = NSMenu()
-        m.addItem(alwaysOnTopItem)
-        m.addItem(toolbarStyleItem)
-        m.addItem(toolbarItem)
-        m.addItem(trafficLightsItem)
-        m.addItem(NSMenuItem.separator())
-        m.addItem(reloadTabItem)
-        m.addItem(editTabItem)
-        m.addItem(NSMenuItem.separator())
-        m.addItem(addTabItem)
-        m.addItem(removeTabItem)
-        m.delegate = self
-        return m
-    }()
-
-    @objc func toggleAlwaysOnTop(_ sender: NSMenuItem) {
-        alwaysOnTop.toggle()
-        window?.level = alwaysOnTop ? .floating : .normal
-    }
-
-    @objc func setToolbarStyle(_ sender: NSMenuItem) {
-        guard let raw = sender.representedObject as? String,
-              let style = ToolbarStyle(rawValue: raw) else { return }
-        toolbarStyle = style
-        applyToolbarStyle()
-    }
-
-    @objc func toggleToolbar(_ sender: NSMenuItem) {
-        guard let window else { return }
-        let frame = window.frame
-        toolbarHidden.toggle()
-        if toolbarHidden {
-            window.toolbar?.isVisible = false
-            window.titlebarAppearsTransparent = true
-            window.styleMask.insert(.fullSizeContentView)
-        } else {
-            applyToolbarStyle()
-        }
-        debugLog("WindowController: toggleToolbar setFrame \(NSStringFromRect(frame))")
-        window.setFrame(frame, display: true)
-
-        // When traffic lights are coupled to toolbar, toggle them to match
-        if !AppSettings.shared.controlTrafficLightsSeparately.boolValue && trafficLightsHidden != toolbarHidden {
-            trafficLightsHidden = toolbarHidden
-            for buttonType: NSWindow.ButtonType in [.closeButton, .miniaturizeButton, .zoomButton] {
-                window.standardWindowButton(buttonType)?.isHidden = trafficLightsHidden
-            }
-        }
     }
 
     func applyToolbarStyle() {
@@ -188,47 +70,6 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
                 subview.isHidden = true
             }
         }
-    }
-
-    @objc func toggleTrafficLights(_ sender: NSMenuItem) {
-        guard let window else { return }
-        trafficLightsHidden.toggle()
-        for buttonType: NSWindow.ButtonType in [.closeButton, .miniaturizeButton, .zoomButton] {
-            window.standardWindowButton(buttonType)?.isHidden = trafficLightsHidden
-        }
-    }
-
-    @objc func closeTab(_ sender: NSMenuItem) {
-        guard let index = tabs.firstIndex(where: { $0.id == selectedTabID }) else { return }
-        tabs.remove(at: index)
-        if tabs.isEmpty {
-            window?.close()
-        } else {
-            selectedTabID = tabs[min(index, tabs.count - 1)].id
-        }
-    }
-
-    @objc func reloadCurrentTab(_ sender: NSMenuItem) {
-        reloadToken = UUID()
-    }
-
-    @objc func editTab(_ sender: NSMenuItem) {
-        guard let window,
-              let index = tabs.firstIndex(where: { $0.id == selectedTabID }) else { return }
-        let tab = tabs[index]
-        guard let tabURL = tab.url else { return }
-        urlInputPanel.onSubmit = { [weak self] (url: URL, title: String) in
-            guard let self else { return }
-            self.tabs[index].title = title
-            self.tabs[index].url = url
-        }
-        urlInputPanel.present(relativeTo: window, url: tabURL.absoluteString, title: tab.title)
-    }
-
-    @objc func addTab(_ sender: NSMenuItem) {
-        let tab = Tab(title: "New Tab", app: .new)
-        tabs.append(tab)
-        selectedTabID = tab.id
     }
 
     func selectPreviousTab() {
@@ -265,49 +106,6 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             pressure: 0
         ) else { return }
         window.sendEvent(event)
-    }
-
-    private static let tabMenuItemTag = 999
-
-    @objc func selectTab(_ sender: NSMenuItem) {
-        let index = sender.representedObject as! Int
-        selectedTabID = tabs[index].id
-    }
-
-    func menuNeedsUpdate(_ menu: NSMenu) {
-        // Remove previous dynamic tab items
-        menu.items.filter { $0.tag == Self.tabMenuItemTag }.forEach { menu.removeItem($0) }
-
-        // Insert tab items at the top when toolbar is hidden
-        if toolbarHidden && !tabs.isEmpty {
-            for (i, tab) in tabs.enumerated().reversed() {
-                let item = NSMenuItem(title: tab.title, action: #selector(selectTab(_:)), keyEquivalent: "")
-                item.target = self
-                item.tag = Self.tabMenuItemTag
-                item.representedObject = i
-                let isSelected = tab.id == selectedTabID
-                item.image = NSImage(systemSymbolName: isSelected ? "capsule.inset.filled" : "capsule", accessibilityDescription: nil)
-                menu.insertItem(item, at: 0)
-            }
-            let sep = NSMenuItem.separator()
-            sep.tag = Self.tabMenuItemTag
-            menu.insertItem(sep, at: tabs.count)
-        }
-
-        // Update static items
-        trafficLightsItem.isHidden = !AppSettings.shared.controlTrafficLightsSeparately.boolValue
-        alwaysOnTopItem.state = alwaysOnTop ? .on : .off
-        if let sub = toolbarStyleItem.submenu {
-            for item in sub.items {
-                item.state = (item.representedObject as? String) == toolbarStyle.rawValue ? .on : .off
-            }
-        }
-        toolbarItem.title = toolbarHidden ? "Show toolbar" : "Hide toolbar"
-        trafficLightsItem.title = trafficLightsHidden ? "Show traffic lights" : "Hide traffic lights"
-        let hasTab = selectedTabID != nil
-        reloadTabItem.isEnabled = hasTab
-        editTabItem.isEnabled = hasTab
-        removeTabItem.isEnabled = hasTab
     }
 
     func install(on window: NSWindow) {

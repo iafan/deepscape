@@ -103,7 +103,8 @@ class WindowManager {
 class DeepscapeWindow: NSWindow {
     override func performClose(_ sender: Any?) {
         guard let controller = WindowController.allControllers.first(where: { $0.window === self }) else { return }
-        controller.closeTab(NSMenuItem())
+        guard let tabID = controller.selectedTabID else { return }
+        controller.closeTab(id: tabID)
     }
 }
 

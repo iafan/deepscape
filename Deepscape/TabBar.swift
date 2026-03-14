@@ -26,6 +26,8 @@ struct TabBar: View {
     var highlightedTabs: Set<Int> = []
     var onSelect: (Int) -> Void
     var onReselect: ((Int) -> Void)?
+    var onRightClick: ((Int, NSView, NSEvent) -> Void)? = nil
+    var accentedIndex: Int? = nil
 
     private var fontSize: CGFloat {
         switch style {
@@ -83,7 +85,17 @@ struct TabBar: View {
                     .contentShape(Rectangle())
                     .matchedGeometryEffect(id: index, in: highlight, isSource: true)
                 }
+                .overlay {
+                    if onRightClick != nil {
+                        RightClickArea { view, event in onRightClick?(index, view, event) }
+                    }
+                }
                 .buttonStyle(.plain)
+                .background {
+                    if accentedIndex == index && !isSelected {
+                        Capsule().fill(.white.opacity(0.08))
+                    }
+                }
             }
         }
         .background {
@@ -104,6 +116,36 @@ struct TabBar: View {
         .padding(1)
         .background(Capsule().fill(.white.opacity(0.06)))
         .onAppear { DispatchQueue.main.async { animationsEnabled = true } }
+    }
+}
+
+private struct RightClickArea: NSViewRepresentable {
+    var action: (NSView, NSEvent) -> Void
+
+    func makeNSView(context: Context) -> RightClickAreaView {
+        let view = RightClickAreaView()
+        view.action = action
+        return view
+    }
+
+    func updateNSView(_ nsView: RightClickAreaView, context: Context) {
+        nsView.action = action
+    }
+}
+
+private class RightClickAreaView: NSView {
+    var action: ((NSView, NSEvent) -> Void)?
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { false }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        // Only capture right-clicks; let left-clicks pass through
+        guard let event = NSApp.currentEvent, event.type == .rightMouseDown else { return nil }
+        return super.hitTest(point)
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        action?(self, event)
     }
 }
 
@@ -171,7 +213,8 @@ private struct TabBarPreview: View {
                         selectedIndex: selectedIndices[style],
                         highlightColor: style == .compact ? .orange : nil,
                         highlightedTabs: showNotification ? [1] : [],
-                        onSelect: { selectedIndices[style] = $0 }
+                        onSelect: { selectedIndices[style] = $0 },
+                        accentedIndex: style == .large ? 2 : nil
                     )
                     .opacity(style == .tiny ? 0.5 : 1)
                 }

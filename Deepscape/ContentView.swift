@@ -179,6 +179,9 @@ struct ContentView: View {
                                 let id = windowController.tabs[index].id
                                 DispatchQueue.main.async { windowController.selectedTabID = id }
                             }
+                        },
+                        onRightClick: windowController.tabs.isEmpty ? nil : { index, view, event in
+                            windowController.showTabContextMenu(tabIndex: index, from: view, event: event)
                         }
                     )
                     .opacity(AppSettings.shared.dimInactiveWindowTabs.boolValue && !windowController.isWindowFocused ? 0.5 : 1)

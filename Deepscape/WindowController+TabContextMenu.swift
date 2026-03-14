@@ -1,0 +1,83 @@
+//
+//  WindowController+TabContextMenu.swift
+//  Deepscape
+//
+
+import AppKit
+
+extension WindowController {
+    func reloadTab(id tabID: UUID) {
+        guard tabs.contains(where: { $0.id == tabID }) else { return }
+        selectedTabID = tabID
+        reloadToken = UUID()
+    }
+
+    func editTab(id tabID: UUID) {
+        guard let window,
+              let index = tabs.firstIndex(where: { $0.id == tabID }) else { return }
+        let tab = tabs[index]
+        guard let tabURL = tab.url else { return }
+        selectedTabID = tabID
+        urlInputPanel.onSubmit = { [weak self] (url: URL, title: String) in
+            guard let self,
+                  let i = self.tabs.firstIndex(where: { $0.id == tabID }) else { return }
+            self.tabs[i].title = title
+            self.tabs[i].url = url
+        }
+        urlInputPanel.present(relativeTo: window, url: tabURL.absoluteString, title: tab.title)
+    }
+
+    func closeTab(id tabID: UUID) {
+        guard let index = tabs.firstIndex(where: { $0.id == tabID }) else { return }
+        tabs.remove(at: index)
+        if tabs.isEmpty {
+            window?.close()
+        } else {
+            selectedTabID = tabs[min(index, tabs.count - 1)].id
+        }
+    }
+
+    func showTabContextMenu(tabIndex: Int, from view: NSView, event: NSEvent) {
+        guard tabIndex >= 0, tabIndex < tabs.count else { return }
+        let tab = tabs[tabIndex]
+
+        let menu = NSMenu()
+        menu.addItem(.sectionHeader(title: tab.title))
+        menu.addItem(.separator())
+
+        let reloadItem = NSMenuItem(title: "Reload", action: #selector(tabContextReload(_:)), keyEquivalent: "")
+        reloadItem.target = self
+        reloadItem.representedObject = tab.id
+        reloadItem.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: nil)
+        menu.addItem(reloadItem)
+
+        let editItem = NSMenuItem(title: "Edit\u{2026}", action: #selector(tabContextEdit(_:)), keyEquivalent: "")
+        editItem.target = self
+        editItem.representedObject = tab.id
+        editItem.image = NSImage(systemSymbolName: "character.textbox", accessibilityDescription: nil)
+        menu.addItem(editItem)
+
+        let closeItem = NSMenuItem(title: "Close", action: #selector(tabContextClose(_:)), keyEquivalent: "")
+        closeItem.target = self
+        closeItem.representedObject = tab.id
+        closeItem.image = NSImage(systemSymbolName: "xmark.rectangle", accessibilityDescription: nil)
+        menu.addItem(closeItem)
+
+        NSMenu.popUpContextMenu(menu, with: event, for: view)
+    }
+
+    @objc private func tabContextReload(_ sender: NSMenuItem) {
+        guard let tabID = sender.representedObject as? UUID else { return }
+        reloadTab(id: tabID)
+    }
+
+    @objc private func tabContextEdit(_ sender: NSMenuItem) {
+        guard let tabID = sender.representedObject as? UUID else { return }
+        editTab(id: tabID)
+    }
+
+    @objc private func tabContextClose(_ sender: NSMenuItem) {
+        guard let tabID = sender.representedObject as? UUID else { return }
+        closeTab(id: tabID)
+    }
+}
