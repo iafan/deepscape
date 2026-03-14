@@ -59,7 +59,7 @@ _styles.textContent = `
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: color-mix(in srgb, #007AFF 80%, transparent);
+    color: var(--deepscape-selection-bg);
   }
 
   /* ds-row */
@@ -101,7 +101,7 @@ _styles.textContent = `
     border-radius: 50%;
     transition: transform 0.2s;
   }
-  ds-toggle input:checked { background: #007AFF; }
+  ds-toggle input:checked { background: var(--deepscape-selection-bg); }
   ds-toggle input:checked::after { transform: translateX(16px); }
   ds-toggle input:focus-visible { outline: 1px solid color-mix(in srgb, var(--deepscape-bg) 50%, var(--deepscape-fg)); outline-offset: 1px; }
 
