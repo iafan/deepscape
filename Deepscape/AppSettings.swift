@@ -5,6 +5,7 @@
 
 import Combine
 import Foundation
+import SwiftUI
 
 class AppSettings {
     static let shared = AppSettings()
@@ -30,6 +31,14 @@ class AppSettings {
     let showNavigationCursor = Setting(key: "showNavigationCursor")
     let style = Setting(key: "style")
     let terminalStyle = Setting(key: "terminalStyle")
+
+    // MARK: - Helpers
+
+    func themeColor(_ baseKey: String) -> Color {
+        let suffix = style.stringValue == "light" ? "light" : "dark"
+        let hex = SettingsStore.shared.string(forKey: "\(baseKey).\(suffix)")
+        return Color(hex: hex) ?? .gray
+    }
 
     // MARK: - Init
 

@@ -14,7 +14,7 @@ struct BrowserStartPane: View {
             VStack(spacing: 0) {
                 Text("Where do we go today?")
                     .font(.system(size: 18, weight: .light))
-                    .foregroundStyle(.white.opacity(0.2))
+                    .foregroundStyle(AppSettings.shared.themeColor("colors.fg").opacity(0.2))
                     .background(GeometryReader { geo in
                         Color.clear.onAppear { titleHeight = geo.size.height }
                     })
@@ -27,7 +27,7 @@ struct BrowserStartPane: View {
                     .padding(.vertical, 10)
                     .background(
                         RoundedRectangle(cornerRadius: 12)
-                            .fill(.white.opacity(0.06))
+                            .fill(AppSettings.shared.themeColor("colors.fg").opacity(0.06))
                     )
                     .frame(maxWidth: 600)
                     .focused($isFocused)

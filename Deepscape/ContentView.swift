@@ -108,7 +108,7 @@ struct ContentView: View {
                     }
                 }
             } else {
-                Color(nsColor: .windowBackgroundColor)
+                AppSettings.shared.themeColor("colors.bg")
             }
 
             if let tabID = selectedTab?.id, findStates[tabID]?.visible == true {
@@ -171,6 +171,8 @@ struct ContentView: View {
                         highlightColor: AppSettings.shared.highlightActiveTab.boolValue && windowController.isWindowFocused
                             ? AppSettings.shared.highlightColor.colorValue
                             : nil,
+                        fgColor: AppSettings.shared.themeColor("colors.fg"),
+                        headingColor: AppSettings.shared.themeColor("colors.heading"),
                         highlightedTabs: highlightedTabs,
                         onSelect: { index in
                             if windowController.tabs.isEmpty {
@@ -299,7 +301,8 @@ struct ContentView: View {
                 )
             }
         }
-        .preferredColorScheme(.dark)
+        .background(AppSettings.shared.themeColor("colors.bg"))
+        .preferredColorScheme(AppSettings.shared.style.stringValue == "light" ? .light : .dark)
     }
 }
 

@@ -10,7 +10,7 @@ struct PlaceholderPanel<Content: View>: View {
 
     var body: some View {
         ZStack {
-            Color(nsColor: .windowBackgroundColor)
+            AppSettings.shared.themeColor("colors.bg")
                 .overlay(CursorArea())
             content
         }
@@ -30,14 +30,14 @@ struct PlaceholderMessage: View {
         VStack(spacing: 12) {
             Image(systemName: systemImage)
                 .font(.system(size: 24, weight: .light))
-                .foregroundStyle(.white.opacity(0.2))
+                .foregroundStyle(AppSettings.shared.themeColor("colors.fg").opacity(0.2))
             Text(text)
                 .font(.system(size: 13))
-                .foregroundStyle(Color(white: 136.0 / 255))
+                .foregroundStyle(AppSettings.shared.themeColor("colors.fg").opacity(0.5))
             if let detail {
                 Text(detail)
                     .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(Color(white: 100.0 / 255))
+                    .foregroundStyle(AppSettings.shared.themeColor("colors.fg").opacity(0.4))
                     .textSelection(.enabled)
                     .multilineTextAlignment(.center)
                     .lineLimit(3)
@@ -94,7 +94,7 @@ struct DeepscapeLogo: Shape {
 #Preview("Default") {
     PlaceholderPanel {
         DeepscapeLogo()
-            .fill(.white.opacity(0.2), style: FillStyle(eoFill: true))
+            .fill(AppSettings.shared.themeColor("colors.fg").opacity(0.2), style: FillStyle(eoFill: true))
             .frame(width: 40, height: 40)
     }
     .preferredColorScheme(.dark)

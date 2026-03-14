@@ -23,6 +23,8 @@ struct TabBar: View {
     var items: [Item]
     var selectedIndex: Int?
     var highlightColor: Color? = nil
+    var fgColor: Color = .white
+    var headingColor: Color = .white
     var highlightedTabs: Set<Int> = []
     var onSelect: (Int) -> Void
     var onReselect: ((Int) -> Void)?
@@ -82,7 +84,7 @@ struct TabBar: View {
                         }
                     }
                     .font(.system(size: fontSize, weight: .light))
-                    .foregroundStyle(isSelected ? .primary : .secondary)
+                    .foregroundStyle(isSelected ? headingColor : fgColor.opacity(0.7))
                     .padding(.horizontal, horizontalPadding)
                     .padding(.vertical, verticalPadding)
                     .contentShape(Rectangle())
@@ -102,7 +104,7 @@ struct TabBar: View {
                         if let highlightColor {
                             Capsule().fill(highlightColor.opacity(0.2))
                         } else {
-                            Capsule().fill(.white).blendMode(.softLight).opacity(0.2)
+                            Capsule().fill(fgColor.opacity(0.05))
                         }
                     }
                 }
@@ -116,15 +118,14 @@ struct TabBar: View {
                         .matchedGeometryEffect(id: selectedIndex, in: highlight, isSource: false)
                         .animation(animationsEnabled ? .spring(response: 0.35, dampingFraction: 0.75) : .none, value: selectedIndex)
                 } else {
-                    Capsule().fill(.white)
-                        .blendMode(.softLight)
+                    Capsule().fill(fgColor.opacity(0.05))
                         .matchedGeometryEffect(id: selectedIndex, in: highlight, isSource: false)
                         .animation(animationsEnabled ? .spring(response: 0.35, dampingFraction: 0.75) : .none, value: selectedIndex)
                 }
             }
         }
         .padding(1)
-        .background(Capsule().fill(.white.opacity(0.06)))
+        .background(Capsule().fill(fgColor.opacity(0.06)))
         .onPreferenceChange(TabFramePreference.self) { tabFrames = $0 }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .coordinateSpace(name: "tabBar")

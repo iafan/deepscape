@@ -45,10 +45,10 @@ struct TabTypeSelectorPane: View {
                     .frame(width: 20, height: 18)
                     .background(
                         RoundedRectangle(cornerRadius: 4)
-                            .fill(.white.opacity(0.06))
+                            .fill(AppSettings.shared.themeColor("colors.fg").opacity(0.06))
                     )
             }
-            .foregroundStyle(.white.opacity(0.2))
+            .foregroundStyle(AppSettings.shared.themeColor("colors.fg").opacity(0.2))
             .frame(width: 100, height: 100)
             .contentShape(Rectangle())
         }
