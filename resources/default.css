@@ -1,11 +1,13 @@
 /* Default element styles for Deepscape content — maps theme.css variables
    to standard HTML elements. Import after theme.css. */
 
-/* ── Selection (inverted colors) ───────────────────────────── */
+/* ── Selection ─────────────────────────────────────────────── */
 
 ::selection {
-  background: var(--deepscape-text);
-  color: var(--deepscape-bg);
+  /* Use 99% opacity to work around WebKit compositing opaque selection colors
+     over the page background: https://github.com/w3c/csswg-drafts/issues/6853 */
+  background: color-mix(in srgb, var(--deepscape-selection-bg) 99%, transparent);
+  color: var(--deepscape-selection-fg);
 }
 
 /* ── Base ───────────────────────────────────────────────────── */

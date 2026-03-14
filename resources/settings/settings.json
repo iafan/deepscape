@@ -173,7 +173,7 @@
     ]
   },
   {
-    "name": "Colors",
+    "name": "Colors: Main",
     "settings": [
       {
         "key": "colors.bg",
@@ -321,6 +321,236 @@
         "default": [
           "#f4a67a",
           "#f4a67a"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Colors: Selection",
+    "settings": [
+      {
+        "key": "colors.selectionBg",
+        "name": "Selection background",
+        "description": "Background color for selected text.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#b4d5fe",
+          "#5a647e"
+        ]
+      },
+      {
+        "key": "colors.selectionFg",
+        "name": "Selection foreground",
+        "description": "Text color for selected text.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#37352f",
+          "#e6e1dc"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Colors: Terminal",
+    "settings": [
+      {
+        "key": "colors.terminalCursor",
+        "name": "Cursor",
+        "description": "Terminal cursor color.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#000000",
+          "#ffffff"
+        ]
+      },
+      {
+        "key": "colors.terminalCursorText",
+        "name": "Cursor text",
+        "description": "Text color under the terminal cursor.",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#e2ded6",
+          "#1e1e1e"
+        ]
+      },
+      {
+        "key": "colors.terminalAnsi0",
+        "name": "ANSI 0 — Black",
+        "description": "Terminal ANSI color 0 (black).",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#37352f",
+          "#000000"
+        ]
+      },
+      {
+        "key": "colors.terminalAnsi1",
+        "name": "ANSI 1 — Red",
+        "description": "Terminal ANSI color 1 (red).",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#dc2626",
+          "#da4939"
+        ]
+      },
+      {
+        "key": "colors.terminalAnsi2",
+        "name": "ANSI 2 — Green",
+        "description": "Terminal ANSI color 2 (green).",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#059669",
+          "#519f50"
+        ]
+      },
+      {
+        "key": "colors.terminalAnsi3",
+        "name": "ANSI 3 — Yellow",
+        "description": "Terminal ANSI color 3 (yellow).",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#d97706",
+          "#ffd24a"
+        ]
+      },
+      {
+        "key": "colors.terminalAnsi4",
+        "name": "ANSI 4 — Blue",
+        "description": "Terminal ANSI color 4 (blue).",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#2e6fba",
+          "#6d9cbe"
+        ]
+      },
+      {
+        "key": "colors.terminalAnsi5",
+        "name": "ANSI 5 — Magenta",
+        "description": "Terminal ANSI color 5 (magenta).",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#9333ea",
+          "#d0d0ff"
+        ]
+      },
+      {
+        "key": "colors.terminalAnsi6",
+        "name": "ANSI 6 — Cyan",
+        "description": "Terminal ANSI color 6 (cyan).",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#0891b2",
+          "#6e9cbe"
+        ]
+      },
+      {
+        "key": "colors.terminalAnsi7",
+        "name": "ANSI 7 — White",
+        "description": "Terminal ANSI color 7 (white).",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#edece8",
+          "#ffffff"
+        ]
+      },
+      {
+        "key": "colors.terminalAnsi8",
+        "name": "ANSI 8 — Bright Black",
+        "description": "Terminal ANSI color 8 (bright black / dark gray).",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#9ca3af",
+          "#585858"
+        ]
+      },
+      {
+        "key": "colors.terminalAnsi9",
+        "name": "ANSI 9 — Bright Red",
+        "description": "Terminal ANSI color 9 (bright red).",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#ea580c",
+          "#ff7b6b"
+        ]
+      },
+      {
+        "key": "colors.terminalAnsi10",
+        "name": "ANSI 10 — Bright Green",
+        "description": "Terminal ANSI color 10 (bright green).",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#16a34a",
+          "#83d182"
+        ]
+      },
+      {
+        "key": "colors.terminalAnsi11",
+        "name": "ANSI 11 — Bright Yellow",
+        "description": "Terminal ANSI color 11 (bright yellow).",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#fde047",
+          "#ffff7c"
+        ]
+      },
+      {
+        "key": "colors.terminalAnsi12",
+        "name": "ANSI 12 — Bright Blue",
+        "description": "Terminal ANSI color 12 (bright blue).",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#0369a1",
+          "#9fcef0"
+        ]
+      },
+      {
+        "key": "colors.terminalAnsi13",
+        "name": "ANSI 13 — Bright Magenta",
+        "description": "Terminal ANSI color 13 (bright magenta).",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#c026d3",
+          "#ffffff"
+        ]
+      },
+      {
+        "key": "colors.terminalAnsi14",
+        "name": "ANSI 14 — Bright Cyan",
+        "description": "Terminal ANSI color 14 (bright cyan).",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#0284c7",
+          "#a0cef0"
+        ]
+      },
+      {
+        "key": "colors.terminalAnsi15",
+        "name": "ANSI 15 — Bright White",
+        "description": "Terminal ANSI color 15 (bright white).",
+        "control": "color-pair",
+        "suffixes": ["light", "dark"],
+        "default": [
+          "#e2ded6",
+          "#ffffff"
         ]
       }
     ]

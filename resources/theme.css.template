@@ -25,6 +25,30 @@
   --deepscape-match-bg: {{colors.matchBg.light}};
   --deepscape-match-active-bg: {{colors.matchActiveBg.light}};
 
+  /* Selection */
+  --deepscape-selection-bg: {{colors.selectionBg.light}};
+  --deepscape-selection-fg: {{colors.selectionFg.light}};
+
+  /* Terminal */
+  --deepscape-terminal-cursor: {{colors.terminalCursor.light}};
+  --deepscape-terminal-cursor-text: {{colors.terminalCursorText.light}};
+  --deepscape-terminal-ansi-0: {{colors.terminalAnsi0.light}};
+  --deepscape-terminal-ansi-1: {{colors.terminalAnsi1.light}};
+  --deepscape-terminal-ansi-2: {{colors.terminalAnsi2.light}};
+  --deepscape-terminal-ansi-3: {{colors.terminalAnsi3.light}};
+  --deepscape-terminal-ansi-4: {{colors.terminalAnsi4.light}};
+  --deepscape-terminal-ansi-5: {{colors.terminalAnsi5.light}};
+  --deepscape-terminal-ansi-6: {{colors.terminalAnsi6.light}};
+  --deepscape-terminal-ansi-7: {{colors.terminalAnsi7.light}};
+  --deepscape-terminal-ansi-8: {{colors.terminalAnsi8.light}};
+  --deepscape-terminal-ansi-9: {{colors.terminalAnsi9.light}};
+  --deepscape-terminal-ansi-10: {{colors.terminalAnsi10.light}};
+  --deepscape-terminal-ansi-11: {{colors.terminalAnsi11.light}};
+  --deepscape-terminal-ansi-12: {{colors.terminalAnsi12.light}};
+  --deepscape-terminal-ansi-13: {{colors.terminalAnsi13.light}};
+  --deepscape-terminal-ansi-14: {{colors.terminalAnsi14.light}};
+  --deepscape-terminal-ansi-15: {{colors.terminalAnsi15.light}};
+
   /* Code block */
   --deepscape-code-bg: {{colors.codeBg.light}};
   --deepscape-code-border: {{colors.codeBorder.light}};
@@ -71,6 +95,30 @@
   --deepscape-match-fg: {{colors.matchFg.dark}};
   --deepscape-match-bg: {{colors.matchBg.dark}};
   --deepscape-match-active-bg: {{colors.matchActiveBg.dark}};
+
+  /* Selection */
+  --deepscape-selection-bg: {{colors.selectionBg.dark}};
+  --deepscape-selection-fg: {{colors.selectionFg.dark}};
+
+  /* Terminal */
+  --deepscape-terminal-cursor: {{colors.terminalCursor.dark}};
+  --deepscape-terminal-cursor-text: {{colors.terminalCursorText.dark}};
+  --deepscape-terminal-ansi-0: {{colors.terminalAnsi0.dark}};
+  --deepscape-terminal-ansi-1: {{colors.terminalAnsi1.dark}};
+  --deepscape-terminal-ansi-2: {{colors.terminalAnsi2.dark}};
+  --deepscape-terminal-ansi-3: {{colors.terminalAnsi3.dark}};
+  --deepscape-terminal-ansi-4: {{colors.terminalAnsi4.dark}};
+  --deepscape-terminal-ansi-5: {{colors.terminalAnsi5.dark}};
+  --deepscape-terminal-ansi-6: {{colors.terminalAnsi6.dark}};
+  --deepscape-terminal-ansi-7: {{colors.terminalAnsi7.dark}};
+  --deepscape-terminal-ansi-8: {{colors.terminalAnsi8.dark}};
+  --deepscape-terminal-ansi-9: {{colors.terminalAnsi9.dark}};
+  --deepscape-terminal-ansi-10: {{colors.terminalAnsi10.dark}};
+  --deepscape-terminal-ansi-11: {{colors.terminalAnsi11.dark}};
+  --deepscape-terminal-ansi-12: {{colors.terminalAnsi12.dark}};
+  --deepscape-terminal-ansi-13: {{colors.terminalAnsi13.dark}};
+  --deepscape-terminal-ansi-14: {{colors.terminalAnsi14.dark}};
+  --deepscape-terminal-ansi-15: {{colors.terminalAnsi15.dark}};
 
   /* Code block */
   --deepscape-code-bg: {{colors.codeBg.dark}};

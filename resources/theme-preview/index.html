@@ -59,6 +59,30 @@
   /* Search highlights */
   .match, .match span { color: var(--deepscape-match-fg); background: var(--deepscape-match-bg); display: inline-block; height: var(--deepscape-terminal-line-height); line-height: var(--deepscape-terminal-line-height); }
   .match-active, .match-active span { color: var(--deepscape-match-fg); background: var(--deepscape-match-active-bg); display: inline-block; height: var(--deepscape-terminal-line-height); line-height: var(--deepscape-terminal-line-height); }
+
+  /* Selection */
+  .sel { background: var(--deepscape-selection-bg); color: var(--deepscape-selection-fg); }
+
+  /* Terminal cursor */
+  .t-cursor { background: var(--deepscape-terminal-cursor); color: var(--deepscape-terminal-cursor-text); }
+
+  /* ANSI colors */
+  .ansi-0  { color: var(--deepscape-terminal-ansi-0); }
+  .ansi-1  { color: var(--deepscape-terminal-ansi-1); }
+  .ansi-2  { color: var(--deepscape-terminal-ansi-2); }
+  .ansi-3  { color: var(--deepscape-terminal-ansi-3); }
+  .ansi-4  { color: var(--deepscape-terminal-ansi-4); }
+  .ansi-5  { color: var(--deepscape-terminal-ansi-5); }
+  .ansi-6  { color: var(--deepscape-terminal-ansi-6); }
+  .ansi-7  { color: var(--deepscape-terminal-ansi-7); }
+  .ansi-8  { color: var(--deepscape-terminal-ansi-8); }
+  .ansi-9  { color: var(--deepscape-terminal-ansi-9); }
+  .ansi-10 { color: var(--deepscape-terminal-ansi-10); }
+  .ansi-11 { color: var(--deepscape-terminal-ansi-11); }
+  .ansi-12 { color: var(--deepscape-terminal-ansi-12); }
+  .ansi-13 { color: var(--deepscape-terminal-ansi-13); }
+  .ansi-14 { color: var(--deepscape-terminal-ansi-14); }
+  .ansi-15 { color: var(--deepscape-terminal-ansi-15); }
 </style>
 </head>
 <body>
@@ -97,15 +121,21 @@
         <span class="d-max"></span>
       </div>
     </div>
-    <pre class="terminal"><span class="s-cmt">// @function, @label, @keyword</span>
-<span class="s-kw">async function</span> <span class="s-fn">parse</span><span class="s-pun">(</span><span class="s-par">source</span><span class="s-pun">)</span> <span class="s-pun">{</span>
-  <span class="s-kw">const</span> <span class="s-var">tree</span> <span class="s-op">=</span> <span class="s-kw">await</span> <span class="s-var">parser</span><span class="s-pun">.</span><span class="s-fn">parse</span><span class="s-pun">(</span><span class="s-par">source</span><span class="s-pun">)</span><span class="s-pun">;</span>
-  <span class="s-kw">if</span> <span class="s-pun">(</span><span class="s-kw">typeof</span> <span class="s-var">tree</span> <span class="s-op">===</span> <span class="s-str">"undefined"</span><span class="s-pun">)</span> <span class="s-kw">return</span> <span class="s-con">null</span><span class="s-pun">;</span>
-  <span class="s-lbl">walk</span><span class="s-pun">:</span> <span class="s-kw">for</span> <span class="s-pun">(</span><span class="s-kw">const</span> <span class="match-active"><span class="s-var">node</span></span> <span class="s-kw">of</span> <span class="s-var">tree</span><span class="s-pun">)</span> <span class="s-pun">{</span>
-    <span class="s-blt">console</span><span class="s-pun">.</span><span class="s-fn">log</span><span class="s-pun">(</span><span class="match"><span class="s-var">node</span></span><span class="s-pun">.</span><span class="s-prp">type</span><span class="s-pun">,</span> <span class="match"><span class="s-var">node</span></span><span class="s-pun">.</span><span class="s-prp">startPosition</span><span class="s-pun">)</span><span class="s-pun">;</span>
-  <span class="s-pun">}</span>
-  <span class="s-kw">return</span> <span class="s-var">tree</span><span class="s-pun">;</span>
-<span class="s-pun">}</span></pre>
+    <pre class="terminal"><span class="ansi-0">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-1">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-2">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-3">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-4">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-5">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-6">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-7">&#x2588;&#x2588;&#x2588;</span>
+<span class="ansi-8">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-9">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-10">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-11">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-12">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-13">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-14">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-15">&#x2588;&#x2588;&#x2588;</span>
+
+<span class="ansi-2">user</span> <span class="ansi-4">~/projects/app</span> <span class="ansi-5">main</span> $ ls -la
+<span class="ansi-4">drwxr-xr-x</span>  <span class="ansi-6">12</span> user staff  384 Mar 13 <span class="ansi-2">src/</span>
+<span class="ansi-4">drwxr-xr-x</span>   <span class="ansi-6">4</span> user staff  128 Mar 12 <span class="ansi-2">dist/</span>
+-rw-r--r--   <span class="ansi-6">1</span> user staff  <span class="sel">847 Mar 13 </span><span class="match">README</span><span class="sel">.md</span>
+-rw-r--r--   <span class="ansi-6">1</span> user staff  294 Mar 11 <span class="match-active">README</span>-old.md
+-rwxr-xr-x   <span class="ansi-6">1</span> user staff 2.1K Mar 13 <span class="ansi-1">build.sh</span>
+
+<span class="ansi-2">user</span> <span class="ansi-4">~/projects/app</span> <span class="ansi-5">main</span> $ grep <span class="ansi-1">-n</span> <span class="ansi-3">"error"</span> src/main.go
+<span class="ansi-5">42</span>:    <span class="ansi-1">if</span> err != nil { <span class="ansi-1">return</span> fmt.<span class="ansi-14">Errorf</span>(<span class="ansi-3">"error: %w"</span>, err) }
+<span class="ansi-5">87</span>:    log.<span class="ansi-14">Fatal</span>(<span class="ansi-3">"fatal error: server"</span>, err)
+
+<span class="ansi-2">user</span> <span class="ansi-4">~/projects/app</span> <span class="ansi-5">main</span> $ cat src/m<span class="t-cursor">a</span>in.go</pre>
   </div>
   <h3>Search highlights</h3>
   <p>
@@ -113,6 +143,12 @@
     visiting children before siblings. When a <span class="match-active">node</span>
     matches the query, it is highlighted. Other <span class="match">node</span>
     occurrences remain marked but inactive.
+  </p>
+  <h3>Selected text</h3>
+  <p>
+    When text is <span class="sel">selected in the editor or terminal</span>,
+    it uses the selection background and foreground colors to stand out
+    from surrounding content.
   </p>
 </div>
 
@@ -150,15 +186,21 @@
         <span class="d-max"></span>
       </div>
     </div>
-    <pre class="terminal"><span class="s-cmt">// @function, @label, @keyword</span>
-<span class="s-kw">async function</span> <span class="s-fn">parse</span><span class="s-pun">(</span><span class="s-par">source</span><span class="s-pun">)</span> <span class="s-pun">{</span>
-  <span class="s-kw">const</span> <span class="s-var">tree</span> <span class="s-op">=</span> <span class="s-kw">await</span> <span class="s-var">parser</span><span class="s-pun">.</span><span class="s-fn">parse</span><span class="s-pun">(</span><span class="s-par">source</span><span class="s-pun">)</span><span class="s-pun">;</span>
-  <span class="s-kw">if</span> <span class="s-pun">(</span><span class="s-kw">typeof</span> <span class="s-var">tree</span> <span class="s-op">===</span> <span class="s-str">"undefined"</span><span class="s-pun">)</span> <span class="s-kw">return</span> <span class="s-con">null</span><span class="s-pun">;</span>
-  <span class="s-lbl">walk</span><span class="s-pun">:</span> <span class="s-kw">for</span> <span class="s-pun">(</span><span class="s-kw">const</span> <span class="match-active"><span class="s-var">node</span></span> <span class="s-kw">of</span> <span class="s-var">tree</span><span class="s-pun">)</span> <span class="s-pun">{</span>
-    <span class="s-blt">console</span><span class="s-pun">.</span><span class="s-fn">log</span><span class="s-pun">(</span><span class="match"><span class="s-var">node</span></span><span class="s-pun">.</span><span class="s-prp">type</span><span class="s-pun">,</span> <span class="match"><span class="s-var">node</span></span><span class="s-pun">.</span><span class="s-prp">startPosition</span><span class="s-pun">)</span><span class="s-pun">;</span>
-  <span class="s-pun">}</span>
-  <span class="s-kw">return</span> <span class="s-var">tree</span><span class="s-pun">;</span>
-<span class="s-pun">}</span></pre>
+    <pre class="terminal"><span class="ansi-0">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-1">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-2">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-3">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-4">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-5">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-6">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-7">&#x2588;&#x2588;&#x2588;</span>
+<span class="ansi-8">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-9">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-10">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-11">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-12">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-13">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-14">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-15">&#x2588;&#x2588;&#x2588;</span>
+
+<span class="ansi-2">user</span> <span class="ansi-4">~/projects/app</span> <span class="ansi-5">main</span> $ ls -la
+<span class="ansi-4">drwxr-xr-x</span>  <span class="ansi-6">12</span> user staff  384 Mar 13 <span class="ansi-2">src/</span>
+<span class="ansi-4">drwxr-xr-x</span>   <span class="ansi-6">4</span> user staff  128 Mar 12 <span class="ansi-2">dist/</span>
+-rw-r--r--   <span class="ansi-6">1</span> user staff  <span class="sel">847 Mar 13 </span><span class="match">README</span><span class="sel">.md</span>
+-rw-r--r--   <span class="ansi-6">1</span> user staff  294 Mar 11 <span class="match-active">README</span>-old.md
+-rwxr-xr-x   <span class="ansi-6">1</span> user staff 2.1K Mar 13 <span class="ansi-1">build.sh</span>
+
+<span class="ansi-2">user</span> <span class="ansi-4">~/projects/app</span> <span class="ansi-5">main</span> $ grep <span class="ansi-1">-n</span> <span class="ansi-3">"error"</span> src/main.go
+<span class="ansi-5">42</span>:    <span class="ansi-1">if</span> err != nil { <span class="ansi-1">return</span> fmt.<span class="ansi-14">Errorf</span>(<span class="ansi-3">"error: %w"</span>, err) }
+<span class="ansi-5">87</span>:    log.<span class="ansi-14">Fatal</span>(<span class="ansi-3">"fatal error: server"</span>, err)
+
+<span class="ansi-2">user</span> <span class="ansi-4">~/projects/app</span> <span class="ansi-5">main</span> $ cat src/m<span class="t-cursor">a</span>in.go</pre>
   </div>
   <h3>Search highlights</h3>
   <p>
@@ -166,6 +208,12 @@
     visiting children before siblings. When a <span class="match-active">node</span>
     matches the query, it is highlighted. Other <span class="match">node</span>
     occurrences remain marked but inactive.
+  </p>
+  <h3>Selected text</h3>
+  <p>
+    When text is <span class="sel">selected in the editor or terminal</span>,
+    it uses the selection background and foreground colors to stand out
+    from surrounding content.
   </p>
 </div>
 
