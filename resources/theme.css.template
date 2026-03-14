@@ -13,7 +13,6 @@
   /* Text */
   --deepscape-heading: {{colors.heading.light}};
   --deepscape-text-secondary: {{colors.textSecondary.light}};
-  --deepscape-text: {{colors.text.light}};
   --deepscape-link: {{colors.link.light}};
 
   /* Inline code */
@@ -84,7 +83,6 @@
   /* Text */
   --deepscape-heading: {{colors.heading.dark}};
   --deepscape-text-secondary: {{colors.textSecondary.dark}};
-  --deepscape-text: {{colors.text.dark}};
   --deepscape-link: {{colors.link.dark}};
 
   /* Inline code */

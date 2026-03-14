@@ -27,12 +27,12 @@ _styles.textContent = `
     gap: 6px;
     padding: 5px 10px;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--deepscape-bg) 88%, var(--deepscape-text));
+    background: color-mix(in srgb, var(--deepscape-bg) 88%, var(--deepscape-fg));
     border: 1px solid transparent;
     transition: border-color 0.15s;
   }
   ds-search .field:focus-within {
-    border-color: color-mix(in srgb, var(--deepscape-bg) 50%, var(--deepscape-text));
+    border-color: color-mix(in srgb, var(--deepscape-bg) 50%, var(--deepscape-fg));
   }
   ds-search svg {
     flex-shrink: 0;
@@ -44,7 +44,7 @@ _styles.textContent = `
     flex: 1;
     border: none;
     background: none;
-    color: var(--deepscape-text);
+    color: var(--deepscape-fg);
     font-family: var(--deepscape-font-regular);
     font-size: 12px;
     outline: none;
@@ -72,7 +72,7 @@ _styles.textContent = `
   }
   ds-row[hidden] { display: none; }
   ds-row > .info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-  ds-row .name { font-size: 13px; color: var(--deepscape-text); }
+  ds-row .name { font-size: 13px; color: var(--deepscape-fg); }
   ds-row .desc { font-size: 11px; color: var(--deepscape-text-secondary); line-height: 1.4; white-space: pre-line; }
   ds-row .key { font-family: var(--deepscape-font-mono); font-size: 10px; color: var(--deepscape-text-secondary); opacity: 0.6; }
   ds-row > .control { flex-shrink: 0; }
@@ -84,7 +84,7 @@ _styles.textContent = `
     height: 20px;
     appearance: none;
     -webkit-appearance: none;
-    background: color-mix(in srgb, var(--deepscape-bg) 70%, var(--deepscape-text));
+    background: color-mix(in srgb, var(--deepscape-bg) 70%, var(--deepscape-fg));
     border-radius: 10px;
     cursor: pointer;
     transition: background 0.2s;
@@ -103,7 +103,7 @@ _styles.textContent = `
   }
   ds-toggle input:checked { background: #007AFF; }
   ds-toggle input:checked::after { transform: translateX(16px); }
-  ds-toggle input:focus-visible { outline: 1px solid color-mix(in srgb, var(--deepscape-bg) 50%, var(--deepscape-text)); outline-offset: 1px; }
+  ds-toggle input:focus-visible { outline: 1px solid color-mix(in srgb, var(--deepscape-bg) 50%, var(--deepscape-fg)); outline-offset: 1px; }
 
   /* ds-number */
   ds-number { display: inline-flex; font-size: 12px; }
@@ -111,12 +111,12 @@ _styles.textContent = `
     display: flex;
     align-items: center;
     box-sizing: border-box;
-    border: 1px solid color-mix(in srgb, var(--deepscape-bg) 80%, var(--deepscape-text));
+    border: 1px solid color-mix(in srgb, var(--deepscape-bg) 80%, var(--deepscape-fg));
     border-radius: 4px;
-    background: color-mix(in srgb, var(--deepscape-bg) 95%, var(--deepscape-text));
+    background: color-mix(in srgb, var(--deepscape-bg) 95%, var(--deepscape-fg));
     width: 72px;
   }
-  ds-number .wrap:focus-within { border-color: color-mix(in srgb, var(--deepscape-bg) 50%, var(--deepscape-text)); }
+  ds-number .wrap:focus-within { border-color: color-mix(in srgb, var(--deepscape-bg) 50%, var(--deepscape-fg)); }
   ds-number input {
     box-sizing: border-box;
     flex: 1;
@@ -124,7 +124,7 @@ _styles.textContent = `
     padding: 4px 8px;
     border: none;
     background: transparent;
-    color: var(--deepscape-text);
+    color: var(--deepscape-fg);
     font-family: var(--deepscape-font-mono);
     font-size: 12px;
     text-align: right;
@@ -139,16 +139,16 @@ _styles.textContent = `
     box-sizing: border-box;
     padding: 4px 8px;
     height: 26px;
-    border: 1px solid color-mix(in srgb, var(--deepscape-bg) 80%, var(--deepscape-text));
+    border: 1px solid color-mix(in srgb, var(--deepscape-bg) 80%, var(--deepscape-fg));
     border-radius: 4px;
-    background: color-mix(in srgb, var(--deepscape-bg) 95%, var(--deepscape-text));
-    color: var(--deepscape-text);
+    background: color-mix(in srgb, var(--deepscape-bg) 95%, var(--deepscape-fg));
+    color: var(--deepscape-fg);
     font-family: var(--deepscape-font-regular);
     font-size: 12px;
     outline: none;
     cursor: pointer;
   }
-  ds-picker select:focus { border-color: color-mix(in srgb, var(--deepscape-bg) 50%, var(--deepscape-text)); }
+  ds-picker select:focus { border-color: color-mix(in srgb, var(--deepscape-bg) 50%, var(--deepscape-fg)); }
 
   /* ds-color */
   ds-color { display: flex; align-items: center; gap: 6px; }
@@ -158,7 +158,7 @@ _styles.textContent = `
     width: 30px;
     height: 30px;
     border-radius: 50%;
-    outline: 1px solid color-mix(in srgb, var(--deepscape-bg) 70%, var(--deepscape-text));
+    outline: 1px solid color-mix(in srgb, var(--deepscape-bg) 70%, var(--deepscape-fg));
     outline-offset: 1px;
     flex-shrink: 0;
     cursor: pointer;
@@ -167,30 +167,30 @@ _styles.textContent = `
     box-sizing: border-box;
     width: 72px;
     padding: 4px 8px;
-    border: 1px solid color-mix(in srgb, var(--deepscape-bg) 80%, var(--deepscape-text));
+    border: 1px solid color-mix(in srgb, var(--deepscape-bg) 80%, var(--deepscape-fg));
     border-radius: 4px;
-    background: color-mix(in srgb, var(--deepscape-bg) 95%, var(--deepscape-text));
-    color: var(--deepscape-text);
+    background: color-mix(in srgb, var(--deepscape-bg) 95%, var(--deepscape-fg));
+    color: var(--deepscape-fg);
     font-family: var(--deepscape-font-mono);
     font-size: 12px;
     outline: none;
   }
-  ds-color input:focus { border-color: color-mix(in srgb, var(--deepscape-bg) 50%, var(--deepscape-text)); }
+  ds-color input:focus { border-color: color-mix(in srgb, var(--deepscape-bg) 50%, var(--deepscape-fg)); }
 
   /* ds-text */
   ds-text input {
     box-sizing: border-box;
     width: 240px;
     padding: 4px 8px;
-    border: 1px solid color-mix(in srgb, var(--deepscape-bg) 80%, var(--deepscape-text));
+    border: 1px solid color-mix(in srgb, var(--deepscape-bg) 80%, var(--deepscape-fg));
     border-radius: 4px;
-    background: color-mix(in srgb, var(--deepscape-bg) 95%, var(--deepscape-text));
-    color: var(--deepscape-text);
+    background: color-mix(in srgb, var(--deepscape-bg) 95%, var(--deepscape-fg));
+    color: var(--deepscape-fg);
     font-family: var(--deepscape-font-regular);
     font-size: 12px;
     outline: none;
   }
-  ds-text input:focus { border-color: color-mix(in srgb, var(--deepscape-bg) 50%, var(--deepscape-text)); }
+  ds-text input:focus { border-color: color-mix(in srgb, var(--deepscape-bg) 50%, var(--deepscape-fg)); }
 
   /* ds-color-pair */
   ds-color-pair { display: flex; align-items: center; gap: 0; }

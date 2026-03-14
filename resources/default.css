@@ -17,7 +17,7 @@ body {
   font-size: calc(var(--deepscape-font-size-regular) * var(--deepscape-paragraph-size));
   font-weight: var(--deepscape-paragraph-weight);
   line-height: var(--deepscape-paragraph-line-height);
-  color: var(--deepscape-text);
+  color: var(--deepscape-fg);
   background: var(--deepscape-bg);
 }
 
@@ -55,7 +55,7 @@ p {
   font-size: calc(var(--deepscape-font-size-regular) * var(--deepscape-paragraph-size));
   font-weight: var(--deepscape-paragraph-weight);
   line-height: var(--deepscape-paragraph-line-height);
-  color: var(--deepscape-text);
+  color: var(--deepscape-fg);
   margin-bottom: var(--deepscape-paragraph-margin-bottom);
 }
 

@@ -263,17 +263,6 @@
         ]
       },
       {
-        "key": "colors.text",
-        "name": "Text",
-        "description": "Body text color.",
-        "control": "color-pair",
-        "suffixes": ["light", "dark"],
-        "default": [
-          "#37352f",
-          "#ccc7c1"
-        ]
-      },
-      {
         "key": "colors.link",
         "name": "Link",
         "description": "Hyperlink color.",
