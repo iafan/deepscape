@@ -23,7 +23,7 @@
   "colors.matchActiveBg.dark": "#f4a67a",
   "colors.codeBg.light": "#edece8",
   "colors.codeBg.dark": "#232322",
-  "colors.codeBorder.light": "#e4e3e0",
+  "colors.codeBorder.light": "#d0cdc4",
   "colors.codeBorder.dark": "#393836",
   "colors.terminalCursor.light": "#000000",
   "colors.terminalCursor.dark": "#ffffff",

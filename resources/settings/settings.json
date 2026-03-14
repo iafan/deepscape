@@ -281,7 +281,7 @@
         "control": "color-pair",
         "suffixes": ["light", "dark"],
         "default": [
-          "#e4e3e0",
+          "#d0cdc4",
           "#393836"
         ]
       }
