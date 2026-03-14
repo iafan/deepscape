@@ -79,7 +79,8 @@ struct ContentView: View {
                 TabContentContainerView(
                     store: tabViewStore,
                     selectedTab: selectedTab,
-                    projectDir: projectDir
+                    projectDir: projectDir,
+                    style: AppSettings.shared.style.stringValue
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 

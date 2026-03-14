@@ -5,24 +5,11 @@
 }
 
 body {
-  background: var(--deepscape-bg);
-  color: var(--deepscape-fg);
   height: 100vh;
   overflow: hidden;
 }
 
 .tiptap {
-  --font-family: 'JetBrains Mono', 'SF Compact Display', sans-serif;
-  --font-size: 14px;
-  --font-weight: 200;
-  --line-height: 1.5;
-  --p-margin: 0.5em;
-  --inline-code-color: var(--deepscape-inline-code-fg);
-  --strong-color: var(--deepscape-heading);
-  font-family: var(--font-family);
-  font-size: var(--font-size);
-  font-weight: var(--font-weight);
-  line-height: var(--line-height);
   padding: 16px max(16px, calc((100% - 900px) / 2));
   height: 100vh;
   overflow-y: auto;
@@ -36,19 +23,39 @@ body {
 .tiptap h5,
 .tiptap h6 {
   color: var(--deepscape-heading);
-  margin: 1em 0 0.5em;
 }
 
-.tiptap h1 { font-size: 1.6em; font-weight: 400; color: var(--strong-color); }
-.tiptap h2 { font-size: 1.4em; font-weight: 400; }
-.tiptap h3 { font-size: 1.2em; font-weight: 400; }
+.tiptap h1 {
+  font-family: var(--deepscape-heading-font);
+  font-size: calc(var(--deepscape-font-size-accent) * var(--deepscape-heading-size));
+  font-weight: var(--deepscape-heading-weight);
+  line-height: var(--deepscape-heading-line-height);
+  margin-top: var(--deepscape-heading-margin-top);
+  margin-bottom: var(--deepscape-heading-margin-bottom);
+}
+
+.tiptap h2,
+.tiptap h3,
+.tiptap h4,
+.tiptap h5,
+.tiptap h6 {
+  font-family: var(--deepscape-subheading-font);
+  font-weight: var(--deepscape-subheading-weight);
+  line-height: var(--deepscape-subheading-line-height);
+  margin-top: var(--deepscape-subheading-margin-top);
+  margin-bottom: var(--deepscape-subheading-margin-bottom);
+}
+
+.tiptap h2 { font-size: calc(var(--deepscape-font-size-accent) * var(--deepscape-subheading-size)); }
+.tiptap h3 { font-size: calc(var(--deepscape-font-size-accent) * var(--deepscape-subheading-size) * 0.75); }
 
 .tiptap p {
-  margin: var(--p-margin) 0;
+  margin-top: var(--deepscape-paragraph-margin-top);
+  margin-bottom: var(--deepscape-paragraph-margin-bottom);
 }
 
 .tiptap strong {
-  color: var(--strong-color);
+  color: var(--deepscape-heading);
 }
 
 .tiptap em {
@@ -66,25 +73,33 @@ body {
 }
 
 .tiptap code {
-  color: var(--inline-code-color);
+  font-family: var(--deepscape-code-font);
+  font-size: var(--deepscape-font-size-mono);
   background: var(--deepscape-inline-code-bg);
+  color: var(--deepscape-inline-code-fg);
   border-radius: 3px;
   padding: 0.1em 0.3em;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.9em;
 }
 
 .tiptap pre {
   background: var(--deepscape-code-bg);
-  border-radius: 4px;
-  padding: 0.75em 1em;
-  margin: 0.5em 0;
+  border: 1px solid var(--deepscape-code-border);
+  border-radius: 8px;
+  padding: 14px 16px;
   overflow-x: auto;
+  font-family: var(--deepscape-code-font);
+  font-size: var(--deepscape-font-size-mono);
+  font-weight: var(--deepscape-code-weight);
+  line-height: var(--deepscape-code-line-height);
+  margin-top: var(--deepscape-code-margin-top);
+  margin-bottom: var(--deepscape-code-margin-bottom);
 }
 
 .tiptap pre code {
   background: none;
   padding: 0;
+  color: inherit;
+  font-size: inherit;
 }
 
 .tiptap blockquote {
@@ -120,7 +135,7 @@ body {
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  height: calc(var(--line-height) * 1em + 2 * var(--p-margin));
+  height: calc(var(--deepscape-paragraph-line-height) * 1em + var(--deepscape-paragraph-margin-top) + var(--deepscape-paragraph-margin-top) - 0.1em);
 }
 
 .tiptap ul[data-type="taskList"] li > label > input[type="checkbox"] {
@@ -135,8 +150,8 @@ body {
 }
 
 .tiptap ul[data-type="taskList"] li > label > input[type="checkbox"]:checked {
-  /* Checked: Lucide square-check-big icon */
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%236c9bd2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 10.656V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12.344'/%3E%3Cpath d='m9 11 3 3L22 4'/%3E%3C/svg%3E");
+  /* Checked: Lucide square-check-big icon — uses selectionBg color */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%233685b4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 10.656V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12.344'/%3E%3Cpath d='m9 11 3 3L22 4'/%3E%3C/svg%3E");
 }
 
 .tiptap ul[data-type="taskList"] li > div {

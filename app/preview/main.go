@@ -212,6 +212,7 @@ func renderPage(content, filePath string) string {
 <meta charset="utf-8">
 <title>%s</title>
 <link rel="stylesheet" href="deepscape://theme.css">
+<link rel="stylesheet" href="deepscape://default.css">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body { background: var(--deepscape-bg); color: var(--deepscape-fg); }
@@ -311,6 +312,7 @@ func renderUnsupported(filePath string) string {
 <meta charset="utf-8">
 <title>%s</title>
 <link rel="stylesheet" href="deepscape://theme.css">
+<link rel="stylesheet" href="deepscape://default.css">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body {

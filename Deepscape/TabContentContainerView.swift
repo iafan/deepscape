@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import WebKit
 
 /// NSViewRepresentable that hosts a single child NSView from TabViewStore.
 /// On each SwiftUI update it swaps the visible child to match the selected tab.
@@ -11,6 +12,7 @@ struct TabContentContainerView: NSViewRepresentable {
     var store: TabViewStore
     var selectedTab: Tab?
     var projectDir: String?
+    var style: String
 
     func makeNSView(context: Context) -> TabContentContainer {
         TabContentContainer()
@@ -22,6 +24,20 @@ struct TabContentContainerView: NSViewRepresentable {
             return
         }
         let child = store.view(for: tab, projectDir: projectDir)
+
+        // Ensure the appearance matches the current theme before the view
+        // becomes visible, to avoid a flash of the previous theme color.
+        // Set on the container (for NSHostingView error overlays) and
+        // on the WKWebView directly (for prefers-color-scheme).
+        let desired = NSAppearance(named: style == "light" ? .aqua : .darkAqua)
+        if child.appearance?.name != desired?.name {
+            child.appearance = desired
+        }
+        if let webView = child.subviews.first(where: { $0 is WKWebView }),
+           webView.appearance?.name != desired?.name {
+            webView.appearance = desired
+        }
+
         if container.subviews.first !== child {
             container.subviews.forEach { $0.removeFromSuperview() }
             container.addSubview(child)
