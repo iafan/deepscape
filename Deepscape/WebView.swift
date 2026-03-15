@@ -242,6 +242,11 @@ enum WebView {
             NSLog("[WebView JS] %@", String(describing: message.body))
         }
 
+        func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+            let isInternal = Coordinator.isInternalURL(webView.url)
+            webView.setValue(!isInternal, forKey: "drawsBackground")
+        }
+
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             navigationError = nil
         }
@@ -304,6 +309,22 @@ enum WebView {
         }
 
         // MARK: - Navigation Errors
+
+        // MARK: - Internal URL Detection
+
+        static func isInternalURL(_ url: URL?) -> Bool {
+            guard let url, let scheme = url.scheme else { return true }
+            if ["deepscape", "file", "blob", "data", "about"].contains(scheme) { return true }
+            if let host = url.host {
+                if host == "localhost" || host.hasSuffix(".localhost") { return true }
+                // IP addresses (e.g. 127.0.0.1, 192.168.x.x)
+                let parts = host.components(separatedBy: ".")
+                if parts.count == 4, parts.allSatisfy({ Int($0) != nil && (0...255).contains(Int($0)!) }) {
+                    return true
+                }
+            }
+            return false
+        }
 
         private func reportNavigationError(_ error: Error, webView: WKWebView, isProvisional: Bool) {
             let nsError = error as NSError
