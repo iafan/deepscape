@@ -53,55 +53,6 @@ struct PlaceholderMessage: View {
     }
 }
 
-/// The Deepscape "D" logo, matching the original SVG from a 17×17 viewBox.
-struct DeepscapeLogo: Shape {
-    func path(in rect: CGRect) -> Path {
-        let sx = rect.width / 17
-        let sy = rect.height / 17
-        var p = Path()
-
-        // Outer rounded-D shape
-        p.move(to: CGPoint(x: 9 * sx, y: 0))
-        p.addCurve(to: CGPoint(x: 17 * sx, y: 8 * sy),
-                   control1: CGPoint(x: 13.4183 * sx, y: 0),
-                   control2: CGPoint(x: 17 * sx, y: 3.58172 * sy))
-        p.addLine(to: CGPoint(x: 17 * sx, y: 17 * sy))
-        p.addLine(to: CGPoint(x: 8 * sx, y: 17 * sy))
-        p.addCurve(to: CGPoint(x: 0, y: 9 * sy),
-                   control1: CGPoint(x: 3.58172 * sx, y: 17 * sy),
-                   control2: CGPoint(x: 0, y: 13.4183 * sy))
-        p.addLine(to: CGPoint(x: 0, y: 0))
-        p.closeSubpath()
-
-        // Inner circle (hole)
-        p.move(to: CGPoint(x: 8.5 * sx, y: 2 * sy))
-        p.addCurve(to: CGPoint(x: 2 * sx, y: 8.5 * sy),
-                   control1: CGPoint(x: 4.91015 * sx, y: 2 * sy),
-                   control2: CGPoint(x: 2 * sx, y: 4.91015 * sy))
-        p.addCurve(to: CGPoint(x: 8.5 * sx, y: 15 * sy),
-                   control1: CGPoint(x: 2 * sx, y: 12.0899 * sy),
-                   control2: CGPoint(x: 4.91015 * sx, y: 15 * sy))
-        p.addCurve(to: CGPoint(x: 15 * sx, y: 8.5 * sy),
-                   control1: CGPoint(x: 12.0899 * sx, y: 15 * sy),
-                   control2: CGPoint(x: 15 * sx, y: 12.0899 * sy))
-        p.addCurve(to: CGPoint(x: 8.5 * sx, y: 2 * sy),
-                   control1: CGPoint(x: 15 * sx, y: 4.91015 * sy),
-                   control2: CGPoint(x: 12.0899 * sx, y: 2 * sy))
-        p.closeSubpath()
-
-        return p
-    }
-}
-
-#Preview("Default") {
-    PlaceholderPanel(bgColor: Color(white: 0.1)) {
-        DeepscapeLogo()
-            .fill(Color.white.opacity(0.2), style: FillStyle(eoFill: true))
-            .frame(width: 40, height: 40)
-    }
-    .preferredColorScheme(.dark)
-}
-
 #Preview("Error") {
     PlaceholderPanel(bgColor: Color(white: 0.1)) {
         PlaceholderMessage(
