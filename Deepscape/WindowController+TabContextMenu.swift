@@ -38,13 +38,9 @@ extension WindowController {
         }
     }
 
-    func showTabContextMenu(tabIndex: Int, from view: NSView, event: NSEvent) {
-        guard tabIndex >= 0, tabIndex < tabs.count else { return }
-        let tab = tabs[tabIndex]
-
+    /// Builds a menu with Reload, Edit, Style, and Close items for the given tab.
+    func buildTabMenu(for tab: Tab) -> NSMenu {
         let menu = NSMenu()
-        menu.addItem(.sectionHeader(title: tab.title))
-        menu.addItem(.separator())
 
         let reloadItem = NSMenuItem(title: "Reload", action: #selector(tabContextReload(_:)), keyEquivalent: "")
         reloadItem.target = self
@@ -59,7 +55,7 @@ extension WindowController {
         menu.addItem(editItem)
 
         let styleItem = NSMenuItem(title: "Style", action: nil, keyEquivalent: "")
-        styleItem.image = NSImage(systemSymbolName: "paintbrush", accessibilityDescription: nil)
+        styleItem.image = NSImage(systemSymbolName: "sun.righthalf.filled", accessibilityDescription: nil)
         let styleSub = NSMenu()
         for (title, value) in [("Inherit", "inherit"), ("Light", "light"), ("Dark", "dark")] {
             let mi = NSMenuItem(title: title, action: #selector(tabContextSetStyle(_:)), keyEquivalent: "")
@@ -79,6 +75,20 @@ extension WindowController {
         closeItem.representedObject = tab.id
         closeItem.image = NSImage(systemSymbolName: "xmark.rectangle", accessibilityDescription: nil)
         menu.addItem(closeItem)
+
+        return menu
+    }
+
+    func showTabContextMenu(tabIndex: Int, from view: NSView, event: NSEvent) {
+        guard tabIndex >= 0, tabIndex < tabs.count else { return }
+        let tab = tabs[tabIndex]
+
+        let menu = NSMenu()
+        menu.addItem(.sectionHeader(title: tab.title))
+        menu.addItem(.separator())
+        for item in buildTabMenu(for: tab).items {
+            menu.addItem(item.copy() as! NSMenuItem)
+        }
 
         accentedTabIndex = tabIndex
         NSMenu.popUpContextMenu(menu, with: event, for: view)

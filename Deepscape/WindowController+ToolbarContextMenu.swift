@@ -38,19 +38,11 @@ extension WindowController {
         return item
     }
 
-    private var tabStyleItem: NSMenuItem {
-        if let item = toolbarMenuItems["tabStyle"] { return item }
-        let item = NSMenuItem(title: "Current tab style", action: nil, keyEquivalent: "")
-        item.image = Self.blankIcon
-        let sub = NSMenu()
-        for (title, value) in [("Inherit", "inherit"), ("Light", "light"), ("Dark", "dark")] {
-            let mi = NSMenuItem(title: title, action: #selector(setTabStyle(_:)), keyEquivalent: "")
-            mi.target = self
-            mi.representedObject = value
-            sub.addItem(mi)
-        }
-        item.submenu = sub
-        toolbarMenuItems["tabStyle"] = item
+    private var currentTabItem: NSMenuItem {
+        if let item = toolbarMenuItems["currentTab"] { return item }
+        let item = NSMenuItem(title: "Current tab", action: nil, keyEquivalent: "")
+        item.image = NSImage(systemSymbolName: "capsule", accessibilityDescription: nil)
+        toolbarMenuItems["currentTab"] = item
         return item
     }
 
@@ -72,24 +64,6 @@ extension WindowController {
         return item
     }
 
-    private var reloadTabItem: NSMenuItem {
-        if let item = toolbarMenuItems["reloadTab"] { return item }
-        let item = NSMenuItem(title: "Reload current tab", action: #selector(reloadCurrentTab(_:)), keyEquivalent: "")
-        item.target = self
-        item.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: "Reload current tab")
-        toolbarMenuItems["reloadTab"] = item
-        return item
-    }
-
-    private var editTabItem: NSMenuItem {
-        if let item = toolbarMenuItems["editTab"] { return item }
-        let item = NSMenuItem(title: "Edit current tab\u{2026}", action: #selector(toolbarEditTab(_:)), keyEquivalent: "")
-        item.target = self
-        item.image = NSImage(systemSymbolName: "character.textbox", accessibilityDescription: nil)
-        toolbarMenuItems["editTab"] = item
-        return item
-    }
-
     private var addTabItem: NSMenuItem {
         if let item = toolbarMenuItems["addTab"] { return item }
         let item = NSMenuItem(title: "New Tab", action: #selector(addTab(_:)), keyEquivalent: "t")
@@ -100,15 +74,6 @@ extension WindowController {
         return item
     }
 
-    private var removeTabItem: NSMenuItem {
-        if let item = toolbarMenuItems["removeTab"] { return item }
-        let item = NSMenuItem(title: "Close current tab", action: #selector(toolbarCloseTab(_:)), keyEquivalent: "")
-        item.target = self
-        item.image = NSImage(systemSymbolName: "xmark.rectangle", accessibilityDescription: nil)
-        toolbarMenuItems["removeTab"] = item
-        return item
-    }
-
     func buildToolbarMenu() -> NSMenu {
         let m = NSMenu()
         m.addItem(alwaysOnTopItem)
@@ -116,10 +81,7 @@ extension WindowController {
         m.addItem(toolbarItem)
         m.addItem(trafficLightsItem)
         m.addItem(NSMenuItem.separator())
-        m.addItem(reloadTabItem)
-        m.addItem(editTabItem)
-        m.addItem(tabStyleItem)
-        m.addItem(removeTabItem)
+        m.addItem(currentTabItem)
         m.addItem(NSMenuItem.separator())
         m.addItem(addTabItem)
         m.delegate = self
@@ -129,12 +91,6 @@ extension WindowController {
     @objc func toggleAlwaysOnTop(_ sender: NSMenuItem) {
         alwaysOnTop.toggle()
         window?.level = alwaysOnTop ? .floating : .normal
-    }
-
-    @objc func setTabStyle(_ sender: NSMenuItem) {
-        guard let value = sender.representedObject as? String,
-              let index = tabs.firstIndex(where: { $0.id == selectedTabID }) else { return }
-        tabs[index].styleOverride = value == "inherit" ? nil : value
     }
 
     @objc func setToolbarStyle(_ sender: NSMenuItem) {
@@ -181,21 +137,6 @@ extension WindowController {
         selectedTabID = tab.id
     }
 
-    @objc private func reloadCurrentTab(_ sender: NSMenuItem) {
-        guard let tabID = selectedTabID else { return }
-        reloadTab(id: tabID)
-    }
-
-    @objc private func toolbarEditTab(_ sender: NSMenuItem) {
-        guard let tabID = selectedTabID else { return }
-        editTab(id: tabID)
-    }
-
-    @objc private func toolbarCloseTab(_ sender: NSMenuItem) {
-        guard let tabID = selectedTabID else { return }
-        closeTab(id: tabID)
-    }
-
     @objc func selectTab(_ sender: NSMenuItem) {
         let index = sender.representedObject as! Int
         selectedTabID = tabs[index].id
@@ -231,21 +172,20 @@ extension WindowController {
         }
         toolbarItem.title = toolbarHidden ? "Show toolbar" : "Hide toolbar"
         trafficLightsItem.title = trafficLightsHidden ? "Show traffic lights" : "Hide traffic lights"
-        let hasTab = selectedTabID != nil
-        let currentStyleOverride = tabs.first(where: { $0.id == selectedTabID })?.styleOverride
-        tabStyleItem.isEnabled = hasTab
-        if let sub = tabStyleItem.submenu {
-            for item in sub.items {
-                let value = item.representedObject as? String
-                if value == "inherit" {
-                    item.state = currentStyleOverride == nil ? .on : .off
-                } else {
-                    item.state = currentStyleOverride == value ? .on : .off
-                }
+
+        // Rebuild "Current tab" submenu from the shared tab menu builder
+        if let tab = tabs.first(where: { $0.id == selectedTabID }) {
+            currentTabItem.isEnabled = true
+            let sub = NSMenu()
+            sub.addItem(.sectionHeader(title: tab.title))
+            sub.addItem(.separator())
+            for item in buildTabMenu(for: tab).items {
+                sub.addItem(item.copy() as! NSMenuItem)
             }
+            currentTabItem.submenu = sub
+        } else {
+            currentTabItem.isEnabled = false
+            currentTabItem.submenu = nil
         }
-        reloadTabItem.isEnabled = hasTab
-        editTabItem.isEnabled = hasTab
-        removeTabItem.isEnabled = hasTab
     }
 }
