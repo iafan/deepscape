@@ -422,8 +422,12 @@ private struct WindowHighlightView: View {
     let borderWidth: CGFloat
 
     var body: some View {
-        RoundedRectangle(cornerRadius: cornerRadius)
-            .strokeBorder(Color.white.opacity(0.7), lineWidth: borderWidth)
+        ZStack {
+            RoundedRectangle(cornerRadius: cornerRadius)
+                .strokeBorder(Color.black, lineWidth: borderWidth * 2)
+            RoundedRectangle(cornerRadius: cornerRadius)
+                .strokeBorder(AppSettings.shared.themeColor("colors.selectionBg"), lineWidth: borderWidth)
+        }
     }
 }
 
@@ -433,8 +437,13 @@ private struct CursorDotView: View {
     let size: CGFloat
 
     var body: some View {
-        Circle()
-            .fill(Color.white)
-            .frame(width: size, height: size)
+        ZStack {
+            Circle()
+                .fill(Color.black)
+                .frame(width: size * 2, height: size * 2)
+            Circle()
+                .fill(AppSettings.shared.themeColor("colors.selectionBg"))
+                .frame(width: size, height: size)
+        }
     }
 }
