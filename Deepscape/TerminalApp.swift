@@ -113,13 +113,14 @@ final class TerminalApp {
                 }
             },
             read_clipboard_cb: { userdata, loc, state in
-                guard let userdata, let state else { return }
+                guard let userdata, let state else { return false }
                 let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
-                guard let surface = container.surface else { return }
+                guard let surface = container.surface else { return false }
                 let content = NSPasteboard.general.string(forType: .string) ?? ""
                 content.withCString { cStr in
                     ghostty_surface_complete_clipboard_request(surface, cStr, state, true)
                 }
+                return true
             },
             confirm_read_clipboard_cb: { userdata, str, state, request in
                 guard let userdata, let state else { return }
