@@ -972,7 +972,7 @@
         "description": "Top margin for H1 headings.",
         "control": "number",
         "unit": "em",
-        "default": 0
+        "default": 1
       },
       {
         "key": "typography.headingMarginBottom",

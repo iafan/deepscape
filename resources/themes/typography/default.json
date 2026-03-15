@@ -9,7 +9,7 @@
   "typography.headingSize": 2.5,
   "typography.headingLineHeight": 1.2,
   "typography.headingWeight": "400",
-  "typography.headingMarginTop": 0,
+  "typography.headingMarginTop": 1,
   "typography.headingMarginBottom": 0.5,
   "typography.subheadingFont": "accent",
   "typography.subheadingSize": 1.8,
