@@ -3,6 +3,11 @@ import SwiftUI
 struct AboutView: View {
     @Environment(\.openURL) var openURL
 
+    let bgColor: Color
+    let fgColor: Color
+    let secondaryFgColor: Color
+    let linkColor: Color
+
     private var version: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "–"
     }
@@ -31,18 +36,18 @@ struct AboutView: View {
             // App name
             Text("Deepscape")
                 .font(.system(size: 22, weight: .bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(fgColor)
                 .padding(.bottom, 4)
 
             // Version
             VStack(spacing: 2) {
                 Text("Version \(version) (\(build))")
                     .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.5))
+                    .foregroundStyle(secondaryFgColor)
                 if !commitSHA.isEmpty {
                     Text("\(commitSHA)\(commitDate.isEmpty ? "" : " @ \(commitDate)")")
                         .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.35))
+                        .foregroundStyle(secondaryFgColor.opacity(0.7))
                 }
             }
             .textSelection(.enabled)
@@ -51,45 +56,50 @@ struct AboutView: View {
             // Description
             Text("Combine browser windows, terminals, and apps into composable agentic productivity environments.")
                 .font(.system(size: 12))
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(fgColor.opacity(0.7))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .lineSpacing(2)
                 .padding(.bottom, 20)
 
             // Website link
-            Button("Visit Website") {
+            Button {
                 if let url = URL(string: "https://deepscape.app") {
                     openURL(url)
                 }
+            } label: {
+                Text("Visit Website")
+                    .font(.system(size: 12))
+                    .foregroundStyle(linkColor)
             }
-            .buttonStyle(.link)
-            .font(.system(size: 12))
+            .buttonStyle(.plain)
+            .onHover { hovering in
+                if hovering { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+            }
             .padding(.bottom, 20)
 
             // Copyright
             Text("Copyright © 2026 ITTYLab.\nAll rights reserved.")
                 .font(.system(size: 11))
-                .foregroundStyle(.white.opacity(0.4))
+                .foregroundStyle(secondaryFgColor)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
             // libghostty
             if !BuildInfo.ghosttySHA.isEmpty {
                 Divider()
-                    .background(.white.opacity(0.15))
                     .padding(.top, 16)
                     .padding(.bottom, 12)
                 VStack(spacing: 2) {
                     Text("libghostty\(BuildInfo.ghosttyVersion.isEmpty ? "" : " \(BuildInfo.ghosttyVersion)")")
                         .font(.system(size: 12))
-                        .foregroundStyle(.white.opacity(0.5))
+                        .foregroundStyle(secondaryFgColor)
                     Text("\(BuildInfo.ghosttySHA)\(BuildInfo.ghosttyDate.isEmpty ? "" : " @ \(BuildInfo.ghosttyDate)")")
                         .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.35))
+                        .foregroundStyle(secondaryFgColor.opacity(0.7))
                     Text("© 2024 Mitchell Hashimoto, Ghostty contributors")
                         .font(.system(size: 10))
-                        .foregroundStyle(.white.opacity(0.25))
+                        .foregroundStyle(secondaryFgColor.opacity(0.7))
                 }
                 .textSelection(.enabled)
             }
@@ -98,13 +108,13 @@ struct AboutView: View {
         .padding(.top, 32)
         .padding(.bottom, 28)
         .frame(width: 320)
-        .background(Color(white: 0.15))
-        .preferredColorScheme(.dark)
+        .background(bgColor)
     }
 }
 
 #Preview {
-    AboutView()
+    AboutView(bgColor: Color(white: 0.15), fgColor: .white, secondaryFgColor: .white.opacity(0.5), linkColor: Color(.sRGB, red: 0.62, green: 0.81, blue: 0.94))
+        .preferredColorScheme(.dark)
 }
 
 class AboutWindowController: NSWindowController {
@@ -120,11 +130,8 @@ class AboutWindowController: NSWindowController {
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.isMovableByWindowBackground = true
-        window.backgroundColor = NSColor(white: 0.15, alpha: 1)
-        window.appearance = NSAppearance(named: .darkAqua)
+        window.backgroundColor = .clear
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: AboutView())
-        window.setContentSize(window.contentView!.fittingSize)
 
         super.init(window: window)
     }
@@ -133,7 +140,10 @@ class AboutWindowController: NSWindowController {
         fatalError()
     }
 
-    func show() {
+    func show(appearance: NSAppearance, bgColor: Color, fgColor: Color, secondaryFgColor: Color, linkColor: Color) {
+        window?.appearance = appearance
+        window?.contentView = NSHostingView(rootView: AboutView(bgColor: bgColor, fgColor: fgColor, secondaryFgColor: secondaryFgColor, linkColor: linkColor))
+        window?.setContentSize(window!.contentView!.fittingSize)
         window?.center()
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
