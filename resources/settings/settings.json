@@ -154,6 +154,27 @@
     ]
   },
   {
+    "name": "Terminal Appearance",
+    "settings": [
+      {
+        "key": "terminalWindowPaddingY",
+        "name": "Vertical window padding",
+        "description": "Inner vertical padding (top and bottom) around the terminal content, in points.\nApplies to new terminal tabs only.",
+        "control": "integer",
+        "default": 5,
+        "unit": "pt"
+      },
+      {
+        "key": "terminalWindowPaddingX",
+        "name": "Horizontal window padding",
+        "description": "Inner horizontal padding (left and right) around the terminal content, in points.\nApplies to new terminal tabs only.",
+        "control": "integer",
+        "default": 5,
+        "unit": "pt"
+      }
+    ]
+  },
+  {
     "name": "Leader Key (<ds-leader-key></ds-leader-key>)",
     "settings": [
       {

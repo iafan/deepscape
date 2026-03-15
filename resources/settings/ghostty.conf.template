@@ -20,4 +20,5 @@ cursor-color = {{colors.terminalCursor}}
 cursor-text = {{colors.terminalCursorText}}
 selection-background = {{colors.selectionBg}}
 selection-foreground = {{colors.selectionFg}}
-window-padding-y = 10
+window-padding-x = {{terminalWindowPaddingX}}
+window-padding-y = {{terminalWindowPaddingY}}
