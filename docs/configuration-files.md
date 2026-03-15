@@ -60,6 +60,7 @@ An array of tabs to open. Each tab has:
 | `url`           | string   | URL or file path to load (required for browser tabs) |
 | `command`       | string   | Command to run in the terminal (optional, defaults to user's shell) |
 | `args`          | object   | Key-value string pairs passed to plugin apps as URL query parameters |
+| `style`         | string   | `"light"`, `"dark"`, or omit to inherit from global settings |
 | `injectScripts` | string[] | JavaScript files to inject into the page (optional, browser tabs only) |
 
 The `id` field helps Deepscape track tabs across config changes. When you reorder, add, or remove tabs, tabs with the same `id` preserve their session (scroll position, terminal history, etc.). When omitted, tabs are matched by content (URL or command). If you have multiple similar tabs, use explicit unique `id` values to ensure correct matching.

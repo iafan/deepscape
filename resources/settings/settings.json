@@ -22,13 +22,13 @@
       {
         "key": "terminalStyle",
         "name": "Terminal style",
-        "description": "Color scheme for terminal windows. \"Follow\" uses the style setting above.",
+        "description": "Color scheme for terminal windows. \"Inherit\" uses the style setting above.",
         "control": "picker",
-        "default": "follow",
+        "default": "inherit",
         "options": [
           {
-            "label": "Follow",
-            "value": "follow"
+            "label": "Inherit",
+            "value": "inherit"
           },
           {
             "label": "Light",

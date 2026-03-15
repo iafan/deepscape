@@ -58,6 +58,22 @@ extension WindowController {
         editItem.image = NSImage(systemSymbolName: "character.textbox", accessibilityDescription: nil)
         menu.addItem(editItem)
 
+        let styleItem = NSMenuItem(title: "Style", action: nil, keyEquivalent: "")
+        styleItem.image = NSImage(systemSymbolName: "paintbrush", accessibilityDescription: nil)
+        let styleSub = NSMenu()
+        for (title, value) in [("Inherit", "inherit"), ("Light", "light"), ("Dark", "dark")] {
+            let mi = NSMenuItem(title: title, action: #selector(tabContextSetStyle(_:)), keyEquivalent: "")
+            mi.target = self
+            mi.representedObject = ["tabID": tab.id, "value": value] as [String: Any]
+            mi.state = {
+                if value == "inherit" { return tab.styleOverride == nil ? .on : .off }
+                return tab.styleOverride == value ? .on : .off
+            }()
+            styleSub.addItem(mi)
+        }
+        styleItem.submenu = styleSub
+        menu.addItem(styleItem)
+
         let closeItem = NSMenuItem(title: "Close", action: #selector(tabContextClose(_:)), keyEquivalent: "")
         closeItem.target = self
         closeItem.representedObject = tab.id
@@ -77,6 +93,14 @@ extension WindowController {
     @objc private func tabContextEdit(_ sender: NSMenuItem) {
         guard let tabID = sender.representedObject as? UUID else { return }
         editTab(id: tabID)
+    }
+
+    @objc private func tabContextSetStyle(_ sender: NSMenuItem) {
+        guard let info = sender.representedObject as? [String: Any],
+              let tabID = info["tabID"] as? UUID,
+              let value = info["value"] as? String,
+              let index = tabs.firstIndex(where: { $0.id == tabID }) else { return }
+        tabs[index].styleOverride = value == "inherit" ? nil : value
     }
 
     @objc private func tabContextClose(_ sender: NSMenuItem) {

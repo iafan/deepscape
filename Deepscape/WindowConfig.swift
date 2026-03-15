@@ -156,14 +156,15 @@ struct WindowConfig: Codable {
         var injectScripts: [URL]?
         var id: String?
         var args: [String: String]?
+        var style: String?  // "light", "dark", or nil (inherit)
         /// The original URL string from JSON, before URL parsing. Used for macro expansion.
         var rawURLString: String?
 
         private enum CodingKeys: String, CodingKey {
-            case title, app, url, command, sendSequence, injectScripts, id, args
+            case title, app, url, command, sendSequence, injectScripts, id, args, style
         }
 
-        init(title: String, app: TabApp? = nil, url: URL? = nil, command: String? = nil, sendSequence: [SendStep]? = nil, injectScripts: [URL]? = nil, id: String? = nil, args: [String: String]? = nil) {
+        init(title: String, app: TabApp? = nil, url: URL? = nil, command: String? = nil, sendSequence: [SendStep]? = nil, injectScripts: [URL]? = nil, id: String? = nil, args: [String: String]? = nil, style: String? = nil) {
             self.title = title
             self.app = app
             self.url = url
@@ -172,6 +173,7 @@ struct WindowConfig: Codable {
             self.injectScripts = injectScripts
             self.id = id
             self.args = args
+            self.style = style
         }
 
         init(from decoder: Decoder) throws {
@@ -182,6 +184,7 @@ struct WindowConfig: Codable {
             command = try container.decodeIfPresent(String.self, forKey: .command)
             sendSequence = try container.decodeIfPresent([SendStep].self, forKey: .sendSequence)
             args = try container.decodeIfPresent([String: String].self, forKey: .args)
+            style = try container.decodeIfPresent(String.self, forKey: .style)
             if let urlString = try container.decodeIfPresent(String.self, forKey: .url) {
                 rawURLString = urlString
                 url = Self.parseURL(urlString)

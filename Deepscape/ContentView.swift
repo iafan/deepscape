@@ -44,16 +44,27 @@ struct ContentView: View {
         return false
     }
 
-    private var effectiveColorScheme: ColorScheme {
+    private var toolbarColorScheme: ColorScheme {
         guard AppSettings.shared.adaptiveToolbarTheme.boolValue else {
             return AppSettings.shared.style.stringValue == "light" ? .light : .dark
         }
+        // Per-tab style override (only when adaptive is on)
+        if let tab = selectedTab, let override = tab.styleOverride {
+            return override == "light" ? .light : .dark
+        }
         if let tab = selectedTab, tab.app == .terminal {
             var variant = AppSettings.shared.terminalStyle.stringValue
-            if variant == "follow" { variant = AppSettings.shared.style.stringValue }
+            if variant == "inherit" { variant = AppSettings.shared.style.stringValue }
             return variant == "light" ? .light : .dark
         }
         return AppSettings.shared.style.stringValue == "light" ? .light : .dark
+    }
+
+    private var contentColorScheme: ColorScheme {
+        if let tab = selectedTab, let override = tab.styleOverride {
+            return override == "light" ? .light : .dark
+        }
+        return toolbarColorScheme
     }
 
     private var projectDir: String? {
@@ -92,7 +103,7 @@ struct ContentView: View {
                     store: tabViewStore,
                     selectedTab: selectedTab,
                     projectDir: projectDir,
-                    style: effectiveColorScheme == .light ? "light" : "dark"
+                    style: contentColorScheme == .light ? "light" : "dark"
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -121,7 +132,7 @@ struct ContentView: View {
                     }
                 }
             } else {
-                AppSettings.shared.themeColor("colors.bg", for: effectiveColorScheme)
+                AppSettings.shared.themeColor("colors.bg", for: toolbarColorScheme)
             }
 
             if let tabID = selectedTab?.id, findStates[tabID]?.visible == true {
@@ -182,13 +193,13 @@ struct ContentView: View {
                             : windowController.tabs.map { .init(content: .text($0.title)) },
                         selectedIndex: windowController.tabs.firstIndex { $0.id == windowController.selectedTabID },
                         highlightBgColor: AppSettings.shared.highlightActiveTab.boolValue && windowController.isWindowFocused
-                            ? AppSettings.shared.themeColor("colors.selectionBg", for: effectiveColorScheme)
+                            ? AppSettings.shared.themeColor("colors.selectionBg", for: toolbarColorScheme)
                             : nil,
                         highlightFgColor: AppSettings.shared.highlightActiveTab.boolValue && windowController.isWindowFocused
-                            ? AppSettings.shared.themeColor("colors.selectionFg", for: effectiveColorScheme)
+                            ? AppSettings.shared.themeColor("colors.selectionFg", for: toolbarColorScheme)
                             : nil,
-                        fgColor: AppSettings.shared.themeColor("colors.fg", for: effectiveColorScheme),
-                        headingColor: AppSettings.shared.themeColor("colors.heading", for: effectiveColorScheme),
+                        fgColor: AppSettings.shared.themeColor("colors.fg", for: toolbarColorScheme),
+                        headingColor: AppSettings.shared.themeColor("colors.heading", for: toolbarColorScheme),
                         highlightedTabs: highlightedTabs,
                         onSelect: { index in
                             if windowController.tabs.isEmpty {
@@ -317,9 +328,9 @@ struct ContentView: View {
                 )
             }
         }
-        .background(AppSettings.shared.themeColor("colors.bg", for: effectiveColorScheme))
-        .animation(.easeInOut(duration: 0.25), value: effectiveColorScheme)
-        .preferredColorScheme(effectiveColorScheme)
+        .background(AppSettings.shared.themeColor("colors.bg", for: toolbarColorScheme))
+        .animation(.easeInOut(duration: 0.25), value: toolbarColorScheme)
+        .preferredColorScheme(toolbarColorScheme)
     }
 }
 

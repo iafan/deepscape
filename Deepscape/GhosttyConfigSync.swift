@@ -26,7 +26,7 @@ enum GhosttyConfigSync {
         }
 
         var variant = SettingsStore.shared.string(forKey: "terminalStyle")
-        if variant == "follow" {
+        if variant == "inherit" {
             variant = SettingsStore.shared.string(forKey: "style")
         }
         let rendered = ResourceServer.renderTemplate(template, variant: variant)

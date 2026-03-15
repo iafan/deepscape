@@ -17,10 +17,12 @@ struct Tab: Identifiable, Hashable {
     var injectScripts: [URL]
     var args: [String: String]
     var configKey: String
+    var styleOverride: String?  // nil = inherit, "light", "dark"
 
     init(id: UUID = UUID(), title: String, app: TabApp = .browser, url: URL? = nil,
          command: String? = nil, sendSequence: [SendStep]? = nil,
-         injectScripts: [URL] = [], args: [String: String] = [:], configKey: String = "") {
+         injectScripts: [URL] = [], args: [String: String] = [:], configKey: String = "",
+         styleOverride: String? = nil) {
         self.id = id
         self.title = title
         self.app = app
@@ -30,6 +32,7 @@ struct Tab: Identifiable, Hashable {
         self.injectScripts = injectScripts
         self.args = args
         self.configKey = configKey
+        self.styleOverride = styleOverride
     }
 
     init(id: UUID = UUID(), from config: WindowConfig.TabConfig, configKey: String) {
@@ -42,6 +45,7 @@ struct Tab: Identifiable, Hashable {
         self.injectScripts = config.injectScripts ?? []
         self.args = config.args ?? [:]
         self.configKey = configKey
+        self.styleOverride = config.style
     }
 
     func hash(into hasher: inout Hasher) {
@@ -58,5 +62,6 @@ struct Tab: Identifiable, Hashable {
             && lhs.injectScripts == rhs.injectScripts
             && lhs.args == rhs.args
             && lhs.configKey == rhs.configKey
+            && lhs.styleOverride == rhs.styleOverride
     }
 }

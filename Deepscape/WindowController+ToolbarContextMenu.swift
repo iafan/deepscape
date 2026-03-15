@@ -24,7 +24,7 @@ extension WindowController {
 
     private var toolbarStyleItem: NSMenuItem {
         if let item = toolbarMenuItems["toolbarStyle"] { return item }
-        let item = NSMenuItem(title: "Toolbar style", action: nil, keyEquivalent: "")
+        let item = NSMenuItem(title: "Toolbar size", action: nil, keyEquivalent: "")
         item.image = Self.blankIcon
         let sub = NSMenu()
         for style in ToolbarStyle.allCases {
@@ -35,6 +35,22 @@ extension WindowController {
         }
         item.submenu = sub
         toolbarMenuItems["toolbarStyle"] = item
+        return item
+    }
+
+    private var tabStyleItem: NSMenuItem {
+        if let item = toolbarMenuItems["tabStyle"] { return item }
+        let item = NSMenuItem(title: "Current tab style", action: nil, keyEquivalent: "")
+        item.image = Self.blankIcon
+        let sub = NSMenu()
+        for (title, value) in [("Inherit", "inherit"), ("Light", "light"), ("Dark", "dark")] {
+            let mi = NSMenuItem(title: title, action: #selector(setTabStyle(_:)), keyEquivalent: "")
+            mi.target = self
+            mi.representedObject = value
+            sub.addItem(mi)
+        }
+        item.submenu = sub
+        toolbarMenuItems["tabStyle"] = item
         return item
     }
 
@@ -102,9 +118,10 @@ extension WindowController {
         m.addItem(NSMenuItem.separator())
         m.addItem(reloadTabItem)
         m.addItem(editTabItem)
+        m.addItem(tabStyleItem)
+        m.addItem(removeTabItem)
         m.addItem(NSMenuItem.separator())
         m.addItem(addTabItem)
-        m.addItem(removeTabItem)
         m.delegate = self
         return m
     }
@@ -112,6 +129,12 @@ extension WindowController {
     @objc func toggleAlwaysOnTop(_ sender: NSMenuItem) {
         alwaysOnTop.toggle()
         window?.level = alwaysOnTop ? .floating : .normal
+    }
+
+    @objc func setTabStyle(_ sender: NSMenuItem) {
+        guard let value = sender.representedObject as? String,
+              let index = tabs.firstIndex(where: { $0.id == selectedTabID }) else { return }
+        tabs[index].styleOverride = value == "inherit" ? nil : value
     }
 
     @objc func setToolbarStyle(_ sender: NSMenuItem) {
@@ -209,6 +232,18 @@ extension WindowController {
         toolbarItem.title = toolbarHidden ? "Show toolbar" : "Hide toolbar"
         trafficLightsItem.title = trafficLightsHidden ? "Show traffic lights" : "Hide traffic lights"
         let hasTab = selectedTabID != nil
+        let currentStyleOverride = tabs.first(where: { $0.id == selectedTabID })?.styleOverride
+        tabStyleItem.isEnabled = hasTab
+        if let sub = tabStyleItem.submenu {
+            for item in sub.items {
+                let value = item.representedObject as? String
+                if value == "inherit" {
+                    item.state = currentStyleOverride == nil ? .on : .off
+                } else {
+                    item.state = currentStyleOverride == value ? .on : .off
+                }
+            }
+        }
         reloadTabItem.isEnabled = hasTab
         editTabItem.isEnabled = hasTab
         removeTabItem.isEnabled = hasTab
