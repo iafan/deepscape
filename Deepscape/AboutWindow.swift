@@ -15,6 +15,10 @@ struct AboutView: View {
         BuildInfo.commitSHA
     }
 
+    private var commitDate: String {
+        BuildInfo.commitDate
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             // App icon
@@ -36,7 +40,7 @@ struct AboutView: View {
                     .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.5))
                 if !commitSHA.isEmpty {
-                    Text(commitSHA)
+                    Text("\(commitSHA)\(commitDate.isEmpty ? "" : " @ \(commitDate)")")
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(.white.opacity(0.35))
                 }
@@ -69,6 +73,26 @@ struct AboutView: View {
                 .foregroundStyle(.white.opacity(0.4))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+
+            // libghostty
+            if !BuildInfo.ghosttySHA.isEmpty {
+                Divider()
+                    .background(.white.opacity(0.15))
+                    .padding(.top, 16)
+                    .padding(.bottom, 12)
+                VStack(spacing: 2) {
+                    Text("libghostty\(BuildInfo.ghosttyVersion.isEmpty ? "" : " \(BuildInfo.ghosttyVersion)")")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.white.opacity(0.5))
+                    Text("\(BuildInfo.ghosttySHA)\(BuildInfo.ghosttyDate.isEmpty ? "" : " @ \(BuildInfo.ghosttyDate)")")
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.35))
+                    Text("© 2024 Mitchell Hashimoto, Ghostty contributors")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white.opacity(0.25))
+                }
+                .textSelection(.enabled)
+            }
         }
         .padding(.horizontal, 40)
         .padding(.top, 32)
