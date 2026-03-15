@@ -38,6 +38,7 @@ All fields are optional. Omit any field to use the default.
             "title": "Tab Name",
             "id": "my-tab",
             "url": "https://example.com",
+            "style": "dark",
             "injectScripts": ["script.js"]
         }
     ],
@@ -69,6 +70,7 @@ All fields are optional. Omit any field to use the default.
   - `{"keyup": "keyname"}` — send only the key-up event.
   - `{"pause": ms}` — wait the given number of milliseconds before the next step.
   Key values can be a name string or a raw macOS keycode number. Modifier prefixes: `ctrl`, `shift`, `alt`/`opt`, `cmd`/`super`, joined with `+`. Named keys: `enter`/`return`, `tab`, `space`, `backspace`, `delete`, `escape`/`esc`, arrow keys, `home`, `end`, `pageup`, `pagedown`, letters `a`-`z`, digits `0`-`9`, and `f1`-`f12`. Only applies to `"terminal"` tabs.
+- `style` — `"light"`, `"dark"`, or omit to inherit from global settings.
 - `injectScripts` — array of `.js` file paths (relative to `.deepscape/`) or URLs to inject at page load.
 
 ### Window Geometry
