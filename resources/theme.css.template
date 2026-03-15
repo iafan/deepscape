@@ -1,8 +1,3 @@
-/* Default Deepscape theme — light & dark color schemes + typography tokens.
-   Generated from the theme editor prototype (designs/theme-editor.html).
-   Color scheme is selected via [data-theme="light"] or [data-theme="dark"]
-   on any ancestor element (typically :root). */
-
 /* ── Colors ─────────────────────────────────────────────────── */
 
 :root, [data-theme="light"] {
