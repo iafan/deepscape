@@ -62,7 +62,6 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				AboutWindow.swift,
-				AppSettings.swift,
 				BrowserStartPane.swift,
 				BuildInfo.swift,
 				CursorArea.swift,
@@ -73,8 +72,6 @@
 				FSEventWatcher.swift,
 				InputResolver.swift,
 				PlaceholderPanel.swift,
-				Setting.swift,
-				SettingsStore.swift,
 				StartPane.swift,
 				TabBar.swift,
 				TabTypeSelectorPane.swift,

@@ -109,6 +109,8 @@ struct ContentView: View {
 
                 if let tab = selectedTab, tab.app == .new {
                     StartPane(
+                        bgColor: AppSettings.shared.themeColor("colors.bg", for: contentColorScheme),
+                        fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme),
                         onBrowser: {
                             if let index = windowController.tabs.firstIndex(where: { $0.id == tab.id }) {
                                 windowController.tabs[index].app = .browser
@@ -124,7 +126,7 @@ struct ContentView: View {
                     )
                 }
                 else if let tab = selectedTab, tab.app == .browser, tab.url == nil {
-                    BrowserStartPane { url, title in
+                    BrowserStartPane(bgColor: AppSettings.shared.themeColor("colors.bg", for: contentColorScheme), fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme)) { url, title in
                         if let index = windowController.tabs.firstIndex(where: { $0.id == tab.id }) {
                             windowController.tabs[index].url = url
                             windowController.tabs[index].title = title

@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct TabTypeSelectorPane: View {
+    var fgColor: Color
     var onBrowser: () -> Void
     var onTerminal: () -> Void
 
@@ -45,10 +46,10 @@ struct TabTypeSelectorPane: View {
                     .frame(width: 20, height: 18)
                     .background(
                         RoundedRectangle(cornerRadius: 4)
-                            .fill(AppSettings.shared.themeColor("colors.fg").opacity(0.06))
+                            .fill(fgColor.opacity(0.06))
                     )
             }
-            .foregroundStyle(AppSettings.shared.themeColor("colors.fg").opacity(0.2))
+            .foregroundStyle(fgColor.opacity(0.2))
             .frame(width: 100, height: 100)
             .contentShape(Rectangle())
         }
@@ -57,8 +58,9 @@ struct TabTypeSelectorPane: View {
 }
 
 #Preview {
-    PlaceholderPanel {
+    PlaceholderPanel(bgColor: Color(white: 0.1)) {
         TabTypeSelectorPane(
+            fgColor: .white,
             onBrowser: { print("Browser") },
             onTerminal: { print("Terminal") }
         )

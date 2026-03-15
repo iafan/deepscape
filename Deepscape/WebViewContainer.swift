@@ -60,14 +60,16 @@ class WebViewContainer: NSView {
     func showError(message: String, detail: String?, buttonTitle: String? = nil, onButtonTap: (() -> Void)? = nil) {
         errorOverlay?.removeFromSuperview()
         coordinator?.wkWebView?.isHidden = true
+        let colorScheme: ColorScheme = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light
         let hosting = NSHostingView(rootView:
-            PlaceholderPanel {
+            PlaceholderPanel(bgColor: AppSettings.shared.themeColor("colors.bg", for: colorScheme)) {
                 PlaceholderMessage(
                     systemImage: "exclamationmark.triangle",
                     text: message,
                     detail: detail,
                     buttonTitle: buttonTitle,
-                    onButtonTap: onButtonTap
+                    onButtonTap: onButtonTap,
+                    fgColor: AppSettings.shared.themeColor("colors.fg", for: colorScheme)
                 )
             }
         )

@@ -6,12 +6,12 @@
 import SwiftUI
 
 struct PlaceholderPanel<Content: View>: View {
-    @Environment(\.colorScheme) private var colorScheme
+    var bgColor: Color
     @ViewBuilder var content: Content
 
     var body: some View {
         ZStack {
-            AppSettings.shared.themeColor("colors.bg", for: colorScheme)
+            bgColor
                 .overlay(CursorArea())
             content
         }
@@ -21,25 +21,25 @@ struct PlaceholderPanel<Content: View>: View {
 
 /// A centered message card with an image, a label, and an optional selectable detail line.
 struct PlaceholderMessage: View {
-    @Environment(\.colorScheme) private var colorScheme
     var systemImage: String
     var text: String
     var detail: String?
     var buttonTitle: String?
     var onButtonTap: (() -> Void)?
+    var fgColor: Color
 
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: systemImage)
                 .font(.system(size: 24, weight: .light))
-                .foregroundStyle(AppSettings.shared.themeColor("colors.fg", for: colorScheme).opacity(0.2))
+                .foregroundStyle(fgColor.opacity(0.2))
             Text(text)
                 .font(.system(size: 13))
-                .foregroundStyle(AppSettings.shared.themeColor("colors.fg", for: colorScheme).opacity(0.5))
+                .foregroundStyle(fgColor.opacity(0.5))
             if let detail {
                 Text(detail)
                     .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(AppSettings.shared.themeColor("colors.fg", for: colorScheme).opacity(0.4))
+                    .foregroundStyle(fgColor.opacity(0.4))
                     .textSelection(.enabled)
                     .multilineTextAlignment(.center)
                     .lineLimit(3)
@@ -94,20 +94,21 @@ struct DeepscapeLogo: Shape {
 }
 
 #Preview("Default") {
-    PlaceholderPanel {
+    PlaceholderPanel(bgColor: Color(white: 0.1)) {
         DeepscapeLogo()
-            .fill(AppSettings.shared.themeColor("colors.fg", for: .dark).opacity(0.2), style: FillStyle(eoFill: true))
+            .fill(Color.white.opacity(0.2), style: FillStyle(eoFill: true))
             .frame(width: 40, height: 40)
     }
     .preferredColorScheme(.dark)
 }
 
 #Preview("Error") {
-    PlaceholderPanel {
+    PlaceholderPanel(bgColor: Color(white: 0.1)) {
         PlaceholderMessage(
             systemImage: "exclamationmark.triangle",
             text: "File not found",
-            detail: "/Users/john-doe/Documents/missing-file.md"
+            detail: "/Users/john-doe/Documents/missing-file.md",
+            fgColor: .white
         )
     }
     .preferredColorScheme(.dark)

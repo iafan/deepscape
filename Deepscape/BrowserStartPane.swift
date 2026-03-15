@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct BrowserStartPane: View {
+    var bgColor: Color
+    var fgColor: Color
     var onSubmit: (URL, String) -> Void
 
     @State private var input = ""
@@ -10,11 +12,11 @@ struct BrowserStartPane: View {
     private let titleSpacing: CGFloat = 24
 
     var body: some View {
-        PlaceholderPanel {
+        PlaceholderPanel(bgColor: bgColor) {
             VStack(spacing: 0) {
                 Text("Where do we go today?")
                     .font(.system(size: 18, weight: .light))
-                    .foregroundStyle(AppSettings.shared.themeColor("colors.fg").opacity(0.2))
+                    .foregroundStyle(fgColor.opacity(0.2))
                     .background(GeometryReader { geo in
                         Color.clear.onAppear { titleHeight = geo.size.height }
                     })
@@ -27,7 +29,7 @@ struct BrowserStartPane: View {
                     .padding(.vertical, 10)
                     .background(
                         RoundedRectangle(cornerRadius: 12)
-                            .fill(AppSettings.shared.themeColor("colors.fg").opacity(0.06))
+                            .fill(fgColor.opacity(0.06))
                     )
                     .frame(maxWidth: 600)
                     .focused($isFocused)
@@ -46,7 +48,7 @@ struct BrowserStartPane: View {
 }
 
 #Preview {
-    BrowserStartPane { url, title in
+    BrowserStartPane(bgColor: Color(white: 0.1), fgColor: .white) { url, title in
         print("Navigate to \(url) with title \(title)")
     }
     .preferredColorScheme(.dark)
