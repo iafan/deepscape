@@ -30,6 +30,7 @@ class AppSettings {
     let showNavigationCursor = Setting(key: "showNavigationCursor")
     let style = Setting(key: "style")
     let terminalStyle = Setting(key: "terminalStyle")
+    let adaptiveToolbarTheme = Setting(key: "adaptiveToolbarTheme")
 
     // MARK: - Helpers
 

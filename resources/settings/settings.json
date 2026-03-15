@@ -39,6 +39,13 @@
             "value": "dark"
           }
         ]
+      },
+      {
+        "key": "adaptiveToolbarTheme",
+        "name": "Adaptive toolbar theme",
+        "description": "When enabled, the toolbar theme follows the active tab. Terminal tabs use the terminal style; all other tabs use the global style.",
+        "control": "toggle",
+        "default": true
       }
     ]
   },

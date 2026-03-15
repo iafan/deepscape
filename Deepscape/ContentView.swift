@@ -44,6 +44,18 @@ struct ContentView: View {
         return false
     }
 
+    private var effectiveColorScheme: ColorScheme {
+        guard AppSettings.shared.adaptiveToolbarTheme.boolValue else {
+            return AppSettings.shared.style.stringValue == "light" ? .light : .dark
+        }
+        if let tab = selectedTab, tab.app == .terminal {
+            var variant = AppSettings.shared.terminalStyle.stringValue
+            if variant == "follow" { variant = AppSettings.shared.style.stringValue }
+            return variant == "light" ? .light : .dark
+        }
+        return AppSettings.shared.style.stringValue == "light" ? .light : .dark
+    }
+
     private var projectDir: String? {
         guard let configPath = windowController.configPath else { return nil }
         let configDir = (configPath as NSString).deletingLastPathComponent
@@ -80,7 +92,7 @@ struct ContentView: View {
                     store: tabViewStore,
                     selectedTab: selectedTab,
                     projectDir: projectDir,
-                    style: AppSettings.shared.style.stringValue
+                    style: effectiveColorScheme == .light ? "light" : "dark"
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -109,7 +121,7 @@ struct ContentView: View {
                     }
                 }
             } else {
-                AppSettings.shared.themeColor("colors.bg")
+                AppSettings.shared.themeColor("colors.bg", for: effectiveColorScheme)
             }
 
             if let tabID = selectedTab?.id, findStates[tabID]?.visible == true {
@@ -170,13 +182,13 @@ struct ContentView: View {
                             : windowController.tabs.map { .init(content: .text($0.title)) },
                         selectedIndex: windowController.tabs.firstIndex { $0.id == windowController.selectedTabID },
                         highlightBgColor: AppSettings.shared.highlightActiveTab.boolValue && windowController.isWindowFocused
-                            ? AppSettings.shared.themeColor("colors.selectionBg")
+                            ? AppSettings.shared.themeColor("colors.selectionBg", for: effectiveColorScheme)
                             : nil,
                         highlightFgColor: AppSettings.shared.highlightActiveTab.boolValue && windowController.isWindowFocused
-                            ? AppSettings.shared.themeColor("colors.selectionFg")
+                            ? AppSettings.shared.themeColor("colors.selectionFg", for: effectiveColorScheme)
                             : nil,
-                        fgColor: AppSettings.shared.themeColor("colors.fg"),
-                        headingColor: AppSettings.shared.themeColor("colors.heading"),
+                        fgColor: AppSettings.shared.themeColor("colors.fg", for: effectiveColorScheme),
+                        headingColor: AppSettings.shared.themeColor("colors.heading", for: effectiveColorScheme),
                         highlightedTabs: highlightedTabs,
                         onSelect: { index in
                             if windowController.tabs.isEmpty {
@@ -305,8 +317,9 @@ struct ContentView: View {
                 )
             }
         }
-        .background(AppSettings.shared.themeColor("colors.bg"))
-        .preferredColorScheme(AppSettings.shared.style.stringValue == "light" ? .light : .dark)
+        .background(AppSettings.shared.themeColor("colors.bg", for: effectiveColorScheme))
+        .animation(.easeInOut(duration: 0.25), value: effectiveColorScheme)
+        .preferredColorScheme(effectiveColorScheme)
     }
 }
 
