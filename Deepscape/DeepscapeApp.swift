@@ -176,6 +176,15 @@ struct DeepscapeApp: App {
                 }
             }
             CommandGroup(before: .toolbar) {
+                Button("Reload Tab") {
+                    guard let controller = WindowController.allControllers.first(where: { $0.window === NSApp.keyWindow }),
+                          let tabID = controller.selectedTabID else { return }
+                    controller.reloadTab(id: tabID)
+                }
+                .keyboardShortcut("r")
+
+                Divider()
+
                 Button("Zoom In") {
                     guard let controller = WindowController.allControllers.first(where: { $0.window === NSApp.keyWindow }) else { return }
                     controller.zoomCommand = ZoomCommand(kind: .zoomIn)
