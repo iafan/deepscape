@@ -219,8 +219,8 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         return keys
     }
 
-    /// Key-based diffing: match old tabs to new configs by config key,
-    /// with index fallback for unkeyed tabs.
+    /// Key-based diffing: match old tabs to new configs by config key.
+    /// Unmatched configs get fresh UUIDs so stale cached views are cleaned up.
     private func applyTabsDiff(_ tabConfigs: [WindowConfig.TabConfig]) {
         let oldTabs = tabs
         let newKeys = Self.computeConfigKeys(for: tabConfigs)
@@ -245,16 +245,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             }
         }
 
-        // Phase 2 — Index fallback: match unmatched old[i] ↔ new[i]
-        for i in 0..<min(oldTabs.count, tabConfigs.count) {
-            if !matchedNewIndices.contains(i) && !matchedOldIDs.contains(oldTabs[i].id) {
-                result[i] = Tab(id: oldTabs[i].id, from: tabConfigs[i], configKey: newKeys[i])
-                matchedOldIDs.insert(oldTabs[i].id)
-                matchedNewIndices.insert(i)
-            }
-        }
-
-        // Phase 3 — Create: remaining unmatched new configs get fresh UUIDs
+        // Phase 2 — Create: remaining unmatched new configs get fresh UUIDs
         var created = 0
         for i in 0..<tabConfigs.count where result[i] == nil {
             result[i] = Tab(from: tabConfigs[i], configKey: newKeys[i])
