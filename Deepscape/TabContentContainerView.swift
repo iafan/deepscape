@@ -19,6 +19,12 @@ struct TabContentContainerView: NSViewRepresentable {
     }
 
     func updateNSView(_ container: TabContentContainer, context: Context) {
+        // Remember what this container should host so it can re-assert ownership after
+        // the SwiftUI transaction settles (see TabContentContainer.reassertSurface).
+        container.store = store
+        container.projectDir = projectDir
+        container.hostedTab = selectedTab
+
         guard let tab = selectedTab else {
             container.subviews.forEach { $0.removeFromSuperview() }
             return
@@ -67,12 +73,43 @@ class TabContentContainer: NSView {
     var currentTabID: UUID?
     var pendingFocus: (() -> Void)?
 
+    /// The store + tab this container is supposed to host, kept current by
+    /// `updateNSView`, used to re-assert ownership of the shared surface after a
+    /// restructure (see `reassertSurface`).
+    weak var store: TabViewStore?
+    var hostedTab: Tab?
+    var projectDir: String?
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if window != nil, let focus = pendingFocus {
             pendingFocus = nil
             DispatchQueue.main.async { focus() }
         }
+        // A tab's surface (WKWebView / terminal) is a single shared NSView owned by the
+        // store and moved between containers as the pane tree changes. When a split
+        // collapses, the survivor's *old* (about-to-be-dismantled) container can re-grab
+        // the surface in the same update pass, after this new container already took it —
+        // then the old container is torn down with the surface still inside it, so it
+        // vanishes. Once this (surviving) container is actually in a window, re-claim the
+        // surface on the next runloop tick, after all synchronous attaches and dismantles
+        // for the transaction have run. The doomed container never reaches this (it moves
+        // to window == nil), so ownership deterministically ends up here.
+        if window != nil {
+            DispatchQueue.main.async { [weak self] in self?.reassertSurface() }
+        }
+    }
+
+    /// Ensure the surface for `hostedTab` is our subview (and only ours). No-op when it
+    /// already is, so ordinary tab switches and redraws pay nothing.
+    private func reassertSurface() {
+        guard window != nil, let store, let tab = hostedTab else { return }
+        let surface = store.view(for: tab, projectDir: projectDir)
+        guard surface.superview !== self else { return }
+        surface.removeFromSuperview()
+        addSubview(surface)
+        surface.frame = bounds
+        surface.autoresizingMask = [.width, .height]
     }
 
     override var intrinsicContentSize: NSSize {

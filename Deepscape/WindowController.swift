@@ -122,15 +122,16 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         let neighborGroup = parent.children.indices.contains(neighborIndex)
             ? firstGroup(in: parent.children[neighborIndex]) : nil
 
-        // Destroy the closed pane's surfaces.
-        for tab in active.tabs { tabViewStore?.removeView(for: tab.id) }
+        // Destroy the closed pane's surfaces for good. `closeView` (not `removeView`)
+        // tombstones the ids so the closing pane rendering one last time during the
+        // collapse can't resurrect the just-destroyed terminal/webview.
+        for tab in active.tabs { tabViewStore?.closeView(for: tab.id) }
 
+        // Remove this pane's slot, then collapse the split if only one child remains,
+        // so splitting and then closing returns the tree to its original shape (no
+        // degenerate one-child splits left behind).
         parent.removeChild(at: index)
-
-        // Collapse a split that now has a single child into that child.
-        if parent.children.count == 1 {
-            replaceNode(id: parent.id, with: parent.children[0])
-        }
+        collapseIfDegenerate(parent)
 
         activeGroupID = (neighborGroup ?? rootPane.allGroups.first ?? rootGroup).id
         observeGroups()
@@ -157,24 +158,45 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         node.allGroups.first
     }
 
-    /// Replace the node with the given id anywhere in the tree.
-    private func replaceNode(id: UUID, with replacement: PaneNode) {
-        if rootPane.id == id {
-            rootPane = replacement
-            return
+    /// The split node that directly contains the node with `id`, and its child index.
+    private func findParentSplit(ofNode id: UUID, in node: PaneNode) -> (SplitNode, Int)? {
+        guard case .split(let s) = node else { return nil }
+        for (i, child) in s.children.enumerated() {
+            if child.id == id { return (s, i) }
+            if let found = findParentSplit(ofNode: id, in: child) { return found }
         }
-        replaceInChildren(of: rootPane, id: id, with: replacement)
+        return nil
     }
 
-    private func replaceInChildren(of node: PaneNode, id: UUID, with replacement: PaneNode) {
-        guard case .split(let s) = node else { return }
-        for (i, child) in s.children.enumerated() {
-            if child.id == id {
-                s.children[i] = replacement
-                return
+    /// Collapse a split that has been reduced to a single child into that child, so
+    /// the tree returns to the shape it had before the split was created. The survivor
+    /// keeps the same `TabGroup` instance (and its tab surfaces, keyed by tab id in the
+    /// store); it only moves to a new spot in the tree, so its hosting view is rebuilt
+    /// and its surface reparented — `TabContentContainer` re-asserts ownership of the
+    /// shared surface after the transaction so it isn't orphaned in the old container.
+    private func collapseIfDegenerate(_ split: SplitNode) {
+        guard split.children.count == 1 else { return }
+        let survivor = split.children[0]
+
+        guard let (grandparent, idx) = findParentSplit(ofNode: split.id, in: rootPane) else {
+            // `split` is the root. Collapsing to a bare group returns the window to a
+            // normal single-pane window. `normalContent` always renders the stable
+            // `rootGroup`, so fold the survivor's tabs into it rather than swapping in a
+            // different group instance (surfaces are keyed by tab id, so they survive).
+            if case .group(let g) = survivor, g !== rootGroup {
+                rootGroup.tabs = g.tabs
+                rootGroup.selectedTabID = g.selectedTabID
+                rootGroup.toolbarHidden = g.toolbarHidden
+                rootGroup.toolbarStyle = g.toolbarStyle
+                rootPane = .group(rootGroup)
+            } else {
+                rootPane = survivor
             }
-            replaceInChildren(of: child, id: id, with: replacement)
+            return
         }
+        // Non-root: replace the degenerate split's slot in its parent with the survivor.
+        // The parent's child count is unchanged, so no further collapse can cascade.
+        grandparent.children[idx] = survivor
     }
 
     // Proxies to the active group so existing call sites keep working unchanged.

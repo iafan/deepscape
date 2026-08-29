@@ -14,6 +14,11 @@ class TabViewStore {
     private var coordinators: [UUID: WebView.Coordinator] = [:]
     /// Snapshot of the Tab config used to create/update each view.
     private var cachedTabs: [UUID: Tab] = [:]
+    /// Tabs closed for good (via `closeView`). `view(for:)` refuses to recreate their
+    /// surface, so a pane that renders one last time while being torn down (e.g. when a
+    /// split collapses) can't resurrect the terminal/webview we just destroyed. Tab ids
+    /// are unique and a closed tab never returns, so this only ever grows by closes.
+    private var closedTabIDs: Set<UUID> = []
 
     // MARK: - Static Plugin WebView Registry
 
@@ -32,6 +37,9 @@ class TabViewStore {
     var onTabNotification: ((_ tabID: UUID, _ title: String, _ body: String, _ transient: Bool) -> Void)?
 
     func view(for tab: Tab, projectDir: String?) -> NSView {
+        // A closed tab must not be resurrected by a stale render of a pane being torn
+        // down. Return a throwaway blank view without creating/caching a real surface.
+        if closedTabIDs.contains(tab.id) { return NSView() }
         if let cached = cachedTabs[tab.id] {
             // App type changed — destroy the stale view so we recreate below.
             if cached.app != tab.app {
@@ -114,6 +122,15 @@ class TabViewStore {
         }
         cachedTabs.removeValue(forKey: tabID)
         searchStates.removeValue(forKey: tabID)
+    }
+
+    /// Permanently close a tab's surface: destroy it and remember the id so a stale
+    /// render can't recreate it. Use this (not `removeView`) when a pane is closed for
+    /// good; `removeView` is for transient teardown that may recreate (e.g. app-type
+    /// change), so it must not tombstone.
+    func closeView(for tabID: UUID) {
+        closedTabIDs.insert(tabID)
+        removeView(for: tabID)
     }
 
     func removeAll(except validIDs: Set<UUID>) {

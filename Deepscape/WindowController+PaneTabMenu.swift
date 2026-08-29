@@ -44,7 +44,7 @@ extension WindowController {
     func closeTab(id tabID: UUID, in group: TabGroup) {
         guard let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
         let wasSelected = tabID == group.selectedTabID
-        tabViewStore?.removeView(for: tabID)
+        tabViewStore?.closeView(for: tabID)
         group.tabs.remove(at: index)
         if wasSelected {
             group.selectedTabID = group.tabs.isEmpty ? nil : group.tabs[max(index - 1, 0)].id
