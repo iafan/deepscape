@@ -1,0 +1,73 @@
+//
+//  TabStripView.swift
+//  Deepscape
+//
+//  The single source of truth for how a tab bar is configured — items, colors,
+//  active-tab highlight, notification dots, inactive dimming, and the click /
+//  right-click wiring. Both the window's tab bar (ContentView) and split-pane tab
+//  bars (PaneView) render this, so their appearance and behavior can't drift.
+//
+//  It renders only the configured `TabBar`; callers own the surrounding chrome
+//  (frame height, background, drag strip).
+//
+
+import AppKit
+import SwiftUI
+
+struct TabStripView: View {
+    let tabs: [Tab]
+    let selectedTabID: UUID?
+    let toolbarStyle: ToolbarStyle
+    /// Toolbar color scheme, from `AppSettings.toolbarColorScheme(forSelectedTab:)`.
+    let colorScheme: ColorScheme
+    let isWindowFocused: Bool
+    /// Index accented while its context menu is open, or nil.
+    let accentedIndex: Int?
+
+    /// Selecting an existing tab at the given index.
+    var onSelect: (Int) -> Void
+    /// Selecting the placeholder shown when there are no tabs.
+    var onAddTab: () -> Void
+    /// Right-clicking the tab at the given index.
+    var onRightClick: (Int, NSView, NSEvent) -> Void
+    /// Right-clicking the tab bar background (not on a tab).
+    var onBackgroundRightClick: (NSView, NSEvent) -> Void
+
+    @ObservedObject private var eventBus = EventBus.shared
+
+    private var highlightedTabs: Set<Int> {
+        Set(tabs.enumerated().compactMap { i, tab in
+            eventBus.has(sourceTabID: tab.id, type: "notification") ? i : nil
+        })
+    }
+
+    var body: some View {
+        let settings = AppSettings.shared
+        let highlightActive = settings.highlightActiveTab.boolValue && isWindowFocused
+        TabBar(
+            style: toolbarStyle.tabBarStyle,
+            items: tabs.isEmpty
+                ? [.init(content: .image(systemName: "plus"))]
+                : tabs.map { .init(content: .text($0.title)) },
+            selectedIndex: tabs.firstIndex { $0.id == selectedTabID },
+            highlightBgColor: highlightActive
+                ? settings.themeColor("colors.selectionBg", for: colorScheme) : nil,
+            highlightFgColor: highlightActive
+                ? settings.themeColor("colors.selectionFg", for: colorScheme) : nil,
+            fgColor: settings.themeColor("colors.fg", for: colorScheme),
+            headingColor: settings.themeColor("colors.heading", for: colorScheme),
+            highlightedTabs: highlightedTabs,
+            onSelect: { index in
+                if tabs.isEmpty {
+                    onAddTab()
+                } else if index >= 0, index < tabs.count {
+                    onSelect(index)
+                }
+            },
+            onRightClick: tabs.isEmpty ? nil : onRightClick,
+            onBackgroundRightClick: onBackgroundRightClick,
+            accentedIndex: accentedIndex
+        )
+        .opacity(settings.dimInactiveWindowTabs.boolValue && !isWindowFocused ? 0.5 : 1)
+    }
+}

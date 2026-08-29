@@ -24,8 +24,45 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     private static let registry = NSHashTable<WindowController>.weakObjects()
     static var allControllers: [WindowController] { registry.allObjects }
 
-    @Published var tabs: [Tab] = []
-    @Published var selectedTabID: UUID?
+    /// The window content is always a pane tree. A plain (non-split) window is a
+    /// single `.group(rootGroup)`; a split window is a deeper tree. See
+    /// docs/internal/split-views-plan.md.
+    @Published var rootPane: PaneNode
+    /// The pane the window-level commands (add/close/find/zoom/reload) act on.
+    @Published var activeGroupID: UUID
+    /// Bumped whenever `rootPane` is rebuilt, so views can refresh surface bookkeeping.
+    @Published var rootPaneToken = UUID()
+    /// Stable group backing a non-split window, so config reloads reconcile tabs in
+    /// place (preserving terminal scrollback / scroll position) instead of rebuilding.
+    let rootGroup = TabGroup(tabs: [])
+    /// The split config last built into `rootPane`, to skip rebuilds on unrelated edits.
+    private var appliedSplit: PaneConfig.SplitConfig?
+    /// Forwards each live group's changes to this controller so SwiftUI `onChange`
+    /// observers of the computed `tabs` / `selectedTabID` proxies still fire.
+    private var groupObservers: [AnyCancellable] = []
+
+    /// The currently active pane group (falls back to the first group, then rootGroup).
+    var activeGroup: TabGroup {
+        rootPane.allGroups.first { $0.id == activeGroupID }
+            ?? rootPane.allGroups.first ?? rootGroup
+    }
+
+    /// Every tab across all panes (not just the active group).
+    var allTabs: [Tab] { rootPane.allGroups.flatMap { $0.tabs } }
+
+    // Proxies to the active group so existing call sites keep working unchanged.
+    var tabs: [Tab] {
+        get { activeGroup.tabs }
+        set { activeGroup.tabs = newValue }
+    }
+    var selectedTabID: UUID? {
+        get { activeGroup.selectedTabID }
+        set { activeGroup.selectedTabID = newValue }
+    }
+    var accentedTabIndex: Int? {
+        get { activeGroup.accentedIndex }
+        set { activeGroup.accentedIndex = newValue }
+    }
     @Published var pluginReloadToken = UUID()
     @Published var reloadToken = UUID()
     @Published var findCommand: FindCommand?
@@ -33,7 +70,6 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     @Published var toolbarHidden = false
     @Published var toolbarStyle: ToolbarStyle = .large
     @Published var isWindowFocused = false
-    @Published var accentedTabIndex: Int?
     var isFindBarVisible = false
     var alwaysOnTop = false
     var focusable = true
@@ -46,16 +82,38 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         didSet { updateWindowTitle() }
     }
     weak var window: NSWindow?
+    /// Set by ContentView so pane context-menu actions (reload) can reach surfaces.
+    weak var tabViewStore: TabViewStore?
+
+    /// Project directory (parent of `.deepscape/`), derived from the config path.
+    var projectDir: String? {
+        guard let configPath else { return nil }
+        let configDir = (configPath as NSString).deletingLastPathComponent
+        return (configDir as NSString).deletingLastPathComponent
+    }
     private var focusObservers: [NSObjectProtocol] = []
     var toolbarMenuItems: [String: NSMenuItem] = [:]
     lazy var menu: NSMenu = buildToolbarMenu()
     lazy var urlInputPanel = URLInputPanel()
 
     override init() {
+        rootPane = .group(rootGroup)
+        activeGroupID = rootGroup.id
         super.init()
         toolbarStyle = ToolbarStyle(rawValue: AppSettings.shared.toolbarStyle.stringValue) ?? .large
         Self.registry.add(self)
-        selectedTabID = tabs.first?.id
+        observeGroups()
+    }
+
+    /// Forward every live group's changes to this controller so SwiftUI observers
+    /// of the computed `tabs` / `selectedTabID` proxies keep firing. Re-run whenever
+    /// `rootPane` is rebuilt.
+    private func observeGroups() {
+        groupObservers = rootPane.allGroups.map { group in
+            group.objectWillChange.sink { [weak self] in
+                self?.objectWillChange.send()
+            }
+        }
     }
 
     func applyToolbarStyle() {
@@ -127,7 +185,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             guard let self else { return }
             self.hideLightbox()
             debugLog("WindowController: clearing tabs on window close")
-            self.tabs = []
+            for group in self.rootPane.allGroups { group.tabs = [] }
         }
         focusObservers = [becomeKey, resignKey, willClose]
 
@@ -266,9 +324,44 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         }
 
         DispatchQueue.main.async {
-            self.tabs = newTabs
-            self.selectedTabID = newSelectedID
+            self.rootGroup.tabs = newTabs
+            self.rootGroup.selectedTabID = newSelectedID
+            self.rootPaneToken = UUID()
         }
+    }
+
+    /// True when the content is the stable non-split root group.
+    var rootIsStableGroup: Bool {
+        if case .group(let g) = rootPane, g === rootGroup { return true }
+        return false
+    }
+
+    /// Build (or tear down) the split pane tree from config. Rebuilds only when the
+    /// split config actually changed, so unrelated edits (e.g. window frame) don't
+    /// destroy live pane surfaces. Divider ratios are ephemeral and not reconciled.
+    private func applySplit(_ config: WindowConfig) {
+        guard let split = config.split else {
+            // Non-split: the stable root group is the content.
+            if !rootIsStableGroup {
+                appliedSplit = nil
+                rootPane = .group(rootGroup)
+                activeGroupID = rootGroup.id
+                observeGroups()
+                rootPaneToken = UUID()
+            }
+            return
+        }
+        if appliedSplit == split { return }
+        appliedSplit = split
+        rootPane = PaneBuilder.build(
+            .split(split),
+            defaultToolbarHidden: config.toolbarHidden ?? false,
+            defaultToolbarStyle: config.toolbarStyle ?? toolbarStyle
+        )
+        activeGroupID = rootPane.allGroups.first?.id ?? rootGroup.id
+        observeGroups()
+        rootPaneToken = UUID()
+        debugLog("WindowController: built split pane tree with \(rootPane.allGroups.count) pane(s)")
     }
 
     private func showLightbox() {
@@ -367,8 +460,9 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         }
         apps = config.apps
         focusable = config.focusable ?? true
-        if let tabConfigs = config.tabs {
-            applyTabsDiff(tabConfigs)
+        applySplit(config)
+        if rootIsStableGroup {
+            applyTabsDiff(config.tabs ?? [])
         }
         if let value = config.alwaysOnTop, value != alwaysOnTop {
             alwaysOnTop = value

@@ -1,0 +1,127 @@
+//
+//  TabGroup.swift
+//  Deepscape
+//
+//  Runtime layout model for split views (the live counterpart to PaneConfig).
+//  A window's split content is a tree of PaneNodes: a SplitNode divides space
+//  between children, and a TabGroup is a self-contained pane with its own tab
+//  bar and tabs.
+//
+//  See docs/internal/split-views-plan.md.
+//
+
+import Combine
+import Foundation
+
+/// A live pane holding its own set of tabs and selection — the tiling unit.
+final class TabGroup: ObservableObject, Identifiable {
+    let id = UUID()
+    @Published var tabs: [Tab]
+    @Published var selectedTabID: UUID?
+    /// Index accented while its context menu is open (mirrors the window tab bar).
+    @Published var accentedIndex: Int?
+    /// Per-pane chrome; falls back to the window default when nil at build time.
+    let toolbarHidden: Bool
+    let toolbarStyle: ToolbarStyle
+
+    init(tabs: [Tab], selectedTabID: UUID? = nil,
+         toolbarHidden: Bool = false, toolbarStyle: ToolbarStyle = .large) {
+        self.tabs = tabs
+        self.selectedTabID = selectedTabID ?? tabs.first?.id
+        self.toolbarHidden = toolbarHidden
+        self.toolbarStyle = toolbarStyle
+    }
+
+    var selectedTab: Tab? {
+        tabs.first { $0.id == selectedTabID }
+    }
+
+    func select(_ tabID: UUID) {
+        guard tabs.contains(where: { $0.id == tabID }) else { return }
+        selectedTabID = tabID
+    }
+}
+
+/// A node in the live pane tree: either a split or a leaf tab group.
+enum PaneNode: Identifiable {
+    case split(SplitNode)
+    case group(TabGroup)
+
+    var id: UUID {
+        switch self {
+        case .split(let node): return node.id
+        case .group(let group): return group.id
+        }
+    }
+
+    /// Every tab group in this subtree, depth-first.
+    var allGroups: [TabGroup] {
+        switch self {
+        case .group(let group): return [group]
+        case .split(let node): return node.children.flatMap { $0.allGroups }
+        }
+    }
+}
+
+/// A split container with mutable (ephemeral) size ratios.
+final class SplitNode: ObservableObject, Identifiable {
+    let id = UUID()
+    let orientation: PaneOrientation
+    let children: [PaneNode]
+    /// Size fraction per child, summing to 1. Mutated by divider drags in memory
+    /// only — never persisted (see plan decision #3).
+    @Published var ratios: [Double]
+
+    init(orientation: PaneOrientation, children: [PaneNode], ratios: [Double]?) {
+        self.orientation = orientation
+        self.children = children
+        self.ratios = SplitNode.normalize(ratios, count: children.count)
+    }
+
+    /// Produce `count` ratios summing to 1, using `raw` when it matches in length.
+    static func normalize(_ raw: [Double]?, count: Int) -> [Double] {
+        guard count > 0 else { return [] }
+        if let raw, raw.count == count {
+            let total = raw.reduce(0, +)
+            if total > 0 { return raw.map { $0 / total } }
+        }
+        return Array(repeating: 1.0 / Double(count), count: count)
+    }
+}
+
+// MARK: - Building the runtime tree from config
+
+enum PaneBuilder {
+    /// Build a live pane tree from a parsed PaneConfig.
+    /// `defaultToolbarHidden` / `defaultToolbarStyle` are the window-level defaults
+    /// a tab group inherits when it does not override them.
+    static func build(
+        _ config: PaneConfig,
+        defaultToolbarHidden: Bool,
+        defaultToolbarStyle: ToolbarStyle
+    ) -> PaneNode {
+        switch config {
+        case .tabGroup(let cfg):
+            let tabs = cfg.tabs.map { Tab(from: $0, configKey: "") }
+            let selected: UUID?
+            if let idx = cfg.selected, idx >= 0, idx < tabs.count {
+                selected = tabs[idx].id
+            } else {
+                selected = tabs.first?.id
+            }
+            return .group(TabGroup(
+                tabs: tabs,
+                selectedTabID: selected,
+                toolbarHidden: cfg.toolbarHidden ?? defaultToolbarHidden,
+                toolbarStyle: cfg.toolbarStyle ?? defaultToolbarStyle
+            ))
+        case .split(let cfg):
+            let children = cfg.panes.map {
+                build($0, defaultToolbarHidden: defaultToolbarHidden,
+                      defaultToolbarStyle: defaultToolbarStyle)
+            }
+            return .split(SplitNode(orientation: cfg.orientation,
+                                    children: children, ratios: cfg.ratios))
+        }
+    }
+}

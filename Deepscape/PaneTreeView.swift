@@ -1,0 +1,236 @@
+//
+//  PaneTreeView.swift
+//  Deepscape
+//
+//  Recursive SwiftUI rendering of a split-view pane tree. A `.split` node lays
+//  its children out with draggable (ephemeral) dividers; a `.group` node renders
+//  a self-contained pane — its own in-content tab bar plus the selected tab's
+//  surface.
+//
+//  See docs/internal/split-views-plan.md.
+//
+
+import SwiftUI
+
+/// Renders a live pane tree. Shared across all panes: one `TabViewStore` owns
+/// every tab's surface, and `projectDir` comes from the window.
+struct PaneTreeView: View {
+    let node: PaneNode
+    let store: TabViewStore
+    let projectDir: String?
+    @ObservedObject var windowController: WindowController
+
+    var body: some View {
+        switch node {
+        case .group(let group):
+            PaneView(group: group, store: store, projectDir: projectDir,
+                     windowController: windowController)
+        case .split(let split):
+            RatioSplitView(node: split) { child in
+                PaneTreeView(node: child, store: store, projectDir: projectDir,
+                             windowController: windowController)
+            }
+        }
+    }
+}
+
+/// Lays child panes out along one axis, sized by `node.ratios`, with draggable
+/// dividers that adjust the ratios in memory only (never persisted).
+struct RatioSplitView<Child: View>: View {
+    @ObservedObject var node: SplitNode
+    @ViewBuilder let child: (PaneNode) -> Child
+
+    private let dividerThickness: CGFloat = 4
+    private let minFraction: CGFloat = 0.05
+
+    @State private var dragStartRatios: [Double]?
+    @State private var hoveredIndex: Int?
+    @State private var draggingIndex: Int?
+
+    /// A coordinate space fixed to this split's container. The divider drag is
+    /// measured here, NOT in the divider's own (moving) frame — otherwise the
+    /// divider trails the pointer and jitters as it re-lays-out mid-drag.
+    private var spaceName: String { "split-\(node.id.uuidString)" }
+
+    var body: some View {
+        GeometryReader { geo in
+            let horizontal = node.orientation == .horizontal
+            let axisLength = horizontal ? geo.size.width : geo.size.height
+            let dividerCount = max(node.children.count - 1, 0)
+            let available = max(axisLength - dividerThickness * CGFloat(dividerCount), 0)
+
+            let layout = horizontal
+                ? AnyLayout(HStackLayout(spacing: 0))
+                : AnyLayout(VStackLayout(spacing: 0))
+
+            layout {
+                ForEach(Array(node.children.enumerated()), id: \.element.id) { index, childNode in
+                    let size = CGFloat(node.ratios[safe: index] ?? 0) * available
+                    child(childNode)
+                        .frame(
+                            width: horizontal ? size : nil,
+                            height: horizontal ? nil : size
+                        )
+                    if index < node.children.count - 1 {
+                        divider(horizontal: horizontal, index: index, available: available)
+                    }
+                }
+            }
+            .coordinateSpace(name: spaceName)
+        }
+    }
+
+    private func divider(horizontal: Bool, index: Int, available: CGFloat) -> some View {
+        // Blends with the panes at rest (theme background); highlights on hover/drag.
+        // Stays highlighted for the whole drag even when a fast move outruns the
+        // thin divider's hover region.
+        let highlighted = hoveredIndex == index || draggingIndex == index
+        let color = highlighted
+            ? AppSettings.shared.themeColor("colors.selectionBg")
+            : AppSettings.shared.themeColor("colors.bg")
+        return Rectangle()
+            .fill(color)
+            .frame(
+                width: horizontal ? dividerThickness : nil,
+                height: horizontal ? nil : dividerThickness
+            )
+            .contentShape(Rectangle())
+            .onHover { inside in
+                hoveredIndex = inside ? index : (hoveredIndex == index ? nil : hoveredIndex)
+                if inside {
+                    (horizontal ? NSCursor.resizeLeftRight : NSCursor.resizeUpDown).push()
+                } else {
+                    NSCursor.pop()
+                }
+            }
+            .gesture(
+                DragGesture(minimumDistance: 1, coordinateSpace: .named(spaceName))
+                    .onChanged { value in
+                        let start = dragStartRatios ?? node.ratios
+                        if dragStartRatios == nil { dragStartRatios = start }
+                        draggingIndex = index
+                        guard available > 0 else { return }
+                        let translation = horizontal ? value.translation.width : value.translation.height
+                        var delta = Double(translation / available)
+                        // Clamp so neither neighbor shrinks below the minimum.
+                        let minF = Double(minFraction)
+                        delta = max(delta, minF - start[index])
+                        delta = min(delta, start[index + 1] - minF)
+                        var updated = start
+                        updated[index] += delta
+                        updated[index + 1] -= delta
+                        node.ratios = updated
+                    }
+                    .onEnded { _ in
+                        dragStartRatios = nil
+                        draggingIndex = nil
+                    }
+            )
+    }
+}
+
+/// A single pane: an optional in-content tab bar plus the selected tab's surface.
+/// The tab bar reuses the exact `TabBar` configuration ContentView uses for the
+/// window, so a pane's tabs look and behave identically to a window's tabs.
+struct PaneView: View {
+    @ObservedObject var group: TabGroup
+    let store: TabViewStore
+    let projectDir: String?
+    @ObservedObject var windowController: WindowController
+    /// When false, the tab bar is suppressed (the window renders it in the titlebar)
+    /// and the window owns the color scheme. Used by the non-split ContentView path.
+    var showTabBar: Bool = true
+
+    private var toolbarHeight: CGFloat {
+        switch group.toolbarStyle {
+        case .large: 52
+        case .compact: 38
+        case .tiny: 30
+        }
+    }
+
+    private var toolbarColorScheme: ColorScheme {
+        AppSettings.shared.toolbarColorScheme(forSelectedTab: group.selectedTab)
+    }
+
+    private var contentColorScheme: ColorScheme {
+        AppSettings.shared.contentColorScheme(forSelectedTab: group.selectedTab)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if showTabBar && !group.toolbarHidden {
+                tabBar
+            }
+            ZStack {
+                AppSettings.shared.themeColor("colors.bg", for: contentColorScheme)
+                if group.selectedTab != nil {
+                    TabContentContainerView(
+                        store: store,
+                        selectedTab: group.selectedTab,
+                        projectDir: projectDir,
+                        style: contentColorScheme == .light ? "light" : "dark"
+                    )
+                    paneStartOverlays
+                }
+            }
+        }
+        .background(AppSettings.shared.themeColor("colors.bg", for: toolbarColorScheme))
+        // Standalone panes own their color scheme; when embedded (showTabBar == false)
+        // the window sets it to avoid conflicting preferredColorScheme values.
+        .preferredColorScheme(showTabBar ? toolbarColorScheme : nil)
+    }
+
+    private var tabBar: some View {
+        ZStack {
+            AppSettings.shared.themeColor("colors.bg", for: toolbarColorScheme)
+            TabStripView(
+                tabs: group.tabs,
+                selectedTabID: group.selectedTabID,
+                toolbarStyle: group.toolbarStyle,
+                colorScheme: toolbarColorScheme,
+                isWindowFocused: windowController.isWindowFocused,
+                accentedIndex: group.accentedIndex,
+                onSelect: { index in group.select(group.tabs[index].id) },
+                onAddTab: { windowController.addTab(to: group) },
+                onRightClick: { index, view, event in
+                    windowController.showPaneTabContextMenu(group: group, tabIndex: index, from: view, event: event)
+                },
+                onBackgroundRightClick: { view, event in
+                    windowController.showPaneBackgroundMenu(group: group, from: view, event: event)
+                }
+            )
+        }
+        .frame(height: toolbarHeight)
+    }
+
+    /// Start-pane choosers for blank tabs, mirroring ContentView.
+    @ViewBuilder private var paneStartOverlays: some View {
+        if let tab = group.selectedTab, tab.app == .new {
+            StartPane(
+                bgColor: AppSettings.shared.themeColor("colors.bg", for: contentColorScheme),
+                fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme),
+                onBrowser: { setSelected { $0.app = .browser; $0.title = "Browser" } },
+                onTerminal: { setSelected { $0.app = .terminal; $0.title = "Terminal" } }
+            )
+        } else if let tab = group.selectedTab, tab.app == .browser, tab.url == nil {
+            BrowserStartPane(
+                bgColor: AppSettings.shared.themeColor("colors.bg", for: contentColorScheme),
+                fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme)
+            ) { url, title in
+                setSelected { $0.url = url; $0.title = title }
+            }
+        }
+    }
+
+    private func setSelected(_ mutate: (inout Tab) -> Void) {
+        guard let index = group.tabs.firstIndex(where: { $0.id == group.selectedTabID }) else { return }
+        mutate(&group.tabs[index])
+    }
+}
+
+private extension Array {
+    subscript(safe index: Int) -> Element? {
+        indices.contains(index) ? self[index] : nil
+    }
+}

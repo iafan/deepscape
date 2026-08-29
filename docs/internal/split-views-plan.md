@@ -1,0 +1,266 @@
+# Split Views — Implementation Plan
+
+Status: **in progress**. This document is the source of truth for the split-views
+feature. Update it as decisions change or phases complete.
+
+## Goal
+
+Let a window's content be **arbitrarily tiled** into panes, split horizontally or
+vertically, with **any app type** in any pane (browser, terminal, plugin). Splits
+are authorable in JSON config **and** creatable interactively. Each pane is a
+self-contained "mini-window": it has **its own always-visible (hideable) tab bar**
+and its own set of tabs — exactly like placing several independent Deepscape
+windows side by side.
+
+## Mental model
+
+Think of today's window content — a tab bar plus the selected tab's surface — as
+one reusable unit. A split window is a **recursive tiling of these units**.
+
+```
+Window content = root Pane
+
+Pane =
+  ├─ split(orientation, [Pane], ratios)     ← divides space between child panes
+  └─ tabgroup(tabs, selected, chrome)        ← a "mini-window": tab bar + surface
+```
+
+- The **tiling unit is the tab group**, not a bare surface. Splitting subdivides
+  screen space *between tab groups*.
+- A **tab** still maps 1:1 to a single surface (browser/terminal/plugin), exactly
+  as today. A tab group holds many tabs and shows one at a time.
+- Today's ordinary window = a root Pane that is a single `tabgroup`. This is the
+  backward-compatible base case: nothing about existing configs changes.
+
+## Key decisions
+
+These are settled unless this doc says otherwise.
+
+1. **Tiling unit = tab group.** Because each tab is still one surface, `TabViewStore`
+   stays keyed by `tab.id`; it just owns the tabs of *all* panes in the window. No
+   "multiple surfaces per tab" problem, no leaf-descriptor refactor needed.
+
+2. **`horizontal` = side by side; `vertical` = stacked.** Defined by *arrangement*,
+   not divider orientation. `ratios` divide width (horizontal) or height (vertical).
+
+   ```
+   "orientation": "horizontal"      "orientation": "vertical"
+   ┌────────┬────────┐              ┌─────────────────┐
+   │        │        │              │        A        │
+   │   A    │   B    │              ├─────────────────┤
+   │        │        │              │        B        │
+   └────────┴────────┘              └─────────────────┘
+    ratios split WIDTH               ratios split HEIGHT
+   ```
+
+3. **Divider drags are ephemeral.** A live resize updates in-memory ratios only;
+   it is never written back to JSON. On config reload, ratios come from config
+   (or equal split when omitted). Same category as zoom/find/focus state.
+
+4. **Two node types: `split` and `tabgroup`.** A tab holds a single surface;
+   there is no split *inside* a single tab — splitting always subdivides space
+   between tab groups. This matches the "independent windows side by side" model
+   and keeps the recursion legible.
+
+5. **Per-pane tab bars, always visible, using the existing `TabBar` component.**
+   Each tab group renders its own tab bar as an in-content strip at its top,
+   hideable per pane via `toolbarHidden`. The NSWindow titlebar keeps only the
+   traffic lights and the drag strip (one native titlebar per window; all tab
+   bars are in-content). See "Toolbar / titlebar integration" below.
+
+6. **Config schema is additive and recursive.** Top-level `tabs` array continues
+   to mean "a single root tab group." A new top-level `split` describes a tree.
+   Fully backward compatible.
+
+7. **Session preservation recurses.** The existing id/content matching that keeps
+   terminal scrollback and scroll position across reloads is extended to walk the
+   pane tree.
+
+8. **Interactive new pane → `.new` StartPane.** Splitting creates a new empty tab
+   group whose first tab is `.new`, reusing the existing Browser/Terminal chooser.
+
+## Config schema
+
+A **pane node** is an object that is exactly one of:
+
+- `{ "split": { "orientation": "horizontal"|"vertical", "ratios": [Double]?, "panes": [PaneNode] } }`
+- `{ "tabs": [TabConfig], "selected": Int?, "toolbarHidden": Bool?, "toolbarStyle": String? }`
+
+The window config's root may be either shape. For backward compatibility, a
+top-level `tabs` array (the current format) is sugar for a single root tab-group
+pane.
+
+Window-level keys (`window`, `alwaysOnTop`, `focusable`, `trafficLightsHidden`,
+`apps`, and the *default* `toolbarStyle`/`toolbarHidden`) stay at the top level.
+A tab group may override `toolbarStyle`/`toolbarHidden` for itself.
+
+### Example — terminal beside a nested split, one pane with two tabs
+
+```json
+{
+  "split": {
+    "orientation": "horizontal",
+    "ratios": [0.5, 0.5],
+    "panes": [
+      { "tabs": [
+          { "app": "terminal" },
+          { "title": "Docs", "app": "preview", "args": { "file": "../README.md" } }
+      ] },
+      { "split": {
+          "orientation": "vertical",
+          "panes": [
+            { "tabs": [ { "url": "http://localhost:3000" } ] },
+            { "tabs": [ { "app": "terminal" } ] }
+          ]
+      } }
+    ]
+  }
+}
+```
+
+### Backward-compatible base case (unchanged)
+
+```json
+{ "tabs": [ { "url": "https://example.com" }, { "app": "terminal" } ] }
+```
+
+## Architecture
+
+- **Model** (`WindowConfig.swift` / new `Pane.swift`): a `Pane` enum
+  (`.split` / `.tabGroup`) plus a `PaneConfig` decodable that parses the schema
+  above. `resolveTabURLs` recurses into every tab group.
+- **Window state** (`WindowController`): owns a `rootPane` tree instead of a flat
+  `tabs`/`selectedTabID`. Compatibility accessors expose the *active* tab group's
+  `tabs`/`selectedTabID` so existing call sites (add/close/reload/edit tab,
+  navigation) operate on the focused pane. An **active tab-group id** tracks which
+  pane is focused.
+- **View** (`ContentView` + new `PaneView` / `SplitContainerView`): renders the
+  `rootPane` recursively. `.split` → `NSSplitView` of child `PaneView`s;
+  `.tabGroup` → `TabBar` strip + `TabContentContainerView`. `TabViewStore` remains
+  one-per-window and holds every tab's surface across all panes.
+- **Surface store** (`TabViewStore`): essentially unchanged; `removeAll(except:)`
+  is fed the union of tab ids across all panes.
+- **Command routing**: find / zoom / reload / notification-suppression target the
+  **active tab group's** selected tab.
+
+### Toolbar / titlebar integration
+
+There is one native titlebar per `NSWindow`, but potentially many tab bars. So:
+
+- The NSWindow titlebar shows **only** traffic lights + the drag strip.
+- Every tab group renders the existing `TabBar` component as an **in-content
+  strip** at the top of its region, honoring per-pane `toolbarStyle` /
+  `toolbarHidden`.
+- Single-pane windows keep today's look by rendering the one tab bar at the very
+  top of the content, flush under the titlebar region.
+
+Open sub-question (resolve during Phase 1): whether the top-left pane's tab bar
+should visually merge into the titlebar band to pixel-match today's single-window
+appearance, or whether a thin uniform in-content strip for *all* panes is
+acceptable. Leaning toward the uniform in-content strip for simplicity.
+
+## Phases
+
+Each phase compiles and ships. Recompile after every change (project rule).
+
+- **Phase 0 — Model & schema (additive, no behavior change).** ✅ done
+  Added `Pane.swift` (`PaneConfig` = `.split` / `.tabGroup`, `PaneOrientation`,
+  `allTabs`, `mappingTabs`). `WindowConfig` gained a top-level `split` field and a
+  `rootPane` accessor; legacy `tabs` wraps into a single root tab group.
+  `resolveTabURLs` refactored to a reusable `resolveTabConfig` applied across the
+  whole tree. `TabConfig` is now `Equatable`. Tests in
+  `DeepscapeTests/PaneConfigTests.swift` (6, passing). No rendering change yet.
+
+- **Phase 1+2 — JSON-declared splits via a parallel render path.** ✅ done
+  Chosen strategy: instead of first refactoring the single-pane window onto the
+  new machinery (risky — changes every window's look), splits render through a
+  **separate path** that leaves the legacy single-tab-group code untouched. When a
+  config has a top-level `split`, `WindowController.rootPane` holds a live
+  `PaneNode` tree and `ContentView` renders `PaneTreeView`; otherwise the existing
+  flat-tab UI runs exactly as before.
+  - `TabGroup.swift` — runtime models: `TabGroup` (ObservableObject: tabs +
+    selection + per-pane chrome), `PaneNode` (`.split`/`.group`), `SplitNode`
+    (ObservableObject, ephemeral `ratios`), `PaneBuilder` (config → tree).
+  - `PaneTreeView.swift` — recursive renderer: `RatioSplitView` (GeometryReader
+    layout sized by ratios, with **draggable ephemeral dividers** — Phase 3 drag
+    landed early) and `PaneView` (per-pane in-content `TabBar` + surface +
+    `.new`/blank-browser StartPane choosers).
+  - `WindowController.applySplit` rebuilds the tree only when the split config
+    actually changes (`SplitConfig: Equatable`), so unrelated live-reload edits
+    don't destroy pane surfaces. `TabViewStore` stays one-per-window; ContentView
+    prunes surfaces to the union of pane tab ids on rebuild.
+  - Demo: `examples/split-demo/split.json`.
+  - Pane tab bars are identical to the window tab bar: right-click tab menu
+    (Reload/Edit/Style/Close) and background New-Tab menu are group-scoped in
+    `WindowController+PaneTabMenu.swift`.
+  - **Shared to prevent drift:** `TabStripView.swift` is the single component that
+    configures `TabBar` (items, colors, active-highlight, notification dots,
+    inactive dimming, click/right-click wiring). Both the window tab bar
+    (ContentView) and pane tab bars (PaneView) render it. The tab-bar/content
+    color-scheme rules live once in `AppSettings.toolbarColorScheme(forSelectedTab:)`
+    / `contentColorScheme(forSelectedTab:)`, used by both paths.
+  - **Not yet:** window-level find/zoom/reload/leader keys still target only the
+    legacy path; a config reload rebuilds the whole tree (no per-pane session
+    reconciliation).
+
+- **Phase 2.5 — Unification (single render/state/operations path).** ✅ done
+  Collapsed the legacy single-window path and the split path onto one set of
+  primitives, so the two implementations can't drift.
+  - `WindowController` now **always** holds a `rootPane`; a non-split window is a
+    single `.group(rootGroup)` where `rootGroup` is a stable `TabGroup` (config
+    reloads reconcile its tabs in place via `applyTabsDiff`). `tabs` /
+    `selectedTabID` / `accentedTabIndex` became **computed proxies to the active
+    group**; `activeGroup` / `allTabs` added. The controller forwards every live
+    group's `objectWillChange` (`observeGroups`) so existing `.onChange(of:
+    windowController.tabs/selectedTabID)` observers still fire against the proxies.
+  - **One set of tab operations + one context menu:** `WindowController+TabContextMenu`
+    is now thin forwarders to the group-scoped implementations in
+    `WindowController+PaneTabMenu` (acting on `activeGroup`); the only
+    window-specific behavior left is closing the window when its last tab closes.
+    The toolbar menu builds via `buildPaneTabMenu`. `PluginManager` uses `allTabs`.
+  - **One content renderer:** `ContentView.normalBody` renders `PaneView(group:
+    rootGroup, showTabBar: false)` for content (start panes, surface container all
+    live in `PaneView`), while still drawing the tab bar in the titlebar via the
+    shared `TabStripView`. `splitBody` renders `PaneTreeView`. The two bodies now
+    differ only in window-chrome placement (titlebar vs. none), not in tab/content
+    logic. Store sync + notification callbacks unified into `syncStore()` /
+    `configureStoreCallbacks()` used by both.
+  - Verified: normal window is visually unchanged (titlebar tabs + terminal);
+    split renders per-pane tabs for all app types; test suite passes.
+  - Note: the floating "New Tab" pill seen over a blank window is macOS's **native
+    window-tabbing** accessory, unrelated to this feature.
+
+- **Phase 3 — Active-pane routing + session preservation.** ← next
+  Track the active tab group (focus follows click / first responder); route
+  find/zoom/reload/notifications to it (find/zoom currently only wired in the
+  non-split body). Add per-pane reconciliation so a config reload preserves
+  unaffected pane surfaces (terminal scrollback) instead of rebuilding the tree.
+  (Divider drag already works.)
+
+- **Phase 4 — Interactive split/close + per-pane tab management.** Leader-key
+  actions (`|` split-right/`-` split-down/`x` close pane — tentative) and a
+  content context menu (Split Horizontally / Split Vertically / Close Pane). New
+  pane opens the `.new` StartPane chooser. Existing add-tab flows scope to the
+  active pane.
+
+- **Phase 5 — Docs.** Update `configuration-files.md`, `skill.md`,
+  `keyboard-shortcuts.md`, `user-interface.md`.
+
+## Risks / watch-list
+
+- **Focus & first responder** across multiple native surfaces (terminals,
+  webviews) in nested `NSSplitView`s — the trickiest area; validate early in
+  Phase 3.
+- **Config reconciliation** of the pane tree without destroying live surfaces
+  (terminal scrollback) on unrelated edits — extend the existing key/content
+  diff carefully.
+- **Titlebar visual parity** for the single-pane case (Phase 1 sub-question).
+- **DeepscapePreview target** membership for any new previewable views (project
+  rule: add to `membershipExceptions`).
+
+## Docs to update (Phase 5)
+
+- `docs/configuration-files.md` — `split` / tab-group schema + orientation figure.
+- `docs/skill.md` — authoring guidance + examples (agent-facing contract).
+- `docs/keyboard-shortcuts.md` — split/close leader keys.
+- `docs/user-interface.md` — interactive split via context menu, per-pane tab bars.

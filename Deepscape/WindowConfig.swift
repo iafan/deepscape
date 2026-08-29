@@ -147,7 +147,7 @@ enum DimensionValue: Codable, Equatable {
 }
 
 struct WindowConfig: Codable {
-    struct TabConfig: Codable {
+    struct TabConfig: Codable, Equatable {
         var title: String
         var app: TabApp?
         var url: URL?
@@ -211,6 +211,9 @@ struct WindowConfig: Codable {
         var height: DimensionValue?
     }
     var tabs: [TabConfig]?
+    /// Optional split layout. When present, the window content is a pane tree
+    /// rooted at this split; otherwise it is a single tab group from `tabs`.
+    var split: PaneConfig.SplitConfig?
     var window: WindowFrame?
     var alwaysOnTop: Bool?
     var focused: Bool?
@@ -221,12 +224,13 @@ struct WindowConfig: Codable {
     var apps: [String: AppOverride]?
 
     private enum CodingKeys: String, CodingKey {
-        case tabs, window, alwaysOnTop, focused, focusable, toolbarStyle, toolbarHidden, trafficLightsHidden, apps
+        case tabs, split, window, alwaysOnTop, focused, focusable, toolbarStyle, toolbarHidden, trafficLightsHidden, apps
         case compactToolbar // backward compat
     }
 
     init(
         tabs: [TabConfig]? = nil,
+        split: PaneConfig.SplitConfig? = nil,
         window: WindowFrame? = nil,
         alwaysOnTop: Bool? = nil,
         focused: Bool? = nil,
@@ -237,6 +241,7 @@ struct WindowConfig: Codable {
         apps: [String: AppOverride]? = nil
     ) {
         self.tabs = tabs
+        self.split = split
         self.window = window
         self.alwaysOnTop = alwaysOnTop
         self.focused = focused
@@ -247,9 +252,19 @@ struct WindowConfig: Codable {
         self.apps = apps
     }
 
+    /// The window content as a pane tree. A top-level `split` becomes the root;
+    /// otherwise the legacy `tabs` array is wrapped in a single root tab group.
+    var rootPane: PaneConfig {
+        if let split {
+            return .split(split)
+        }
+        return .tabGroup(PaneConfig.TabGroupConfig(tabs: tabs ?? []))
+    }
+
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         tabs = try container.decodeIfPresent([TabConfig].self, forKey: .tabs)
+        split = try container.decodeIfPresent(PaneConfig.SplitConfig.self, forKey: .split)
         window = try container.decodeIfPresent(WindowFrame.self, forKey: .window)
         alwaysOnTop = try container.decodeIfPresent(Bool.self, forKey: .alwaysOnTop)
         focused = try container.decodeIfPresent(Bool.self, forKey: .focused)
@@ -268,6 +283,7 @@ struct WindowConfig: Codable {
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encodeIfPresent(tabs, forKey: .tabs)
+        try container.encodeIfPresent(split, forKey: .split)
         try container.encodeIfPresent(window, forKey: .window)
         try container.encodeIfPresent(alwaysOnTop, forKey: .alwaysOnTop)
         try container.encodeIfPresent(focused, forKey: .focused)
@@ -300,44 +316,63 @@ struct WindowConfig: Codable {
         configPath: String,
         resolvePathsForApp: (_ appName: String, _ projectDir: String?) -> [String] = { _, _ in [] }
     ) {
-        guard let tabs else { return }
         let configDir = (configPath as NSString).deletingLastPathComponent
         let projectDir = (configDir as NSString).deletingLastPathComponent
-        self.tabs = tabs.map { tab in
-            var resolved = tab
-            if let raw = tab.rawURLString {
-                // Expand macros on the raw string BEFORE URL parsing to avoid double-encoding
-                let expanded = MacroExpander.expandMacros(in: raw, folderPath: projectDir)
-                resolved.url = TabConfig.parseURL(expanded)
-                resolved.rawURLString = nil
-            }
-            if let url = resolved.url {
-                resolved.url = Self.resolveURL(url, configDir: configDir)
-            }
-            if let scripts = tab.injectScripts {
-                resolved.injectScripts = scripts.map { Self.resolveURL($0, configDir: configDir) }
-            }
-            // Resolve args: expand macros and resolve declared path args
-            if let args = resolved.args {
-                let pathKeys: Set<String>
-                if case .plugin(let name) = tab.app {
-                    pathKeys = Set(resolvePathsForApp(name, projectDir))
-                } else {
-                    pathKeys = []
-                }
-                var resolvedArgs: [String: String] = [:]
-                for (key, value) in args {
-                    var v = MacroExpander.expandMacros(in: value, folderPath: projectDir)
-                    if pathKeys.contains(key) && !v.hasPrefix("/") {
-                        v = ((configDir as NSString)
-                            .appendingPathComponent(v) as NSString)
-                            .standardizingPath
-                    }
-                    resolvedArgs[key] = v
-                }
-                resolved.args = resolvedArgs
-            }
-            return resolved
+        let resolve: (TabConfig) -> TabConfig = { tab in
+            Self.resolveTabConfig(tab, configDir: configDir, projectDir: projectDir,
+                                   resolvePathsForApp: resolvePathsForApp)
         }
+        if let tabs {
+            self.tabs = tabs.map(resolve)
+        }
+        if let split {
+            if case .split(let resolvedSplit) = PaneConfig.split(split).mappingTabs(resolve) {
+                self.split = resolvedSplit
+            }
+        }
+    }
+
+    /// Expands macros and resolves relative URLs, script paths, and path-typed args
+    /// for a single tab config, relative to the config file's directory.
+    private static func resolveTabConfig(
+        _ tab: TabConfig,
+        configDir: String,
+        projectDir: String,
+        resolvePathsForApp: (_ appName: String, _ projectDir: String?) -> [String]
+    ) -> TabConfig {
+        var resolved = tab
+        if let raw = tab.rawURLString {
+            // Expand macros on the raw string BEFORE URL parsing to avoid double-encoding
+            let expanded = MacroExpander.expandMacros(in: raw, folderPath: projectDir)
+            resolved.url = TabConfig.parseURL(expanded)
+            resolved.rawURLString = nil
+        }
+        if let url = resolved.url {
+            resolved.url = Self.resolveURL(url, configDir: configDir)
+        }
+        if let scripts = tab.injectScripts {
+            resolved.injectScripts = scripts.map { Self.resolveURL($0, configDir: configDir) }
+        }
+        // Resolve args: expand macros and resolve declared path args
+        if let args = resolved.args {
+            let pathKeys: Set<String>
+            if case .plugin(let name) = tab.app {
+                pathKeys = Set(resolvePathsForApp(name, projectDir))
+            } else {
+                pathKeys = []
+            }
+            var resolvedArgs: [String: String] = [:]
+            for (key, value) in args {
+                var v = MacroExpander.expandMacros(in: value, folderPath: projectDir)
+                if pathKeys.contains(key) && !v.hasPrefix("/") {
+                    v = ((configDir as NSString)
+                        .appendingPathComponent(v) as NSString)
+                        .standardizingPath
+                }
+                resolvedArgs[key] = v
+            }
+            resolved.args = resolvedArgs
+        }
+        return resolved
     }
 }

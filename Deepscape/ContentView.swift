@@ -9,7 +9,6 @@ import SwiftUI
 
 struct ContentView: View {
     @ObservedObject var windowController: WindowController
-    @ObservedObject private var eventBus = EventBus.shared
     @State private var tabViewStore = TabViewStore()
     @State private var findStates: [UUID: FindState] = [:]
     @State private var escapeMonitor: Any?
@@ -33,38 +32,12 @@ struct ContentView: View {
         }
     }
 
-    private var highlightedTabs: Set<Int> {
-        Set(windowController.tabs.enumerated().compactMap { i, tab in
-            eventBus.has(sourceTabID: tab.id, type: "notification") ? i : nil
-        })
-    }
-
-    private func isPlugin(_ app: TabApp) -> Bool {
-        if case .plugin = app { return true }
-        return false
-    }
-
     private var toolbarColorScheme: ColorScheme {
-        guard AppSettings.shared.adaptiveToolbarTheme.boolValue else {
-            return AppSettings.shared.style.stringValue == "light" ? .light : .dark
-        }
-        // Per-tab style override (only when adaptive is on)
-        if let tab = selectedTab, let override = tab.styleOverride {
-            return override == "light" ? .light : .dark
-        }
-        if let tab = selectedTab, tab.app == .terminal {
-            var variant = AppSettings.shared.terminalStyle.stringValue
-            if variant == "inherit" { variant = AppSettings.shared.style.stringValue }
-            return variant == "light" ? .light : .dark
-        }
-        return AppSettings.shared.style.stringValue == "light" ? .light : .dark
+        AppSettings.shared.toolbarColorScheme(forSelectedTab: selectedTab)
     }
 
     private var contentColorScheme: ColorScheme {
-        if let tab = selectedTab, let override = tab.styleOverride {
-            return override == "light" ? .light : .dark
-        }
-        return toolbarColorScheme
+        AppSettings.shared.contentColorScheme(forSelectedTab: selectedTab)
     }
 
     private var projectDir: String? {
@@ -96,46 +69,93 @@ struct ContentView: View {
         }
     }
 
-    var body: some View {
-        ZStack(alignment: .topTrailing) {
-            if selectedTab != nil {
-                TabContentContainerView(
-                    store: tabViewStore,
-                    selectedTab: selectedTab,
-                    projectDir: projectDir,
-                    style: contentColorScheme == .light ? "light" : "dark"
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+    private var isSplit: Bool {
+        if case .split = windowController.rootPane { return true }
+        return false
+    }
 
-                if let tab = selectedTab, tab.app == .new {
-                    StartPane(
-                        bgColor: AppSettings.shared.themeColor("colors.bg", for: contentColorScheme),
-                        fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme),
-                        onBrowser: {
-                            if let index = windowController.tabs.firstIndex(where: { $0.id == tab.id }) {
-                                windowController.tabs[index].app = .browser
-                                windowController.tabs[index].title = "Browser"
-                            }
-                        },
-                        onTerminal: {
-                            if let index = windowController.tabs.firstIndex(where: { $0.id == tab.id }) {
-                                windowController.tabs[index].app = .terminal
-                                windowController.tabs[index].title = "Terminal"
-                            }
-                        }
-                    )
-                }
-                else if let tab = selectedTab, tab.app == .browser, tab.url == nil {
-                    BrowserStartPane(bgColor: AppSettings.shared.themeColor("colors.bg", for: contentColorScheme), fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme)) { url, title in
-                        if let index = windowController.tabs.firstIndex(where: { $0.id == tab.id }) {
-                            windowController.tabs[index].url = url
-                            windowController.tabs[index].title = title
-                        }
-                    }
-                }
-            } else {
-                AppSettings.shared.themeColor("colors.bg", for: toolbarColorScheme)
+    var body: some View {
+        if isSplit {
+            splitBody(windowController.rootPane)
+        } else {
+            normalBody
+        }
+    }
+
+    /// Keep the shared TabViewStore in sync with the current tabs across all panes:
+    /// prune surfaces for removed tabs, push config changes into existing ones, and
+    /// drop find state for tabs that no longer exist. Used by both layouts.
+    private func syncStore() {
+        windowController.tabViewStore = tabViewStore
+        tabViewStore.projectDir = projectDir
+        tabViewStore.appOverrides = windowController.apps
+        let ids = Set(windowController.allTabs.map(\.id))
+        for id in findStates.keys where !ids.contains(id) {
+            findStates[id] = nil
+        }
+        tabViewStore.removeAll(except: ids)
+        for tab in windowController.allTabs {
+            tabViewStore.updateView(for: tab, projectDir: projectDir)
+        }
+    }
+
+    /// Store callbacks (search match info, tab notifications). Set once per layout.
+    private func configureStoreCallbacks() {
+        tabViewStore.onSearchMatchInfo = { tabID, info in findStates[tabID]?.matchInfo = info }
+        tabViewStore.onTabNotification = { [weak windowController] tabID, title, body, transient in
+            if transient, windowController?.selectedTabID == tabID, windowController?.isWindowFocused == true {
+                debugLog("ContentView: suppressed notification from tab \(tabID) — title: \(title), body: \(body) (tab is active and window is focused)")
+                return
             }
+            EventBus.shared.post(
+                type: "notification",
+                sourceTabID: tabID,
+                configPath: windowController?.configPath,
+                payload: ["title": title, "body": body]
+            )
+        }
+    }
+
+    // MARK: - Split layout
+
+    private func splitBody(_ root: PaneNode) -> some View {
+        PaneTreeView(
+            node: root,
+            store: tabViewStore,
+            projectDir: projectDir,
+            windowController: windowController
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ignoresSafeArea(.container, edges: .top)
+        .overlay(alignment: .top) {
+            WindowDragStrip()
+                .overlay(CursorArea(cursor: .openHand, contextMenu: windowController.menu))
+                .frame(height: 10)
+                .ignoresSafeArea(.container, edges: .top)
+        }
+        .background(AppSettings.shared.themeColor("colors.bg", for: toolbarColorScheme))
+        .preferredColorScheme(toolbarColorScheme)
+        .onAppear {
+            configureStoreCallbacks()
+            syncStore()
+        }
+        .onChange(of: windowController.rootPaneToken) { _, _ in syncStore() }
+    }
+
+    // MARK: - Normal (single tab group) layout
+
+    private var normalBody: some View {
+        ZStack(alignment: .topTrailing) {
+            // Content is the root group rendered by the shared PaneView (its own tab
+            // bar suppressed — the window renders it in the titlebar below).
+            PaneView(
+                group: windowController.rootGroup,
+                store: tabViewStore,
+                projectDir: projectDir,
+                windowController: windowController,
+                showTabBar: false
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             if let tabID = selectedTab?.id, findStates[tabID]?.visible == true {
                 FindBar(
@@ -188,38 +208,25 @@ struct ContentView: View {
             } else {
                 ZStack {
                     WindowDragStrip()
-                    TabBar(
-                        style: windowController.toolbarStyle.tabBarStyle,
-                        items: windowController.tabs.isEmpty
-                            ? [.init(content: .image(systemName: "plus"))]
-                            : windowController.tabs.map { .init(content: .text($0.title)) },
-                        selectedIndex: windowController.tabs.firstIndex { $0.id == windowController.selectedTabID },
-                        highlightBgColor: AppSettings.shared.highlightActiveTab.boolValue && windowController.isWindowFocused
-                            ? AppSettings.shared.themeColor("colors.selectionBg", for: toolbarColorScheme)
-                            : nil,
-                        highlightFgColor: AppSettings.shared.highlightActiveTab.boolValue && windowController.isWindowFocused
-                            ? AppSettings.shared.themeColor("colors.selectionFg", for: toolbarColorScheme)
-                            : nil,
-                        fgColor: AppSettings.shared.themeColor("colors.fg", for: toolbarColorScheme),
-                        headingColor: AppSettings.shared.themeColor("colors.heading", for: toolbarColorScheme),
-                        highlightedTabs: highlightedTabs,
+                    TabStripView(
+                        tabs: windowController.tabs,
+                        selectedTabID: windowController.selectedTabID,
+                        toolbarStyle: windowController.toolbarStyle,
+                        colorScheme: toolbarColorScheme,
+                        isWindowFocused: windowController.isWindowFocused,
+                        accentedIndex: windowController.accentedTabIndex,
                         onSelect: { index in
-                            if windowController.tabs.isEmpty {
-                                windowController.addTab(NSMenuItem())
-                            } else {
-                                let id = windowController.tabs[index].id
-                                DispatchQueue.main.async { windowController.selectedTabID = id }
-                            }
+                            let id = windowController.tabs[index].id
+                            DispatchQueue.main.async { windowController.selectedTabID = id }
                         },
-                        onRightClick: windowController.tabs.isEmpty ? nil : { index, view, event in
+                        onAddTab: { windowController.addTab(NSMenuItem()) },
+                        onRightClick: { index, view, event in
                             windowController.showTabContextMenu(tabIndex: index, from: view, event: event)
                         },
                         onBackgroundRightClick: { view, event in
                             NSMenu.popUpContextMenu(windowController.menu, with: event, for: view)
-                        },
-                        accentedIndex: windowController.accentedTabIndex
+                        }
                     )
-                    .opacity(AppSettings.shared.dimInactiveWindowTabs.boolValue && !windowController.isWindowFocused ? 0.5 : 1)
                 }
                 .frame(height: toolbarHeight)
                 .ignoresSafeArea(.container, edges: .top)
@@ -248,22 +255,11 @@ struct ContentView: View {
             }
         }
         .onChange(of: windowController.pluginReloadToken) { _, _ in
-            for tab in windowController.tabs {
+            for tab in windowController.allTabs {
                 tabViewStore.updateView(for: tab, projectDir: projectDir)
             }
         }
-        .onChange(of: windowController.tabs) { _, newTabs in
-            let validIDs = Set(newTabs.map(\.id))
-            for id in findStates.keys where !validIDs.contains(id) {
-                findStates[id] = nil
-            }
-            tabViewStore.projectDir = projectDir
-            tabViewStore.appOverrides = windowController.apps
-            tabViewStore.removeAll(except: validIDs)
-            for tab in newTabs {
-                tabViewStore.updateView(for: tab, projectDir: projectDir)
-            }
-        }
+        .onChange(of: windowController.tabs) { _, _ in syncStore() }
         .onChange(of: windowController.findCommand) { _, command in
             guard let command, let tab = selectedTab else { return }
             let tabID = tab.id
@@ -314,21 +310,8 @@ struct ContentView: View {
                 wc.findCommand = FindCommand(kind: .dismiss)
                 return nil
             }
-            tabViewStore.projectDir = projectDir
-            tabViewStore.appOverrides = windowController.apps
-            tabViewStore.onSearchMatchInfo = { tabID, info in findStates[tabID]?.matchInfo = info }
-            tabViewStore.onTabNotification = { [weak windowController] tabID, title, body, transient in
-                if transient, windowController?.selectedTabID == tabID, windowController?.isWindowFocused == true {
-                    debugLog("ContentView: suppressed notification from tab \(tabID) — title: \(title), body: \(body) (tab is active and window is focused)")
-                    return
-                }
-                EventBus.shared.post(
-                    type: "notification",
-                    sourceTabID: tabID,
-                    configPath: windowController?.configPath,
-                    payload: ["title": title, "body": body]
-                )
-            }
+            configureStoreCallbacks()
+            syncStore()
         }
         .background(AppSettings.shared.themeColor("colors.bg", for: toolbarColorScheme))
         .animation(.easeInOut(duration: 0.25), value: toolbarColorScheme)
