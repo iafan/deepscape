@@ -106,9 +106,16 @@ struct ContentView: View {
         mouseFocusMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak windowController] event in
             guard let wc = windowController, event.window === wc.window else { return event }
             let point = event.locationInWindow
-            if let group = wc.rootPane.allGroups.first(where: { $0.frameInWindow.contains(point) }),
+            // `allGroups` is depth-first pre-order, so a container group (whose frame
+            // spans its nested panes) precedes its children. Pick the *deepest* group
+            // containing the point — otherwise a click inside an in-tab split would
+            // activate the outer container instead of the actual sub-pane.
+            if let group = wc.rootPane.allGroups.last(where: { $0.frameInWindow.contains(point) }),
                group.id != wc.activeGroupID {
-                wc.activeGroupID = group.id
+                // Activate *and* move keyboard focus into the clicked pane, so a click on
+                // a pane's tab bar (not its content) still takes focus off the previously
+                // focused pane's surface.
+                wc.activatePane(group)
             }
             return event
         }
@@ -130,7 +137,7 @@ struct ContentView: View {
                     set: { find.states[tabID]?.query = $0 }
                 ),
                 matchInfo: find.states[tabID]?.matchInfo,
-                reverseControls: selectedTab?.app == .terminal,
+                reverseControls: selectedTab?.surface?.app == .terminal,
                 focusToken: find.states[tabID]?.focusToken,
                 onCommit: { backwards in
                     guard let tab = selectedTab else { return }

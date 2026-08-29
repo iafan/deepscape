@@ -473,7 +473,7 @@ class PluginManager {
     private func notifyTabsOfRestart(appName: String) {
         for controller in WindowController.allControllers {
             let hasPluginTab = controller.allTabs.contains { tab in
-                if case .plugin(let name) = tab.app, name == appName { return true }
+                if case .plugin(let name) = tab.surface?.app, name == appName { return true }
                 return false
             }
             if hasPluginTab {

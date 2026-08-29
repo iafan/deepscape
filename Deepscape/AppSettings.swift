@@ -53,10 +53,10 @@ class AppSettings {
         guard adaptiveToolbarTheme.boolValue else {
             return style.stringValue == "light" ? .light : .dark
         }
-        if let override = tab?.styleOverride {
+        if let override = tab?.surface?.styleOverride {
             return override == "light" ? .light : .dark
         }
-        if tab?.app == .terminal {
+        if tab?.surface?.app == .terminal {
             var variant = terminalStyle.stringValue
             if variant == "inherit" { variant = style.stringValue }
             return variant == "light" ? .light : .dark
@@ -67,7 +67,7 @@ class AppSettings {
     /// The color scheme for tab content, given the selected tab. A per-tab style
     /// override wins; otherwise it follows the toolbar scheme.
     func contentColorScheme(forSelectedTab tab: Tab?) -> ColorScheme {
-        if let override = tab?.styleOverride {
+        if let override = tab?.surface?.styleOverride {
             return override == "light" ? .light : .dark
         }
         return toolbarColorScheme(forSelectedTab: tab)

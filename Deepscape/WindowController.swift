@@ -76,7 +76,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     func splitPane(_ group: TabGroup, orientation: PaneOrientation) {
         let active = group
         let newGroup = TabGroup(
-            tabs: [Tab(title: "New Tab", app: .new)],
+            tabs: [Tab(title: "New Tab", surface: Surface(app: .new))],
             toolbarHidden: active.toolbarHidden,
             toolbarStyle: active.toolbarStyle
         )
@@ -108,6 +108,38 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         // Interactive layout changes aren't reflected back into the JSON split config.
         appliedSplit = nil
         debugLog("WindowController: split active pane \(orientation)")
+    }
+
+    /// Split a *tab's content* (not the pane): subdivide the tab identified by `tabID`
+    /// into a nested pane tree that lives inside that one tab. The tab's current surface
+    /// moves (live, no reload) into the first sub-pane; a blank pane is added beside it
+    /// and focused. Only meaningful for a surface tab; a subdivided tab is split further
+    /// via its sub-panes' own pane menus.
+    func splitTab(id tabID: UUID, in group: TabGroup, orientation: PaneOrientation) {
+        guard let index = group.tabs.firstIndex(where: { $0.id == tabID }),
+              case .surface(let surface) = group.tabs[index].pane else { return }
+        let tab = group.tabs[index]
+
+        // Child panes start in the default chrome state (top tab bar, default size,
+        // visible) rather than inheriting the parent tab's toolbar settings.
+        // Child A adopts the tab's current surface, moved live so nothing reloads.
+        let leafTab = Tab(title: tab.title, surface: surface)
+        tabViewStore?.transferView(from: tab.id, to: leafTab.id)
+        let childA = TabGroup(tabs: [leafTab])
+        // Child B is a fresh blank pane (Browser/Terminal chooser).
+        let childB = TabGroup(tabs: [Tab(title: "New Tab", surface: Surface(app: .new))])
+
+        group.tabs[index].pane = .split(SplitNode(
+            orientation: orientation,
+            children: [.group(childA), .group(childB)],
+            ratios: nil
+        ))
+
+        activeGroupID = childB.id
+        observeGroups()
+        rootPaneToken = UUID()
+        appliedSplit = nil
+        debugLog("WindowController: split tab \(tab.title) \(orientation)")
     }
 
     /// Close `group`, giving its space to its neighbors and focusing one of them.
@@ -144,13 +176,24 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     // MARK: - Pane-tree helpers
 
     /// The split node that directly contains `group`, and the child index, if any.
+    /// Descends into each tab's own `pane`, so groups nested inside an in-tab split
+    /// are found too.
     private func findParentSplit(of group: TabGroup, in node: PaneNode) -> (SplitNode, Int)? {
-        guard case .split(let s) = node else { return nil }
-        for (i, child) in s.children.enumerated() {
-            if case .group(let g) = child, g === group { return (s, i) }
-            if let found = findParentSplit(of: group, in: child) { return found }
+        switch node {
+        case .surface:
+            return nil
+        case .group(let g):
+            for tab in g.tabs {
+                if let found = findParentSplit(of: group, in: tab.pane) { return found }
+            }
+            return nil
+        case .split(let s):
+            for (i, child) in s.children.enumerated() {
+                if case .group(let g) = child, g === group { return (s, i) }
+                if let found = findParentSplit(of: group, in: child) { return found }
+            }
+            return nil
         }
-        return nil
     }
 
     /// First leaf group found in a subtree (depth-first).
@@ -159,13 +202,43 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     }
 
     /// The split node that directly contains the node with `id`, and its child index.
+    /// Descends into tab panes as well as split children.
     private func findParentSplit(ofNode id: UUID, in node: PaneNode) -> (SplitNode, Int)? {
-        guard case .split(let s) = node else { return nil }
-        for (i, child) in s.children.enumerated() {
-            if child.id == id { return (s, i) }
-            if let found = findParentSplit(ofNode: id, in: child) { return found }
+        switch node {
+        case .surface:
+            return nil
+        case .group(let g):
+            for tab in g.tabs {
+                if let found = findParentSplit(ofNode: id, in: tab.pane) { return found }
+            }
+            return nil
+        case .split(let s):
+            for (i, child) in s.children.enumerated() {
+                if child.id == id { return (s, i) }
+                if let found = findParentSplit(ofNode: id, in: child) { return found }
+            }
+            return nil
         }
-        return nil
+    }
+
+    /// The tab (its group + index) whose own `pane` is the split with `splitID`. Used
+    /// to collapse an in-tab split back into the owning tab when it drops to one child.
+    private func findTabOwning(splitID: UUID, in node: PaneNode) -> (TabGroup, Int)? {
+        switch node {
+        case .surface:
+            return nil
+        case .group(let g):
+            for (i, tab) in g.tabs.enumerated() {
+                if case .split(let s) = tab.pane, s.id == splitID { return (g, i) }
+                if let found = findTabOwning(splitID: splitID, in: tab.pane) { return found }
+            }
+            return nil
+        case .split(let s):
+            for child in s.children {
+                if let found = findTabOwning(splitID: splitID, in: child) { return found }
+            }
+            return nil
+        }
     }
 
     /// Collapse a split that has been reduced to a single child into that child, so
@@ -177,6 +250,22 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     private func collapseIfDegenerate(_ split: SplitNode) {
         guard split.children.count == 1 else { return }
         let survivor = split.children[0]
+
+        // An in-tab split (the split is a tab's own `pane`, not a child of another
+        // split): fold it back into the owning tab. If the survivor is a group with a
+        // single surface tab, the tab becomes a plain surface again (moving the live
+        // surface back onto the tab's id); otherwise the tab hosts the survivor directly.
+        if let (group, tabIndex) = findTabOwning(splitID: split.id, in: rootPane) {
+            if case .group(let g) = survivor, g.tabs.count == 1,
+               case .surface = g.tabs[0].pane {
+                let leaf = g.tabs[0]
+                tabViewStore?.transferView(from: leaf.id, to: group.tabs[tabIndex].id)
+                group.tabs[tabIndex].pane = leaf.pane
+            } else {
+                group.tabs[tabIndex].pane = survivor
+            }
+            return
+        }
 
         guard let (grandparent, idx) = findParentSplit(ofNode: split.id, in: rootPane) else {
             // `split` is the root. Collapsing to a bare group returns the window to a

@@ -13,6 +13,10 @@ struct TabContentContainerView: NSViewRepresentable {
     var selectedTab: Tab?
     var projectDir: String?
     var style: String
+    /// Whether this pane is the window's active pane. Only the active pane grabs
+    /// keyboard focus on a tab switch, so a background pane (e.g. the source pane of a
+    /// just-created split) can't steal focus back from the newly-focused pane.
+    var isActive: Bool = true
 
     func makeNSView(context: Context) -> TabContentContainer {
         TabContentContainer()
@@ -53,15 +57,19 @@ struct TabContentContainerView: NSViewRepresentable {
             container.currentTabID = nil
         }
 
-        // Focus the child view on tab switch (not on every SwiftUI redraw)
+        // Focus the child view on tab switch (not on every SwiftUI redraw), but only
+        // for the active pane — a background pane must not pull focus away from the
+        // active one (e.g. right after a split, when this pane inherits the surface).
         if container.currentTabID != tab.id {
             container.currentTabID = tab.id
-            if container.window != nil {
-                store.focusView(for: tab.id)
-            } else {
-                // View not in window yet (new window) — defer until added
-                let tabID = tab.id
-                container.pendingFocus = { store.focusView(for: tabID) }
+            if isActive {
+                if container.window != nil {
+                    store.focusView(for: tab.id)
+                } else {
+                    // View not in window yet (new window) — defer until added
+                    let tabID = tab.id
+                    container.pendingFocus = { store.focusView(for: tabID) }
+                }
             }
         }
     }

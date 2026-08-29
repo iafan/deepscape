@@ -7,45 +7,45 @@
 
 import Foundation
 
+/// A labeled, selectable entry in a tab bar. A tab always contains a `pane`:
+/// `.surface` for a single app view (the common case), or `.split` when the tab
+/// has been subdivided into a nested pane layout. The surface fields that used to
+/// live here now live on `Surface`, reached through the `.surface` pane.
 struct Tab: Identifiable, Hashable {
     let id: UUID
     var title: String
-    var app: TabApp
-    var url: URL?
-    var command: String?
-    var sendSequence: [SendStep]?
-    var injectScripts: [URL]
-    var args: [String: String]
     var configKey: String
-    var styleOverride: String?  // nil = inherit, "light", "dark"
+    /// This tab's content. `.surface` renders one app; `.split` renders sub-panes.
+    var pane: PaneNode
 
-    init(id: UUID = UUID(), title: String, app: TabApp = .browser, url: URL? = nil,
-         command: String? = nil, sendSequence: [SendStep]? = nil,
-         injectScripts: [URL] = [], args: [String: String] = [:], configKey: String = "",
-         styleOverride: String? = nil) {
+    init(id: UUID = UUID(), title: String, configKey: String = "", pane: PaneNode) {
         self.id = id
         self.title = title
-        self.app = app
-        self.url = url
-        self.command = command
-        self.sendSequence = sendSequence
-        self.injectScripts = injectScripts
-        self.args = args
         self.configKey = configKey
-        self.styleOverride = styleOverride
+        self.pane = pane
+    }
+
+    /// Convenience for the common leaf case: a tab showing a single surface.
+    init(id: UUID = UUID(), title: String, surface: Surface, configKey: String = "") {
+        self.init(id: id, title: title, configKey: configKey, pane: .surface(surface))
     }
 
     init(id: UUID = UUID(), from config: WindowConfig.TabConfig, configKey: String) {
-        self.id = id
-        self.title = config.title
-        self.app = config.app ?? .browser
-        self.url = config.url
-        self.command = config.command
-        self.sendSequence = config.sendSequence
-        self.injectScripts = config.injectScripts ?? []
-        self.args = config.args ?? [:]
-        self.configKey = configKey
-        self.styleOverride = config.style
+        self.init(id: id, title: config.title, configKey: configKey,
+                  pane: .surface(Surface(from: config)))
+    }
+
+    /// The surface this tab shows, or nil when the tab is subdivided (`.split`).
+    var surface: Surface? {
+        if case .surface(let s) = pane { return s }
+        return nil
+    }
+
+    /// Mutate this tab's surface in place. No-op when the tab is subdivided.
+    mutating func updateSurface(_ mutate: (inout Surface) -> Void) {
+        guard case .surface(var s) = pane else { return }
+        mutate(&s)
+        pane = .surface(s)
     }
 
     func hash(into hasher: inout Hasher) {
@@ -55,13 +55,7 @@ struct Tab: Identifiable, Hashable {
     static func == (lhs: Tab, rhs: Tab) -> Bool {
         lhs.id == rhs.id
             && lhs.title == rhs.title
-            && lhs.app == rhs.app
-            && lhs.url == rhs.url
-            && lhs.command == rhs.command
-            && lhs.sendSequence == rhs.sendSequence
-            && lhs.injectScripts == rhs.injectScripts
-            && lhs.args == rhs.args
             && lhs.configKey == rhs.configKey
-            && lhs.styleOverride == rhs.styleOverride
+            && lhs.pane == rhs.pane
     }
 }

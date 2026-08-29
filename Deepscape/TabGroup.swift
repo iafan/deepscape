@@ -54,23 +54,40 @@ final class TabGroup: ObservableObject, Identifiable {
     }
 }
 
-/// A node in the live pane tree: either a split or a leaf tab group.
-enum PaneNode: Identifiable {
+/// A node in the live pane tree. Everything that fills a rectangle is a `PaneNode`:
+/// a `.surface` leaf (one app view), a `.split` (divided space), or a `.group`
+/// (a tab bar hosting panes). The three are uniform — a split is a pane just as a
+/// surface is; a surface is simply the leaf case. Used for the window root, a
+/// split's children, and a tab's content alike.
+enum PaneNode: Identifiable, Equatable {
+    case surface(Surface)
     case split(SplitNode)
     case group(TabGroup)
 
     var id: UUID {
         switch self {
+        case .surface(let surface): return surface.id
         case .split(let node): return node.id
         case .group(let group): return group.id
         }
     }
 
-    /// Every tab group in this subtree, depth-first.
+    /// Every tab group in this subtree, depth-first — descending into each tab's
+    /// own `pane`, so nested (in-tab) splits are reached too.
     var allGroups: [TabGroup] {
         switch self {
-        case .group(let group): return [group]
+        case .surface: return []
+        case .group(let group): return [group] + group.tabs.flatMap { $0.pane.allGroups }
         case .split(let node): return node.children.flatMap { $0.allGroups }
+        }
+    }
+
+    static func == (lhs: PaneNode, rhs: PaneNode) -> Bool {
+        switch (lhs, rhs) {
+        case (.surface(let a), .surface(let b)): return a == b
+        case (.split(let a), .split(let b)): return a === b
+        case (.group(let a), .group(let b)): return a === b
+        default: return false
         }
     }
 }
@@ -134,7 +151,7 @@ enum PaneBuilder {
     ) -> PaneNode {
         switch config {
         case .tabGroup(let cfg):
-            let tabs = cfg.tabs.map { Tab(from: $0, configKey: "") }
+            let tabs = cfg.tabs.map { Tab(from: $0, configKey: "") }  // configKey assigned by reconcile
             let selected: UUID?
             if let idx = cfg.selected, idx >= 0, idx < tabs.count {
                 selected = tabs[idx].id

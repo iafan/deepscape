@@ -1,0 +1,51 @@
+//
+//  Surface.swift
+//  Deepscape
+//
+//  The leaf of the pane tree: a description of a single app view (browser,
+//  terminal, plugin, or the blank chooser). A `Tab` whose `pane` is `.surface`
+//  renders one of these; the live NSView backing it is owned by `TabViewStore`,
+//  keyed by the owning tab's id.
+//
+
+import Foundation
+
+/// What a leaf pane shows. Value type — the live view it maps to lives in the store.
+struct Surface: Equatable, Identifiable {
+    /// Stable identity for this surface node. Distinct from the owning tab's id
+    /// (the store keys tab-owned surfaces by the tab id); used so a surface can be
+    /// a pane-tree node in its own right.
+    let id: UUID
+    var app: TabApp
+    var url: URL?
+    var command: String?
+    var sendSequence: [SendStep]?
+    var injectScripts: [URL]
+    var args: [String: String]
+    var styleOverride: String?  // nil = inherit, "light", "dark"
+
+    init(id: UUID = UUID(), app: TabApp = .browser, url: URL? = nil,
+         command: String? = nil, sendSequence: [SendStep]? = nil,
+         injectScripts: [URL] = [], args: [String: String] = [:],
+         styleOverride: String? = nil) {
+        self.id = id
+        self.app = app
+        self.url = url
+        self.command = command
+        self.sendSequence = sendSequence
+        self.injectScripts = injectScripts
+        self.args = args
+        self.styleOverride = styleOverride
+    }
+
+    init(from config: WindowConfig.TabConfig) {
+        self.id = UUID()
+        self.app = config.app ?? .browser
+        self.url = config.url
+        self.command = config.command
+        self.sendSequence = config.sendSequence
+        self.injectScripts = config.injectScripts ?? []
+        self.args = config.args ?? [:]
+        self.styleOverride = config.style
+    }
+}

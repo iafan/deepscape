@@ -15,7 +15,7 @@ extension WindowController {
     // MARK: - Operations
 
     func addTab(to group: TabGroup) {
-        let tab = Tab(title: "New Tab", app: .new)
+        let tab = Tab(title: "New Tab", surface: Surface(app: .new))
         group.tabs.append(tab)
         group.selectedTabID = tab.id
     }
@@ -29,14 +29,14 @@ extension WindowController {
     func editTab(id tabID: UUID, in group: TabGroup) {
         guard let window,
               let index = group.tabs.firstIndex(where: { $0.id == tabID }),
-              let tabURL = group.tabs[index].url else { return }
+              let tabURL = group.tabs[index].surface?.url else { return }
         let tab = group.tabs[index]
         group.selectedTabID = tabID
         urlInputPanel.onSubmit = { [weak group] (url: URL, title: String) in
             guard let group,
                   let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
             group.tabs[i].title = title
-            group.tabs[i].url = url
+            group.tabs[i].updateSurface { $0.url = url }
         }
         urlInputPanel.present(relativeTo: window, url: tabURL.absoluteString, title: tab.title)
     }
@@ -82,13 +82,33 @@ extension WindowController {
             mi.target = self
             mi.representedObject = info(["value": value])
             mi.state = {
-                if value == "inherit" { return tab.styleOverride == nil ? .on : .off }
-                return tab.styleOverride == value ? .on : .off
+                if value == "inherit" { return tab.surface?.styleOverride == nil ? .on : .off }
+                return tab.surface?.styleOverride == value ? .on : .off
             }()
             styleSub.addItem(mi)
         }
         styleItem.submenu = styleSub
         menu.addItem(styleItem)
+
+        // Split the tab's content into a nested layout (only for a single-surface tab;
+        // an already-subdivided tab is split further via its sub-panes' own menus).
+        if tab.surface != nil {
+            menu.addItem(.separator())
+
+            let splitH = NSMenuItem(title: "Split Horizontally", action: #selector(paneContextSplitTabHorizontal(_:)), keyEquivalent: "")
+            splitH.target = self
+            splitH.representedObject = info()
+            splitH.image = NSImage(systemSymbolName: "rectangle.split.2x1", accessibilityDescription: nil)
+            menu.addItem(splitH)
+
+            let splitV = NSMenuItem(title: "Split Vertically", action: #selector(paneContextSplitTabVertical(_:)), keyEquivalent: "")
+            splitV.target = self
+            splitV.representedObject = info()
+            splitV.image = NSImage(systemSymbolName: "rectangle.split.1x2", accessibilityDescription: nil)
+            menu.addItem(splitV)
+
+            menu.addItem(.separator())
+        }
 
         let closeItem = NSMenuItem(title: "Close", action: #selector(paneContextClose(_:)), keyEquivalent: "")
         closeItem.target = self
@@ -319,12 +339,22 @@ extension WindowController {
               let id = info["tabID"] as? UUID,
               let value = info["value"] as? String,
               let index = group.tabs.firstIndex(where: { $0.id == id }) else { return }
-        group.tabs[index].styleOverride = value == "inherit" ? nil : value
+        group.tabs[index].updateSurface { $0.styleOverride = value == "inherit" ? nil : value }
     }
 
     @objc private func paneContextClose(_ sender: NSMenuItem) {
         guard let group = group(from: sender), let id = tabID(from: sender) else { return }
         closeTab(id: id, in: group)
+    }
+
+    @objc private func paneContextSplitTabHorizontal(_ sender: NSMenuItem) {
+        guard let group = group(from: sender), let id = tabID(from: sender) else { return }
+        splitTab(id: id, in: group, orientation: .horizontal)
+    }
+
+    @objc private func paneContextSplitTabVertical(_ sender: NSMenuItem) {
+        guard let group = group(from: sender), let id = tabID(from: sender) else { return }
+        splitTab(id: id, in: group, orientation: .vertical)
     }
 
     @objc private func paneContextAddTab(_ sender: NSMenuItem) {

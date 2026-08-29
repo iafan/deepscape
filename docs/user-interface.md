@@ -54,7 +54,7 @@ Right-click the title-bar area to open the window's context menu:
 - **Always on top** — keep the window above all other windows.
 - **Hide traffic lights / Show traffic lights** — toggle the close, minimize, and zoom buttons.
 - **Current pane** — actions for the focused pane: New Tab, Toolbar size, Hide/Show toolbar, and Split Horizontally / Split Vertically / Close Pane. (These act on whichever pane is focused; each pane also has the same actions in its own tab-bar menu — see [Split Panes](#split-panes).)
-- **Current tab** — the focused pane's active tab actions: Reload, Edit, Style, and Close.
+- **Current tab** — the focused pane's active tab actions: Reload, Edit, Style, Split Horizontally / Split Vertically (see [Splitting inside a tab](#splitting-inside-a-tab)), and Close.
 
 When the toolbar is hidden, the context menu also lists the focused pane's tabs at the top so you can switch between them.
 
@@ -77,7 +77,7 @@ on that pane alone, so a pane behaves like an independent window:
 - **New Tab** — add a tab to this pane.
 - **Toolbar size** — set this pane's tab-bar height.
 - **Hide toolbar / Show toolbar** — toggle this pane's tab bar.
-- **Current tab** — the active tab's actions (Reload, Edit, Style, Close).
+- **Current tab** — the active tab's actions (Reload, Edit, Style, Split Horizontally / Split Vertically, Close).
 - **Split Horizontally** — divide this pane into two side-by-side panes.
 - **Split Vertically** — divide it into two stacked panes.
 - **Close Pane** — close this pane; its space flows to its neighbors.
@@ -89,6 +89,25 @@ in the window's title-bar context menu.)
 A newly created pane starts empty and shows a Browser / Terminal chooser. There are
 also leader-key shortcuts for splitting and closing — see
 [Keyboard Shortcuts](keyboard-shortcuts.md).
+
+### Splitting inside a tab
+
+The pane menu's **Split Horizontally / Split Vertically** subdivide the whole pane,
+adding a new pane *beside* the current one — the new pane gets its own tab bar, and
+you end up with two side-by-side tab groups.
+
+Sometimes you instead want the split to live *inside a single tab*, so each tab
+holds its own layout and switching tabs switches the whole arrangement. For that,
+use **Split Horizontally / Split Vertically** on the **tab's** context menu
+(right-click the tab itself, or the **Current tab** submenu). The tab's current
+content moves — live, without reloading — into the first sub-pane, and a new blank
+sub-pane opens beside it. Each sub-pane is a full pane with its own tab bar, so you
+can keep splitting, add tabs, or split a sub-pane's tab again, nesting to any depth.
+
+Closing sub-panes (via **Close Pane**) collapses the layout back; when a split tab
+is reduced to a single sub-pane holding one tab, it folds back into an ordinary
+single-content tab. In-tab splits are a runtime arrangement and are not written back
+to the config file.
 
 ### Resizing panes
 
@@ -107,7 +126,7 @@ active.
 
 When the toolbar is hidden, the web content fills the entire window. You can still:
 
-- **Drag the window** by grabbing it near the top edge — the cursor will change to a hand.
+- **Drag the window** by grabbing it near the top edge — the strip highlights along its top edge on hover.
 - **Access the context menu** by right-clicking near the top edge of the window.
 
 ## Settings

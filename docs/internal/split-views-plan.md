@@ -57,10 +57,15 @@ These are settled unless this doc says otherwise.
    it is never written back to JSON. On config reload, ratios come from config
    (or equal split when omitted). Same category as zoom/find/focus state.
 
-4. **Two node types: `split` and `tabgroup`.** A tab holds a single surface;
-   there is no split *inside* a single tab — splitting always subdivides space
-   between tab groups. This matches the "independent windows side by side" model
-   and keeps the recursion legible.
+4. **Unified pane node.** *(Updated — this decision originally forbade splitting
+   inside a tab.)* Everything that fills a rectangle is one recursive `PaneNode`:
+   a `.surface` leaf (one app view), a `.split`, or a `.group` (tab bar). A `Tab`
+   now *contains* a `PaneNode` (`Tab.pane`): normally `.surface`, but `.split` once
+   the tab is subdivided — so a split can live inside a single tab, with each
+   sub-pane a full tab group. The surface fields moved off `Tab` onto a `Surface`
+   value (the `.surface` leaf). See `Surface.swift`, `Tab.swift`, and
+   `WindowController.splitTab(id:in:orientation:)`. In-tab splits are runtime-only
+   (not yet expressible in config), matching interactive window-level splits.
 
 5. **Per-pane tab bars, always visible, using the existing `TabBar` component.**
    Each tab group renders its own tab bar as an in-content strip at its top,

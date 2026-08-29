@@ -283,7 +283,7 @@ Can be set at the window level (default for all panes) and overridden per pane i
 
 Type: `boolean`. Default: `false`.
 
-Hide the toolbar entirely. When hidden, you can still drag the window by grabbing it near the top edge — the cursor will change to a hand. Right-clicking the title bar area opens a context menu for tab switching and settings.
+Hide the toolbar entirely. When hidden, you can still drag the window by grabbing it near the top edge — the strip highlights along its top edge on hover. Right-clicking the title bar area opens a context menu for tab switching and settings.
 
 ### `trafficLightsHidden`
 

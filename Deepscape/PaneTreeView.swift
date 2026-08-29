@@ -30,6 +30,11 @@ struct PaneTreeView: View {
                 PaneTreeView(node: child, store: store, projectDir: projectDir,
                              windowController: windowController)
             }
+        case .surface:
+            // A bare surface as a tree node (not owned by a tab) isn't produced by the
+            // current UI — splits are built from tab groups. Rendered empty for
+            // exhaustiveness; hosting a bare surface would need store keying by surface id.
+            Color.clear
         }
     }
 }
@@ -202,17 +207,26 @@ struct PaneView: View {
         }
     }
 
-    private var paneContent: some View {
+    @ViewBuilder private var paneContent: some View {
         ZStack {
             AppSettings.shared.themeColor("colors.bg", for: contentColorScheme)
-            if group.selectedTab != nil {
-                TabContentContainerView(
-                    store: store,
-                    selectedTab: group.selectedTab,
-                    projectDir: projectDir,
-                    style: contentColorScheme == .light ? "light" : "dark"
-                )
-                paneStartOverlays
+            if let tab = group.selectedTab {
+                switch tab.pane {
+                case .surface:
+                    TabContentContainerView(
+                        store: store,
+                        selectedTab: tab,
+                        projectDir: projectDir,
+                        style: contentColorScheme == .light ? "light" : "dark",
+                        isActive: isActivePane && windowController.isWindowFocused
+                    )
+                    paneStartOverlays
+                case .split, .group:
+                    // The tab is subdivided — render its nested pane tree in place of a
+                    // single surface. Recurses back through PaneTreeView → PaneView.
+                    PaneTreeView(node: tab.pane, store: store, projectDir: projectDir,
+                                 windowController: windowController)
+                }
             }
         }
     }
@@ -254,19 +268,21 @@ struct PaneView: View {
 
     /// Start-pane choosers for blank tabs, mirroring ContentView.
     @ViewBuilder private var paneStartOverlays: some View {
-        if let tab = group.selectedTab, tab.app == .new {
+        if let tab = group.selectedTab, tab.surface?.app == .new {
             StartPane(
                 bgColor: AppSettings.shared.themeColor("colors.bg", for: contentColorScheme),
                 fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme),
-                onBrowser: { setSelected { $0.app = .browser; $0.title = "Browser" } },
-                onTerminal: { setSelected { $0.app = .terminal; $0.title = "Terminal" } }
+                isActive: isActivePane && windowController.isWindowFocused,
+                onBrowser: { setSelected { $0.title = "Browser"; $0.updateSurface { $0.app = .browser } } },
+                onTerminal: { setSelected { $0.title = "Terminal"; $0.updateSurface { $0.app = .terminal } } }
             )
-        } else if let tab = group.selectedTab, tab.app == .browser, tab.url == nil {
+        } else if let tab = group.selectedTab, tab.surface?.app == .browser, tab.surface?.url == nil {
             BrowserStartPane(
                 bgColor: AppSettings.shared.themeColor("colors.bg", for: contentColorScheme),
-                fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme)
+                fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme),
+                isActive: isActivePane && windowController.isWindowFocused
             ) { url, title in
-                setSelected { $0.url = url; $0.title = title }
+                setSelected { $0.title = title; $0.updateSurface { $0.url = url } }
             }
         }
     }

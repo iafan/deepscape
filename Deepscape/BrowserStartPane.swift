@@ -3,6 +3,7 @@ import SwiftUI
 struct BrowserStartPane: View {
     var bgColor: Color
     var fgColor: Color
+    var isActive: Bool = true
     var onSubmit: (URL, String) -> Void
 
     @State private var input = ""
@@ -57,6 +58,11 @@ struct BrowserStartPane: View {
             }
         }
         .background(FocusGrabber(isFocused: $isFocused))
+        // Re-grab focus when this pane becomes active (clicked after another pane held
+        // keyboard focus); FocusGrabber alone only fires on first attach.
+        .onChange(of: isActive) { _, active in
+            if active { isFocused = true }
+        }
     }
 }
 

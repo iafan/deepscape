@@ -239,7 +239,11 @@ final class TerminalContainer: NSView {
         removeWindowFocusObservers()
         if let surface, let window {
             applyContentScale()
-            ghostty_surface_set_focus(surface, window.isKeyWindow)
+            // Only claim focus if we're actually the first responder — otherwise a
+            // reparent (e.g. this surface being moved into the inactive pane of a
+            // freshly-created split) would relight the cursor even though another pane
+            // holds focus. Mirrors the didBecomeKey observer's firstResponder check.
+            ghostty_surface_set_focus(surface, window.isKeyWindow && window.firstResponder === self)
         }
         if let window {
             let nc = NotificationCenter.default

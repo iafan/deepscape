@@ -2,6 +2,10 @@ import SwiftUI
 
 struct TabTypeSelectorPane: View {
     var fgColor: Color
+    /// Whether this chooser's pane is the window's active pane. Drives keyboard focus
+    /// so `b`/`t` work after the pane is (re)activated by a click, not only on first
+    /// appearance.
+    var isActive: Bool = true
     var onBrowser: () -> Void
     var onTerminal: () -> Void
 
@@ -32,6 +36,11 @@ struct TabTypeSelectorPane: View {
         .onKeyPress("b") { onBrowser(); return .handled }
         .onKeyPress("t") { onTerminal(); return .handled }
         .background(FocusGrabber(isFocused: $isFocused))
+        // Re-grab focus when this pane becomes active (e.g. clicked after another pane
+        // had keyboard focus). FocusGrabber alone only fires on first attach.
+        .onChange(of: isActive) { _, active in
+            if active { isFocused = true }
+        }
     }
 
     private func button<Icon: View>(label: String, shortcut: String, action: @escaping () -> Void, @ViewBuilder icon: () -> Icon) -> some View {

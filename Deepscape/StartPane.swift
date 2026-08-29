@@ -3,6 +3,7 @@ import SwiftUI
 struct StartPane: View {
     var bgColor: Color
     var fgColor: Color
+    var isActive: Bool = true
     var onBrowser: () -> Void
     var onTerminal: () -> Void
 
@@ -10,6 +11,7 @@ struct StartPane: View {
         PlaceholderPanel(bgColor: bgColor) {
             TabTypeSelectorPane(
                 fgColor: fgColor,
+                isActive: isActive,
                 onBrowser: onBrowser,
                 onTerminal: onTerminal
             )
