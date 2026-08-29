@@ -10,17 +10,9 @@ import SwiftUI
 struct ContentView: View {
     @ObservedObject var windowController: WindowController
     @State private var tabViewStore = TabViewStore()
-    @State private var findStates: [UUID: FindState] = [:]
+    @State private var find = FindCoordinator()
     @State private var escapeMonitor: Any?
     @State private var mouseFocusMonitor: Any?
-    @State private var dragStripHovered = false
-
-    private struct FindState {
-        var visible = false
-        var query = ""
-        var matchInfo: String?
-        var focusToken = UUID()
-    }
 
     private var selectedTab: Tab? {
         windowController.tabs.first { $0.id == windowController.selectedTabID }
@@ -40,29 +32,6 @@ struct ContentView: View {
         return (configDir as NSString).deletingLastPathComponent
     }
 
-    private func showFind(for tab: Tab) {
-        let tabID = tab.id
-        if findStates[tabID] == nil {
-            findStates[tabID] = FindState()
-        }
-        findStates[tabID]?.visible = true
-        findStates[tabID]?.focusToken = UUID()
-        windowController.isFindBarVisible = true
-        tabViewStore.startSearch(for: tab)
-        if let query = findStates[tabID]?.query, !query.isEmpty {
-            tabViewStore.updateSearchQuery(for: tab, query: query)
-        }
-    }
-
-    private func dismissFind(for tabID: UUID) {
-        findStates[tabID]?.visible = false
-        windowController.isFindBarVisible = false
-        if let tab = windowController.tabs.first(where: { $0.id == tabID }) {
-            tabViewStore.endSearch(for: tab)
-            tabViewStore.focusView(for: tabID)
-        }
-    }
-
     var body: some View {
         windowContent
             .onChange(of: windowController.selectedTabID) { _, newID in
@@ -70,7 +39,7 @@ struct ContentView: View {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
                         EventBus.shared.clear(sourceTabID: newID, type: "notification")
                     }
-                    windowController.isFindBarVisible = findStates[newID]?.visible == true
+                    windowController.isFindBarVisible = find.isVisible(newID)
                 } else {
                     windowController.isFindBarVisible = false
                 }
@@ -96,26 +65,7 @@ struct ContentView: View {
             .onChange(of: windowController.rootPaneToken) { _, _ in syncStore() }
             .onChange(of: windowController.findCommand) { _, command in
                 guard let command, let tab = selectedTab else { return }
-                let tabID = tab.id
-                switch command.kind {
-                case .show:
-                    showFind(for: tab)
-                case .next:
-                    let query = findStates[tabID]?.query ?? ""
-                    tabViewStore.findNext(for: tab, query: query)
-                case .previous:
-                    let query = findStates[tabID]?.query ?? ""
-                    tabViewStore.findPrevious(for: tab, query: query)
-                case .useSelection:
-                    tabViewStore.useSelectionForFind(for: tab) { text in
-                        guard let text, !text.isEmpty else { return }
-                        showFind(for: tab)
-                        findStates[tabID]?.query = text
-                        tabViewStore.updateSearchQuery(for: tab, query: text)
-                    }
-                case .dismiss:
-                    dismissFind(for: tabID)
-                }
+                find.handle(command, selectedTab: tab)
             }
             .onChange(of: windowController.zoomCommand) { _, command in
                 guard let command, let tab = selectedTab else { return }
@@ -125,11 +75,12 @@ struct ContentView: View {
                 case .reset: tabViewStore.resetZoom(for: tab)
                 }
             }
-            .onChange(of: findStates[selectedTab?.id ?? UUID()]?.query) { _, newQuery in
+            .onChange(of: find.states[selectedTab?.id ?? UUID()]?.query) { _, _ in
                 guard let tab = selectedTab else { return }
-                tabViewStore.updateSearchQuery(for: tab, query: newQuery ?? "")
+                find.queryChanged(for: tab)
             }
             .onAppear {
+                find.configure(windowController: windowController, store: tabViewStore)
                 installMonitors()
                 configureStoreCallbacks()
                 syncStore()
@@ -172,18 +123,18 @@ struct ContentView: View {
     }
 
     @ViewBuilder private var findBarOverlay: some View {
-        if let tabID = selectedTab?.id, findStates[tabID]?.visible == true {
+        if let tabID = selectedTab?.id, find.states[tabID]?.visible == true {
             FindBar(
                 query: Binding(
-                    get: { findStates[tabID]?.query ?? "" },
-                    set: { findStates[tabID]?.query = $0 }
+                    get: { find.states[tabID]?.query ?? "" },
+                    set: { find.states[tabID]?.query = $0 }
                 ),
-                matchInfo: findStates[tabID]?.matchInfo,
+                matchInfo: find.states[tabID]?.matchInfo,
                 reverseControls: selectedTab?.app == .terminal,
-                focusToken: findStates[tabID]?.focusToken,
+                focusToken: find.states[tabID]?.focusToken,
                 onCommit: { backwards in
                     guard let tab = selectedTab else { return }
-                    let query = findStates[tabID]?.query ?? ""
+                    let query = find.states[tabID]?.query ?? ""
                     if backwards {
                         tabViewStore.findPrevious(for: tab, query: query)
                     } else {
@@ -191,7 +142,7 @@ struct ContentView: View {
                     }
                 },
                 onDismiss: {
-                    dismissFind(for: tabID)
+                    find.dismiss(for: tabID)
                 }
             )
         }
@@ -205,9 +156,7 @@ struct ContentView: View {
         tabViewStore.projectDir = projectDir
         tabViewStore.appOverrides = windowController.apps
         let ids = Set(windowController.allTabs.map(\.id))
-        for id in findStates.keys where !ids.contains(id) {
-            findStates[id] = nil
-        }
+        find.prune(validIDs: ids)
         tabViewStore.removeAll(except: ids)
         for tab in windowController.allTabs {
             tabViewStore.updateView(for: tab, projectDir: projectDir)
@@ -216,7 +165,6 @@ struct ContentView: View {
 
     /// Store callbacks (search match info, tab notifications). Set once per layout.
     private func configureStoreCallbacks() {
-        tabViewStore.onSearchMatchInfo = { tabID, info in findStates[tabID]?.matchInfo = info }
         tabViewStore.onTabNotification = { [weak windowController] tabID, title, body, transient in
             if transient, windowController?.selectedTabID == tabID, windowController?.isWindowFocused == true {
                 debugLog("ContentView: suppressed notification from tab \(tabID) — title: \(title), body: \(body) (tab is active and window is focused)")
@@ -247,20 +195,7 @@ struct ContentView: View {
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay(alignment: .top) {
-                    WindowDragStrip()
-                        .overlay(CursorArea(contextMenu: windowController.menu))
-                        .overlay(alignment: .top) {
-                            Rectangle()
-                                .fill(
-                                    dragStripHovered
-                                        ? AppSettings.shared.themeColor("colors.selectionBg")
-                                        : Color.clear
-                                )
-                                .frame(height: 4)
-                                .allowsHitTesting(false)
-                        }
-                        .frame(height: 10)
-                        .onHover { dragStripHovered = $0 }
+                    WindowDragStripBar(menu: windowController.menu)
                 }
 
                 // Anchor the find bar to the active pane's top-right corner.

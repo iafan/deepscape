@@ -28,3 +28,28 @@ struct WindowDragStrip: NSViewRepresentable {
 
     func updateNSView(_ nsView: WindowDragView, context: Context) {}
 }
+
+/// The full-width strip along the window's top edge used to drag the window.
+/// Highlights a thin bar along its top edge on hover, matching the split-pane
+/// dividers, and exposes the window's context menu on right-click.
+struct WindowDragStripBar: View {
+    var menu: NSMenu?
+    @State private var hovered = false
+
+    var body: some View {
+        WindowDragStrip()
+            .overlay(CursorArea(contextMenu: menu))
+            .overlay(alignment: .top) {
+                Rectangle()
+                    .fill(
+                        hovered
+                            ? AppSettings.shared.themeColor("colors.selectionBg")
+                            : Color.clear
+                    )
+                    .frame(height: 4)
+                    .allowsHitTesting(false)
+            }
+            .frame(height: 10)
+            .onHover { hovered = $0 }
+    }
+}
