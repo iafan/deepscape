@@ -24,6 +24,7 @@ struct BrowserStartPane: View {
 
                 TextField("Search or enter URL", text: $input)
                     .textFieldStyle(.plain)
+                    .lineLimit(1)
                     .font(.system(size: 18, weight: .light))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
@@ -33,8 +34,20 @@ struct BrowserStartPane: View {
                     )
                     .frame(maxWidth: 600)
                     .focused($isFocused)
+                    // Keep it single-line: when a multi-line value is pasted (or an
+                    // Option-Return sneaks in), collapse to the first non-empty line,
+                    // trimmed — so pasting a URL wrapped in spaces/newlines lands clean.
+                    .onChange(of: input) { _, newValue in
+                        guard newValue.contains(where: \.isNewline) else { return }
+                        input = newValue
+                            .split(whereSeparator: \.isNewline)
+                            .lazy
+                            .map { $0.trimmingCharacters(in: .whitespaces) }
+                            .first { !$0.isEmpty } ?? ""
+                    }
                     .onSubmit {
-                        guard let resolution = InputResolver.resolve(input) else { return }
+                        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard let resolution = InputResolver.resolve(trimmed) else { return }
                         onSubmit(resolution.url, resolution.defaultTitle)
                     }
 
