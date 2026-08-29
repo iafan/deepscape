@@ -20,8 +20,8 @@ struct AboutView: View {
         BuildInfo.commitSHA
     }
 
-    private var commitDate: String {
-        BuildInfo.commitDate
+    private var buildTime: String {
+        BuildInfo.buildTime
     }
 
     var body: some View {
@@ -45,9 +45,14 @@ struct AboutView: View {
                     .font(.system(size: 12))
                     .foregroundStyle(secondaryFgColor)
                 if !commitSHA.isEmpty {
-                    Text("\(commitSHA)\(commitDate.isEmpty ? "" : " @ \(commitDate)")")
+                    Text("\(commitSHA)\(buildTime.isEmpty ? "" : " @ \(buildTime)")")
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(secondaryFgColor.opacity(0.7))
+                    if BuildInfo.isDirty {
+                        Text("Includes uncommitted changes")
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(secondaryFgColor.opacity(0.7))
+                    }
                 }
             }
             .textSelection(.enabled)
