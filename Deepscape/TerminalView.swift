@@ -207,8 +207,20 @@ final class TerminalContainer: NSView {
 
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
+        applyContentScale()
+    }
+
+    /// Push the current backing scale factor to Ghostty *and* the render layer(s).
+    /// Called on creation-in-window and whenever the backing scale changes (dragging
+    /// between displays with different DPI). Ghostty renders into a Metal layer whose
+    /// `contentsScale` AppKit does not reliably update on its own, so set it explicitly
+    /// (matching Ghostty's own macOS embedding) — otherwise a window dragged across a
+    /// 1x/2x boundary keeps the old scale and text renders at 2x/0.5x the right size.
+    private func applyContentScale() {
         guard let surface, let window else { return }
         let scale = window.backingScaleFactor
+        layer?.contentsScale = scale
+        layer?.sublayers?.forEach { $0.contentsScale = scale }
         ghostty_surface_set_content_scale(surface, scale, scale)
         updateSurfaceSize()
     }
@@ -226,9 +238,7 @@ final class TerminalContainer: NSView {
         super.viewDidMoveToWindow()
         removeWindowFocusObservers()
         if let surface, let window {
-            let scale = window.backingScaleFactor
-            ghostty_surface_set_content_scale(surface, scale, scale)
-            updateSurfaceSize()
+            applyContentScale()
             ghostty_surface_set_focus(surface, window.isKeyWindow)
         }
         if let window {
