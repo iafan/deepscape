@@ -161,7 +161,7 @@ struct DeepscapeApp: App {
 
                 Button("New Tab") {
                     guard let controller = WindowController.allControllers.first(where: { $0.window === NSApp.keyWindow }) else { return }
-                    controller.addTab(NSMenuItem())
+                    controller.addTab(to: controller.activeGroup)
                 }
                 .keyboardShortcut("t")
 

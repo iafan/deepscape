@@ -27,9 +27,11 @@ final class TabGroup: ObservableObject, Identifiable {
     /// Not @Published — read on demand during navigation, not observed.
     var frameInWindow: CGRect = .zero
     /// Per-pane chrome; falls back to the window default when nil at build time.
-    /// `var` so a collapse can fold a pane's chrome into the stable root group.
-    var toolbarHidden: Bool
-    var toolbarStyle: ToolbarStyle
+    /// @Published so a pane's own context menu can hide its tab bar or change its
+    /// toolbar size and have just that pane re-render. `var` also lets a collapse fold
+    /// a pane's chrome into the stable root group.
+    @Published var toolbarHidden: Bool
+    @Published var toolbarStyle: ToolbarStyle
 
     init(tabs: [Tab], selectedTabID: UUID? = nil,
          toolbarHidden: Bool = false, toolbarStyle: ToolbarStyle = .large) {

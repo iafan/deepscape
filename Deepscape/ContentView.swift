@@ -344,7 +344,7 @@ struct ContentView: View {
                             let id = windowController.tabs[index].id
                             DispatchQueue.main.async { windowController.selectedTabID = id }
                         },
-                        onAddTab: { windowController.addTab(NSMenuItem()) },
+                        onAddTab: { windowController.addTab(to: windowController.activeGroup) },
                         onRightClick: { index, view, event in
                             windowController.showTabContextMenu(tabIndex: index, from: view, event: event)
                         },

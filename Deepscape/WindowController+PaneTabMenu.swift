@@ -115,19 +115,120 @@ extension WindowController {
         group.accentedIndex = nil
     }
 
-    /// Background (non-tab) right-click on a pane's tab bar: add a tab, split the
-    /// pane, or close it.
+    /// Background (non-tab) right-click on a pane's tab bar. This is the pane's own
+    /// menu: its tab list (when its tab bar is hidden), toolbar size / hide-toolbar,
+    /// its current tab's actions, new tab, and the split/close layout actions — all
+    /// scoped to this pane's `TabGroup`, so each pane behaves like its own window.
     func showPaneBackgroundMenu(group: TabGroup, from view: NSView, event: NSEvent) {
         let menu = NSMenu()
+
+        // Tab list, shown only when this pane's tab bar is hidden (mirrors the window
+        // drag-strip menu, which surfaces tabs the hidden bar can't).
+        if paneToolbarHidden(group) && !group.tabs.isEmpty {
+            for (i, tab) in group.tabs.enumerated() {
+                let item = NSMenuItem(title: tab.title, action: #selector(paneContextSelectTab(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = ["group": group, "index": i]
+                let isSelected = tab.id == group.selectedTabID
+                item.image = NSImage(systemSymbolName: isSelected ? "capsule.inset.filled" : "capsule", accessibilityDescription: nil)
+                menu.addItem(item)
+            }
+            menu.addItem(.separator())
+        }
+
+        menu.addItem(paneAddTabItem(for: group))
+        menu.addItem(.separator())
+        menu.addItem(paneToolbarStyleItem(for: group))
+        menu.addItem(paneToolbarToggleItem(for: group))
+
+        if let tab = group.selectedTab {
+            menu.addItem(.separator())
+            menu.addItem(paneCurrentTabItem(for: tab, in: group))
+        }
+
+        menu.addItem(.separator())
+        for item in paneLayoutMenuItems(for: group) { menu.addItem(item) }
+
+        NSMenu.popUpContextMenu(menu, with: event, for: view)
+    }
+
+    /// The focused-pane action menu used by the window-level "Current Pane" submenu:
+    /// new tab, this pane's toolbar size / visibility, and its split/close actions —
+    /// all acting on `group` (the active pane). Kept in sync with the pane's own
+    /// tab-bar menu by sharing the same item builders.
+    func buildCurrentPaneMenu(for group: TabGroup) -> NSMenu {
+        let menu = NSMenu()
+        menu.addItem(paneAddTabItem(for: group))
+        menu.addItem(.separator())
+        menu.addItem(paneToolbarStyleItem(for: group))
+        menu.addItem(paneToolbarToggleItem(for: group))
+        menu.addItem(.separator())
+        for item in paneLayoutMenuItems(for: group) { menu.addItem(item) }
+        return menu
+    }
+
+    private func paneAddTabItem(for group: TabGroup) -> NSMenuItem {
         let addItem = NSMenuItem(title: "New Tab", action: #selector(paneContextAddTab(_:)), keyEquivalent: "t")
         addItem.keyEquivalentModifierMask = .command
         addItem.target = self
         addItem.representedObject = ["group": group]
         addItem.image = NSImage(systemSymbolName: "plus", accessibilityDescription: nil)
-        menu.addItem(addItem)
-        menu.addItem(.separator())
-        for item in paneLayoutMenuItems(for: group) { menu.addItem(item) }
-        NSMenu.popUpContextMenu(menu, with: event, for: view)
+        return addItem
+    }
+
+    // MARK: - Per-pane toolbar (chrome)
+
+    /// A non-split window renders its single pane's tab bar in the native titlebar, so
+    /// that pane's toolbar *is* the window's toolbar; split panes each own an in-content
+    /// tab strip driven by their `TabGroup`. These route a pane's toolbar menu actions to
+    /// whichever backing store actually drives that pane's chrome.
+    private var isSplitWindow: Bool {
+        if case .split = rootPane { return true }
+        return false
+    }
+
+    private func paneToolbarHidden(_ group: TabGroup) -> Bool {
+        isSplitWindow ? group.toolbarHidden : toolbarHidden
+    }
+
+    private func paneToolbarStyle(_ group: TabGroup) -> ToolbarStyle {
+        isSplitWindow ? group.toolbarStyle : toolbarStyle
+    }
+
+    private func paneToolbarStyleItem(for group: TabGroup) -> NSMenuItem {
+        let item = NSMenuItem(title: "Toolbar size", action: nil, keyEquivalent: "")
+        let sub = NSMenu()
+        let current = paneToolbarStyle(group)
+        for style in ToolbarStyle.allCases {
+            let mi = NSMenuItem(title: style.rawValue.capitalized, action: #selector(paneContextSetToolbarStyle(_:)), keyEquivalent: "")
+            mi.target = self
+            mi.representedObject = ["group": group, "value": style.rawValue]
+            mi.state = style == current ? .on : .off
+            sub.addItem(mi)
+        }
+        item.submenu = sub
+        return item
+    }
+
+    private func paneToolbarToggleItem(for group: TabGroup) -> NSMenuItem {
+        let item = NSMenuItem(title: paneToolbarHidden(group) ? "Show toolbar" : "Hide toolbar",
+                              action: #selector(paneContextToggleToolbar(_:)), keyEquivalent: "")
+        item.target = self
+        item.representedObject = ["group": group]
+        return item
+    }
+
+    private func paneCurrentTabItem(for tab: Tab, in group: TabGroup) -> NSMenuItem {
+        let item = NSMenuItem(title: "Current tab", action: nil, keyEquivalent: "")
+        item.image = NSImage(systemSymbolName: "capsule", accessibilityDescription: nil)
+        let sub = NSMenu()
+        sub.addItem(.sectionHeader(title: tab.title))
+        sub.addItem(.separator())
+        for menuItem in buildPaneTabMenu(for: tab, in: group).items {
+            sub.addItem(menuItem.copy() as! NSMenuItem)
+        }
+        item.submenu = sub
+        return item
     }
 
     /// Split Horizontally / Split Vertically / Close Pane, targeting `group`.
@@ -203,5 +304,37 @@ extension WindowController {
     @objc private func paneContextAddTab(_ sender: NSMenuItem) {
         guard let group = group(from: sender) else { return }
         addTab(to: group)
+    }
+
+    @objc private func paneContextSelectTab(_ sender: NSMenuItem) {
+        guard let info = sender.representedObject as? [String: Any],
+              let group = info["group"] as? TabGroup,
+              let index = info["index"] as? Int,
+              group.tabs.indices.contains(index) else { return }
+        activeGroupID = group.id
+        group.select(group.tabs[index].id)
+    }
+
+    @objc private func paneContextToggleToolbar(_ sender: NSMenuItem) {
+        guard let group = group(from: sender) else { return }
+        if isSplitWindow {
+            group.toolbarHidden.toggle()
+        } else {
+            // Non-split: this pane is the window's titlebar tab bar.
+            toggleToolbar(sender)
+        }
+    }
+
+    @objc private func paneContextSetToolbarStyle(_ sender: NSMenuItem) {
+        guard let info = sender.representedObject as? [String: Any],
+              let group = info["group"] as? TabGroup,
+              let raw = info["value"] as? String,
+              let style = ToolbarStyle(rawValue: raw) else { return }
+        if isSplitWindow {
+            group.toolbarStyle = style
+        } else {
+            toolbarStyle = style
+            applyToolbarStyle()
+        }
     }
 }

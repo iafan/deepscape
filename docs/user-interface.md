@@ -49,17 +49,14 @@ Right-click the toolbar area and select **Close current tab** to close the activ
 
 ## Context Menu
 
-Right-click the toolbar area to open the context menu. It contains:
+Right-click the title-bar area to open the window's context menu:
 
 - **Always on top** — keep the window above all other windows.
-- **Compact toolbar** — reduce the toolbar height.
-- **Hide toolbar / Show toolbar** — toggle toolbar visibility.
 - **Hide traffic lights / Show traffic lights** — toggle the close, minimize, and zoom buttons.
-- **Edit current tab...** — edit the active tab's URL and title.
-- **Add tab...** — add a new tab.
-- **Close current tab** — close the active tab.
+- **Current pane** — actions for the focused pane: New Tab, Toolbar size, Hide/Show toolbar, and Split Horizontally / Split Vertically / Close Pane. (These act on whichever pane is focused; each pane also has the same actions in its own tab-bar menu — see [Split Panes](#split-panes).)
+- **Current tab** — the focused pane's active tab actions: Reload, Edit, Style, and Close.
 
-When the toolbar is hidden, the context menu also lists all open tabs at the top so you can switch between them.
+When the toolbar is hidden, the context menu also lists the focused pane's tabs at the top so you can switch between them.
 
 ## Split Panes
 
@@ -72,16 +69,25 @@ laying out several independent Deepscape windows inside one window.
 Splits can be defined up front in a config file (see the
 [`split`](configuration-files.md#split) field) or created interactively.
 
-### Creating and closing panes
+### The pane menu
 
-Right-click a pane's tab bar (or use the window's context menu) and choose:
+Right-click a pane's tab bar to open that pane's own context menu. Every entry acts
+on that pane alone, so a pane behaves like an independent window:
 
-- **Split Horizontally** — divide the active pane into two side-by-side panes.
+- **New Tab** — add a tab to this pane.
+- **Toolbar size** — set this pane's tab-bar height.
+- **Hide toolbar / Show toolbar** — toggle this pane's tab bar.
+- **Current tab** — the active tab's actions (Reload, Edit, Style, Close).
+- **Split Horizontally** — divide this pane into two side-by-side panes.
 - **Split Vertically** — divide it into two stacked panes.
-- **Close Pane** — close the active pane; its space flows to its neighbors.
+- **Close Pane** — close this pane; its space flows to its neighbors.
+
+When a pane's tab bar is hidden, its menu also lists that pane's tabs at the top so
+you can switch between them. (In a window with no splits, these same controls live
+in the window's title-bar context menu.)
 
 A newly created pane starts empty and shows a Browser / Terminal chooser. There are
-also leader-key shortcuts for all of these — see
+also leader-key shortcuts for splitting and closing — see
 [Keyboard Shortcuts](keyboard-shortcuts.md).
 
 ### Resizing panes
