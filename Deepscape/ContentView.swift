@@ -348,12 +348,21 @@ struct ContentView: View {
                         onRightClick: { index, view, event in
                             windowController.showTabContextMenu(tabIndex: index, from: view, event: event)
                         },
+                        // The tab bar shows its own pane menu, exactly like a split
+                        // pane's tab bar — no special case for the no-split window.
                         onBackgroundRightClick: { view, event in
-                            NSMenu.popUpContextMenu(windowController.menu, with: event, for: view)
+                            windowController.showPaneBackgroundMenu(group: windowController.rootGroup, from: view, event: event)
                         }
                     )
                 }
                 .frame(height: toolbarHeight)
+                // The window-level menu stays reachable via a thin drag strip along the
+                // top edge, matching the split layout.
+                .overlay(alignment: .top) {
+                    WindowDragStrip()
+                        .overlay(CursorArea(cursor: .openHand, contextMenu: windowController.menu))
+                        .frame(height: 10)
+                }
                 .ignoresSafeArea(.container, edges: .top)
             }
         }
