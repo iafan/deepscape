@@ -1,6 +1,6 @@
 ---
 name: deepscape
-description: Configure Deepscape workspaces — create and edit .deepscape/*.json config files to open tiled browser windows, terminal shells, inline HTML banners, and inject scripts. Use this skill when the user asks to set up, modify, or manage their Deepscape workspace. Proactively suggest initializing a workspace when a project has no .deepscape/ directory yet, and periodically evaluate existing workspaces to suggest improvements — such as adding terminal windows, live-preview tabs for web projects, documentation views, or other project-relevant UI to streamline the user's workflow.
+description: Configure Deepscape workspaces — create and edit .deepscape/*.json config files to open tiled browser windows, terminal shells, split panes, inline HTML banners, and inject scripts. Use this skill when the user asks to set up, modify, or manage their Deepscape workspace. Proactively suggest initializing a workspace when a project has no .deepscape/ directory yet, and periodically evaluate existing workspaces to suggest improvements — such as adding terminal windows, live-preview tabs for web projects, documentation views, or other project-relevant UI to streamline the user's workflow.
 ---
 
 # Deepscape Skill Guide
@@ -112,6 +112,53 @@ main.json      → { "window": { "x": "0%",   "y": "2.5%",  "width": "50%",  "he
 docs.json      → { "window": { "x": "50%",  "y": "2.5%",  "width": "50%",  "height": "47.5%" } }
 terminal.json  → { "window": { "x": "50%",  "y": "50%",   "width": "50%",  "height": "50%" } }
 ```
+
+## Split Views (Panes)
+
+Besides tiling separate windows, a **single** window can be split into panes. Use a
+top-level `split` instead of `tabs`. Each pane is a self-contained tab group (its
+own tab bar and tabs), and any content — browser, terminal, or plugin app — can go
+in any pane. Splits nest freely.
+
+A `split` node is `{ "orientation": "horizontal"|"vertical", "ratios": [numbers]?, "panes": [...] }`:
+
+- `orientation` — `"horizontal"` = panes side by side (left→right); `"vertical"` = panes stacked (top→bottom).
+- `ratios` — optional initial size fractions per pane (divide width for `horizontal`, height for `vertical`); omit for equal sizes.
+- `panes` — each entry is either another `split` node, or a pane written like the `tabs` shape: `{ "tabs": [...], "selected": 0, "toolbarHidden": false, "toolbarStyle": "large" }` (only `tabs` is required).
+
+```json
+{
+    "split": {
+        "orientation": "horizontal",
+        "ratios": [0.5, 0.5],
+        "panes": [
+            { "tabs": [
+                { "title": "Shell", "app": "terminal" },
+                { "title": "Docs", "app": "preview", "args": { "file": "../README.md" } }
+            ] },
+            { "split": {
+                "orientation": "vertical",
+                "panes": [
+                    { "tabs": [ { "title": "App", "url": "http://localhost:3000" } ] },
+                    { "tabs": [ { "title": "Term", "app": "terminal" } ] }
+                ]
+            } }
+        ]
+    }
+}
+```
+
+Notes:
+
+- A plain `tabs` array is just a window with one pane — fully backward compatible.
+- Editing a split config live reloads it; if the pane **structure** is unchanged
+  (same orientations and pane counts), panes keep their sessions (terminal
+  scrollback, scroll position) — only structural changes rebuild.
+- Users can also split/close panes and drag dividers interactively; divider
+  positions are not written back to the config.
+- Prefer a split when the panes belong to the *same* window/task and should move
+  and focus together; prefer separate window configs (tiling) when they're
+  independent surfaces the user may want to rearrange separately.
 
 ## Overlay Windows
 
@@ -364,7 +411,7 @@ Plugin apps are discovered from `~/.deepscape/apps/<name>/manifest.json` (global
 
 1. Create a `.deepscape/` directory in the project root.
 2. Add one `.json` file per window.
-3. Define `tabs` with URLs or inline HTML.
+3. Define `tabs` with URLs or inline HTML (or a `split` to tile a window into panes).
 4. Set `window` geometry to tile windows across the screen.
 5. Use `toolbarHidden` / `trafficLightsHidden` for chrome-less windows.
 6. For terminal windows, use `"app": "terminal"` tabs.

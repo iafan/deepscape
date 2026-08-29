@@ -116,6 +116,71 @@ Plugin app tabs using the `args` field:
 
 If omitted, the window opens with no tabs (blank page).
 
+### `split`
+
+Tiles the window into multiple **panes**, each a self-contained mini-window with
+its own tab bar and set of tabs. Use `split` at the top level *instead of* `tabs`
+(a plain `tabs` array is simply a window with a single pane).
+
+A split node has:
+
+| Field         | Type     | Description |
+|---------------|----------|-------------|
+| `orientation` | string   | `"horizontal"` (panes side by side, left→right) or `"vertical"` (panes stacked, top→bottom) |
+| `panes`       | array    | The child panes (see below) |
+| `ratios`      | number[] | Optional initial size fractions per pane. `orientation` decides whether they divide width (`horizontal`) or height (`vertical`). Omit for equal sizes. |
+
+Each entry in `panes` is either another `split` node (nest freely) or a **pane**,
+which is a tab group written just like the top-level `tabs` shape:
+
+| Field           | Type    | Description |
+|-----------------|---------|-------------|
+| `tabs`          | array   | The pane's tabs (same tab fields as above) |
+| `selected`      | number  | Optional index of the initially selected tab (default 0) |
+| `toolbarHidden` | boolean | Optional — hide this pane's tab bar |
+| `toolbarStyle`  | string  | Optional per-pane `"large"` / `"compact"` / `"tiny"` |
+
+`horizontal` places panes **side by side**; `vertical` **stacks** them:
+
+```
+"orientation": "horizontal"      "orientation": "vertical"
+┌────────┬────────┐              ┌─────────────────┐
+│        │        │              │        A        │
+│   A    │   B    │              ├─────────────────┤
+│        │        │              │        B        │
+└────────┴────────┘              └─────────────────┘
+```
+
+Example — a terminal beside a nested split (a web view above another terminal):
+
+```json
+{
+    "split": {
+        "orientation": "horizontal",
+        "ratios": [0.5, 0.5],
+        "panes": [
+            { "tabs": [
+                { "title": "Shell", "app": "terminal" },
+                { "title": "Docs", "app": "preview", "args": { "file": "../README.md" } }
+            ] },
+            { "split": {
+                "orientation": "vertical",
+                "panes": [
+                    { "tabs": [ { "title": "App", "url": "http://localhost:3000" } ] },
+                    { "tabs": [ { "title": "Term", "app": "terminal" } ] }
+                ]
+            } }
+        ]
+    }
+}
+```
+
+Every app type works in any pane. Dividers can be dragged to resize (this is not
+saved back to the config). Panes can also be created and closed interactively, and
+keyboard navigation treats every pane like an independent window — see
+[User Interface](user-interface.md#split-panes) and
+[Keyboard Shortcuts](keyboard-shortcuts.md).
+
 ### `apps`
 
 An optional object that overrides plugin app resolution for this window. Each key is an app name, and the value is an object with a `url` field pointing to an externally-running app instance. This is useful for developing plugin apps — you can run the app manually with a debugger and point Deepscape at it.

@@ -61,6 +61,42 @@ Right-click the toolbar area to open the context menu. It contains:
 
 When the toolbar is hidden, the context menu also lists all open tabs at the top so you can switch between them.
 
+## Split Panes
+
+A window's content can be tiled into multiple **panes**, split horizontally (side
+by side) or vertically (stacked), nested to any depth. Each pane is a
+self-contained mini-window: it has its own tab bar and its own set of tabs, and any
+content — browser, terminal, or plugin app — can go in any pane. Think of it as
+laying out several independent Deepscape windows inside one window.
+
+Splits can be defined up front in a config file (see the
+[`split`](configuration-files.md#split) field) or created interactively.
+
+### Creating and closing panes
+
+Right-click a pane's tab bar (or use the window's context menu) and choose:
+
+- **Split Horizontally** — divide the active pane into two side-by-side panes.
+- **Split Vertically** — divide it into two stacked panes.
+- **Close Pane** — close the active pane; its space flows to its neighbors.
+
+A newly created pane starts empty and shows a Browser / Terminal chooser. There are
+also leader-key shortcuts for all of these — see
+[Keyboard Shortcuts](keyboard-shortcuts.md).
+
+### Resizing panes
+
+Drag the divider between two panes to resize them. Hover shows a highlighted line;
+resizing is live and is **not** written back to the config file.
+
+### Navigating panes
+
+For keyboard navigation, every pane behaves like an independent window. The leader
+arrow keys, cycling (`[` / `]`), and toggle-to-previous move across the grid of
+panes spanning all your windows as if each pane were its own window. While
+navigating, the active pane is outlined. Clicking anywhere in a pane also makes it
+active.
+
 ## Hidden Toolbar Mode
 
 When the toolbar is hidden, the web content fills the entire window. You can still:

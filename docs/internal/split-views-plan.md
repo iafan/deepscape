@@ -287,9 +287,18 @@ Each phase compiles and ships. Recompile after every change (project rule).
     Close Pane disabled when only one pane.
   - Docs: `docs/keyboard-shortcuts.md` updated.
 
-- **Phase 5 — User-facing docs.** ← next
-  Document the `split` schema and per-pane behavior in `configuration-files.md`,
-  `skill.md`, and `user-interface.md` (keyboard-shortcuts.md already done).
+- **Phase 5 — User-facing docs.** ✅ done
+  - `configuration-files.md` — new `### split` section (schema, orientation figure,
+    nested example, cross-links).
+  - `user-interface.md` — new "Split Panes" section (create/close, resize, navigate).
+  - `skill.md` — new "Split Views (Panes)" section for agents; frontmatter
+    description + Quick Checklist mention panes.
+  - `keyboard-shortcuts.md` — split/close/toggle bindings (done in Phase 4).
+
+**Feature complete.** Remaining nice-to-haves (not planned): focus-follows mouse
+click into a pane's *content surface* isn't tracked in the `⌫` toggle history
+(only keyboard nav + window focus changes are); mixed-theme splits use the global
+theme color for the divider gap.
 
 ## Risks / watch-list
 
