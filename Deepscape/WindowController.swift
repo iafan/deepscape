@@ -286,10 +286,19 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         return keys
     }
 
-    /// Key-based diffing: match old tabs to new configs by config key.
-    /// Unmatched configs get fresh UUIDs so stale cached views are cleaned up.
+    /// Reconcile the stable root group's tabs against config (non-split window).
     private func applyTabsDiff(_ tabConfigs: [WindowConfig.TabConfig]) {
-        let oldTabs = tabs
+        DispatchQueue.main.async {
+            self.reconcileTabs(in: self.rootGroup, with: tabConfigs)
+            self.rootPaneToken = UUID()
+        }
+    }
+
+    /// Key-based diffing: match a group's existing tabs to new configs by config key,
+    /// reusing tab identities (and their live surfaces) where possible. Unmatched
+    /// configs get fresh UUIDs; removed tabs drop out. Assigns the result to `group`.
+    private func reconcileTabs(in group: TabGroup, with tabConfigs: [WindowConfig.TabConfig]) {
+        let oldTabs = group.tabs
         let newKeys = Self.computeConfigKeys(for: tabConfigs)
 
         // Build lookup from configKey → old tab
@@ -299,7 +308,6 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         }
 
         var matchedOldIDs = Set<UUID>()
-        var matchedNewIndices = Set<Int>()
         // Result array: index → Tab (built up across phases)
         var result = [Tab?](repeating: nil, count: tabConfigs.count)
 
@@ -308,7 +316,6 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             if !key.isEmpty, let oldTab = oldByKey[key], !matchedOldIDs.contains(oldTab.id) {
                 result[i] = Tab(id: oldTab.id, from: tabConfigs[i], configKey: key)
                 matchedOldIDs.insert(oldTab.id)
-                matchedNewIndices.insert(i)
             }
         }
 
@@ -321,22 +328,18 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
 
         let newTabs = result.compactMap { $0 }
         let reused = newTabs.count - created
-        let removed = oldTabs.count - reused
-        debugLog("WindowController: applyTabsDiff reused=\(reused) created=\(created) removed=\(removed)")
+        debugLog("WindowController: reconcileTabs reused=\(reused) created=\(created) removed=\(oldTabs.count - reused)")
 
-        // Preserve selectedTabID if it still exists
+        // Preserve selection if it still exists
         let newSelectedID: UUID?
-        if let current = selectedTabID, newTabs.contains(where: { $0.id == current }) {
+        if let current = group.selectedTabID, newTabs.contains(where: { $0.id == current }) {
             newSelectedID = current
         } else {
             newSelectedID = newTabs.first?.id
         }
 
-        DispatchQueue.main.async {
-            self.rootGroup.tabs = newTabs
-            self.rootGroup.selectedTabID = newSelectedID
-            self.rootPaneToken = UUID()
-        }
+        group.tabs = newTabs
+        group.selectedTabID = newSelectedID
     }
 
     /// True when the content is the stable non-split root group.
@@ -361,6 +364,18 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             return
         }
         if appliedSplit == split { return }
+
+        // If the new split has the same structure (orientations + pane counts) as the
+        // current tree, reconcile tabs in place so unaffected panes keep their live
+        // surfaces (terminal scrollback etc.). Only a structural change rebuilds.
+        if Self.structureMatches(rootPane, .split(split)) {
+            appliedSplit = split
+            reconcilePane(rootPane, .split(split))
+            rootPaneToken = UUID()
+            debugLog("WindowController: reconciled split in place (\(rootPane.allGroups.count) pane(s))")
+            return
+        }
+
         appliedSplit = split
         rootPane = PaneBuilder.build(
             .split(split),
@@ -371,6 +386,37 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         observeGroups()
         rootPaneToken = UUID()
         debugLog("WindowController: built split pane tree with \(rootPane.allGroups.count) pane(s)")
+    }
+
+    /// Whether a live pane tree has the same shape (split orientations + pane counts,
+    /// recursively) as a parsed config — i.e. it can be reconciled in place.
+    private static func structureMatches(_ node: PaneNode, _ config: PaneConfig) -> Bool {
+        switch (node, config) {
+        case (.group, .tabGroup):
+            return true
+        case let (.split(s), .split(c)):
+            return s.orientation == c.orientation
+                && s.children.count == c.panes.count
+                && zip(s.children, c.panes).allSatisfy { structureMatches($0, $1) }
+        default:
+            return false
+        }
+    }
+
+    /// Reconcile a structurally-matching tree in place: update each group's tabs,
+    /// preserving pane identities and their surfaces. Ratios are left untouched
+    /// (ephemeral). Assumes `structureMatches` already returned true.
+    private func reconcilePane(_ node: PaneNode, _ config: PaneConfig) {
+        switch (node, config) {
+        case let (.group(group), .tabGroup(cfg)):
+            reconcileTabs(in: group, with: cfg.tabs)
+        case let (.split(splitNode), .split(cfg)):
+            for (child, childCfg) in zip(splitNode.children, cfg.panes) {
+                reconcilePane(child, childCfg)
+            }
+        default:
+            break
+        }
     }
 
     private func showLightbox() {

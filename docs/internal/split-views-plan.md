@@ -248,17 +248,30 @@ Each phase compiles and ships. Recompile after every change (project rule).
     actually has multiple panes, so single-pane windows look unchanged.
   - Note: `\` toggle-to-previous is still window-level (not pane-level) for now.
 
-- **Phase 3b — Active-pane command routing + session preservation.** ← next
-  Route find/zoom/reload/notifications to the active pane in split windows (only
-  wired in the non-split body today), scope the active-tab highlight to the active
-  pane, and add per-pane reconciliation so a config reload preserves unaffected
-  pane surfaces (terminal scrollback) instead of rebuilding the whole tree.
+- **Phase 3b — Active-pane command routing + session preservation.** ✅ done
+  - **Unified command handling:** ContentView's find/zoom/reload/notification
+    `onChange` handlers, the find bar (`findBarOverlay`), and the event monitors
+    moved onto a shared `body` wrapper applied to both layouts (`normalContent` /
+    `splitContent` are now visuals only). They all target `selectedTab` = the active
+    pane's selected tab, so find/zoom/⌘R work in split panes.
+  - **Focus-follows-click:** a `.leftMouseDown` monitor sets `activeGroupID` to the
+    pane under the click (pane `frameInWindow` and `event.locationInWindow` share the
+    window's base coordinates); clicking a pane's tab also activates it.
+  - **Active-tab highlight scoped to the active pane:** `PaneView` passes
+    `isWindowFocused && isActivePane` to `TabStripView`, so only the active pane
+    shows the focused highlight — a split reads like several independent windows.
+  - **Per-pane reconciliation:** `applySplit` reconciles in place when the new split
+    has the same structure (`structureMatches` → `reconcilePane`), so editing a tab
+    or adding/removing tabs within a pane preserves every pane's live surfaces
+    (terminal scrollback); only a structural change (add/remove/reorder panes)
+    rebuilds. `applyTabsDiff` refactored into a group-scoped `reconcileTabs`.
+  - Not done: `\` toggle-to-previous is still window-level (see below).
 
-- **Phase 4 — Interactive split/close + per-pane tab management.** Leader-key
-  actions (`|` split-right/`-` split-down/`x` close pane — tentative) and a
-  content context menu (Split Horizontally / Split Vertically / Close Pane). New
-  pane opens the `.new` StartPane chooser. Existing add-tab flows scope to the
-  active pane.
+- **Phase 4 — Interactive split/close + per-pane tab management, `\` toggle.** ← next
+  Leader-key actions (`|` split-right / `-` split-down / `x` close pane — tentative)
+  and a content context menu (Split Horizontally / Split Vertically / Close Pane).
+  New pane opens the `.new` StartPane chooser; existing add-tab flows scope to the
+  active pane. Also make `\` toggle-to-previous pane-level (still window-level).
 
 - **Phase 5 — Docs.** Update `configuration-files.md`, `skill.md`,
   `keyboard-shortcuts.md`, `user-interface.md`.

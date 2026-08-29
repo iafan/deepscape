@@ -157,6 +157,12 @@ struct PaneView: View {
         AppSettings.shared.contentColorScheme(forSelectedTab: group.selectedTab)
     }
 
+    /// Whether this pane is the window's active pane. Only the active pane shows the
+    /// focused tab-highlight, so a split reads like several independent windows.
+    private var isActivePane: Bool {
+        windowController.activeGroupID == group.id
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             if showTabBar && !group.toolbarHidden {
@@ -192,9 +198,13 @@ struct PaneView: View {
                 selectedTabID: group.selectedTabID,
                 toolbarStyle: group.toolbarStyle,
                 colorScheme: toolbarColorScheme,
-                isWindowFocused: windowController.isWindowFocused,
+                // Only the active pane of a focused window shows the focused highlight.
+                isWindowFocused: windowController.isWindowFocused && isActivePane,
                 accentedIndex: group.accentedIndex,
-                onSelect: { index in group.select(group.tabs[index].id) },
+                onSelect: { index in
+                    windowController.activeGroupID = group.id
+                    group.select(group.tabs[index].id)
+                },
                 onAddTab: { windowController.addTab(to: group) },
                 onRightClick: { index, view, event in
                     windowController.showPaneTabContextMenu(group: group, tabIndex: index, from: view, event: event)
