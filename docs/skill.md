@@ -51,6 +51,7 @@ All fields are optional. Omit any field to use the default.
     "alwaysOnTop": false,
     "focused": false,
     "toolbarStyle": "large",
+    "toolbarPosition": "top",
     "toolbarHidden": false,
     "trafficLightsHidden": false
 }
@@ -79,7 +80,8 @@ Position and size use a **top-left origin** with percentages or fractions relati
 
 ### Appearance
 
-- `toolbarStyle` — `"large"` (default), `"compact"`, or `"tiny"`.
+- `toolbarStyle` — `"large"` (default), `"compact"`, or `"tiny"`. Controls tab-button size only (not the width of a vertical tab menu).
+- `toolbarPosition` — which edge the tab menu sits on: `"top"` (default), `"bottom"`, `"left"`, or `"right"`. `"left"` / `"right"` render the tabs as a vertical sidebar.
 - `toolbarHidden` — hides the toolbar entirely; the web content fills the window.
 - `trafficLightsHidden` — hides the close/minimize/zoom buttons.
 - `alwaysOnTop` — keeps the window floating above all others.
@@ -124,7 +126,7 @@ A `split` node is `{ "orientation": "horizontal"|"vertical", "ratios": [numbers]
 
 - `orientation` — `"horizontal"` = panes side by side (left→right); `"vertical"` = panes stacked (top→bottom).
 - `ratios` — optional initial size fractions per pane (divide width for `horizontal`, height for `vertical`); omit for equal sizes.
-- `panes` — each entry is either another `split` node, or a pane written like the `tabs` shape: `{ "tabs": [...], "selected": 0, "toolbarHidden": false, "toolbarStyle": "large" }` (only `tabs` is required).
+- `panes` — each entry is either another `split` node, or a pane written like the `tabs` shape: `{ "tabs": [...], "selected": 0, "toolbarHidden": false, "toolbarStyle": "large", "toolbarPosition": "top" }` (only `tabs` is required). `toolbarPosition` accepts `"top"` / `"bottom"` / `"left"` / `"right"` per pane.
 
 ```json
 {

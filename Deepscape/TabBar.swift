@@ -20,6 +20,8 @@ struct TabBar: View {
     }
 
     var style: Style
+    /// Layout axis: `.horizontal` (top/bottom edges) or `.vertical` (left/right sidebar).
+    var axis: Axis = .horizontal
     var items: [Item]
     var selectedIndex: Int?
     var highlightBgColor: Color? = nil
@@ -59,11 +61,35 @@ struct TabBar: View {
         }
     }
 
+    /// Inset between the tab buttons and the enclosing panel background. Same in
+    /// both axes — the only layout difference is HStack vs VStack.
+    private let panelPadding: CGFloat = 1
+
+    /// A tab button is always a pill (Capsule): its corner radius is half its height.
+    /// Measured from a laid-out tab frame, with a font-based estimate before layout.
+    private var pillRadius: CGFloat {
+        let measured = tabFrames.values.first?.height ?? 0
+        let height = measured > 0 ? measured : fontSize * 1.2 + verticalPadding * 2
+        return height / 2
+    }
+
+    /// Panel behind all buttons, concentric with the pills: radius = pill radius +
+    /// padding. A horizontal strip's Capsule already yields exactly this; a vertical
+    /// strip needs a rounded rectangle since a Capsule would round its long sides.
+    private var panelShape: AnyShape {
+        axis == .vertical
+            ? AnyShape(RoundedRectangle(cornerRadius: pillRadius + panelPadding, style: .continuous))
+            : AnyShape(Capsule())
+    }
+
     @Namespace private var highlight
     @State private var animationsEnabled = false
 
     var body: some View {
-        HStack(spacing: 1) {
+        let layout = axis == .vertical
+            ? AnyLayout(VStackLayout(spacing: 1))
+            : AnyLayout(HStackLayout(spacing: 1))
+        return layout {
             ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                 let isSelected = index == selectedIndex
                 Button(action: {
@@ -78,7 +104,13 @@ struct TabBar: View {
                         Group {
                             switch item.content {
                             case .text(let title):
-                                Text(title).lineLimit(1).fixedSize()
+                                // Horizontal tabs size to their text; vertical rows fill
+                                // the sidebar width and truncate instead.
+                                if axis == .vertical {
+                                    Text(title).lineLimit(1).truncationMode(.tail)
+                                } else {
+                                    Text(title).lineLimit(1).fixedSize()
+                                }
                             case .image(let name):
                                 Image(systemName: name)
                             }
@@ -88,6 +120,7 @@ struct TabBar: View {
                     .foregroundStyle(isSelected && highlightFgColor != nil ? highlightFgColor! : isSelected ? headingColor : fgColor.opacity(0.7))
                     .padding(.horizontal, horizontalPadding)
                     .padding(.vertical, verticalPadding)
+                    .frame(maxWidth: axis == .vertical ? .infinity : nil, alignment: .leading)
                     .contentShape(Rectangle())
                     .matchedGeometryEffect(id: index, in: highlight, isSource: true)
                 }
@@ -124,10 +157,11 @@ struct TabBar: View {
                 }
             }
         }
-        .padding(1)
-        .background(Capsule().fill(fgColor.opacity(0.06)))
+        .padding(panelPadding)
+        .background(panelShape.fill(fgColor.opacity(0.06)))
         .onPreferenceChange(TabFramePreference.self) { tabFrames = $0 }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Vertical strips stack from the top; horizontal strips stay centered.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: axis == .vertical ? .top : .center)
         .coordinateSpace(name: "tabBar")
         .overlay {
             if onRightClick != nil || onBackgroundRightClick != nil {

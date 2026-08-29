@@ -146,6 +146,19 @@ struct PaneView: View {
         }
     }
 
+    /// Fixed width of a vertical (left/right) tab menu. Independent of toolbar size —
+    /// size only changes tab-button size. Phase 2 will make this draggable/configurable.
+    private let verticalToolbarWidth: CGFloat = 200
+
+    /// Top inset for a LEFT vertical strip so its tabs clear the window traffic lights.
+    private var leftStripTopInset: CGFloat {
+        group.toolbarPosition == .left && !windowController.trafficLightsHidden ? 28 : 0
+    }
+
+    /// Breathing room between a vertical sidebar's tabs and the pane edges, so the
+    /// strip doesn't touch the sides (mirrors the horizontal strip's top/bottom margin).
+    private let verticalStripInset: CGFloat = 8
+
     private var toolbarColorScheme: ColorScheme {
         AppSettings.shared.toolbarColorScheme(forSelectedTab: group.selectedTab)
     }
@@ -161,38 +174,57 @@ struct PaneView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if !group.toolbarHidden {
-                tabBar
-            }
-            ZStack {
-                AppSettings.shared.themeColor("colors.bg", for: contentColorScheme)
-                if group.selectedTab != nil {
-                    TabContentContainerView(
-                        store: store,
-                        selectedTab: group.selectedTab,
-                        projectDir: projectDir,
-                        style: contentColorScheme == .light ? "light" : "dark"
-                    )
-                    paneStartOverlays
-                }
-            }
-        }
-        .background(AppSettings.shared.themeColor("colors.bg", for: toolbarColorScheme))
-        // Report this pane's window-relative frame so keyboard navigation can treat
-        // panes like windows (converted to screen coords live, at navigation time).
-        .background(PaneFrameReporter { group.frameInWindow = $0 })
-        // Each pane owns its color scheme (from its selected tab's toolbar style).
-        .preferredColorScheme(toolbarColorScheme)
+        paneLayout
+            .background(AppSettings.shared.themeColor("colors.bg", for: toolbarColorScheme))
+            // Report this pane's window-relative frame so keyboard navigation can treat
+            // panes like windows (converted to screen coords live, at navigation time).
+            .background(PaneFrameReporter { group.frameInWindow = $0 })
+            // Each pane owns its color scheme (from its selected tab's toolbar style).
+            .preferredColorScheme(toolbarColorScheme)
     }
 
-    private var tabBar: some View {
+    /// Arranges the tab strip and content according to `group.toolbarPosition`.
+    /// Top/bottom stack vertically; left/right place a vertical strip beside the content.
+    @ViewBuilder private var paneLayout: some View {
+        if group.toolbarHidden {
+            paneContent
+        } else {
+            switch group.toolbarPosition {
+            case .top:
+                VStack(spacing: 0) { tabStrip; paneContent }
+            case .bottom:
+                VStack(spacing: 0) { paneContent; tabStrip }
+            case .left:
+                HStack(spacing: 0) { tabStrip; paneContent }
+            case .right:
+                HStack(spacing: 0) { paneContent; tabStrip }
+            }
+        }
+    }
+
+    private var paneContent: some View {
+        ZStack {
+            AppSettings.shared.themeColor("colors.bg", for: contentColorScheme)
+            if group.selectedTab != nil {
+                TabContentContainerView(
+                    store: store,
+                    selectedTab: group.selectedTab,
+                    projectDir: projectDir,
+                    style: contentColorScheme == .light ? "light" : "dark"
+                )
+                paneStartOverlays
+            }
+        }
+    }
+
+    private var tabStrip: some View {
         ZStack {
             AppSettings.shared.themeColor("colors.bg", for: toolbarColorScheme)
             TabStripView(
                 tabs: group.tabs,
                 selectedTabID: group.selectedTabID,
                 toolbarStyle: group.toolbarStyle,
+                toolbarPosition: group.toolbarPosition,
                 colorScheme: toolbarColorScheme,
                 // Only the active pane of a focused window shows the focused highlight.
                 isWindowFocused: windowController.isWindowFocused && isActivePane,
@@ -209,8 +241,15 @@ struct PaneView: View {
                     windowController.showPaneBackgroundMenu(group: group, from: view, event: event)
                 }
             )
+            // Inset the vertical strip so it doesn't touch the pane edges.
+            .padding(group.toolbarPosition.isVertical ? verticalStripInset : 0)
+            // Keep a left sidebar's tabs clear of the window traffic lights.
+            .padding(.top, leftStripTopInset)
         }
-        .frame(height: toolbarHeight)
+        .frame(
+            width: group.toolbarPosition.isVertical ? verticalToolbarWidth : nil,
+            height: group.toolbarPosition.isVertical ? nil : toolbarHeight
+        )
     }
 
     /// Start-pane choosers for blank tabs, mirroring ContentView.

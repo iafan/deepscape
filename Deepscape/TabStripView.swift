@@ -18,6 +18,8 @@ struct TabStripView: View {
     let tabs: [Tab]
     let selectedTabID: UUID?
     let toolbarStyle: ToolbarStyle
+    /// Where the strip sits; `left`/`right` render the tabs vertically.
+    var toolbarPosition: ToolbarPosition = .top
     /// Toolbar color scheme, from `AppSettings.toolbarColorScheme(forSelectedTab:)`.
     let colorScheme: ColorScheme
     let isWindowFocused: Bool
@@ -46,6 +48,7 @@ struct TabStripView: View {
         let highlightActive = settings.highlightActiveTab.boolValue && isWindowFocused
         TabBar(
             style: toolbarStyle.tabBarStyle,
+            axis: toolbarPosition.isVertical ? .vertical : .horizontal,
             items: tabs.isEmpty
                 ? [.init(content: .image(systemName: "plus"))]
                 : tabs.map { .init(content: .text($0.title)) },

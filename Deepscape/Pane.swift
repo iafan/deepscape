@@ -44,11 +44,12 @@ indirect enum PaneConfig: Codable, Equatable {
         /// Per-pane chrome overrides. When nil, inherit the window-level default.
         var toolbarHidden: Bool?
         var toolbarStyle: ToolbarStyle?
+        var toolbarPosition: ToolbarPosition?
     }
 
     private enum CodingKeys: String, CodingKey {
         case split
-        case tabs, selected, toolbarHidden, toolbarStyle
+        case tabs, selected, toolbarHidden, toolbarStyle, toolbarPosition
     }
 
     init(from decoder: Decoder) throws {
@@ -61,9 +62,11 @@ indirect enum PaneConfig: Codable, Equatable {
             let selected = try container.decodeIfPresent(Int.self, forKey: .selected)
             let toolbarHidden = try container.decodeIfPresent(Bool.self, forKey: .toolbarHidden)
             let toolbarStyle = try container.decodeIfPresent(ToolbarStyle.self, forKey: .toolbarStyle)
+            let toolbarPosition = try container.decodeIfPresent(ToolbarPosition.self, forKey: .toolbarPosition)
             self = .tabGroup(TabGroupConfig(
                 tabs: tabs, selected: selected,
-                toolbarHidden: toolbarHidden, toolbarStyle: toolbarStyle
+                toolbarHidden: toolbarHidden, toolbarStyle: toolbarStyle,
+                toolbarPosition: toolbarPosition
             ))
         }
     }
@@ -78,6 +81,7 @@ indirect enum PaneConfig: Codable, Equatable {
             try container.encodeIfPresent(cfg.selected, forKey: .selected)
             try container.encodeIfPresent(cfg.toolbarHidden, forKey: .toolbarHidden)
             try container.encodeIfPresent(cfg.toolbarStyle, forKey: .toolbarStyle)
+            try container.encodeIfPresent(cfg.toolbarPosition, forKey: .toolbarPosition)
         }
     }
 }

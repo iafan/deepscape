@@ -41,6 +41,7 @@ The configuration file is a JSON object. All fields are optional — omit any fi
     },
     "alwaysOnTop": false,
     "toolbarStyle": "large",
+    "toolbarPosition": "top",
     "toolbarHidden": false,
     "trafficLightsHidden": false
 }
@@ -139,6 +140,7 @@ which is a tab group written just like the top-level `tabs` shape:
 | `selected`      | number  | Optional index of the initially selected tab (default 0) |
 | `toolbarHidden` | boolean | Optional — hide this pane's tab bar |
 | `toolbarStyle`  | string  | Optional per-pane `"large"` / `"compact"` / `"tiny"` |
+| `toolbarPosition` | string | Optional per-pane `"top"` / `"bottom"` / `"left"` / `"right"` |
 
 `horizontal` places panes **side by side**; `vertical` **stacks** them:
 
@@ -263,6 +265,19 @@ Controls the toolbar style:
 - **`"tiny"`** — standard macOS title bar height with small text tab labels
 
 For backward compatibility, `"compactToolbar": true` is still accepted and maps to `"compact"`.
+
+`toolbarStyle` controls tab-button size only. For a vertical (`left`/`right`) tab menu it does **not** change the sidebar width.
+
+### `toolbarPosition`
+
+Type: `string`. Default: `"top"`. Accepts: `"top"`, `"bottom"`, `"left"`, `"right"`.
+
+Chooses which edge the tab menu sits on:
+
+- **`"top"`** / **`"bottom"`** — a horizontal tab strip above or below the content.
+- **`"left"`** / **`"right"`** — a vertical tab sidebar. A left sidebar insets its tabs below the traffic lights when they are visible. The sidebar has a fixed width (independent of `toolbarStyle`).
+
+Can be set at the window level (default for all panes) and overridden per pane inside a `split`. Changing it at runtime is also available via the tab context menu's **Toolbar position** submenu.
 
 ### `toolbarHidden`
 

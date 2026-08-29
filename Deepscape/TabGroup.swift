@@ -32,13 +32,16 @@ final class TabGroup: ObservableObject, Identifiable {
     /// a pane's chrome into the stable root group.
     @Published var toolbarHidden: Bool
     @Published var toolbarStyle: ToolbarStyle
+    @Published var toolbarPosition: ToolbarPosition
 
     init(tabs: [Tab], selectedTabID: UUID? = nil,
-         toolbarHidden: Bool = false, toolbarStyle: ToolbarStyle = .large) {
+         toolbarHidden: Bool = false, toolbarStyle: ToolbarStyle = .large,
+         toolbarPosition: ToolbarPosition = .top) {
         self.tabs = tabs
         self.selectedTabID = selectedTabID ?? tabs.first?.id
         self.toolbarHidden = toolbarHidden
         self.toolbarStyle = toolbarStyle
+        self.toolbarPosition = toolbarPosition
     }
 
     var selectedTab: Tab? {
@@ -126,7 +129,8 @@ enum PaneBuilder {
     static func build(
         _ config: PaneConfig,
         defaultToolbarHidden: Bool,
-        defaultToolbarStyle: ToolbarStyle
+        defaultToolbarStyle: ToolbarStyle,
+        defaultToolbarPosition: ToolbarPosition
     ) -> PaneNode {
         switch config {
         case .tabGroup(let cfg):
@@ -141,12 +145,14 @@ enum PaneBuilder {
                 tabs: tabs,
                 selectedTabID: selected,
                 toolbarHidden: cfg.toolbarHidden ?? defaultToolbarHidden,
-                toolbarStyle: cfg.toolbarStyle ?? defaultToolbarStyle
+                toolbarStyle: cfg.toolbarStyle ?? defaultToolbarStyle,
+                toolbarPosition: cfg.toolbarPosition ?? defaultToolbarPosition
             ))
         case .split(let cfg):
             let children = cfg.panes.map {
                 build($0, defaultToolbarHidden: defaultToolbarHidden,
-                      defaultToolbarStyle: defaultToolbarStyle)
+                      defaultToolbarStyle: defaultToolbarStyle,
+                      defaultToolbarPosition: defaultToolbarPosition)
             }
             return .split(SplitNode(orientation: cfg.orientation,
                                     children: children, ratios: cfg.ratios))

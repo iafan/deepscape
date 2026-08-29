@@ -188,6 +188,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
                 rootGroup.selectedTabID = g.selectedTabID
                 rootGroup.toolbarHidden = g.toolbarHidden
                 rootGroup.toolbarStyle = g.toolbarStyle
+                rootGroup.toolbarPosition = g.toolbarPosition
                 rootPane = .group(rootGroup)
             } else {
                 rootPane = survivor
@@ -225,6 +226,9 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     }
     @Published var toolbarStyle: ToolbarStyle = .large {
         didSet { rootGroup.toolbarStyle = toolbarStyle }
+    }
+    @Published var toolbarPosition: ToolbarPosition = .top {
+        didSet { rootGroup.toolbarPosition = toolbarPosition }
     }
     @Published var isWindowFocused = false
     var isFindBarVisible = false
@@ -528,7 +532,8 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         rootPane = PaneBuilder.build(
             .split(split),
             defaultToolbarHidden: config.toolbarHidden ?? false,
-            defaultToolbarStyle: config.toolbarStyle ?? toolbarStyle
+            defaultToolbarStyle: config.toolbarStyle ?? toolbarStyle,
+            defaultToolbarPosition: config.toolbarPosition ?? toolbarPosition
         )
         activeGroupID = rootPane.allGroups.first?.id ?? rootGroup.id
         observeGroups()
@@ -674,6 +679,9 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         if let value = config.toolbarStyle, value != toolbarStyle {
             toolbarStyle = value
             applyToolbarStyle()
+        }
+        if let value = config.toolbarPosition, value != toolbarPosition {
+            toolbarPosition = value
         }
         if let value = config.toolbarHidden, value != toolbarHidden {
             // Toggle toolbar state without frame preservation; the correct

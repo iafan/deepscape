@@ -142,6 +142,7 @@ extension WindowController {
         menu.addItem(paneAddTabItem(for: group))
         menu.addItem(.separator())
         menu.addItem(paneToolbarStyleItem(for: group))
+        menu.addItem(paneToolbarPositionItem(for: group))
         menu.addItem(paneToolbarToggleItem(for: group))
 
         if let tab = group.selectedTab {
@@ -166,6 +167,7 @@ extension WindowController {
         menu.addItem(paneAddTabItem(for: group))
         menu.addItem(.separator())
         menu.addItem(paneToolbarStyleItem(for: group))
+        menu.addItem(paneToolbarPositionItem(for: group))
         menu.addItem(paneToolbarToggleItem(for: group))
         menu.addItem(.separator())
         for item in paneLayoutMenuItems(for: group) { menu.addItem(item) }
@@ -200,6 +202,10 @@ extension WindowController {
         isSplitWindow ? group.toolbarStyle : toolbarStyle
     }
 
+    private func paneToolbarPosition(_ group: TabGroup) -> ToolbarPosition {
+        isSplitWindow ? group.toolbarPosition : toolbarPosition
+    }
+
     private func paneToolbarStyleItem(for group: TabGroup) -> NSMenuItem {
         let item = NSMenuItem(title: "Toolbar size", action: nil, keyEquivalent: "")
         let sub = NSMenu()
@@ -209,6 +215,21 @@ extension WindowController {
             mi.target = self
             mi.representedObject = ["group": group, "value": style.rawValue]
             mi.state = style == current ? .on : .off
+            sub.addItem(mi)
+        }
+        item.submenu = sub
+        return item
+    }
+
+    private func paneToolbarPositionItem(for group: TabGroup) -> NSMenuItem {
+        let item = NSMenuItem(title: "Toolbar position", action: nil, keyEquivalent: "")
+        let sub = NSMenu()
+        let current = paneToolbarPosition(group)
+        for position in ToolbarPosition.allCases {
+            let mi = NSMenuItem(title: position.rawValue.capitalized, action: #selector(paneContextSetToolbarPosition(_:)), keyEquivalent: "")
+            mi.target = self
+            mi.representedObject = ["group": group, "value": position.rawValue]
+            mi.state = position == current ? .on : .off
             sub.addItem(mi)
         }
         item.submenu = sub
@@ -340,6 +361,18 @@ extension WindowController {
         } else {
             toolbarStyle = style
             applyToolbarStyle()
+        }
+    }
+
+    @objc private func paneContextSetToolbarPosition(_ sender: NSMenuItem) {
+        guard let info = sender.representedObject as? [String: Any],
+              let group = info["group"] as? TabGroup,
+              let raw = info["value"] as? String,
+              let position = ToolbarPosition(rawValue: raw) else { return }
+        if isSplitWindow {
+            group.toolbarPosition = position
+        } else {
+            toolbarPosition = position
         }
     }
 }
