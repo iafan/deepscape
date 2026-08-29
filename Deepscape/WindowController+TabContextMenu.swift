@@ -32,8 +32,4 @@ extension WindowController {
     func buildTabMenu(for tab: Tab) -> NSMenu {
         buildPaneTabMenu(for: tab, in: activeGroup)
     }
-
-    func showTabContextMenu(tabIndex: Int, from view: NSView, event: NSEvent) {
-        showPaneTabContextMenu(group: activeGroup, tabIndex: tabIndex, from: view, event: event)
-    }
 }

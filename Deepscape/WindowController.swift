@@ -216,8 +216,16 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     @Published var reloadToken = UUID()
     @Published var findCommand: FindCommand?
     @Published var zoomCommand: ZoomCommand?
-    @Published var toolbarHidden = false
-    @Published var toolbarStyle: ToolbarStyle = .large
+    // The window's toolbar chrome. The single (non-split) pane renders through the same
+    // `PaneView` as split panes, which reads its `TabGroup`'s chrome, so mirror these
+    // window-level values into `rootGroup`. (Config, the native titlebar setup, and the
+    // traffic-light coupling all still drive these window-level properties.)
+    @Published var toolbarHidden = false {
+        didSet { rootGroup.toolbarHidden = toolbarHidden }
+    }
+    @Published var toolbarStyle: ToolbarStyle = .large {
+        didSet { rootGroup.toolbarStyle = toolbarStyle }
+    }
     @Published var isWindowFocused = false
     var isFindBarVisible = false
     var alwaysOnTop = false

@@ -25,14 +25,6 @@ struct ContentView: View {
         windowController.tabs.first { $0.id == windowController.selectedTabID }
     }
 
-    private var toolbarHeight: CGFloat {
-        switch windowController.toolbarStyle {
-        case .large: 52
-        case .compact: 38
-        case .tiny: 30
-        }
-    }
-
     private var toolbarColorScheme: ColorScheme {
         AppSettings.shared.toolbarColorScheme(forSelectedTab: selectedTab)
     }
@@ -70,13 +62,8 @@ struct ContentView: View {
         }
     }
 
-    private var isSplit: Bool {
-        if case .split = windowController.rootPane { return true }
-        return false
-    }
-
     var body: some View {
-        layoutContent
+        windowContent
             .onChange(of: windowController.selectedTabID) { _, newID in
                 if let newID {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
@@ -149,13 +136,6 @@ struct ContentView: View {
             .onDisappear { removeMonitors() }
     }
 
-    @ViewBuilder private var layoutContent: some View {
-        if isSplit {
-            splitContent
-        } else {
-            normalContent
-        }
-    }
 
     // MARK: - Event monitors
 
@@ -250,9 +230,12 @@ struct ContentView: View {
         }
     }
 
-    // MARK: - Split layout
+    // MARK: - Window content
 
-    private var splitContent: some View {
+    /// The whole window content is a pane tree: a non-split window is just a tree with a
+    /// single `.group`, rendered by the same `PaneView` (in-content tab bar) as any split
+    /// pane. One render path — no separate single-window layout.
+    private var windowContent: some View {
         GeometryReader { geo in
             ZStack(alignment: .topTrailing) {
                 PaneTreeView(
@@ -289,87 +272,6 @@ struct ContentView: View {
         return (max(size.height - f.maxY, 0) + 8, max(size.width - f.maxX, 0) + 8)
     }
 
-    // MARK: - Normal (single tab group) layout
-
-    private var normalContent: some View {
-        ZStack(alignment: .topTrailing) {
-            // Content is the root group rendered by the shared PaneView (its own tab
-            // bar suppressed — the window renders it in the titlebar below).
-            PaneView(
-                group: windowController.rootGroup,
-                store: tabViewStore,
-                projectDir: projectDir,
-                windowController: windowController,
-                showTabBar: false
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            findBarOverlay
-        }
-        .overlay(alignment: .top) {
-            if !windowController.toolbarHidden && AppSettings.shared.showShadow.boolValue {
-                VStack {
-                    EllipticalGradient(
-                        colors: [.black.opacity(0.2), .clear],
-                        center: .init(x: 0.5, y: -0.5),
-                        startRadiusFraction: 0,
-                        endRadiusFraction: 1
-                    )
-                    .frame(height: 40)
-                    Spacer()
-                }
-                .allowsHitTesting(false)
-            }
-        }
-        .clipped()
-        .padding(.top, windowController.toolbarHidden ? 0 : toolbarHeight)
-        .ignoresSafeArea(.container, edges: .top)
-        .overlay(alignment: .top) {
-            if windowController.toolbarHidden {
-                WindowDragStrip()
-                    .overlay(CursorArea(cursor: .openHand, contextMenu: windowController.menu))
-                    .frame(height: 10)
-                    .ignoresSafeArea(.container, edges: .top)
-            } else {
-                ZStack {
-                    WindowDragStrip()
-                    TabStripView(
-                        tabs: windowController.tabs,
-                        selectedTabID: windowController.selectedTabID,
-                        toolbarStyle: windowController.toolbarStyle,
-                        colorScheme: toolbarColorScheme,
-                        isWindowFocused: windowController.isWindowFocused,
-                        accentedIndex: windowController.accentedTabIndex,
-                        onSelect: { index in
-                            let id = windowController.tabs[index].id
-                            DispatchQueue.main.async { windowController.selectedTabID = id }
-                        },
-                        onAddTab: { windowController.addTab(to: windowController.activeGroup) },
-                        onRightClick: { index, view, event in
-                            windowController.showTabContextMenu(tabIndex: index, from: view, event: event)
-                        },
-                        // The tab bar shows its own pane menu, exactly like a split
-                        // pane's tab bar — no special case for the no-split window.
-                        onBackgroundRightClick: { view, event in
-                            windowController.showPaneBackgroundMenu(group: windowController.rootGroup, from: view, event: event)
-                        }
-                    )
-                }
-                .frame(height: toolbarHeight)
-                // The window-level menu stays reachable via a thin drag strip along the
-                // top edge, matching the split layout.
-                .overlay(alignment: .top) {
-                    WindowDragStrip()
-                        .overlay(CursorArea(cursor: .openHand, contextMenu: windowController.menu))
-                        .frame(height: 10)
-                }
-                .ignoresSafeArea(.container, edges: .top)
-            }
-        }
-        .background(AppSettings.shared.themeColor("colors.bg", for: toolbarColorScheme))
-        .animation(.easeInOut(duration: 0.25), value: toolbarColorScheme)
-        .preferredColorScheme(toolbarColorScheme)
-    }
 }
 
 #Preview {

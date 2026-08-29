@@ -137,9 +137,6 @@ struct PaneView: View {
     let store: TabViewStore
     let projectDir: String?
     @ObservedObject var windowController: WindowController
-    /// When false, the tab bar is suppressed (the window renders it in the titlebar)
-    /// and the window owns the color scheme. Used by the non-split ContentView path.
-    var showTabBar: Bool = true
 
     private var toolbarHeight: CGFloat {
         switch group.toolbarStyle {
@@ -165,7 +162,7 @@ struct PaneView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if showTabBar && !group.toolbarHidden {
+            if !group.toolbarHidden {
                 tabBar
             }
             ZStack {
@@ -185,9 +182,8 @@ struct PaneView: View {
         // Report this pane's window-relative frame so keyboard navigation can treat
         // panes like windows (converted to screen coords live, at navigation time).
         .background(PaneFrameReporter { group.frameInWindow = $0 })
-        // Standalone panes own their color scheme; when embedded (showTabBar == false)
-        // the window sets it to avoid conflicting preferredColorScheme values.
-        .preferredColorScheme(showTabBar ? toolbarColorScheme : nil)
+        // Each pane owns its color scheme (from its selected tab's toolbar style).
+        .preferredColorScheme(toolbarColorScheme)
     }
 
     private var tabBar: some View {
