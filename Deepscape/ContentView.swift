@@ -13,6 +13,7 @@ struct ContentView: View {
     @State private var findStates: [UUID: FindState] = [:]
     @State private var escapeMonitor: Any?
     @State private var mouseFocusMonitor: Any?
+    @State private var dragStripHovered = false
 
     private struct FindState {
         var visible = false
@@ -247,8 +248,19 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay(alignment: .top) {
                     WindowDragStrip()
-                        .overlay(CursorArea(cursor: .openHand, contextMenu: windowController.menu))
+                        .overlay(CursorArea(contextMenu: windowController.menu))
+                        .overlay(alignment: .top) {
+                            Rectangle()
+                                .fill(
+                                    dragStripHovered
+                                        ? AppSettings.shared.themeColor("colors.selectionBg")
+                                        : Color.clear
+                                )
+                                .frame(height: 4)
+                                .allowsHitTesting(false)
+                        }
                         .frame(height: 10)
+                        .onHover { dragStripHovered = $0 }
                 }
 
                 // Anchor the find bar to the active pane's top-right corner.
