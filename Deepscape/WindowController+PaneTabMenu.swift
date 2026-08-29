@@ -209,21 +209,25 @@ extension WindowController {
     /// that pane's toolbar *is* the window's toolbar; split panes each own an in-content
     /// tab strip driven by their `TabGroup`. These route a pane's toolbar menu actions to
     /// whichever backing store actually drives that pane's chrome.
-    private var isSplitWindow: Bool {
-        if case .split = rootPane { return true }
-        return false
+    /// Whether `group`'s tab bar is the window's native titlebar toolbar rather than an
+    /// in-content strip. Only the stable root group of a non-split root is — every other
+    /// pane (a top-level split's panes, or a group nested inside an in-tab split) owns an
+    /// in-content strip and must be driven by its own `TabGroup` chrome, not the
+    /// window-level toolbar properties.
+    private func rendersInTitlebar(_ group: TabGroup) -> Bool {
+        rootIsStableGroup && group === rootGroup
     }
 
     private func paneToolbarHidden(_ group: TabGroup) -> Bool {
-        isSplitWindow ? group.toolbarHidden : toolbarHidden
+        rendersInTitlebar(group) ? toolbarHidden : group.toolbarHidden
     }
 
     private func paneToolbarStyle(_ group: TabGroup) -> ToolbarStyle {
-        isSplitWindow ? group.toolbarStyle : toolbarStyle
+        rendersInTitlebar(group) ? toolbarStyle : group.toolbarStyle
     }
 
     private func paneToolbarPosition(_ group: TabGroup) -> ToolbarPosition {
-        isSplitWindow ? group.toolbarPosition : toolbarPosition
+        rendersInTitlebar(group) ? toolbarPosition : group.toolbarPosition
     }
 
     private func paneToolbarStyleItem(for group: TabGroup) -> NSMenuItem {
@@ -373,11 +377,11 @@ extension WindowController {
 
     @objc private func paneContextToggleToolbar(_ sender: NSMenuItem) {
         guard let group = group(from: sender) else { return }
-        if isSplitWindow {
-            group.toolbarHidden.toggle()
-        } else {
-            // Non-split: this pane is the window's titlebar tab bar.
+        if rendersInTitlebar(group) {
+            // This pane is the window's titlebar tab bar.
             toggleToolbar(sender)
+        } else {
+            group.toolbarHidden.toggle()
         }
     }
 
@@ -386,11 +390,11 @@ extension WindowController {
               let group = info["group"] as? TabGroup,
               let raw = info["value"] as? String,
               let style = ToolbarStyle(rawValue: raw) else { return }
-        if isSplitWindow {
-            group.toolbarStyle = style
-        } else {
+        if rendersInTitlebar(group) {
             toolbarStyle = style
             applyToolbarStyle()
+        } else {
+            group.toolbarStyle = style
         }
     }
 
@@ -399,10 +403,10 @@ extension WindowController {
               let group = info["group"] as? TabGroup,
               let raw = info["value"] as? String,
               let position = ToolbarPosition(rawValue: raw) else { return }
-        if isSplitWindow {
-            group.toolbarPosition = position
-        } else {
+        if rendersInTitlebar(group) {
             toolbarPosition = position
+        } else {
+            group.toolbarPosition = position
         }
     }
 }
