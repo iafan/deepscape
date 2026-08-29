@@ -106,11 +106,10 @@ struct ContentView: View {
         mouseFocusMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak windowController] event in
             guard let wc = windowController, event.window === wc.window else { return event }
             let point = event.locationInWindow
-            // `allGroups` is depth-first pre-order, so a container group (whose frame
-            // spans its nested panes) precedes its children. Pick the *deepest* group
-            // containing the point — otherwise a click inside an in-tab split would
-            // activate the outer container instead of the actual sub-pane.
-            if let group = wc.rootPane.allGroups.last(where: { $0.frameInWindow.contains(point) }),
+            // Only the visible leaf panes are click targets (their frames are current);
+            // `last` picks the deepest one containing the point, so a click inside an
+            // in-tab split activates the actual sub-pane, not the outer container.
+            if let group = wc.visibleLeafGroups.last(where: { $0.frameInWindow.contains(point) }),
                group.id != wc.activeGroupID {
                 // Activate *and* move keyboard focus into the clicked pane, so a click on
                 // a pane's tab bar (not its content) still takes focus off the previously

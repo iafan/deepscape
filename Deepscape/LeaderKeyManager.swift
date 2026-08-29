@@ -86,7 +86,7 @@ class LeaderKeyManager {
         let group: TabGroup
         let frame: CGRect
         var window: NSWindow? { controller.window }
-        var isMultiPane: Bool { controller.rootPane.allGroups.count > 1 }
+        var isMultiPane: Bool { controller.visibleLeafGroups.count > 1 }
     }
 
     /// All navigable panes across all focusable, visible windows on the active space.
@@ -98,7 +98,7 @@ class LeaderKeyManager {
                   window.isOnActiveSpace,
                   !window.isMiniaturized,
                   window.isVisible else { continue }
-            for group in controller.rootPane.allGroups {
+            for group in controller.visibleLeafGroups {
                 // Convert the pane's window-relative frame to screen coords using the
                 // window's CURRENT position, so it's correct even after a window move.
                 let frame = group.frameInWindow != .zero

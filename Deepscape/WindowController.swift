@@ -50,6 +50,30 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// Every tab across all panes (not just the active group).
     var allTabs: [Tab] { rootPane.allGroups.flatMap { $0.tabs } }
 
+    /// The groups currently rendered as content leaves — descending only through each
+    /// group's *selected* tab, and stopping at a group whose selected tab shows a
+    /// surface. Excludes container groups (whose selected tab is a nested split) and
+    /// nested groups belonging to unselected tabs. This is the set that keyboard pane
+    /// navigation treats as windows.
+    var visibleLeafGroups: [TabGroup] { Self.visibleLeafGroups(in: rootPane) }
+
+    private static func visibleLeafGroups(in node: PaneNode) -> [TabGroup] {
+        switch node {
+        case .surface:
+            return []
+        case .split(let split):
+            return split.children.flatMap { visibleLeafGroups(in: $0) }
+        case .group(let group):
+            guard let selected = group.selectedTab else { return [group] }
+            switch selected.pane {
+            case .surface:
+                return [group]
+            case .split, .group:
+                return visibleLeafGroups(in: selected.pane)
+            }
+        }
+    }
+
     /// Make `group` the active pane and focus its selected tab's surface. Used by
     /// keyboard navigation so panes behave like windows.
     func activatePane(_ group: TabGroup) {
