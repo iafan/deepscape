@@ -121,6 +121,9 @@ extension WindowController {
     /// scoped to this pane's `TabGroup`, so each pane behaves like its own window.
     func showPaneBackgroundMenu(group: TabGroup, from view: NSView, event: NSEvent) {
         let menu = NSMenu()
+        // Honor each item's own `isEnabled` (e.g. Close Pane disabled at one pane);
+        // otherwise NSMenu auto-enables any item whose action resolves.
+        menu.autoenablesItems = false
 
         // Tab list, shown only when this pane's tab bar is hidden (mirrors the window
         // drag-strip menu, which surfaces tabs the hidden bar can't).
@@ -158,6 +161,8 @@ extension WindowController {
     /// tab-bar menu by sharing the same item builders.
     func buildCurrentPaneMenu(for group: TabGroup) -> NSMenu {
         let menu = NSMenu()
+        // Keep Close Pane's own disabled state (one pane left) instead of auto-enabling.
+        menu.autoenablesItems = false
         menu.addItem(paneAddTabItem(for: group))
         menu.addItem(.separator())
         menu.addItem(paneToolbarStyleItem(for: group))
