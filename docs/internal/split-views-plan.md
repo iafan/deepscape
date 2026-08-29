@@ -267,14 +267,29 @@ Each phase compiles and ships. Recompile after every change (project rule).
     rebuilds. `applyTabsDiff` refactored into a group-scoped `reconcileTabs`.
   - Not done: `\` toggle-to-previous is still window-level (see below).
 
-- **Phase 4 — Interactive split/close + per-pane tab management, `\` toggle.** ← next
-  Leader-key actions (`|` split-right / `-` split-down / `x` close pane — tentative)
-  and a content context menu (Split Horizontally / Split Vertically / Close Pane).
-  New pane opens the `.new` StartPane chooser; existing add-tab flows scope to the
-  active pane. Also make `\` toggle-to-previous pane-level (still window-level).
+- **Phase 4 — Interactive split/close + per-pane tab management, `\` toggle.** ✅ done
+  - Runtime tree mutation: `SplitNode.children` is now a `@Published var` with
+    ratio-aware `insertChild(after:)` / `removeChild(at:)`.
+  - `WindowController.splitPane(_:orientation:)` / `closePane(_:)` (with
+    `splitActivePane` / `closeActivePane` forwarders): splitting adds a sibling when
+    the parent split shares the orientation (natural tiling), else nests; the new
+    pane is a `.new` tab group that shows the Browser/Terminal StartPane chooser.
+    Closing gives space back to neighbors, collapses a one-child split, focuses a
+    neighbor, and destroys the closed pane's surfaces. Interactive changes clear
+    `appliedSplit` (not written back to JSON). Helpers: `findParentSplit`,
+    `replaceNode`.
+  - Leader keys: `|` (Shift+`\`) split side-by-side (horizontal), `-` split stacked
+    (vertical), `x` close pane. `\` toggle-to-previous is now **pane-level**
+    (`toggleToPreviousPane`, tracked via `recordActivePane` on keyboard nav and
+    window key changes; falls back to window toggle).
+  - Menus: Split Horizontally / Split Vertically / Close Pane in both the pane
+    background right-click menu (`paneLayoutMenuItems`) and the window toolbar menu;
+    Close Pane disabled when only one pane.
+  - Docs: `docs/keyboard-shortcuts.md` updated.
 
-- **Phase 5 — Docs.** Update `configuration-files.md`, `skill.md`,
-  `keyboard-shortcuts.md`, `user-interface.md`.
+- **Phase 5 — User-facing docs.** ← next
+  Document the `split` schema and per-pane behavior in `configuration-files.md`,
+  `skill.md`, and `user-interface.md` (keyboard-shortcuts.md already done).
 
 ## Risks / watch-list
 

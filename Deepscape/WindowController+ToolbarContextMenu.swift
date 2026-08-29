@@ -74,6 +74,33 @@ extension WindowController {
         return item
     }
 
+    private var splitHorizontalItem: NSMenuItem {
+        if let item = toolbarMenuItems["splitH"] { return item }
+        let item = NSMenuItem(title: "Split Horizontally", action: #selector(toolbarSplitHorizontal(_:)), keyEquivalent: "")
+        item.target = self
+        item.image = NSImage(systemSymbolName: "rectangle.split.2x1", accessibilityDescription: nil)
+        toolbarMenuItems["splitH"] = item
+        return item
+    }
+
+    private var splitVerticalItem: NSMenuItem {
+        if let item = toolbarMenuItems["splitV"] { return item }
+        let item = NSMenuItem(title: "Split Vertically", action: #selector(toolbarSplitVertical(_:)), keyEquivalent: "")
+        item.target = self
+        item.image = NSImage(systemSymbolName: "rectangle.split.1x2", accessibilityDescription: nil)
+        toolbarMenuItems["splitV"] = item
+        return item
+    }
+
+    private var closePaneItem: NSMenuItem {
+        if let item = toolbarMenuItems["closePane"] { return item }
+        let item = NSMenuItem(title: "Close Pane", action: #selector(toolbarClosePane(_:)), keyEquivalent: "")
+        item.target = self
+        item.image = NSImage(systemSymbolName: "xmark.square", accessibilityDescription: nil)
+        toolbarMenuItems["closePane"] = item
+        return item
+    }
+
     func buildToolbarMenu() -> NSMenu {
         let m = NSMenu()
         m.addItem(alwaysOnTopItem)
@@ -83,10 +110,18 @@ extension WindowController {
         m.addItem(NSMenuItem.separator())
         m.addItem(currentTabItem)
         m.addItem(NSMenuItem.separator())
+        m.addItem(splitHorizontalItem)
+        m.addItem(splitVerticalItem)
+        m.addItem(closePaneItem)
+        m.addItem(NSMenuItem.separator())
         m.addItem(addTabItem)
         m.delegate = self
         return m
     }
+
+    @objc func toolbarSplitHorizontal(_ sender: NSMenuItem) { splitActivePane(.horizontal) }
+    @objc func toolbarSplitVertical(_ sender: NSMenuItem) { splitActivePane(.vertical) }
+    @objc func toolbarClosePane(_ sender: NSMenuItem) { closeActivePane() }
 
     @objc func toggleAlwaysOnTop(_ sender: NSMenuItem) {
         alwaysOnTop.toggle()
@@ -172,6 +207,7 @@ extension WindowController {
         }
         toolbarItem.title = toolbarHidden ? "Show toolbar" : "Hide toolbar"
         trafficLightsItem.title = trafficLightsHidden ? "Show traffic lights" : "Hide traffic lights"
+        closePaneItem.isEnabled = rootPane.allGroups.count > 1
 
         // Rebuild "Current tab" submenu from the shared tab menu builder
         if let tab = tabs.first(where: { $0.id == selectedTabID }) {

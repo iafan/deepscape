@@ -59,6 +59,124 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         }
     }
 
+    // MARK: - Interactive split / close
+
+    /// Split the active pane. See `splitPane(_:orientation:)`.
+    func splitActivePane(_ orientation: PaneOrientation) {
+        splitPane(activeGroup, orientation: orientation)
+    }
+
+    /// Close the active pane. See `closePane(_:)`.
+    func closeActivePane() {
+        closePane(activeGroup)
+    }
+
+    /// Split `group` along `orientation`, inserting a new blank pane beside it and
+    /// focusing the new pane (which shows the Browser/Terminal chooser).
+    func splitPane(_ group: TabGroup, orientation: PaneOrientation) {
+        let active = group
+        let newGroup = TabGroup(
+            tabs: [Tab(title: "New Tab", app: .new)],
+            toolbarHidden: active.toolbarHidden,
+            toolbarStyle: active.toolbarStyle
+        )
+
+        if let (parent, index) = findParentSplit(of: active, in: rootPane) {
+            if parent.orientation == orientation {
+                // Same orientation → add a sibling (natural tiling, no nesting).
+                parent.insertChild(.group(newGroup), after: index)
+            } else {
+                // Different orientation → nest a new split in this slot.
+                parent.children[index] = .split(SplitNode(
+                    orientation: orientation,
+                    children: [.group(active), .group(newGroup)],
+                    ratios: nil
+                ))
+            }
+        } else {
+            // Active pane is the whole window content → wrap it in a split.
+            rootPane = .split(SplitNode(
+                orientation: orientation,
+                children: [.group(active), .group(newGroup)],
+                ratios: nil
+            ))
+        }
+
+        activeGroupID = newGroup.id
+        observeGroups()
+        rootPaneToken = UUID()
+        // Interactive layout changes aren't reflected back into the JSON split config.
+        appliedSplit = nil
+        debugLog("WindowController: split active pane \(orientation)")
+    }
+
+    /// Close `group`, giving its space to its neighbors and focusing one of them.
+    /// No-op when the window has only a single pane.
+    func closePane(_ group: TabGroup) {
+        let active = group
+        guard rootPane.allGroups.count > 1,
+              let (parent, index) = findParentSplit(of: active, in: rootPane) else { return }
+
+        // Choose a neighbor to focus after removal.
+        let neighborIndex = index > 0 ? index - 1 : 1
+        let neighborGroup = parent.children.indices.contains(neighborIndex)
+            ? firstGroup(in: parent.children[neighborIndex]) : nil
+
+        // Destroy the closed pane's surfaces.
+        for tab in active.tabs { tabViewStore?.removeView(for: tab.id) }
+
+        parent.removeChild(at: index)
+
+        // Collapse a split that now has a single child into that child.
+        if parent.children.count == 1 {
+            replaceNode(id: parent.id, with: parent.children[0])
+        }
+
+        activeGroupID = (neighborGroup ?? rootPane.allGroups.first ?? rootGroup).id
+        observeGroups()
+        rootPaneToken = UUID()
+        appliedSplit = nil
+        activatePane(activeGroup)
+        debugLog("WindowController: closed active pane")
+    }
+
+    // MARK: - Pane-tree helpers
+
+    /// The split node that directly contains `group`, and the child index, if any.
+    private func findParentSplit(of group: TabGroup, in node: PaneNode) -> (SplitNode, Int)? {
+        guard case .split(let s) = node else { return nil }
+        for (i, child) in s.children.enumerated() {
+            if case .group(let g) = child, g === group { return (s, i) }
+            if let found = findParentSplit(of: group, in: child) { return found }
+        }
+        return nil
+    }
+
+    /// First leaf group found in a subtree (depth-first).
+    private func firstGroup(in node: PaneNode) -> TabGroup? {
+        node.allGroups.first
+    }
+
+    /// Replace the node with the given id anywhere in the tree.
+    private func replaceNode(id: UUID, with replacement: PaneNode) {
+        if rootPane.id == id {
+            rootPane = replacement
+            return
+        }
+        replaceInChildren(of: rootPane, id: id, with: replacement)
+    }
+
+    private func replaceInChildren(of node: PaneNode, id: UUID, with replacement: PaneNode) {
+        guard case .split(let s) = node else { return }
+        for (i, child) in s.children.enumerated() {
+            if child.id == id {
+                s.children[i] = replacement
+                return
+            }
+            replaceInChildren(of: child, id: id, with: replacement)
+        }
+    }
+
     // Proxies to the active group so existing call sites keep working unchanged.
     var tabs: [Tab] {
         get { activeGroup.tabs }

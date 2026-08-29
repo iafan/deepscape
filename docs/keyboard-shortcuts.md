@@ -27,4 +27,11 @@ Press **Esc** twice in quick succession (within 200ms) to enter sticky mode. The
 | 􀪗 ↓ | Focus the nearest window below |
 | 􀪗 [ | Cycle to the previous window in order |
 | 􀪗 ] | Cycle to the next window in order |
-| 􀪗 \ | Toggle between two most recently focused windows |
+| 􀪗 ⌫ | Toggle between the two most recently focused panes |
+| 􀪗 \ | Split the active pane side by side (left/right) |
+| 􀪗 - | Split the active pane stacked (top/bottom) |
+| 􀪗 x | Close the active pane |
+
+Panes tile a window's content (see [Split Views](configuration-files.md)). For
+navigation (arrows, `[`, `]`, `\`), every pane behaves like an independent
+window — you move across panes and windows as one grid.

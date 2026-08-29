@@ -115,8 +115,8 @@ extension WindowController {
         group.accentedIndex = nil
     }
 
-    /// Background (non-tab) right-click on a pane's tab bar: add a tab, plus the
-    /// window-level menu items for convenience.
+    /// Background (non-tab) right-click on a pane's tab bar: add a tab, split the
+    /// pane, or close it.
     func showPaneBackgroundMenu(group: TabGroup, from view: NSView, event: NSEvent) {
         let menu = NSMenu()
         let addItem = NSMenuItem(title: "New Tab", action: #selector(paneContextAddTab(_:)), keyEquivalent: "t")
@@ -125,7 +125,45 @@ extension WindowController {
         addItem.representedObject = ["group": group]
         addItem.image = NSImage(systemSymbolName: "plus", accessibilityDescription: nil)
         menu.addItem(addItem)
+        menu.addItem(.separator())
+        for item in paneLayoutMenuItems(for: group) { menu.addItem(item) }
         NSMenu.popUpContextMenu(menu, with: event, for: view)
+    }
+
+    /// Split Horizontally / Split Vertically / Close Pane, targeting `group`.
+    func paneLayoutMenuItems(for group: TabGroup) -> [NSMenuItem] {
+        let splitH = NSMenuItem(title: "Split Horizontally", action: #selector(paneContextSplitHorizontal(_:)), keyEquivalent: "")
+        splitH.target = self
+        splitH.representedObject = ["group": group]
+        splitH.image = NSImage(systemSymbolName: "rectangle.split.2x1", accessibilityDescription: nil)
+
+        let splitV = NSMenuItem(title: "Split Vertically", action: #selector(paneContextSplitVertical(_:)), keyEquivalent: "")
+        splitV.target = self
+        splitV.representedObject = ["group": group]
+        splitV.image = NSImage(systemSymbolName: "rectangle.split.1x2", accessibilityDescription: nil)
+
+        let close = NSMenuItem(title: "Close Pane", action: #selector(paneContextClosePane(_:)), keyEquivalent: "")
+        close.target = self
+        close.representedObject = ["group": group]
+        close.image = NSImage(systemSymbolName: "xmark.square", accessibilityDescription: nil)
+        close.isEnabled = rootPane.allGroups.count > 1
+
+        return [splitH, splitV, close]
+    }
+
+    @objc private func paneContextSplitHorizontal(_ sender: NSMenuItem) {
+        guard let group = group(from: sender) else { return }
+        splitPane(group, orientation: .horizontal)
+    }
+
+    @objc private func paneContextSplitVertical(_ sender: NSMenuItem) {
+        guard let group = group(from: sender) else { return }
+        splitPane(group, orientation: .vertical)
+    }
+
+    @objc private func paneContextClosePane(_ sender: NSMenuItem) {
+        guard let group = group(from: sender) else { return }
+        closePane(group)
     }
 
     // MARK: - Handlers

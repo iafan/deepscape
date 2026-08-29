@@ -17,9 +17,14 @@ extension LeaderKeyManager {
             self?.cyclePane(forward: true)
         })
 
-        // \ → toggle between two most recently focused windows
-        registerBinding(keyCode: 42, action: LeaderAction(name: "togglePrevious", isNavigation: true) { [weak self] _ in
-            self?.toggleToPreviousWindow()
+        // \ → split the active pane into a side-by-side (horizontal) arrangement
+        registerBinding(keyCode: 42, action: LeaderAction(name: "splitHorizontal") { controller in
+            controller.splitActivePane(.horizontal)
+        })
+
+        // Backspace → toggle between the two most recently focused panes
+        registerBinding(keyCode: 51, action: LeaderAction(name: "togglePrevious", isNavigation: true) { [weak self] _ in
+            self?.toggleToPreviousPane()
         })
     }
 

@@ -35,6 +35,8 @@ class LeaderKeyManager {
     private weak var lastFocusedWindow: NSWindow?
     private weak var togglePrevious: WindowController?
     private weak var toggleCurrent: WindowController?
+    private weak var togglePreviousGroup: TabGroup?
+    private weak var toggleCurrentGroup: TabGroup?
     private var indicatorPanel: NSPanel?
     private var indicatorState = LeaderKeyState()
     private var highlightPanel: NSPanel?
@@ -131,6 +133,7 @@ class LeaderKeyManager {
         }
         target.controller.activatePane(target.group)
         lastFocusedWindow = window
+        recordActivePane(target.group)
 
         guard isActive && AppSettings.shared.highlightWhenNavigating.boolValue else { return }
         if target.isMultiPane {
@@ -148,6 +151,25 @@ class LeaderKeyManager {
     private func hideAllHighlights() {
         hideWindowHighlight()
         hidePaneHighlight()
+    }
+
+    /// Track the two most recently activated panes for `\` toggle-to-previous.
+    private func recordActivePane(_ group: TabGroup) {
+        if group !== toggleCurrentGroup {
+            togglePreviousGroup = toggleCurrentGroup
+            toggleCurrentGroup = group
+        }
+    }
+
+    /// Toggle focus to the previously active pane; falls back to window-level toggle
+    /// when there's no valid previous pane.
+    func toggleToPreviousPane() {
+        if let prev = togglePreviousGroup,
+           let target = paneTargets().first(where: { $0.group === prev }) {
+            focusPaneTarget(target)
+            return
+        }
+        toggleToPreviousWindow()
     }
 
     // MARK: - Bindings
@@ -186,6 +208,16 @@ class LeaderKeyManager {
                 controller.selectNextTab()
             }
         }
+
+        // - → split the active pane into a stacked (vertical) arrangement
+        bindings[27] = LeaderAction(name: "splitVertical") { controller in
+            controller.splitActivePane(.vertical)
+        }
+
+        // x → close the active pane
+        bindings[7] = LeaderAction(name: "closePane") { controller in
+            controller.closeActivePane()
+        }
     }
 
     // MARK: - Lifecycle
@@ -210,6 +242,7 @@ class LeaderKeyManager {
                 self.togglePrevious = self.toggleCurrent
                 self.toggleCurrent = controller
             }
+            self.recordActivePane(controller.activeGroup)
         }
         debugLog("LeaderKeyManager: started")
     }
@@ -284,6 +317,7 @@ class LeaderKeyManager {
         lastFocusedWindow = NSApp.keyWindow
         if let target = currentPaneTarget() {
             navigationCursor = CGPoint(x: target.frame.midX, y: target.frame.midY)
+            recordActivePane(target.group)
         } else if let window = lastFocusedWindow {
             navigationCursor = CGPoint(x: window.frame.midX, y: window.frame.midY)
         }

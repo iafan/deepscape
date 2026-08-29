@@ -73,7 +73,9 @@ enum PaneNode: Identifiable {
 final class SplitNode: ObservableObject, Identifiable {
     let id = UUID()
     let orientation: PaneOrientation
-    let children: [PaneNode]
+    /// Child panes. Mutable so interactive split/close can restructure the tree in
+    /// place (preserving other panes' surfaces). @Published so the split view relays out.
+    @Published var children: [PaneNode]
     /// Size fraction per child, summing to 1. Mutated by divider drags in memory
     /// only — never persisted (see plan decision #3).
     @Published var ratios: [Double]
@@ -82,6 +84,23 @@ final class SplitNode: ObservableObject, Identifiable {
         self.orientation = orientation
         self.children = children
         self.ratios = SplitNode.normalize(ratios, count: children.count)
+    }
+
+    /// Insert a child after `index`, splitting that slot's ratio between the two.
+    func insertChild(_ child: PaneNode, after index: Int) {
+        let half = ratios.indices.contains(index) ? ratios[index] / 2 : 1.0 / Double(children.count + 1)
+        children.insert(child, at: index + 1)
+        if index < ratios.count { ratios[index] = half }
+        ratios.insert(half, at: min(index + 1, ratios.count))
+        ratios = SplitNode.normalize(ratios, count: children.count)
+    }
+
+    /// Remove the child at `index`, giving its space back to the remaining panes.
+    func removeChild(at index: Int) {
+        guard children.indices.contains(index) else { return }
+        children.remove(at: index)
+        if ratios.indices.contains(index) { ratios.remove(at: index) }
+        ratios = SplitNode.normalize(ratios, count: children.count)
     }
 
     /// Produce `count` ratios summing to 1, using `raw` when it matches in length.
