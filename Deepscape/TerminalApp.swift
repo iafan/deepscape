@@ -112,21 +112,50 @@ final class TerminalApp {
                     return false
                 }
             },
-            read_clipboard_cb: { userdata, loc, state in
-                guard let userdata, let state else { return false }
+            read_clipboard_cb: { userdata, loc, state, mimes, mimesLen, list in
+                guard let userdata else { return GHOSTTY_CLIPBOARD_READ_UNSUPPORTED }
                 let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
-                guard let surface = container.surface else { return false }
-                let content = NSPasteboard.general.string(forType: .string) ?? ""
-                content.withCString { cStr in
-                    ghostty_surface_complete_clipboard_request(surface, cStr, state, true)
+                guard let surface = container.surface else { return GHOSTTY_CLIPBOARD_READ_UNSUPPORTED }
+                guard let text = NSPasteboard.general.string(forType: .string) else {
+                    return GHOSTTY_CLIPBOARD_READ_UNAVAILABLE
                 }
-                return true
+                // Deepscape only serves plain text and auto-approves reads.
+                "text/plain".withCString { mimeStr in
+                    text.withCString { dataStr in
+                        var content = ghostty_clipboard_content_s(
+                            mime: mimeStr, data: dataStr, len: strlen(dataStr))
+                        withUnsafePointer(to: &content) { contentPtr in
+                            var complete = ghostty_clipboard_complete_s(
+                                contents: contentPtr,
+                                contents_len: 1,
+                                available: nil,
+                                available_len: 0,
+                                confirmed: true,
+                                remember: false)
+                            ghostty_surface_complete_clipboard_request(surface, &complete, state)
+                        }
+                    }
+                }
+                return GHOSTTY_CLIPBOARD_READ_STARTED
             },
-            confirm_read_clipboard_cb: { userdata, str, state, request in
-                guard let userdata, let state else { return }
+            confirm_read_clipboard_cb: { userdata, confirm, state, request in
+                guard let userdata else { return }
                 let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
                 guard let surface = container.surface else { return }
-                ghostty_surface_complete_clipboard_request(surface, str, state, true)
+                guard let confirm else {
+                    ghostty_surface_deny_clipboard_request(surface, state)
+                    return
+                }
+                // Auto-approve, completing with the contents libghostty offered.
+                let c = confirm.pointee
+                var complete = ghostty_clipboard_complete_s(
+                    contents: c.contents,
+                    contents_len: c.contents_len,
+                    available: c.available,
+                    available_len: c.available_len,
+                    confirmed: true,
+                    remember: false)
+                ghostty_surface_complete_clipboard_request(surface, &complete, state)
             },
             write_clipboard_cb: { userdata, loc, content, len, confirm in
                 guard let content, len > 0 else { return }

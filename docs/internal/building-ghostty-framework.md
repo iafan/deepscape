@@ -8,7 +8,15 @@ Deepscape embeds [Ghostty](https://ghostty.org) as a static library for native t
 brew install zig gettext
 ```
 
-Zig 0.15.2+ is required (matches Ghostty's `minimum_zig_version`). Xcode must be installed — the build needs the full macOS SDK, not just Command Line Tools.
+Zig 0.16.0+ is required (matches Ghostty's `minimum_zig_version`). Xcode must be installed — the build needs the full macOS SDK, not just Command Line Tools.
+
+The build also compiles Metal shaders, which needs the Metal Toolchain component (not bundled with Xcode by default). Install it once with:
+
+```sh
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -downloadComponent MetalToolchain
+```
+
+Without it the build fails with `cannot execute tool 'metal' due to missing Metal Toolchain`.
 
 ## Build
 
