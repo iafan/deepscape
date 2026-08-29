@@ -176,6 +176,9 @@ struct PaneView: View {
             }
         }
         .background(AppSettings.shared.themeColor("colors.bg", for: toolbarColorScheme))
+        // Report this pane's window-relative frame so keyboard navigation can treat
+        // panes like windows (converted to screen coords live, at navigation time).
+        .background(PaneFrameReporter { group.frameInWindow = $0 })
         // Standalone panes own their color scheme; when embedded (showTabBar == false)
         // the window sets it to avoid conflicting preferredColorScheme values.
         .preferredColorScheme(showTabBar ? toolbarColorScheme : nil)
@@ -232,5 +235,52 @@ struct PaneView: View {
 private extension Array {
     subscript(safe index: Int) -> Element? {
         indices.contains(index) ? self[index] : nil
+    }
+}
+
+/// Reports its frame in its window's base coordinate system whenever it lays out
+/// or its window changes. Window-relative (not screen) so it stays valid across
+/// window moves — callers convert to screen coords live via `window.convertToScreen`.
+struct PaneFrameReporter: NSViewRepresentable {
+    let onFrame: (CGRect) -> Void
+
+    func makeNSView(context: Context) -> NSView {
+        FrameReportingView(onFrame: onFrame)
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        (nsView as? FrameReportingView)?.onFrame = onFrame
+    }
+
+    private final class FrameReportingView: NSView {
+        var onFrame: (CGRect) -> Void
+        private var lastReported: CGRect = .zero
+
+        init(onFrame: @escaping (CGRect) -> Void) {
+            self.onFrame = onFrame
+            super.init(frame: .zero)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError() }
+
+        override func layout() {
+            super.layout()
+            report()
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            report()
+        }
+
+        private func report() {
+            guard window != nil else { return }
+            // Window base coordinates (independent of the window's screen position).
+            let inWindow = convert(bounds, to: nil)
+            guard inWindow != lastReported else { return }
+            lastReported = inWindow
+            onFrame(inWindow)
+        }
     }
 }

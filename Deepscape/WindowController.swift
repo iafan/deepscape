@@ -50,6 +50,15 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// Every tab across all panes (not just the active group).
     var allTabs: [Tab] { rootPane.allGroups.flatMap { $0.tabs } }
 
+    /// Make `group` the active pane and focus its selected tab's surface. Used by
+    /// keyboard navigation so panes behave like windows.
+    func activatePane(_ group: TabGroup) {
+        activeGroupID = group.id
+        if let tabID = group.selectedTabID {
+            tabViewStore?.focusView(for: tabID)
+        }
+    }
+
     // Proxies to the active group so existing call sites keep working unchanged.
     var tabs: [Tab] {
         get { activeGroup.tabs }

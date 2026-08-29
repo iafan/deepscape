@@ -11,6 +11,7 @@
 //
 
 import Combine
+import CoreGraphics
 import Foundation
 
 /// A live pane holding its own set of tabs and selection — the tiling unit.
@@ -20,6 +21,11 @@ final class TabGroup: ObservableObject, Identifiable {
     @Published var selectedTabID: UUID?
     /// Index accented while its context menu is open (mirrors the window tab bar).
     @Published var accentedIndex: Int?
+    /// This pane's rect in its window's base coordinate system (NOT screen coords),
+    /// kept current by PaneView. Stored window-relative so it stays valid when the
+    /// window moves; convert to screen with `window.convertToScreen` at use time.
+    /// Not @Published — read on demand during navigation, not observed.
+    var frameInWindow: CGRect = .zero
     /// Per-pane chrome; falls back to the window default when nil at build time.
     let toolbarHidden: Bool
     let toolbarStyle: ToolbarStyle

@@ -230,12 +230,29 @@ Each phase compiles and ships. Recompile after every change (project rule).
   - Note: the floating "New Tab" pill seen over a blank window is macOS's **native
     window-tabbing** accessory, unrelated to this feature.
 
-- **Phase 3 — Active-pane routing + session preservation.** ← next
-  Track the active tab group (focus follows click / first responder); route
-  find/zoom/reload/notifications to it (find/zoom currently only wired in the
-  non-split body). Add per-pane reconciliation so a config reload preserves
-  unaffected pane surfaces (terminal scrollback) instead of rebuilding the tree.
-  (Divider drag already works.)
+- **Phase 3a — Pane navigation (panes navigate like windows).** ✅ done
+  Keyboard navigation now treats every leaf pane as a window-equivalent target, so
+  leader+arrows / `[` / `]` move across the grid of panes spanning all windows as
+  if they were independent windows.
+  - Each pane reports its on-screen frame via `PaneFrameReporter` (an
+    `NSViewRepresentable` background in `PaneView`) into `TabGroup.screenFrame`.
+  - `LeaderKeyManager.PaneTarget` / `paneTargets()` / `currentPaneTarget()` enumerate
+    panes with their screen frames; `focusPaneTarget` raises the window, sets the
+    controller's `activeGroupID`, and focuses the pane's surface
+    (`WindowController.activatePane`).
+  - Spatial nav (`navigateToPane`) and sequential nav (`cyclePane`) run the existing
+    geometry over pane frames instead of window frames; the virtual navigation
+    cursor works across panes.
+  - Highlight: the key window keeps its window border, and a **pane border** panel
+    (`showPaneHighlight`) is drawn around the active pane — but only when the window
+    actually has multiple panes, so single-pane windows look unchanged.
+  - Note: `\` toggle-to-previous is still window-level (not pane-level) for now.
+
+- **Phase 3b — Active-pane command routing + session preservation.** ← next
+  Route find/zoom/reload/notifications to the active pane in split windows (only
+  wired in the non-split body today), scope the active-tab highlight to the active
+  pane, and add per-pane reconciliation so a config reload preserves unaffected
+  pane surfaces (terminal scrollback) instead of rebuilding the whole tree.
 
 - **Phase 4 — Interactive split/close + per-pane tab management.** Leader-key
   actions (`|` split-right/`-` split-down/`x` close pane — tentative) and a

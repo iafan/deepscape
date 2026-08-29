@@ -7,14 +7,14 @@ import Cocoa
 
 extension LeaderKeyManager {
     func registerSequentialNavigationBindings() {
-        // [ → previous window in order
+        // [ → previous pane in order
         registerBinding(keyCode: 33, action: LeaderAction(name: "cyclePrevious", isNavigation: true) { [weak self] _ in
-            self?.cycleWindow(forward: false)
+            self?.cyclePane(forward: false)
         })
 
-        // ] → next window in order
+        // ] → next pane in order
         registerBinding(keyCode: 30, action: LeaderAction(name: "cycleNext", isNavigation: true) { [weak self] _ in
-            self?.cycleWindow(forward: true)
+            self?.cyclePane(forward: true)
         })
 
         // \ → toggle between two most recently focused windows
@@ -23,35 +23,26 @@ extension LeaderKeyManager {
         })
     }
 
-    private func cycleWindow(forward: Bool) {
-        let windows = WindowController.allControllers.filter { $0.focusable }.compactMap { $0.window }.filter {
-            $0.isOnActiveSpace && !$0.isMiniaturized && $0.isVisible
-        }.sorted { a, b in
-            // Top-to-bottom (highest maxY first = top edge in macOS coords), then left-to-right, then windowNumber as tiebreaker
-            if a.frame.maxY != b.frame.maxY {
-                return a.frame.maxY > b.frame.maxY
-            }
-            if a.frame.origin.x != b.frame.origin.x {
-                return a.frame.origin.x < b.frame.origin.x
-            }
-            return a.windowNumber < b.windowNumber
+    private func cyclePane(forward: Bool) {
+        let targets = paneTargets().sorted { a, b in
+            // Top-to-bottom (highest maxY first = top edge in macOS coords), then
+            // left-to-right, then window number as a stable tiebreaker.
+            if a.frame.maxY != b.frame.maxY { return a.frame.maxY > b.frame.maxY }
+            if a.frame.minX != b.frame.minX { return a.frame.minX < b.frame.minX }
+            return (a.window?.windowNumber ?? 0) < (b.window?.windowNumber ?? 0)
         }
 
-        guard windows.count > 1 else { return }
+        guard targets.count > 1 else { return }
 
-        let currentWindow = NSApp.keyWindow
-        let currentIndex = windows.firstIndex(where: { $0 === currentWindow }) ?? 0
+        let currentGroup = currentPaneTarget()?.group
+        let currentIndex = targets.firstIndex { $0.group === currentGroup } ?? 0
+        let nextIndex = forward
+            ? (currentIndex + 1) % targets.count
+            : (currentIndex - 1 + targets.count) % targets.count
 
-        let nextIndex: Int
-        if forward {
-            nextIndex = (currentIndex + 1) % windows.count
-        } else {
-            nextIndex = (currentIndex - 1 + windows.count) % windows.count
-        }
-
-        let target = windows[nextIndex]
-        target.makeKeyAndOrderFront(nil)
-        updateFocusedWindow(target)
-        debugLog("LeaderKeyManager: cycled \(forward ? "next" : "previous") to window \(target.windowNumber)")
+        let target = targets[nextIndex]
+        navigationCursor = CGPoint(x: target.frame.midX, y: target.frame.midY)
+        focusPaneTarget(target)
+        debugLog("LeaderKeyManager: cycled \(forward ? "next" : "previous") to pane in window \(target.window?.windowNumber ?? -1)")
     }
 }

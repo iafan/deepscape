@@ -38,6 +38,7 @@ class LeaderKeyManager {
     private var indicatorPanel: NSPanel?
     private var indicatorState = LeaderKeyState()
     private var highlightPanel: NSPanel?
+    private var panePanel: NSPanel?
     private var cursorDotPanel: NSPanel?
     private var bindings: [UInt16: LeaderAction] = [:]
     /// Virtual cursor for spatial navigation — preserves the cross-axis
@@ -71,6 +72,82 @@ class LeaderKeyManager {
                 showCursorDot()
             }
         }
+    }
+
+    // MARK: - Pane targets (panes navigate like windows)
+
+    /// A navigable pane: a leaf tab group with its on-screen frame. A non-split
+    /// window contributes one target (≈ the window); a split window contributes one
+    /// per pane.
+    struct PaneTarget {
+        let controller: WindowController
+        let group: TabGroup
+        let frame: CGRect
+        var window: NSWindow? { controller.window }
+        var isMultiPane: Bool { controller.rootPane.allGroups.count > 1 }
+    }
+
+    /// All navigable panes across all focusable, visible windows on the active space.
+    func paneTargets() -> [PaneTarget] {
+        var targets: [PaneTarget] = []
+        for controller in WindowController.allControllers {
+            guard controller.focusable,
+                  let window = controller.window,
+                  window.isOnActiveSpace,
+                  !window.isMiniaturized,
+                  window.isVisible else { continue }
+            for group in controller.rootPane.allGroups {
+                // Convert the pane's window-relative frame to screen coords using the
+                // window's CURRENT position, so it's correct even after a window move.
+                let frame = group.frameInWindow != .zero
+                    ? window.convertToScreen(group.frameInWindow)
+                    : window.frame
+                targets.append(PaneTarget(controller: controller, group: group, frame: frame))
+            }
+        }
+        return targets
+    }
+
+    /// The pane the user is currently in (active group of the key window).
+    func currentPaneTarget() -> PaneTarget? {
+        guard let window = NSApp.keyWindow,
+              let controller = WindowController.allControllers.first(where: { $0.window === window }) else {
+            return nil
+        }
+        let group = controller.activeGroup
+        let targets = paneTargets()
+        return targets.first { $0.group === group }
+            ?? targets.first { $0.controller === controller }
+    }
+
+    /// Focus a pane target: raise its window, make it the active pane, focus its
+    /// surface, and show a navigation highlight. A multi-pane window shows a border
+    /// around the active PANE only (no window border); a single-pane window shows
+    /// the window border as usual.
+    func focusPaneTarget(_ target: PaneTarget) {
+        guard let window = target.window else { return }
+        if window !== NSApp.keyWindow {
+            window.makeKeyAndOrderFront(nil)
+        }
+        target.controller.activatePane(target.group)
+        lastFocusedWindow = window
+
+        guard isActive && AppSettings.shared.highlightWhenNavigating.boolValue else { return }
+        if target.isMultiPane {
+            hideWindowHighlight()
+            showPaneHighlight(frame: target.frame, windowFrame: window.frame)
+        } else {
+            hidePaneHighlight()
+            showWindowHighlight(for: window)
+        }
+        if AppSettings.shared.showNavigationCursor.boolValue {
+            showCursorDot()
+        }
+    }
+
+    private func hideAllHighlights() {
+        hideWindowHighlight()
+        hidePaneHighlight()
     }
 
     // MARK: - Bindings
@@ -169,7 +246,7 @@ class LeaderKeyManager {
         // Active — check for mapped action
         if let action = bindings[event.keyCode] {
             if !action.isNavigation {
-                hideWindowHighlight()
+                hideAllHighlights()
             }
             if action.exitsCommandMode {
                 deactivate()
@@ -205,7 +282,9 @@ class LeaderKeyManager {
         indicatorState.isSticky = false
         lastActivationTime = Date()
         lastFocusedWindow = NSApp.keyWindow
-        if let window = lastFocusedWindow {
+        if let target = currentPaneTarget() {
+            navigationCursor = CGPoint(x: target.frame.midX, y: target.frame.midY)
+        } else if let window = lastFocusedWindow {
             navigationCursor = CGPoint(x: window.frame.midX, y: window.frame.midY)
         }
         showIndicator()
@@ -232,7 +311,7 @@ class LeaderKeyManager {
         lastActivationTime = nil
         navigationCursor = nil
         hideIndicator()
-        hideWindowHighlight()
+        hideAllHighlights()
         debugLog("LeaderKeyManager: deactivated")
     }
 
@@ -302,6 +381,61 @@ class LeaderKeyManager {
             panel.orderOut(nil)
         })
         hideCursorDot()
+    }
+
+    // MARK: - Pane Highlight
+
+    private func showPaneHighlight(frame: CGRect, windowFrame: CGRect) {
+        let borderWidth: CGFloat = 3
+        // Corners that coincide with the window's corners get the window's radius;
+        // interior corners (meeting a divider) stay square.
+        let windowRadius: CGFloat = 16
+        let tol: CGFloat = 2
+        func near(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) <= tol }
+        let atLeft = near(frame.minX, windowFrame.minX)
+        let atRight = near(frame.maxX, windowFrame.maxX)
+        let atTop = near(frame.maxY, windowFrame.maxY)     // screen y-up: top = maxY
+        let atBottom = near(frame.minY, windowFrame.minY)
+        let radii = RectangleCornerRadii(
+            topLeading: atTop && atLeft ? windowRadius : 0,
+            bottomLeading: atBottom && atLeft ? windowRadius : 0,
+            bottomTrailing: atBottom && atRight ? windowRadius : 0,
+            topTrailing: atTop && atRight ? windowRadius : 0
+        )
+        let view = PaneHighlightView(radii: radii, borderWidth: borderWidth)
+
+        if panePanel == nil {
+            let panel = NSPanel(
+                contentRect: frame,
+                styleMask: [.borderless, .nonactivatingPanel],
+                backing: .buffered,
+                defer: false
+            )
+            // Above the window highlight so the pane border reads on top of it.
+            panel.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 2)
+            panel.isOpaque = false
+            panel.backgroundColor = .clear
+            panel.ignoresMouseEvents = true
+            panel.collectionBehavior = [.canJoinAllSpaces, .transient]
+            panel.hasShadow = false
+            panePanel = panel
+        }
+
+        // Rebuild the content each time — the per-corner radii change per pane.
+        panePanel?.contentView = NSHostingView(rootView: view)
+        panePanel?.setFrame(frame, display: true)
+        panePanel?.alphaValue = 1
+        panePanel?.orderFront(nil)
+    }
+
+    private func hidePaneHighlight() {
+        guard let panel = panePanel else { return }
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.1
+            panel.animator().alphaValue = 0
+        }, completionHandler: {
+            panel.orderOut(nil)
+        })
     }
 
     // MARK: - Cursor Dot
@@ -426,6 +560,25 @@ private struct WindowHighlightView: View {
             RoundedRectangle(cornerRadius: cornerRadius)
                 .strokeBorder(Color.black, lineWidth: borderWidth * 2)
             RoundedRectangle(cornerRadius: cornerRadius)
+                .strokeBorder(AppSettings.shared.themeColor("colors.selectionBg"), lineWidth: borderWidth)
+        }
+    }
+}
+
+// MARK: - Pane Highlight View
+
+/// Like `WindowHighlightView`, but with independent per-corner radii so the pane
+/// border can match the window's rounded corners where they coincide and stay
+/// square at interior (divider) corners.
+private struct PaneHighlightView: View {
+    let radii: RectangleCornerRadii
+    let borderWidth: CGFloat
+
+    var body: some View {
+        ZStack {
+            UnevenRoundedRectangle(cornerRadii: radii)
+                .strokeBorder(Color.black, lineWidth: borderWidth * 2)
+            UnevenRoundedRectangle(cornerRadii: radii)
                 .strokeBorder(AppSettings.shared.themeColor("colors.selectionBg"), lineWidth: borderWidth)
         }
     }
