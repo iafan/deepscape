@@ -28,8 +28,8 @@ Press **Esc** twice in quick succession (within 200ms) to enter sticky mode. The
 | 􀪗 [ | Cycle to the previous window in order |
 | 􀪗 ] | Cycle to the next window in order |
 | 􀪗 ⌫ | Toggle between the two most recently focused panes |
-| 􀪗 \ | Split the active pane side by side (left/right) |
-| 􀪗 - | Split the active pane stacked (top/bottom) |
+| 􀪗 \ | Split the active tab's content side by side (left/right) |
+| 􀪗 - | Split the active tab's content stacked (top/bottom) |
 | 􀪗 x | Close the active pane |
 
 Panes tile a window's content (see [Split Views](configuration-files.md)). For

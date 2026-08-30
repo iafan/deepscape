@@ -17,9 +17,9 @@ extension LeaderKeyManager {
             self?.cyclePane(forward: true)
         })
 
-        // \ → split the active pane into a side-by-side (horizontal) arrangement
+        // \ → split the active tab's content into a side-by-side (horizontal) arrangement
         registerBinding(keyCode: 42, action: LeaderAction(name: "splitHorizontal") { controller in
-            controller.splitActivePane(.horizontal)
+            controller.splitActiveTab(.horizontal)
         })
 
         // Backspace → toggle between the two most recently focused panes

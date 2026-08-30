@@ -90,6 +90,14 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         splitPane(activeGroup, orientation: orientation)
     }
 
+    /// Split the active pane's selected tab's content into a nested layout. See
+    /// `splitTab(id:in:orientation:)`. No-op unless the selected tab is a single surface.
+    func splitActiveTab(_ orientation: PaneOrientation) {
+        let group = activeGroup
+        guard let tabID = group.selectedTabID else { return }
+        splitTab(id: tabID, in: group, orientation: orientation)
+    }
+
     /// Close the active pane. See `closePane(_:)`.
     func closeActivePane() {
         closePane(activeGroup)

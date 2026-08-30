@@ -209,9 +209,9 @@ class LeaderKeyManager {
             }
         }
 
-        // - → split the active pane into a stacked (vertical) arrangement
+        // - → split the active tab's content into a stacked (vertical) arrangement
         bindings[27] = LeaderAction(name: "splitVertical") { controller in
-            controller.splitActivePane(.vertical)
+            controller.splitActiveTab(.vertical)
         }
 
         // x → close the active pane
