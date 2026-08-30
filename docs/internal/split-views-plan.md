@@ -199,7 +199,7 @@ Each phase compiles and ships. Recompile after every change (project rule).
     (Reload/Edit/Style/Close) and background New-Tab menu are group-scoped in
     `WindowController+PaneTabMenu.swift`.
   - **Shared to prevent drift:** `TabStripView.swift` is the single component that
-    configures `TabBar` (items, colors, active-highlight, notification dots,
+    configures `TabBar` (items, colors, active-highlight, notification outlines,
     inactive dimming, click/right-click wiring). Both the window tab bar
     (ContentView) and pane tab bars (PaneView) render it. The tab-bar/content
     color-scheme rules live once in `AppSettings.toolbarColorScheme(forSelectedTab:)`

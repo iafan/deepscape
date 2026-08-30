@@ -69,6 +69,7 @@ struct TabStripView: View {
             fgColor: settings.themeColor("colors.fg", for: colorScheme),
             headingColor: settings.themeColor("colors.heading", for: colorScheme),
             highlightedTabs: highlightedTabs,
+            dimmed: settings.dimInactiveWindowTabs.boolValue && !isWindowFocused,
             onSelect: { index in
                 if tabs.isEmpty {
                     onAddTab()
@@ -80,6 +81,5 @@ struct TabStripView: View {
             onBackgroundRightClick: onBackgroundRightClick,
             accentedIndex: accentedIndex
         )
-        .opacity(settings.dimInactiveWindowTabs.boolValue && !isWindowFocused ? 0.5 : 1)
     }
 }

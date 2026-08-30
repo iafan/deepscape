@@ -29,6 +29,9 @@ struct TabBar: View {
     var fgColor: Color = .white
     var headingColor: Color = .white
     var highlightedTabs: Set<Int> = []
+    /// When true, the strip's tabs render de-emphasized (inactive pane / unfocused
+    /// window). The attention outlines stay fully opaque on top regardless.
+    var dimmed: Bool = false
     var onSelect: (Int) -> Void
     var onReselect: ((Int) -> Void)?
     var onRightClick: ((Int, NSView, NSEvent) -> Void)? = nil
@@ -99,21 +102,18 @@ struct TabBar: View {
                         onSelect(index)
                     }
                 }) {
-                    HStack(spacing: 0) {
-                        NotificationDot(visible: highlightedTabs.contains(index), fontSize: fontSize)
-                        Group {
-                            switch item.content {
-                            case .text(let title):
-                                // Horizontal tabs size to their text; vertical rows fill
-                                // the sidebar width and truncate instead.
-                                if axis == .vertical {
-                                    Text(title).lineLimit(1).truncationMode(.tail)
-                                } else {
-                                    Text(title).lineLimit(1).fixedSize()
-                                }
-                            case .image(let name):
-                                Image(systemName: name)
+                    Group {
+                        switch item.content {
+                        case .text(let title):
+                            // Horizontal tabs size to their text; vertical rows fill
+                            // the sidebar width and truncate instead.
+                            if axis == .vertical {
+                                Text(title).lineLimit(1).truncationMode(.tail)
+                            } else {
+                                Text(title).lineLimit(1).fixedSize()
                             }
+                        case .image(let name):
+                            Image(systemName: name)
                         }
                     }
                     .font(.system(size: fontSize, weight: .light))
@@ -159,10 +159,29 @@ struct TabBar: View {
         }
         .padding(panelPadding)
         .background(panelShape.fill(fgColor.opacity(0.06)))
+        // Dim the tabs themselves when inactive; the attention outlines below are
+        // layered after this so they stay fully opaque.
+        .opacity(dimmed ? 0.5 : 1)
         .onPreferenceChange(TabFramePreference.self) { tabFrames = $0 }
         // Vertical strips stack from the top; horizontal strips stay centered.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: axis == .vertical ? .top : .center)
         .coordinateSpace(name: "tabBar")
+        // Attention outlines: an inset frame in the selection color with black
+        // spacing inside (the spatial-navigation border style), positioned over
+        // each highlighted tab and drawn at full opacity above dimmed tabs.
+        .overlay {
+            ForEach(Array(highlightedTabs), id: \.self) { index in
+                if let frame = tabFrames[index] {
+                    ZStack {
+                        Capsule().strokeBorder(Color.black, lineWidth: 3)
+                        Capsule().strokeBorder(AppSettings.shared.themeColor("colors.selectionBg"), lineWidth: 1.5)
+                    }
+                    .frame(width: frame.width, height: frame.height)
+                    .position(x: frame.midX, y: frame.midY)
+                }
+            }
+            .allowsHitTesting(false)
+        }
         .overlay {
             if onRightClick != nil || onBackgroundRightClick != nil {
                 RightClickArea { view, event in
@@ -220,45 +239,6 @@ private class RightClickAreaView: NSView {
     override func rightMouseDown(with event: NSEvent) {
         window?.makeKeyAndOrderFront(nil)
         action?(self, event)
-    }
-}
-
-private struct PulseAnimator: ViewModifier {
-    var active: Bool
-
-    func body(content: Content) -> some View {
-        if active {
-            content.phaseAnimator([1.0, 0.2, 1.0, 0.2, 0.19]) { view, phase in
-                view.opacity(phase)
-            } animation: { phase in
-                phase == 0.19 ? .linear(duration: 1.0) : .easeInOut(duration: 0.15)
-            }
-        } else {
-            content
-        }
-    }
-}
-
-private struct NotificationDot: View {
-    var visible: Bool
-    var fontSize: CGFloat = 15
-
-    private var dotSize: CGFloat { round(fontSize * 0.5) }
-    private var spacing: CGFloat { round(fontSize * 0.3) }
-    @State private var width: CGFloat = 0
-
-    var body: some View {
-        Circle()
-            .fill(.red)
-            .frame(width: dotSize, height: dotSize)
-            .modifier(PulseAnimator(active: visible))
-            .scaleEffect(visible ? 1 : 0)
-            .frame(width: width, alignment: .leading)
-            .onChange(of: visible) { _, newValue in
-                withAnimation(.easeInOut(duration: 0.3)) {
-                    width = newValue ? dotSize + spacing : 0
-                }
-            }
     }
 }
 
