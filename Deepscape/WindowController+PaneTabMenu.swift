@@ -28,17 +28,56 @@ extension WindowController {
 
     func editTab(id tabID: UUID, in group: TabGroup) {
         guard let window,
-              let index = group.tabs.firstIndex(where: { $0.id == tabID }),
-              let tabURL = group.tabs[index].surface?.url else { return }
+              let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
         let tab = group.tabs[index]
         group.selectedTabID = tabID
-        urlInputPanel.onSubmit = { [weak group] (url: URL, title: String) in
-            guard let group,
-                  let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
-            group.tabs[i].title = title
-            group.tabs[i].updateSurface { $0.url = url }
+
+        // Browser tabs (which have a URL) edit both URL and title. Terminal and
+        // split-container tabs have no URL, so they only edit the title.
+        if let tabURL = tab.surface?.url {
+            urlInputPanel.onSubmit = { [weak group] (url: URL, title: String) in
+                guard let group,
+                      let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
+                group.tabs[i].title = title
+                group.tabs[i].updateSurface { $0.url = url }
+            }
+            urlInputPanel.present(relativeTo: window, url: tabURL.absoluteString, title: tab.title)
+        } else {
+            presentTitleEditor(relativeTo: window, currentTitle: tab.title) { [weak group] newTitle in
+                guard let group,
+                      let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
+                group.tabs[i].title = newTitle
+            }
         }
-        urlInputPanel.present(relativeTo: window, url: tabURL.absoluteString, title: tab.title)
+    }
+
+    /// A minimal sheet to rename a tab that has no editable URL.
+    private func presentTitleEditor(relativeTo window: NSWindow,
+                                    currentTitle: String,
+                                    onSubmit: @escaping (String) -> Void) {
+        let alert = NSAlert()
+        alert.messageText = "Edit Tab Title"
+        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: "Cancel")
+
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.stringValue = currentTitle
+        field.usesSingleLineMode = true
+        field.cell?.wraps = false
+        field.cell?.isScrollable = true
+        alert.accessoryView = field
+
+        alert.beginSheetModal(for: window) { response in
+            guard response == .alertFirstButtonReturn else { return }
+            let title = field.stringValue.trimmingCharacters(in: .whitespaces)
+            guard !title.isEmpty else { return }
+            onSubmit(title)
+        }
+        // Focus the field and select its contents so typing replaces the title.
+        DispatchQueue.main.async {
+            field.window?.makeFirstResponder(field)
+            field.currentEditor()?.selectAll(nil)
+        }
     }
 
     func closeTab(id tabID: UUID, in group: TabGroup) {

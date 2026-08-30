@@ -41,7 +41,7 @@ Press **Enter** to confirm or **Escape** to cancel. Pressing Escape on an empty 
 
 ### Editing a tab
 
-Right-click the toolbar area and select **Edit current tab...** to change the URL or title of the active tab.
+Right-click the toolbar area and select **Edit current tab...** to change the active tab. Browser tabs let you edit both the URL and the title; terminal and split-layout tabs edit the title only.
 
 ### Removing a tab
 
