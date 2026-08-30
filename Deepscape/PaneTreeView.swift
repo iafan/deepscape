@@ -126,6 +126,30 @@ struct PaneDivider: View {
     @State private var hovered = false
     @State private var dragging = false
 
+    /// A 2px line down the middle of the divider that fades out over the last 24px at
+    /// each end, in a semitransparent foreground color.
+    private var splitLine: some View {
+        GeometryReader { g in
+            let vertical = orientation == .vertical
+            let length = vertical ? g.size.height : g.size.width
+            let f = length > 0 ? min(24 / length, 0.5) : 0
+            let base = AppSettings.shared.themeColor("colors.fg").opacity(0.06)
+            Rectangle()
+                .fill(LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0),
+                        .init(color: base, location: f),
+                        .init(color: base, location: 1 - f),
+                        .init(color: .clear, location: 1),
+                    ],
+                    startPoint: vertical ? .top : .leading,
+                    endPoint: vertical ? .bottom : .trailing
+                ))
+                .frame(width: vertical ? 2 : g.size.width, height: vertical ? g.size.height : 2)
+                .position(x: g.size.width / 2, y: g.size.height / 2)
+        }
+    }
+
     var body: some View {
         let highlighted = hovered || dragging
         let color = highlighted
@@ -141,12 +165,7 @@ struct PaneDivider: View {
             // at rest. Hidden while highlighted, where the whole bar takes the accent.
             .overlay {
                 if AppSettings.shared.showSplitLines.boolValue && !highlighted {
-                    Rectangle()
-                        .fill(AppSettings.shared.themeColor("colors.fg").opacity(0.06))
-                        .frame(
-                            width: orientation == .vertical ? 2 : nil,
-                            height: orientation == .vertical ? nil : 2
-                        )
+                    splitLine
                 }
             }
             .contentShape(Rectangle())
