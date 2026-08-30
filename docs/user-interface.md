@@ -138,9 +138,11 @@ The **Layout** menu (in the menu bar, right after **Edit**) exports and imports 
 - **Layout › Current Tab › Export…** — save just the selected tab's content (a single surface, or a nested split/group if the tab has been subdivided).
 - **Layout › Current Tab › Import…** — add the layout from any JSON file as a new tab in the focused pane.
 
-Import accepts either form: a window layout can be imported as a tab (its content becomes the tab), and a tab layout can be imported as a window.
+Each submenu also has **Copy** and **Paste**, which move the same JSON through the clipboard instead of a file — **Window › Copy/Paste** for the whole window (Paste opens a new window), and **Current Tab › Copy/Paste** for the selected tab (Paste adds a new tab). This makes it easy to duplicate a layout between windows.
 
-You can also load a layout straight into a blank tab: on the start page (where you choose **Browser** or **Terminal**), press **⌘O** to pick a JSON file, and its layout replaces that tab's content in place.
+Import and Paste accept either form: a window layout can be brought in as a tab (its content becomes the tab), and a tab layout can be brought in as a window. When the JSON is malformed or isn't a valid layout, nothing happens and the reason is written to the debug log (`~/.deepscape/debug.log`).
+
+You can also load a layout straight into a blank tab: on the start page (where you choose **Browser** or **Terminal**), press **⌘O** to pick a JSON file, or **⌘V** to paste one from the clipboard, and its layout replaces that tab's content in place.
 
 ## Settings
 

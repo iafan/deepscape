@@ -256,10 +256,16 @@ struct DeepscapeApp: App {
                 Menu("Window") {
                     Button("Export\u{2026}") { Self.keyController()?.exportWindowLayout() }
                     Button("Import\u{2026}") { Self.keyController()?.importWindowLayout() }
+                    Divider()
+                    Button("Copy") { Self.keyController()?.copyWindowLayout() }
+                    Button("Paste") { Self.keyController()?.pasteWindowLayout() }
                 }
                 Menu("Current Tab") {
                     Button("Export\u{2026}") { Self.keyController()?.exportCurrentTabLayout() }
                     Button("Import\u{2026}") { Self.keyController()?.importTabLayout() }
+                    Divider()
+                    Button("Copy") { Self.keyController()?.copyCurrentTabLayout() }
+                    Button("Paste") { Self.keyController()?.pasteTabLayout() }
                 }
             }
             CommandGroup(after: .windowArrangement) {

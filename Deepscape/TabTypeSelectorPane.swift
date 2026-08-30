@@ -9,6 +9,7 @@ struct TabTypeSelectorPane: View {
     var onBrowser: () -> Void
     var onTerminal: () -> Void
     var onLoadLayout: () -> Void = {}
+    var onPasteLayout: () -> Void = {}
 
     @FocusState private var isFocused: Bool
 
@@ -36,11 +37,14 @@ struct TabTypeSelectorPane: View {
         .focused($isFocused)
         .onKeyPress("b") { onBrowser(); return .handled }
         .onKeyPress("t") { onTerminal(); return .handled }
-        // Cmd+O loads a saved layout into this blank tab.
+        // Cmd+O loads a saved layout into this blank tab; Cmd+V pastes one.
         .onKeyPress(phases: .down) { press in
-            guard press.key == KeyEquivalent("o"), press.modifiers.contains(.command) else { return .ignored }
-            onLoadLayout()
-            return .handled
+            guard press.modifiers.contains(.command) else { return .ignored }
+            switch press.key {
+            case KeyEquivalent("o"): onLoadLayout(); return .handled
+            case KeyEquivalent("v"): onPasteLayout(); return .handled
+            default: return .ignored
+            }
         }
         .background(FocusGrabber(isFocused: $isFocused, isEnabled: isActive))
         // Re-grab focus when this pane becomes active (e.g. clicked after another pane

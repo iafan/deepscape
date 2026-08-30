@@ -7,6 +7,7 @@ struct StartPane: View {
     var onBrowser: () -> Void
     var onTerminal: () -> Void
     var onLoadLayout: () -> Void = {}
+    var onPasteLayout: () -> Void = {}
 
     var body: some View {
         PlaceholderPanel(bgColor: bgColor) {
@@ -15,7 +16,8 @@ struct StartPane: View {
                 isActive: isActive,
                 onBrowser: onBrowser,
                 onTerminal: onTerminal,
-                onLoadLayout: onLoadLayout
+                onLoadLayout: onLoadLayout,
+                onPasteLayout: onPasteLayout
             )
         }
     }

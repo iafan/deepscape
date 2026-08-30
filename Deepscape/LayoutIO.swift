@@ -18,7 +18,14 @@ extension WindowController {
 
     /// Save the entire window's layout (its pane tree, frame, and window flags) to JSON.
     func exportWindowLayout() {
-        let config = WindowConfig(
+        guard let data = encodeJSON(currentWindowConfig()) else { return }
+        presentSavePanel(data: data, suggestedName: "window-layout")
+    }
+
+    /// The whole window's live layout as a `WindowConfig` (its pane tree, frame, and
+    /// window flags). Shared by export (to file) and copy (to clipboard).
+    private func currentWindowConfig() -> WindowConfig {
+        WindowConfig(
             scene: paneConfig(from: rootPane, title: nil),
             window: currentWindowFrame(),
             alwaysOnTop: alwaysOnTop ? true : nil,
@@ -26,8 +33,6 @@ extension WindowController {
             trafficLightsHidden: trafficLightsHidden ? true : nil,
             apps: apps
         )
-        guard let data = encodeJSON(config) else { return }
-        presentSavePanel(data: data, suggestedName: "window-layout")
     }
 
     /// Open a JSON layout file as a brand-new window. Accepts a full window layout or a
@@ -55,6 +60,45 @@ extension WindowController {
             guard let self, let pane = self.decodePaneConfig(from: data) else { return }
             self.addTab(with: pane, to: self.activeGroup)
         }
+    }
+
+    // MARK: - Clipboard
+
+    /// Copy the whole window's layout to the clipboard as JSON.
+    func copyWindowLayout() {
+        guard let data = encodeJSON(currentWindowConfig()) else { return }
+        writeLayoutToPasteboard(data)
+    }
+
+    /// Paste a layout from the clipboard as a brand-new window. Accepts a full window
+    /// layout or a bare tab/pane layout (which becomes the new window's content).
+    func pasteWindowLayout() {
+        guard let data = readLayoutFromPasteboard(),
+              let config = decodeWindowConfig(from: data) else { return }
+        WindowManager.shared.createWindow(config: config)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// Copy the current (selected) tab's content to the clipboard as JSON.
+    func copyCurrentTabLayout() {
+        guard let tab = activeGroup.selectedTab, let data = encodeJSON(tabConfig(from: tab)) else { return }
+        writeLayoutToPasteboard(data)
+    }
+
+    /// Paste a layout from the clipboard as a new tab in the active pane. Accepts a bare
+    /// tab/pane layout or a full window layout (whose scene becomes the tab's content).
+    func pasteTabLayout() {
+        guard let data = readLayoutFromPasteboard(),
+              let pane = decodePaneConfig(from: data) else { return }
+        addTab(with: pane, to: activeGroup)
+    }
+
+    /// Paste a layout from the clipboard into `group`'s selected tab, replacing that
+    /// tab's content in place. Used from the blank start pane (Cmd+V).
+    func pasteLayoutIntoTab(in group: TabGroup) {
+        guard let data = readLayoutFromPasteboard(),
+              let pane = decodePaneConfig(from: data) else { return }
+        replaceSelectedTab(in: group, with: pane)
     }
 
     /// Open a JSON layout file and load it into `group`'s selected tab, replacing that
@@ -200,23 +244,51 @@ extension WindowController {
         (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["type"] is String
     }
 
-    /// Decode a window layout, wrapping a bare pane layout as the window's scene.
+    /// Decode a window layout, wrapping a bare pane layout as the window's scene. Returns
+    /// nil and logs the reason when the data isn't a valid layout, so callers do nothing.
     private func decodeWindowConfig(from data: Data) -> WindowConfig? {
-        if topLevelIsPaneConfig(data) {
-            return (try? JSONDecoder().decode(PaneConfig.self, from: data)).map { WindowConfig(scene: $0) }
+        do {
+            if topLevelIsPaneConfig(data) {
+                return WindowConfig(scene: try JSONDecoder().decode(PaneConfig.self, from: data))
+            }
+            return try JSONDecoder().decode(WindowConfig.self, from: data)
+        } catch {
+            debugLog("WindowController: ignoring invalid layout: \(error)")
+            return nil
         }
-        return try? JSONDecoder().decode(WindowConfig.self, from: data)
     }
 
     /// Decode a pane layout, unwrapping a full window layout's scene when given one.
+    /// Returns nil and logs the reason when the data isn't a valid layout.
     private func decodePaneConfig(from data: Data) -> PaneConfig? {
-        if topLevelIsPaneConfig(data) {
-            return try? JSONDecoder().decode(PaneConfig.self, from: data)
+        do {
+            if topLevelIsPaneConfig(data) {
+                return try JSONDecoder().decode(PaneConfig.self, from: data)
+            }
+            return try JSONDecoder().decode(WindowConfig.self, from: data).sceneNode
+        } catch {
+            debugLog("WindowController: ignoring invalid layout: \(error)")
+            return nil
         }
-        return (try? JSONDecoder().decode(WindowConfig.self, from: data))?.sceneNode
     }
 
     // MARK: - Encoding / panels
+
+    private func writeLayoutToPasteboard(_ data: Data) {
+        guard let string = String(data: data, encoding: .utf8) else { return }
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(string, forType: .string)
+        debugLog("WindowController: copied layout to clipboard")
+    }
+
+    private func readLayoutFromPasteboard() -> Data? {
+        guard let string = NSPasteboard.general.string(forType: .string) else {
+            debugLog("WindowController: clipboard has no text to paste as a layout")
+            return nil
+        }
+        return string.data(using: .utf8)
+    }
 
     private func encodeJSON<T: Encodable>(_ value: T) -> Data? {
         let encoder = JSONEncoder()
