@@ -16,6 +16,19 @@ cd app/preview && go build -o dist/ds-preview .
 
 Plugin apps embed their frontend assets into the Go binary, so after any frontend change you must rebuild the Go binary — a `touch` alone is not sufficient. Deepscape detects the updated binary and reloads the app.
 
+## Release
+
+Build Release, then zip the `.app` with `ditto` (preserves bundle symlinks/permissions) into `~/Downloads` for transfer:
+
+```
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -scheme Deepscape -configuration Release build -project Deepscape.xcodeproj
+ditto -c -k --sequesterRsrc --keepParent \
+  ~/Library/Developer/Xcode/DerivedData/Deepscape-*/Build/Products/Release/Deepscape.app \
+  ~/Downloads/Deepscape.zip
+```
+
+The build is signed for local development only (not notarized), so on another machine Gatekeeper blocks first launch — right-click the app → Open to allow it.
+
 ## Logging
 
 Use `debugLog("message")` (defined in `DebugLog.swift`) for debug logging.
