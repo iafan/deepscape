@@ -85,11 +85,23 @@ Minimal (uses default widgets):
 
 ```json
 {
-    "tabs": [
-        { "title": "Status", "app": "statusbar" }
-    ],
-    "window": { "x": 0, "y": 0, "width": "100%", "height": "2.5%" },
-    "toolbarHidden": true,
+    "scene": {
+        "type": "group",
+        "toolbarHidden": true,
+        "children": [
+            {
+                "type": "surface",
+                "title": "Status",
+                "kind": "statusbar"
+            }
+        ]
+    },
+    "window": {
+        "x": 0,
+        "y": 0,
+        "width": "100%",
+        "height": "2.5%"
+    },
     "trafficLightsHidden": true
 }
 ```
@@ -98,17 +110,26 @@ With custom widgets and branding:
 
 ```json
 {
-    "tabs": [
-        {
-            "title": "Status",
-            "app": "statusbar",
-            "args": {
-                "widgets": "text:value=Deepscape:bold:color=fff, spacer:width=4, project, spacer:flex, git-branch, git-stats"
+    "scene": {
+        "type": "group",
+        "toolbarHidden": true,
+        "children": [
+            {
+                "type": "surface",
+                "title": "Status",
+                "kind": "statusbar",
+                "args": {
+                    "widgets": "text:value=Deepscape:bold:color=fff, spacer:width=4, project, spacer:flex, git-branch, git-stats"
+                }
             }
-        }
-    ],
-    "window": { "x": 0, "y": 0, "width": "100%", "height": "2.5%" },
-    "toolbarHidden": true,
+        ]
+    },
+    "window": {
+        "x": 0,
+        "y": 0,
+        "width": "100%",
+        "height": "2.5%"
+    },
     "trafficLightsHidden": true
 }
 ```
@@ -117,18 +138,27 @@ With version label and custom font size:
 
 ```json
 {
-    "tabs": [
-        {
-            "title": "Status",
-            "app": "statusbar",
-            "args": {
-                "widgets": "text:value=v2.1.0:color=888, spacer:flex, git-branch",
-                "fontSize": "13"
+    "scene": {
+        "type": "group",
+        "toolbarHidden": true,
+        "children": [
+            {
+                "type": "surface",
+                "title": "Status",
+                "kind": "statusbar",
+                "args": {
+                    "widgets": "text:value=v2.1.0:color=888, spacer:flex, git-branch",
+                    "fontSize": "13"
+                }
             }
-        }
-    ],
-    "window": { "x": 0, "y": 0, "width": "100%", "height": "2.5%" },
-    "toolbarHidden": true,
+        ]
+    },
+    "window": {
+        "x": 0,
+        "y": 0,
+        "width": "100%",
+        "height": "2.5%"
+    },
     "trafficLightsHidden": true
 }
 ```

@@ -35,8 +35,8 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// Stable group backing a non-split window, so config reloads reconcile tabs in
     /// place (preserving terminal scrollback / scroll position) instead of rebuilding.
     let rootGroup = TabGroup(tabs: [])
-    /// The split config last built into `rootPane`, to skip rebuilds on unrelated edits.
-    private var appliedSplit: PaneConfig.SplitConfig?
+    /// The root config last built into `rootPane`, to skip rebuilds on unrelated edits.
+    private var appliedRoot: PaneConfig?
     /// Forwards each live group's changes to this controller so SwiftUI `onChange`
     /// observers of the computed `tabs` / `selectedTabID` proxies still fire.
     private var groupObservers: [AnyCancellable] = []
@@ -130,7 +130,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         observeGroups()
         rootPaneToken = UUID()
         // Interactive layout changes aren't reflected back into the JSON split config.
-        appliedSplit = nil
+        appliedRoot = nil
         debugLog("WindowController: split active pane \(orientation)")
     }
 
@@ -162,7 +162,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         activeGroupID = childB.id
         observeGroups()
         rootPaneToken = UUID()
-        appliedSplit = nil
+        appliedRoot = nil
         debugLog("WindowController: split tab \(tab.title) \(orientation)")
     }
 
@@ -192,7 +192,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         activeGroupID = (neighborGroup ?? rootPane.allGroups.first ?? rootGroup).id
         observeGroups()
         rootPaneToken = UUID()
-        appliedSplit = nil
+        appliedRoot = nil
         activatePane(activeGroup)
         debugLog("WindowController: closed active pane")
     }
@@ -331,22 +331,6 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     @Published var reloadToken = UUID()
     @Published var findCommand: FindCommand?
     @Published var zoomCommand: ZoomCommand?
-    // The window's toolbar chrome. The single (non-split) pane renders through the same
-    // `PaneView` as split panes, which reads its `TabGroup`'s chrome, so mirror these
-    // window-level values into `rootGroup`. (Config, the native titlebar setup, and the
-    // traffic-light coupling all still drive these window-level properties.)
-    @Published var toolbarHidden = false {
-        didSet { rootGroup.toolbarHidden = toolbarHidden }
-    }
-    @Published var toolbarStyle: ToolbarStyle = .large {
-        didSet { rootGroup.toolbarStyle = toolbarStyle }
-    }
-    @Published var toolbarWidth: CGFloat = TabGroup.defaultToolbarWidth {
-        didSet { rootGroup.toolbarWidth = toolbarWidth }
-    }
-    @Published var toolbarPosition: ToolbarPosition = .top {
-        didSet { rootGroup.toolbarPosition = toolbarPosition }
-    }
     @Published var isWindowFocused = false
     /// Whether the window is in macOS full-screen. Drives the black-cornered rounding
     /// of the whole window surface when `roundedPaneCorners` is enabled.
@@ -381,7 +365,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         rootPane = .group(rootGroup)
         activeGroupID = rootGroup.id
         super.init()
-        toolbarStyle = ToolbarStyle(rawValue: AppSettings.shared.toolbarStyle.stringValue) ?? .large
+        rootGroup.toolbarStyle = ToolbarStyle(rawValue: AppSettings.shared.toolbarStyle.stringValue) ?? .large
         Self.registry.add(self)
         observeGroups()
     }
@@ -397,7 +381,10 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         }
     }
 
-    func applyToolbarStyle() {
+    /// Make the window chromeless — hide the native toolbar and titlebar background so
+    /// our SwiftUI content (tab bars, drag strip) fills the whole window. This is a
+    /// one-time window setup, independent of any group's toolbar chrome.
+    func configureWindowChrome() {
         guard let window else { return }
         window.toolbar?.isVisible = false
         window.titlebarAppearsTransparent = true
@@ -453,7 +440,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         self.window = window
         isWindowFocused = window.isKeyWindow
         isFullScreen = window.styleMask.contains(.fullScreen)
-        applyToolbarStyle()
+        configureWindowChrome()
 
         let becomeKey = NotificationCenter.default.addObserver(
             forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main
@@ -526,26 +513,39 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         window.setFrame(newFrame, display: true)
     }
 
-    /// Compute an effective config key for each tab config.
+    /// The toolbar defaults a group inherits when its node doesn't override them.
+    /// Chrome is a per-group concern now, so these come from app-wide settings and
+    /// fixed defaults — not from the window config.
+    struct BuildDefaults {
+        var toolbarHidden: Bool
+        var toolbarStyle: ToolbarStyle
+        var toolbarPosition: ToolbarPosition
+        var toolbarWidth: CGFloat
+    }
+
+    private var buildDefaults: BuildDefaults {
+        BuildDefaults(
+            toolbarHidden: false,
+            toolbarStyle: ToolbarStyle(rawValue: AppSettings.shared.toolbarStyle.stringValue) ?? .large,
+            toolbarPosition: .top,
+            toolbarWidth: TabGroup.defaultToolbarWidth
+        )
+    }
+
+    /// Compute an effective config key for each group child (tab).
     /// Uses `id` when unique, falls back to content-hash disambiguation for duplicates.
-    private static func computeConfigKeys(for configs: [WindowConfig.TabConfig]) -> [String] {
+    private static func computeConfigKeys(for children: [PaneConfig]) -> [String] {
         var usedKeys = Set<String>()
         var keys: [String] = []
 
-        for cfg in configs {
-            let baseId = cfg.id ?? ""
+        for child in children {
+            let baseId = child.nodeID ?? ""
             let key: String
             if !usedKeys.contains(baseId) {
                 key = baseId
             } else {
                 // Duplicate base id — disambiguate with content hash
-                let contentString: String
-                if let url = cfg.url {
-                    contentString = url.absoluteString
-                } else {
-                    contentString = cfg.command ?? ""
-                }
-                let candidate = baseId + "." + FolderRegistry.computeID(contentString)
+                let candidate = baseId + "." + FolderRegistry.computeID(child.contentSignature)
                 if !usedKeys.contains(candidate) {
                     key = candidate
                 } else {
@@ -565,20 +565,38 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         return keys
     }
 
-    /// Reconcile the stable root group's tabs against config (non-split window).
-    private func applyTabsDiff(_ tabConfigs: [WindowConfig.TabConfig]) {
-        DispatchQueue.main.async {
-            self.reconcileTabs(in: self.rootGroup, with: tabConfigs)
-            self.rootPaneToken = UUID()
+    /// Build a tab from a group child, optionally reusing an existing tab's identity
+    /// (and live surface) when the child is a surface, or reconciling its subtree in
+    /// place when the child is a structurally-matching container.
+    private func makeTab(from child: PaneConfig, configKey: String,
+                         reusing oldTab: Tab?, defaults: BuildDefaults) -> Tab {
+        let id = oldTab?.id ?? UUID()
+        switch child {
+        case .surface(let surface):
+            return Tab(id: id, from: surface, configKey: configKey)
+        case .split, .group:
+            if let oldTab, Self.structureMatches(oldTab.pane, child) {
+                reconcilePane(oldTab.pane, child, defaults: defaults)
+                return Tab(id: id, title: child.title ?? oldTab.title,
+                           configKey: configKey, pane: oldTab.pane)
+            }
+            let pane = PaneBuilder.build(
+                child,
+                defaultToolbarHidden: defaults.toolbarHidden,
+                defaultToolbarStyle: defaults.toolbarStyle,
+                defaultToolbarPosition: defaults.toolbarPosition,
+                defaultToolbarWidth: defaults.toolbarWidth
+            )
+            return Tab(id: id, title: child.title ?? "Group", configKey: configKey, pane: pane)
         }
     }
 
-    /// Key-based diffing: match a group's existing tabs to new configs by config key,
-    /// reusing tab identities (and their live surfaces) where possible. Unmatched
-    /// configs get fresh UUIDs; removed tabs drop out. Assigns the result to `group`.
-    private func reconcileTabs(in group: TabGroup, with tabConfigs: [WindowConfig.TabConfig]) {
+    /// Key-based diffing: match a group's existing tabs to new child configs by config
+    /// key, reusing tab identities (and their live surfaces / nested panes) where
+    /// possible. Unmatched children get fresh UUIDs; removed tabs drop out.
+    private func reconcileTabs(in group: TabGroup, with children: [PaneConfig], defaults: BuildDefaults) {
         let oldTabs = group.tabs
-        let newKeys = Self.computeConfigKeys(for: tabConfigs)
+        let newKeys = Self.computeConfigKeys(for: children)
 
         // Build lookup from configKey → old tab
         var oldByKey: [String: Tab] = [:]
@@ -588,20 +606,20 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
 
         var matchedOldIDs = Set<UUID>()
         // Result array: index → Tab (built up across phases)
-        var result = [Tab?](repeating: nil, count: tabConfigs.count)
+        var result = [Tab?](repeating: nil, count: children.count)
 
         // Phase 1 — Key match
         for (i, key) in newKeys.enumerated() {
             if !key.isEmpty, let oldTab = oldByKey[key], !matchedOldIDs.contains(oldTab.id) {
-                result[i] = Tab(id: oldTab.id, from: tabConfigs[i], configKey: key)
+                result[i] = makeTab(from: children[i], configKey: key, reusing: oldTab, defaults: defaults)
                 matchedOldIDs.insert(oldTab.id)
             }
         }
 
-        // Phase 2 — Create: remaining unmatched new configs get fresh UUIDs
+        // Phase 2 — Create: remaining unmatched new children get fresh UUIDs
         var created = 0
-        for i in 0..<tabConfigs.count where result[i] == nil {
-            result[i] = Tab(from: tabConfigs[i], configKey: newKeys[i])
+        for i in 0..<children.count where result[i] == nil {
+            result[i] = makeTab(from: children[i], configKey: newKeys[i], reusing: nil, defaults: defaults)
             created += 1
         }
 
@@ -621,64 +639,80 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         group.selectedTabID = newSelectedID
     }
 
-    /// True when the content is the stable non-split root group.
+    /// True when the content is the stable root group (a plain, non-split window).
     var rootIsStableGroup: Bool {
         if case .group(let g) = rootPane, g === rootGroup { return true }
         return false
     }
 
-    /// Build (or tear down) the split pane tree from config. Rebuilds only when the
-    /// split config actually changed, so unrelated edits (e.g. window frame) don't
-    /// destroy live pane surfaces. Divider ratios are ephemeral and not reconciled.
-    private func applySplit(_ config: WindowConfig) {
-        guard let split = config.split else {
-            // Non-split: the stable root group is the content.
+    /// Build, reconcile, or tear down the node tree from the config's `scene`. Rebuilds
+    /// only when the structure actually changed, so unrelated edits (e.g. window frame)
+    /// don't destroy live surfaces. Divider ratios are ephemeral and not reconciled.
+    private func applyScene(_ config: WindowConfig) {
+        let scene = config.sceneNode
+        let defaults = buildDefaults
+
+        // A plain group scene reuses the stable rootGroup so tab reconciliation preserves
+        // live surfaces (terminal scrollback / scroll position) across config reloads.
+        // The root group is just a group: its chrome comes from its own node.
+        if case .group(let cfg) = scene {
             if !rootIsStableGroup {
-                appliedSplit = nil
+                appliedRoot = nil
                 rootPane = .group(rootGroup)
                 activeGroupID = rootGroup.id
                 observeGroups()
                 rootPaneToken = UUID()
             }
+            rootGroup.toolbarHidden = cfg.toolbarHidden ?? defaults.toolbarHidden
+            rootGroup.toolbarStyle = cfg.toolbarStyle ?? defaults.toolbarStyle
+            rootGroup.toolbarPosition = cfg.toolbarPosition ?? defaults.toolbarPosition
+            rootGroup.toolbarWidth = cfg.toolbarWidth.map { CGFloat($0) } ?? defaults.toolbarWidth
+            DispatchQueue.main.async {
+                self.reconcileTabs(in: self.rootGroup, with: cfg.children, defaults: defaults)
+                self.rootPaneToken = UUID()
+            }
             return
         }
-        if appliedSplit == split { return }
 
-        // If the new split has the same structure (orientations + pane counts) as the
-        // current tree, reconcile tabs in place so unaffected panes keep their live
-        // surfaces (terminal scrollback etc.). Only a structural change rebuilds.
-        if Self.structureMatches(rootPane, .split(split)) {
-            appliedSplit = split
-            reconcilePane(rootPane, .split(split))
+        // A split or surface scene.
+        if appliedRoot == scene { return }
+
+        // Same structure → reconcile in place so unaffected panes keep live surfaces.
+        if Self.structureMatches(rootPane, scene) {
+            appliedRoot = scene
+            reconcilePane(rootPane, scene, defaults: defaults)
             rootPaneToken = UUID()
-            debugLog("WindowController: reconciled split in place (\(rootPane.allGroups.count) pane(s))")
+            debugLog("WindowController: reconciled scene in place (\(rootPane.allGroups.count) pane(s))")
             return
         }
 
-        appliedSplit = split
+        appliedRoot = scene
         rootPane = PaneBuilder.build(
-            .split(split),
-            defaultToolbarHidden: config.toolbarHidden ?? false,
-            defaultToolbarStyle: config.toolbarStyle ?? toolbarStyle,
-            defaultToolbarPosition: config.toolbarPosition ?? toolbarPosition,
-            defaultToolbarWidth: config.toolbarWidth.map { CGFloat($0) } ?? toolbarWidth
+            scene,
+            defaultToolbarHidden: defaults.toolbarHidden,
+            defaultToolbarStyle: defaults.toolbarStyle,
+            defaultToolbarPosition: defaults.toolbarPosition,
+            defaultToolbarWidth: defaults.toolbarWidth
         )
         activeGroupID = rootPane.allGroups.first?.id ?? rootGroup.id
         observeGroups()
         rootPaneToken = UUID()
-        debugLog("WindowController: built split pane tree with \(rootPane.allGroups.count) pane(s)")
+        debugLog("WindowController: built pane tree with \(rootPane.allGroups.count) pane(s)")
     }
 
-    /// Whether a live pane tree has the same shape (split orientations + pane counts,
-    /// recursively) as a parsed config — i.e. it can be reconciled in place.
+    /// Whether a live pane tree has the same shape (node types, split orientations +
+    /// child counts, recursively) as a parsed config — i.e. it can be reconciled in
+    /// place. Groups always match groups (their tabs are diffed separately).
     private static func structureMatches(_ node: PaneNode, _ config: PaneConfig) -> Bool {
         switch (node, config) {
-        case (.group, .tabGroup):
+        case (.surface, .surface):
+            return true
+        case (.group, .group):
             return true
         case let (.split(s), .split(c)):
             return s.orientation == c.orientation
-                && s.children.count == c.panes.count
-                && zip(s.children, c.panes).allSatisfy { structureMatches($0, $1) }
+                && s.children.count == c.children.count
+                && zip(s.children, c.children).allSatisfy { structureMatches($0, $1) }
         default:
             return false
         }
@@ -687,13 +721,13 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// Reconcile a structurally-matching tree in place: update each group's tabs,
     /// preserving pane identities and their surfaces. Ratios are left untouched
     /// (ephemeral). Assumes `structureMatches` already returned true.
-    private func reconcilePane(_ node: PaneNode, _ config: PaneConfig) {
+    private func reconcilePane(_ node: PaneNode, _ config: PaneConfig, defaults: BuildDefaults) {
         switch (node, config) {
-        case let (.group(group), .tabGroup(cfg)):
-            reconcileTabs(in: group, with: cfg.tabs)
+        case let (.group(group), .group(cfg)):
+            reconcileTabs(in: group, with: cfg.children, defaults: defaults)
         case let (.split(splitNode), .split(cfg)):
-            for (child, childCfg) in zip(splitNode.children, cfg.panes) {
-                reconcilePane(child, childCfg)
+            for (child, childCfg) in zip(splitNode.children, cfg.children) {
+                reconcilePane(child, childCfg, defaults: defaults)
             }
         default:
             break
@@ -796,39 +830,13 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         }
         apps = config.apps
         focusable = config.focusable ?? true
-        applySplit(config)
-        if rootIsStableGroup {
-            applyTabsDiff(config.tabs ?? [])
-        }
+        applyScene(config)
         if let value = config.alwaysOnTop, value != alwaysOnTop {
             alwaysOnTop = value
             window?.level = value ? .floating : .normal
         }
-        if let value = config.toolbarStyle, value != toolbarStyle {
-            toolbarStyle = value
-            applyToolbarStyle()
-        }
-        if let value = config.toolbarPosition, value != toolbarPosition {
-            toolbarPosition = value
-        }
-        if let value = config.toolbarWidth.map({ CGFloat($0) }), value != toolbarWidth {
-            toolbarWidth = value
-        }
-        if let value = config.toolbarHidden, value != toolbarHidden {
-            // Toggle toolbar state without frame preservation; the correct
-            // frame will be applied below via applyWindowFrame.
-            toolbarHidden.toggle()
-            if toolbarHidden {
-                window?.toolbar?.isVisible = false
-                window?.titlebarAppearsTransparent = true
-                window?.styleMask.insert(.fullSizeContentView)
-            } else {
-                applyToolbarStyle()
-            }
-        }
-        let effectiveTrafficLightsHidden: Bool? = config.trafficLightsHidden
-            ?? ((!AppSettings.shared.controlTrafficLightsSeparately.boolValue && config.toolbarHidden != nil) ? config.toolbarHidden : nil)
-        if let value = effectiveTrafficLightsHidden {
+        // Traffic lights are a window property, independent of any group's toolbar.
+        if let value = config.trafficLightsHidden {
             trafficLightsHidden = value
             for buttonType: NSWindow.ButtonType in [.closeButton, .miniaturizeButton, .zoomButton] {
                 window?.standardWindowButton(buttonType)?.isHidden = value

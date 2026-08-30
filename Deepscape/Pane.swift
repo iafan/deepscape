@@ -20,25 +20,116 @@ enum PaneOrientation: String, Codable {
     case vertical
 }
 
-/// Parsed layout of a pane, decoded from a window config.
+/// Parsed layout node, decoded from a window config. The tree is uniform: every
+/// node declares its `type` and (for containers) its `children`, mirroring the
+/// runtime `PaneNode`. A node is exactly one of:
+/// - `{ "type": "surface", "title": …, "kind": "browser"|"terminal"|"new"|<plugin>, "url": …, … }`
+/// - `{ "type": "split", "orientation": …, "ratios": [Double]?, "children": [PaneConfig] }`
+/// - `{ "type": "group", "selected": Int?, "toolbar…"?, "children": [PaneConfig] }`
 ///
-/// A pane node is exactly one of:
-/// - `{ "split": { "orientation": …, "ratios": [Double]?, "panes": [PaneConfig] } }`
-/// - `{ "tabs": [TabConfig], "selected": Int?, "toolbarHidden": Bool?, "toolbarStyle": String? }`
+/// A `split`'s children are laid out as tiled panes; a `group`'s children are its
+/// tabs (each child's `title` is its tab label). A surface is the leaf view.
 indirect enum PaneConfig: Codable, Equatable {
+    case surface(SurfaceConfig)
     case split(SplitConfig)
-    case tabGroup(TabGroupConfig)
+    case group(GroupConfig)
 
+    /// A leaf view (browser, terminal, plugin, or the blank chooser).
+    struct SurfaceConfig: Codable, Equatable {
+        /// Tab label when this surface is a group child.
+        var title: String?
+        /// Which app fills the surface. Defaults to `.browser` when omitted.
+        var kind: TabApp?
+        var url: URL?
+        var command: String?
+        var sendSequence: [SendStep]?
+        var injectScripts: [URL]?
+        var id: String?
+        var args: [String: String]?
+        var style: String?  // "light", "dark", or nil (inherit)
+        /// The original URL string from JSON, before URL parsing. Used for macro expansion.
+        var rawURLString: String?
+
+        private enum CodingKeys: String, CodingKey {
+            case title, kind, url, command, sendSequence, injectScripts, id, args, style
+        }
+
+        init(title: String? = nil, kind: TabApp? = nil, url: URL? = nil, command: String? = nil,
+             sendSequence: [SendStep]? = nil, injectScripts: [URL]? = nil, id: String? = nil,
+             args: [String: String]? = nil, style: String? = nil, rawURLString: String? = nil) {
+            self.title = title
+            self.kind = kind
+            self.url = url
+            self.command = command
+            self.sendSequence = sendSequence
+            self.injectScripts = injectScripts
+            self.id = id
+            self.args = args
+            self.style = style
+            self.rawURLString = rawURLString
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            title = try container.decodeIfPresent(String.self, forKey: .title)
+            kind = try container.decodeIfPresent(TabApp.self, forKey: .kind)
+            id = try container.decodeIfPresent(String.self, forKey: .id)
+            command = try container.decodeIfPresent(String.self, forKey: .command)
+            sendSequence = try container.decodeIfPresent([SendStep].self, forKey: .sendSequence)
+            args = try container.decodeIfPresent([String: String].self, forKey: .args)
+            style = try container.decodeIfPresent(String.self, forKey: .style)
+            if let urlString = try container.decodeIfPresent(String.self, forKey: .url) {
+                rawURLString = urlString
+                url = Self.parseURL(urlString)
+            }
+            if let scriptStrings = try container.decodeIfPresent([String].self, forKey: .injectScripts) {
+                injectScripts = scriptStrings.map { Self.parseURL($0) }
+            }
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encodeIfPresent(title, forKey: .title)
+            try container.encodeIfPresent(kind, forKey: .kind)
+            try container.encodeIfPresent(rawURLString ?? url?.absoluteString, forKey: .url)
+            try container.encodeIfPresent(command, forKey: .command)
+            try container.encodeIfPresent(sendSequence, forKey: .sendSequence)
+            try container.encodeIfPresent(injectScripts?.map(\.absoluteString), forKey: .injectScripts)
+            try container.encodeIfPresent(id, forKey: .id)
+            try container.encodeIfPresent(args, forKey: .args)
+            try container.encodeIfPresent(style, forKey: .style)
+        }
+
+        static func parseURL(_ string: String) -> URL {
+            if let parsed = URL(string: string) {
+                return parsed
+            } else if let encoded = string.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+                      let parsed = URL(string: encoded) {
+                return parsed
+            }
+            return URL(string: string)!
+        }
+    }
+
+    /// A split container dividing space between `children`.
     struct SplitConfig: Codable, Equatable {
+        var title: String?
+        var id: String?
         var orientation: PaneOrientation
         /// Initial size fractions per child. Optional — equal split when omitted or
         /// mismatched in count. Live divider drags override these in memory only.
         var ratios: [Double]?
-        var panes: [PaneConfig]
+        var children: [PaneConfig]
+
+        private enum CodingKeys: String, CodingKey {
+            case title, id, orientation, ratios, children
+        }
     }
 
-    struct TabGroupConfig: Codable, Equatable {
-        var tabs: [WindowConfig.TabConfig]
+    /// A tab group: `children` are its tabs (each child's `title` is the tab label).
+    struct GroupConfig: Codable, Equatable {
+        var title: String?
+        var id: String?
         /// Index of the initially selected tab. Defaults to 0.
         var selected: Int?
         /// Per-pane chrome overrides. When nil, inherit the window-level default.
@@ -46,71 +137,101 @@ indirect enum PaneConfig: Codable, Equatable {
         var toolbarStyle: ToolbarStyle?
         var toolbarPosition: ToolbarPosition?
         var toolbarWidth: Double?
+        var children: [PaneConfig]
+
+        private enum CodingKeys: String, CodingKey {
+            case title, id, selected, toolbarHidden, toolbarStyle, toolbarPosition, toolbarWidth, children
+        }
     }
 
-    private enum CodingKeys: String, CodingKey {
-        case split
-        case tabs, selected, toolbarHidden, toolbarStyle, toolbarPosition, toolbarWidth
-    }
+    private enum TypeKey: String, CodingKey { case type }
+    private enum NodeType: String, Codable { case surface, split, group }
 
     init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        if let split = try container.decodeIfPresent(SplitConfig.self, forKey: .split) {
-            self = .split(split)
-        } else {
-            // A tab-group node: reuse the existing `tabs` array shape at any level.
-            let tabs = try container.decodeIfPresent([WindowConfig.TabConfig].self, forKey: .tabs) ?? []
-            let selected = try container.decodeIfPresent(Int.self, forKey: .selected)
-            let toolbarHidden = try container.decodeIfPresent(Bool.self, forKey: .toolbarHidden)
-            let toolbarStyle = try container.decodeIfPresent(ToolbarStyle.self, forKey: .toolbarStyle)
-            let toolbarPosition = try container.decodeIfPresent(ToolbarPosition.self, forKey: .toolbarPosition)
-            let toolbarWidth = try container.decodeIfPresent(Double.self, forKey: .toolbarWidth)
-            self = .tabGroup(TabGroupConfig(
-                tabs: tabs, selected: selected,
-                toolbarHidden: toolbarHidden, toolbarStyle: toolbarStyle,
-                toolbarPosition: toolbarPosition,
-                toolbarWidth: toolbarWidth
-            ))
+        let typeContainer = try decoder.container(keyedBy: TypeKey.self)
+        let type = try typeContainer.decode(NodeType.self, forKey: .type)
+        switch type {
+        case .surface: self = .surface(try SurfaceConfig(from: decoder))
+        case .split:   self = .split(try SplitConfig(from: decoder))
+        case .group:   self = .group(try GroupConfig(from: decoder))
         }
     }
 
     func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
+        // Write the discriminator, then the node's own fields into the same container.
+        var typeContainer = encoder.container(keyedBy: TypeKey.self)
         switch self {
+        case .surface(let cfg):
+            try typeContainer.encode(NodeType.surface, forKey: .type)
+            try cfg.encode(to: encoder)
         case .split(let cfg):
-            try container.encode(cfg, forKey: .split)
-        case .tabGroup(let cfg):
-            try container.encode(cfg.tabs, forKey: .tabs)
-            try container.encodeIfPresent(cfg.selected, forKey: .selected)
-            try container.encodeIfPresent(cfg.toolbarHidden, forKey: .toolbarHidden)
-            try container.encodeIfPresent(cfg.toolbarStyle, forKey: .toolbarStyle)
-            try container.encodeIfPresent(cfg.toolbarPosition, forKey: .toolbarPosition)
-            try container.encodeIfPresent(cfg.toolbarWidth, forKey: .toolbarWidth)
+            try typeContainer.encode(NodeType.split, forKey: .type)
+            try cfg.encode(to: encoder)
+        case .group(let cfg):
+            try typeContainer.encode(NodeType.group, forKey: .type)
+            try cfg.encode(to: encoder)
         }
     }
 }
 
 extension PaneConfig {
-    /// Every tab config in this pane tree, in depth-first order. Used for URL/path
-    /// resolution and surface-lifecycle bookkeeping.
-    var allTabs: [WindowConfig.TabConfig] {
+    /// A group's or split's children; empty for a surface leaf.
+    var children: [PaneConfig] {
         switch self {
-        case .tabGroup(let cfg):
-            return cfg.tabs
-        case .split(let cfg):
-            return cfg.panes.flatMap { $0.allTabs }
+        case .surface: return []
+        case .split(let cfg): return cfg.children
+        case .group(let cfg): return cfg.children
         }
     }
 
-    /// Returns a copy of this pane tree with `transform` applied to every tab config.
-    func mappingTabs(_ transform: (WindowConfig.TabConfig) -> WindowConfig.TabConfig) -> PaneConfig {
+    /// The node's tab label (used when it is a group child).
+    var title: String? {
         switch self {
-        case .tabGroup(var cfg):
-            cfg.tabs = cfg.tabs.map(transform)
-            return .tabGroup(cfg)
+        case .surface(let cfg): return cfg.title
+        case .split(let cfg): return cfg.title
+        case .group(let cfg): return cfg.title
+        }
+    }
+
+    /// An explicit stable id, when the config provides one.
+    var nodeID: String? {
+        switch self {
+        case .surface(let cfg): return cfg.id
+        case .split(let cfg): return cfg.id
+        case .group(let cfg): return cfg.id
+        }
+    }
+
+    /// A content signature used to disambiguate reconciliation keys.
+    var contentSignature: String {
+        switch self {
+        case .surface(let cfg): return cfg.url?.absoluteString ?? cfg.command ?? ""
+        case .split(let cfg): return "split:\(cfg.orientation.rawValue):\(cfg.children.count)"
+        case .group(let cfg): return "group:\(cfg.children.count)"
+        }
+    }
+
+    /// Every surface (leaf) config in this tree, depth-first. Used for URL/path
+    /// resolution and surface-lifecycle bookkeeping.
+    var allSurfaces: [SurfaceConfig] {
+        switch self {
+        case .surface(let cfg): return [cfg]
+        case .split(let cfg): return cfg.children.flatMap { $0.allSurfaces }
+        case .group(let cfg): return cfg.children.flatMap { $0.allSurfaces }
+        }
+    }
+
+    /// Returns a copy of this tree with `transform` applied to every surface config.
+    func mappingSurfaces(_ transform: (SurfaceConfig) -> SurfaceConfig) -> PaneConfig {
+        switch self {
+        case .surface(let cfg):
+            return .surface(transform(cfg))
         case .split(var cfg):
-            cfg.panes = cfg.panes.map { $0.mappingTabs(transform) }
+            cfg.children = cfg.children.map { $0.mappingSurfaces(transform) }
             return .split(cfg)
+        case .group(var cfg):
+            cfg.children = cfg.children.map { $0.mappingSurfaces(transform) }
+            return .group(cfg)
         }
     }
 }

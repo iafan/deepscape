@@ -160,8 +160,11 @@ ds-preview --port 9100 --token x7km2pfa
     "apps": {
         "preview": { "url": "http://localhost:9100/x7km2pfa" }
     },
-    "tabs": [
-        { "title": "README", "app": "preview", "args": { "file": "../README.md" } }
-    ]
+    "scene": {
+        "type": "group",
+        "children": [
+            { "type": "surface", "title": "README", "kind": "preview", "args": { "file": "../README.md" } }
+        ]
+    }
 }
 ```

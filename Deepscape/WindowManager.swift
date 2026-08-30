@@ -46,7 +46,9 @@ class WindowManager {
         window.setFrameAutosaveName("")
         windowController.install(on: window)
 
-        var resolvedConfig = config ?? WindowConfig(tabs: [.init(title: "New Tab", app: .new)])
+        var resolvedConfig = config ?? WindowConfig(scene: .group(.init(children: [
+            .surface(.init(title: "New Tab", kind: .new))
+        ])))
         ConfigSyncManager.shared.applyDefaultWindowFrame(to: &resolvedConfig)
         windowController.apply(resolvedConfig)
 
@@ -86,13 +88,17 @@ class WindowManager {
     }
 
     func createBrowserWindow() {
-        let config = WindowConfig(tabs: [.init(title: "Browser", app: .browser)])
+        let config = WindowConfig(scene: .group(.init(children: [
+            .surface(.init(title: "Browser", kind: .browser))
+        ])))
         createWindow(config: config)
         NSApp.activate(ignoringOtherApps: true)
     }
 
     func createTerminalWindow() {
-        let config = WindowConfig(tabs: [.init(title: "Terminal", app: .terminal)])
+        let config = WindowConfig(scene: .group(.init(children: [
+            .surface(.init(title: "Terminal", kind: .terminal))
+        ])))
         createWindow(config: config)
         NSApp.activate(ignoringOtherApps: true)
     }

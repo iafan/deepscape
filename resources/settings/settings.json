@@ -81,13 +81,6 @@
         "default": true
       },
       {
-        "key": "controlTrafficLightsSeparately",
-        "name": "Control traffic lights separately",
-        "description": "When off, hiding the toolbar also hides the traffic lights.\nWhen on, adds a separate \"Show/Hide traffic lights\" option to the toolbar context menu.",
-        "control": "toggle",
-        "default": false
-      },
-      {
         "key": "dimInactiveWindowTabs",
         "name": "Dim tabs on inactive windows",
         "description": "When enabled, the tab bar on unfocused windows is rendered at reduced opacity.",

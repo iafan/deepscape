@@ -38,9 +38,9 @@ struct Surface: Equatable, Identifiable {
         self.styleOverride = styleOverride
     }
 
-    init(from config: WindowConfig.TabConfig) {
+    init(from config: PaneConfig.SurfaceConfig) {
         self.id = UUID()
-        self.app = config.app ?? .browser
+        self.app = config.kind ?? .browser
         self.url = config.url
         self.command = config.command
         self.sendSequence = config.sendSequence

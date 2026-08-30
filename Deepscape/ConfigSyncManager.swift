@@ -30,7 +30,7 @@ class ConfigSyncManager {
         // so it's ready when the file appears.
         if configs.isEmpty, target.directory == nil, let path = target.configPaths.first {
             debugLog("ConfigSyncManager: config file missing, creating window for \(path)")
-            var emptyConfig = WindowConfig(tabs: [])
+            var emptyConfig = WindowConfig(scene: .group(PaneConfig.GroupConfig(children: [])))
             applyDefaultWindowFrame(to: &emptyConfig)
             configs = [(config: emptyConfig, configPath: path)]
         }

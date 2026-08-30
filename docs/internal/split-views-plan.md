@@ -86,47 +86,54 @@ These are settled unless this doc says otherwise.
 
 ## Config schema
 
-A **pane node** is an object that is exactly one of:
+> **Note:** the schema has since been unified into a single `root` node with an
+> explicit `type` (`surface` / `split` / `group`) and a `children` array — see
+> [configuration-files.md](../configuration-files.md). The prose below is the
+> original plan; it predates that clean break.
 
-- `{ "split": { "orientation": "horizontal"|"vertical", "ratios": [Double]?, "panes": [PaneNode] } }`
-- `{ "tabs": [TabConfig], "selected": Int?, "toolbarHidden": Bool?, "toolbarStyle": String? }`
+A **node** is an object with a `type` that is exactly one of:
 
-The window config's root may be either shape. For backward compatibility, a
-top-level `tabs` array (the current format) is sugar for a single root tab-group
-pane.
+- `{ "type": "surface", "kind": …, "url": …, … }`
+- `{ "type": "split", "orientation": "horizontal"|"vertical", "ratios": [Double]?, "children": [Node] }`
+- `{ "type": "group", "selected": Int?, "toolbar…"?, "children": [Node] }`
+
+The window config's `root` is a single node. A `split`'s `children` are tiled
+panes; a `group`'s `children` are its tabs (each child's `title` is the tab
+label), so a tab can nest a group or split to any depth.
 
 Window-level keys (`window`, `alwaysOnTop`, `focusable`, `trafficLightsHidden`,
 `apps`, and the *default* `toolbarStyle`/`toolbarHidden`) stay at the top level.
-A tab group may override `toolbarStyle`/`toolbarHidden` for itself.
+A group may override `toolbar…` for itself.
 
-### Example — terminal beside a nested split, one pane with two tabs
+### Example — terminal group beside a nested split, one group with two tabs
 
 ```json
 {
-  "split": {
+  "root": {
+    "type": "split",
     "orientation": "horizontal",
     "ratios": [0.5, 0.5],
-    "panes": [
-      { "tabs": [
-          { "app": "terminal" },
-          { "title": "Docs", "app": "preview", "args": { "file": "../README.md" } }
+    "children": [
+      { "type": "group", "children": [
+          { "type": "surface", "kind": "terminal" },
+          { "type": "surface", "title": "Docs", "kind": "preview", "args": { "file": "../README.md" } }
       ] },
-      { "split": {
-          "orientation": "vertical",
-          "panes": [
-            { "tabs": [ { "url": "http://localhost:3000" } ] },
-            { "tabs": [ { "app": "terminal" } ] }
-          ]
-      } }
+      { "type": "split",
+        "orientation": "vertical",
+        "children": [
+          { "type": "group", "children": [ { "type": "surface", "url": "http://localhost:3000" } ] },
+          { "type": "group", "children": [ { "type": "surface", "kind": "terminal" } ] }
+        ]
+      }
     ]
   }
 }
 ```
 
-### Backward-compatible base case (unchanged)
+### Single-group base case
 
 ```json
-{ "tabs": [ { "url": "https://example.com" }, { "app": "terminal" } ] }
+{ "root": { "type": "group", "children": [ { "type": "surface", "url": "https://example.com" }, { "type": "surface", "kind": "terminal" } ] } }
 ```
 
 ## Architecture

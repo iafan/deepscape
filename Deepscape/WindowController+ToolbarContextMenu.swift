@@ -63,29 +63,6 @@ extension WindowController {
         window?.level = alwaysOnTop ? .floating : .normal
     }
 
-    @objc func toggleToolbar(_ sender: NSMenuItem) {
-        guard let window else { return }
-        let frame = window.frame
-        toolbarHidden.toggle()
-        if toolbarHidden {
-            window.toolbar?.isVisible = false
-            window.titlebarAppearsTransparent = true
-            window.styleMask.insert(.fullSizeContentView)
-        } else {
-            applyToolbarStyle()
-        }
-        debugLog("WindowController: toggleToolbar setFrame \(NSStringFromRect(frame))")
-        window.setFrame(frame, display: true)
-
-        // When traffic lights are coupled to toolbar, toggle them to match
-        if !AppSettings.shared.controlTrafficLightsSeparately.boolValue && trafficLightsHidden != toolbarHidden {
-            trafficLightsHidden = toolbarHidden
-            for buttonType: NSWindow.ButtonType in [.closeButton, .miniaturizeButton, .zoomButton] {
-                window.standardWindowButton(buttonType)?.isHidden = trafficLightsHidden
-            }
-        }
-    }
-
     @objc func toggleTrafficLights(_ sender: NSMenuItem) {
         guard let window else { return }
         trafficLightsHidden.toggle()
@@ -107,7 +84,7 @@ extension WindowController {
         // still reachable when the tab bar isn't shown. In a split window each pane's own
         // menu carries its tab list instead.
         let split: Bool = { if case .split = rootPane { return true }; return false }()
-        if !split && toolbarHidden && !tabs.isEmpty {
+        if !split && activeGroup.toolbarHidden && !tabs.isEmpty {
             for (i, tab) in tabs.enumerated().reversed() {
                 let item = NSMenuItem(title: tab.title, action: #selector(selectTab(_:)), keyEquivalent: "")
                 item.target = self
@@ -123,7 +100,6 @@ extension WindowController {
         }
 
         // Update static items
-        trafficLightsItem.isHidden = !AppSettings.shared.controlTrafficLightsSeparately.boolValue
         alwaysOnTopItem.state = alwaysOnTop ? .on : .off
         trafficLightsItem.title = trafficLightsHidden ? "Show traffic lights" : "Hide traffic lights"
 

@@ -12,7 +12,6 @@ class AppSettings {
 
     // MARK: - Settings
 
-    let controlTrafficLightsSeparately = Setting(key: "controlTrafficLightsSeparately")
     let toolbarStyle = Setting(key: "toolbarStyle")
     let defaultWindowX = Setting(key: "defaultWindowX")
     let defaultWindowY = Setting(key: "defaultWindowY")

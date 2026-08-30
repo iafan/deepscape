@@ -150,6 +150,16 @@ final class SplitNode: ObservableObject, Identifiable {
 // MARK: - Building the runtime tree from config
 
 enum PaneBuilder {
+    /// A default tab label for a surface with no explicit title, from its kind.
+    static func defaultTitle(forKind kind: TabApp?) -> String {
+        switch kind ?? .browser {
+        case .new: return "New Tab"
+        case .browser: return "Browser"
+        case .terminal: return "Terminal"
+        case .plugin(let name): return name
+        }
+    }
+
     /// Build a live pane tree from a parsed PaneConfig.
     /// `defaultToolbarHidden` / `defaultToolbarStyle` are the window-level defaults
     /// a tab group inherits when it does not override them.
@@ -161,8 +171,15 @@ enum PaneBuilder {
         defaultToolbarWidth: CGFloat
     ) -> PaneNode {
         switch config {
-        case .tabGroup(let cfg):
-            let tabs = cfg.tabs.map { Tab(from: $0, configKey: "") }  // configKey assigned by reconcile
+        case .surface(let cfg):
+            return .surface(Surface(from: cfg))
+        case .group(let cfg):
+            let tabs = cfg.children.map {
+                buildTab($0, defaultToolbarHidden: defaultToolbarHidden,
+                         defaultToolbarStyle: defaultToolbarStyle,
+                         defaultToolbarPosition: defaultToolbarPosition,
+                         defaultToolbarWidth: defaultToolbarWidth)
+            }
             let selected: UUID?
             if let idx = cfg.selected, idx >= 0, idx < tabs.count {
                 selected = tabs[idx].id
@@ -178,7 +195,7 @@ enum PaneBuilder {
                 toolbarWidth: cfg.toolbarWidth.map { CGFloat($0) } ?? defaultToolbarWidth
             ))
         case .split(let cfg):
-            let children = cfg.panes.map {
+            let children = cfg.children.map {
                 build($0, defaultToolbarHidden: defaultToolbarHidden,
                       defaultToolbarStyle: defaultToolbarStyle,
                       defaultToolbarPosition: defaultToolbarPosition,
@@ -186,6 +203,28 @@ enum PaneBuilder {
             }
             return .split(SplitNode(orientation: cfg.orientation,
                                     children: children, ratios: cfg.ratios))
+        }
+    }
+
+    /// Build one tab (a group child) from a node config: the child's `title` is the
+    /// tab label and the child (surface, split, or nested group) becomes its content.
+    /// Nested containers start from the window defaults (a top tab bar, default size).
+    static func buildTab(
+        _ config: PaneConfig,
+        defaultToolbarHidden: Bool,
+        defaultToolbarStyle: ToolbarStyle,
+        defaultToolbarPosition: ToolbarPosition,
+        defaultToolbarWidth: CGFloat
+    ) -> Tab {
+        switch config {
+        case .surface(let cfg):
+            return Tab(from: cfg, configKey: "")  // configKey assigned by reconcile
+        case .split, .group:
+            let pane = build(config, defaultToolbarHidden: defaultToolbarHidden,
+                             defaultToolbarStyle: defaultToolbarStyle,
+                             defaultToolbarPosition: defaultToolbarPosition,
+                             defaultToolbarWidth: defaultToolbarWidth)
+            return Tab(title: config.title ?? "Group", pane: pane)
         }
     }
 }

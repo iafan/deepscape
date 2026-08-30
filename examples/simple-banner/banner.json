@@ -1,13 +1,22 @@
 {
-    "tabs": [
-        { "id": "banner", "title": "Banner", "url": "banner.html" }
-    ],
+    "scene": {
+        "type": "group",
+        "children": [
+            {
+                "type": "surface",
+                "id": "banner",
+                "title": "Banner",
+                "kind": "browser",
+                "url": "banner.html"
+            }
+        ],
+        "toolbarHidden": true
+    },
     "window": {
         "x": 0,
         "y": 0,
         "width": "100%",
         "height": "2.5%"
     },
-    "toolbarHidden": true,
     "trafficLightsHidden": true
 }

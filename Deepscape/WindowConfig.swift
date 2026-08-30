@@ -153,159 +153,68 @@ enum DimensionValue: Codable, Equatable {
 }
 
 struct WindowConfig: Codable {
-    struct TabConfig: Codable, Equatable {
-        var title: String
-        var app: TabApp?
-        var url: URL?
-        var command: String?
-        var sendSequence: [SendStep]?
-        var injectScripts: [URL]?
-        var id: String?
-        var args: [String: String]?
-        var style: String?  // "light", "dark", or nil (inherit)
-        /// The original URL string from JSON, before URL parsing. Used for macro expansion.
-        var rawURLString: String?
-
-        private enum CodingKeys: String, CodingKey {
-            case title, app, url, command, sendSequence, injectScripts, id, args, style
-        }
-
-        init(title: String, app: TabApp? = nil, url: URL? = nil, command: String? = nil, sendSequence: [SendStep]? = nil, injectScripts: [URL]? = nil, id: String? = nil, args: [String: String]? = nil, style: String? = nil) {
-            self.title = title
-            self.app = app
-            self.url = url
-            self.command = command
-            self.sendSequence = sendSequence
-            self.injectScripts = injectScripts
-            self.id = id
-            self.args = args
-            self.style = style
-        }
-
-        init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            title = try container.decode(String.self, forKey: .title)
-            app = try container.decodeIfPresent(TabApp.self, forKey: .app)
-            id = try container.decodeIfPresent(String.self, forKey: .id)
-            command = try container.decodeIfPresent(String.self, forKey: .command)
-            sendSequence = try container.decodeIfPresent([SendStep].self, forKey: .sendSequence)
-            args = try container.decodeIfPresent([String: String].self, forKey: .args)
-            style = try container.decodeIfPresent(String.self, forKey: .style)
-            if let urlString = try container.decodeIfPresent(String.self, forKey: .url) {
-                rawURLString = urlString
-                url = Self.parseURL(urlString)
-            }
-            if let scriptStrings = try container.decodeIfPresent([String].self, forKey: .injectScripts) {
-                injectScripts = scriptStrings.map { Self.parseURL($0) }
-            }
-        }
-
-        static func parseURL(_ string: String) -> URL {
-            if let parsed = URL(string: string) {
-                return parsed
-            } else if let encoded = string.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
-                      let parsed = URL(string: encoded) {
-                return parsed
-            }
-            return URL(string: string)!
-        }
-    }
     struct WindowFrame: Codable {
         var x: DimensionValue?
         var y: DimensionValue?
         var width: DimensionValue?
         var height: DimensionValue?
     }
-    var tabs: [TabConfig]?
-    /// Optional split layout. When present, the window content is a pane tree
-    /// rooted at this split; otherwise it is a single tab group from `tabs`.
-    var split: PaneConfig.SplitConfig?
+    /// The window's content: a uniform node tree (surface / split / group). Toolbar
+    /// chrome lives on the group nodes, not the window. Absent means an empty group.
+    var scene: PaneConfig?
     var window: WindowFrame?
     var alwaysOnTop: Bool?
     var focused: Bool?
     var focusable: Bool?
-    var toolbarStyle: ToolbarStyle?
-    var toolbarPosition: ToolbarPosition?
-    var toolbarWidth: Double?
-    var toolbarHidden: Bool?
     var trafficLightsHidden: Bool?
     var apps: [String: AppOverride]?
 
     private enum CodingKeys: String, CodingKey {
-        case tabs, split, window, alwaysOnTop, focused, focusable, toolbarStyle, toolbarPosition, toolbarWidth, toolbarHidden, trafficLightsHidden, apps
-        case compactToolbar // backward compat
+        case scene, window, alwaysOnTop, focused, focusable, trafficLightsHidden, apps
     }
 
     init(
-        tabs: [TabConfig]? = nil,
-        split: PaneConfig.SplitConfig? = nil,
+        scene: PaneConfig? = nil,
         window: WindowFrame? = nil,
         alwaysOnTop: Bool? = nil,
         focused: Bool? = nil,
         focusable: Bool? = nil,
-        toolbarStyle: ToolbarStyle? = nil,
-        toolbarPosition: ToolbarPosition? = nil,
-        toolbarWidth: Double? = nil,
-        toolbarHidden: Bool? = nil,
         trafficLightsHidden: Bool? = nil,
         apps: [String: AppOverride]? = nil
     ) {
-        self.tabs = tabs
-        self.split = split
+        self.scene = scene
         self.window = window
         self.alwaysOnTop = alwaysOnTop
         self.focused = focused
         self.focusable = focusable
-        self.toolbarStyle = toolbarStyle
-        self.toolbarPosition = toolbarPosition
-        self.toolbarWidth = toolbarWidth
-        self.toolbarHidden = toolbarHidden
         self.trafficLightsHidden = trafficLightsHidden
         self.apps = apps
     }
 
-    /// The window content as a pane tree. A top-level `split` becomes the root;
-    /// otherwise the legacy `tabs` array is wrapped in a single root tab group.
-    var rootPane: PaneConfig {
-        if let split {
-            return .split(split)
-        }
-        return .tabGroup(PaneConfig.TabGroupConfig(tabs: tabs ?? []))
+    /// The window content as a node tree. Defaults to an empty group when the
+    /// config omits `scene`.
+    var sceneNode: PaneConfig {
+        scene ?? .group(PaneConfig.GroupConfig(children: []))
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        tabs = try container.decodeIfPresent([TabConfig].self, forKey: .tabs)
-        split = try container.decodeIfPresent(PaneConfig.SplitConfig.self, forKey: .split)
+        scene = try container.decodeIfPresent(PaneConfig.self, forKey: .scene)
         window = try container.decodeIfPresent(WindowFrame.self, forKey: .window)
         alwaysOnTop = try container.decodeIfPresent(Bool.self, forKey: .alwaysOnTop)
         focused = try container.decodeIfPresent(Bool.self, forKey: .focused)
         focusable = try container.decodeIfPresent(Bool.self, forKey: .focusable)
-        toolbarPosition = try container.decodeIfPresent(ToolbarPosition.self, forKey: .toolbarPosition)
-        toolbarWidth = try container.decodeIfPresent(Double.self, forKey: .toolbarWidth)
-        toolbarHidden = try container.decodeIfPresent(Bool.self, forKey: .toolbarHidden)
         trafficLightsHidden = try container.decodeIfPresent(Bool.self, forKey: .trafficLightsHidden)
         apps = try container.decodeIfPresent([String: AppOverride].self, forKey: .apps)
-        // Prefer toolbarStyle; fall back to legacy compactToolbar bool
-        if let style = try container.decodeIfPresent(ToolbarStyle.self, forKey: .toolbarStyle) {
-            toolbarStyle = style
-        } else if let compact = try container.decodeIfPresent(Bool.self, forKey: .compactToolbar) {
-            toolbarStyle = compact ? .compact : .large
-        }
     }
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encodeIfPresent(tabs, forKey: .tabs)
-        try container.encodeIfPresent(split, forKey: .split)
+        try container.encodeIfPresent(scene, forKey: .scene)
         try container.encodeIfPresent(window, forKey: .window)
         try container.encodeIfPresent(alwaysOnTop, forKey: .alwaysOnTop)
         try container.encodeIfPresent(focused, forKey: .focused)
         try container.encodeIfPresent(focusable, forKey: .focusable)
-        try container.encodeIfPresent(toolbarStyle, forKey: .toolbarStyle)
-        try container.encodeIfPresent(toolbarPosition, forKey: .toolbarPosition)
-        try container.encodeIfPresent(toolbarWidth, forKey: .toolbarWidth)
-        try container.encodeIfPresent(toolbarHidden, forKey: .toolbarHidden)
         try container.encodeIfPresent(trafficLightsHidden, forKey: .trafficLightsHidden)
         try container.encodeIfPresent(apps, forKey: .apps)
     }
@@ -334,45 +243,40 @@ struct WindowConfig: Codable {
     ) {
         let configDir = (configPath as NSString).deletingLastPathComponent
         let projectDir = (configDir as NSString).deletingLastPathComponent
-        let resolve: (TabConfig) -> TabConfig = { tab in
-            Self.resolveTabConfig(tab, configDir: configDir, projectDir: projectDir,
-                                   resolvePathsForApp: resolvePathsForApp)
+        let resolve: (PaneConfig.SurfaceConfig) -> PaneConfig.SurfaceConfig = { surface in
+            Self.resolveSurfaceConfig(surface, configDir: configDir, projectDir: projectDir,
+                                      resolvePathsForApp: resolvePathsForApp)
         }
-        if let tabs {
-            self.tabs = tabs.map(resolve)
-        }
-        if let split {
-            if case .split(let resolvedSplit) = PaneConfig.split(split).mappingTabs(resolve) {
-                self.split = resolvedSplit
-            }
+        if let scene {
+            self.scene = scene.mappingSurfaces(resolve)
         }
     }
 
     /// Expands macros and resolves relative URLs, script paths, and path-typed args
-    /// for a single tab config, relative to the config file's directory.
-    private static func resolveTabConfig(
-        _ tab: TabConfig,
+    /// for a single surface config, relative to the config file's directory.
+    private static func resolveSurfaceConfig(
+        _ surface: PaneConfig.SurfaceConfig,
         configDir: String,
         projectDir: String,
         resolvePathsForApp: (_ appName: String, _ projectDir: String?) -> [String]
-    ) -> TabConfig {
-        var resolved = tab
-        if let raw = tab.rawURLString {
+    ) -> PaneConfig.SurfaceConfig {
+        var resolved = surface
+        if let raw = surface.rawURLString {
             // Expand macros on the raw string BEFORE URL parsing to avoid double-encoding
             let expanded = MacroExpander.expandMacros(in: raw, folderPath: projectDir)
-            resolved.url = TabConfig.parseURL(expanded)
+            resolved.url = PaneConfig.SurfaceConfig.parseURL(expanded)
             resolved.rawURLString = nil
         }
         if let url = resolved.url {
             resolved.url = Self.resolveURL(url, configDir: configDir)
         }
-        if let scripts = tab.injectScripts {
+        if let scripts = surface.injectScripts {
             resolved.injectScripts = scripts.map { Self.resolveURL($0, configDir: configDir) }
         }
         // Resolve args: expand macros and resolve declared path args
         if let args = resolved.args {
             let pathKeys: Set<String>
-            if case .plugin(let name) = tab.app {
+            if case .plugin(let name) = surface.kind {
                 pathKeys = Set(resolvePathsForApp(name, projectDir))
             } else {
                 pathKeys = []

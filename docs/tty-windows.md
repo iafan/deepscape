@@ -8,9 +8,12 @@ Deepscape includes a native terminal powered by [Ghostty](https://ghostty.org)'s
 
 ```json
 {
-    "tabs": [
-        { "title": "Shell", "app": "terminal" }
-    ]
+    "scene": {
+        "type": "group",
+        "children": [
+            { "type": "surface", "title": "Shell", "kind": "terminal" }
+        ]
+    }
 }
 ```
 
@@ -18,9 +21,12 @@ To run a specific command instead of the default shell, use the `command` field:
 
 ```json
 {
-    "tabs": [
-        { "title": "Server", "app": "terminal", "command": "npm run dev" }
-    ]
+    "scene": {
+        "type": "group",
+        "children": [
+            { "type": "surface", "title": "Server", "kind": "terminal", "command": "npm run dev" }
+        ]
+    }
 }
 ```
 

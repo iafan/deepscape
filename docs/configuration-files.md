@@ -25,14 +25,19 @@ ds /path/to/config.json   # opens a specific file
 
 ## Format
 
-The configuration file is a JSON object. All fields are optional — omit any field to use the default.
+The configuration file is a JSON object. The window's content is a single `scene` node (the node tree); the remaining fields configure the window itself. All fields are optional — omit any to use the default.
 
 ```json
 {
-    "tabs": [
-        { "title": "Dashboard", "url": "https://example.com" },
-        { "title": "Docs", "url": "https://docs.example.com" }
-    ],
+    "scene": {
+        "type": "group",
+        "toolbarStyle": "large",
+        "toolbarPosition": "top",
+        "children": [
+            { "type": "surface", "title": "Dashboard", "kind": "browser", "url": "https://example.com" },
+            { "type": "surface", "title": "Docs", "kind": "browser", "url": "https://docs.example.com" }
+        ]
+    },
     "window": {
         "x": 100,
         "y": 100,
@@ -40,42 +45,46 @@ The configuration file is a JSON object. All fields are optional — omit any fi
         "height": 800
     },
     "alwaysOnTop": false,
-    "toolbarStyle": "large",
-    "toolbarPosition": "top",
-    "toolbarWidth": 200,
-    "toolbarHidden": false,
     "trafficLightsHidden": false
 }
 ```
 
-## Parameters
+**Window vs. scene.** The top-level keys (`window`, `alwaysOnTop`, `focused`, `focusable`, `trafficLightsHidden`, `apps`) configure the window itself. Everything about *content* — including a tab bar's style, position, and visibility — lives on the nodes in `scene`, because a tab bar belongs to a group, not the window.
 
-### `tabs`
+## The `scene` node
 
-An array of tabs to open. Each tab has:
+The window's content is a uniform tree of **nodes**. Every node declares a `type` and is exactly one of:
+
+- **`surface`** — a leaf view: a browser page, an embedded terminal, a plugin app, or the blank chooser.
+- **`group`** — a tab group. Its `children` are its **tabs** (each child's `title` is the tab label). Selecting a tab shows that child. A group owns its own tab bar (`toolbar*` fields).
+- **`split`** — tiled panes. Its `children` are laid out side by side or stacked, separated by draggable dividers.
+
+The tree is fully recursive: a `split`'s child or a `group`'s tab can be any node, so a tab can contain sub-tabs (a nested `group`) or a split (a `split`), to any depth. A `split`'s children should be `group` or `split` nodes; a bare `surface` becomes visible only as a `group` child (a tab).
+
+If `scene` is omitted, the window opens empty.
+
+### `surface` nodes
 
 | Field           | Type     | Description            |
 |-----------------|----------|------------------------|
-| `title`         | string   | Label shown in the tab bar |
-| `id`            | string   | Optional stable identifier for the tab (see below) |
-| `app`           | string   | `"browser"` (default), `"terminal"` (embedded terminal), or a plugin app name |
-| `url`           | string   | URL or file path to load (required for browser tabs) |
+| `title`         | string   | Tab label (used when the surface is a `group` child). Defaults to a name derived from `kind`. |
+| `kind`          | string   | `"browser"` (default), `"terminal"` (embedded terminal), `"new"` (blank chooser), or a plugin app name |
+| `url`           | string   | URL or file path to load (browser surfaces) |
 | `command`       | string   | Command to run in the terminal (optional, defaults to user's shell) |
+| `id`            | string   | Optional stable identifier (see below) |
 | `args`          | object   | Key-value string pairs passed to plugin apps as URL query parameters |
 | `style`         | string   | `"light"`, `"dark"`, or omit to inherit from global settings |
-| `injectScripts` | string[] | JavaScript files to inject into the page (optional, browser tabs only) |
+| `injectScripts` | string[] | JavaScript files to inject into the page (optional, browser surfaces only) |
 
-The `id` field helps Deepscape track tabs across config changes. When you reorder, add, or remove tabs, tabs with the same `id` preserve their session (scroll position, terminal history, etc.). When omitted, tabs are matched by content (URL or command). If you have multiple similar tabs, use explicit unique `id` values to ensure correct matching.
+The `kind` field selects which renderer to use. The default is `"browser"` (WKWebView). Set it to `"terminal"` to embed a native terminal powered by [Ghostty](https://ghostty.org). Terminal surfaces don't need a `url` — they start the user's default shell in the project directory; use `command` to run a specific command instead. Any other value is treated as a **plugin app name** — see [Plugin Apps](plugin-apps.md).
 
-The `app` field selects which renderer to use. The default is `"browser"` (WKWebView). Set it to `"terminal"` to embed a native terminal powered by [Ghostty](https://ghostty.org). Terminal tabs don't need a `url` — they start the user's default shell in the project directory. Use `command` to run a specific command instead. Any other value is treated as a **plugin app name** — see [Plugin Apps](plugin-apps.md) for details.
+The `id` field helps Deepscape track tabs across config changes. When you reorder, add, or remove tabs, surfaces with the same `id` preserve their session (scroll position, terminal history, etc.). When omitted, tabs are matched by content (URL or command). If you have multiple similar tabs, use explicit unique `id` values to ensure correct matching.
 
 The `args` field passes key-value pairs to plugin apps as URL query parameters. Relative file paths in args values (starting with `./` or `../`) are resolved to absolute paths relative to the `.deepscape/` directory. Macros like `{{DS_PATH}}` are expanded in args values just like in URLs.
 
 The `url` field accepts fully qualified URLs (`https://example.com`) or file paths. File paths are resolved relative to the config file's directory, not the working directory. Absolute paths (starting with `/`) are used as-is.
 
-The `injectScripts` field lists JavaScript files to inject into the page at document start. Paths follow the same resolution rules as `url` — relative paths resolve against the config file's directory, absolute paths are used as-is, and URLs with a scheme (e.g. `https://`) are loaded as external `<script>` tags. Local files are read from disk and injected inline.
-
-Scripts run in the global scope. Wrap your code in an IIFE (Immediately Invoked Function Expression) to avoid variable collisions between scripts:
+The `injectScripts` field lists JavaScript files to inject into the page at document start. Paths follow the same resolution rules as `url` — relative paths resolve against the config file's directory, absolute paths are used as-is, and URLs with a scheme (e.g. `https://`) are loaded as external `<script>` tags. Local files are read from disk and injected inline. Scripts run in the global scope; wrap your code in an IIFE to avoid variable collisions:
 
 ```js
 (function() {
@@ -83,68 +92,67 @@ Scripts run in the global scope. Wrap your code in an IIFE (Immediately Invoked 
 })();
 ```
 
-```json
-{
-    "tabs": [
-        { "title": "Docs", "url": "../docs/guide.md" },
-        { "title": "App", "url": "https://localhost:3000" },
-        { "title": "Shell", "app": "terminal" }
-    ]
-}
-```
+### `group` nodes
 
-Terminal tabs using the embedded Ghostty terminal:
+| Field             | Type    | Description |
+|-------------------|---------|-------------|
+| `children`        | array   | The group's tabs — each an arbitrary node |
+| `title`           | string  | Tab label when this group is itself a tab (a nested group) |
+| `selected`        | number  | Optional index of the initially selected tab (default 0) |
+| `toolbarHidden`   | boolean | Optional — hide this group's tab bar |
+| `toolbarStyle`    | string  | Optional per-group `"large"` / `"compact"` / `"tiny"` |
+| `toolbarPosition` | string  | Optional per-group `"top"` / `"bottom"` / `"left"` / `"right"` |
+| `toolbarWidth`    | number  | Optional per-group vertical-sidebar width in points (default 200) |
 
-```json
-{
-    "tabs": [
-        { "title": "Shell", "app": "terminal" },
-        { "title": "Server", "app": "terminal", "command": "npm run dev" },
-        { "title": "Docs", "url": "https://docs.example.com" }
-    ]
-}
-```
+The `toolbar*` fields configure this group's own tab bar. When omitted they fall back to app-wide defaults (the **Toolbar Appearance** settings; `top` position, 200 pt width). Every group — including the scene root — owns its tab bar this way; there are no window-level toolbar keys.
 
-Plugin app tabs using the `args` field:
+A group whose `children` are all surfaces is an ordinary tab strip:
 
 ```json
 {
-    "tabs": [
-        { "title": "README", "app": "preview", "args": { "file": "../README.md" } },
-        { "title": "API Docs", "app": "preview", "args": { "file": "../docs/api.md" } }
-    ]
+    "scene": {
+        "type": "group",
+        "children": [
+            { "type": "surface", "title": "Docs", "url": "../docs/guide.md" },
+            { "type": "surface", "title": "App", "url": "https://localhost:3000" },
+            { "type": "surface", "title": "Shell", "kind": "terminal" }
+        ]
+    }
 }
 ```
 
-If omitted, the window opens with no tabs (blank page).
+A tab can itself contain sub-tabs — make that tab a nested `group`:
 
-### `split`
+```json
+{
+    "scene": {
+        "type": "group",
+        "toolbarPosition": "left",
+        "children": [
+            {
+                "type": "group",
+                "title": "Workspace",
+                "children": [
+                    { "type": "surface", "title": "Shell", "kind": "terminal" },
+                    { "type": "surface", "title": "Logs", "kind": "terminal" }
+                ]
+            },
+            { "type": "surface", "title": "Reference", "url": "https://example.com" }
+        ]
+    }
+}
+```
 
-Tiles the window into multiple **panes**, each a self-contained mini-window with
-its own tab bar and set of tabs. Use `split` at the top level *instead of* `tabs`
-(a plain `tabs` array is simply a window with a single pane).
-
-A split node has:
+### `split` nodes
 
 | Field         | Type     | Description |
 |---------------|----------|-------------|
-| `orientation` | string   | `"horizontal"` (panes side by side, left→right) or `"vertical"` (panes stacked, top→bottom) |
-| `panes`       | array    | The child panes (see below) |
-| `ratios`      | number[] | Optional initial size fractions per pane. `orientation` decides whether they divide width (`horizontal`) or height (`vertical`). Omit for equal sizes. |
+| `orientation` | string   | `"horizontal"` (children side by side, left→right) or `"vertical"` (children stacked, top→bottom) |
+| `children`    | array    | The child panes (each a `group` or nested `split`) |
+| `ratios`      | number[] | Optional initial size fractions per child. `orientation` decides whether they divide width (`horizontal`) or height (`vertical`). Omit for equal sizes. |
+| `title`       | string   | Tab label when this split is itself a tab (a split inside a group) |
 
-Each entry in `panes` is either another `split` node (nest freely) or a **pane**,
-which is a tab group written just like the top-level `tabs` shape:
-
-| Field           | Type    | Description |
-|-----------------|---------|-------------|
-| `tabs`          | array   | The pane's tabs (same tab fields as above) |
-| `selected`      | number  | Optional index of the initially selected tab (default 0) |
-| `toolbarHidden` | boolean | Optional — hide this pane's tab bar |
-| `toolbarStyle`  | string  | Optional per-pane `"large"` / `"compact"` / `"tiny"` |
-| `toolbarPosition` | string | Optional per-pane `"top"` / `"bottom"` / `"left"` / `"right"` |
-| `toolbarWidth`  | number  | Optional per-pane vertical-sidebar width in points (default 200) |
-
-`horizontal` places panes **side by side**; `vertical` **stacks** them:
+`horizontal` places children **side by side**; `vertical` **stacks** them:
 
 ```
 "orientation": "horizontal"      "orientation": "vertical"
@@ -155,37 +163,38 @@ which is a tab group written just like the top-level `tabs` shape:
 └────────┴────────┘              └─────────────────┘
 ```
 
-Example — a terminal beside a nested split (a web view above another terminal):
+Example — a terminal group beside a nested split (a web view above another terminal):
 
 ```json
 {
-    "split": {
+    "scene": {
+        "type": "split",
         "orientation": "horizontal",
         "ratios": [0.5, 0.5],
-        "panes": [
-            { "tabs": [
-                { "title": "Shell", "app": "terminal" },
-                { "title": "Docs", "app": "preview", "args": { "file": "../README.md" } }
-            ] },
-            { "split": {
-                "orientation": "vertical",
-                "panes": [
-                    { "tabs": [ { "title": "App", "url": "http://localhost:3000" } ] },
-                    { "tabs": [ { "title": "Term", "app": "terminal" } ] }
+        "children": [
+            {
+                "type": "group",
+                "children": [
+                    { "type": "surface", "title": "Shell", "kind": "terminal" },
+                    { "type": "surface", "title": "Docs", "kind": "preview", "args": { "file": "../README.md" } }
                 ]
-            } }
+            },
+            {
+                "type": "split",
+                "orientation": "vertical",
+                "children": [
+                    { "type": "group", "children": [ { "type": "surface", "title": "App", "url": "http://localhost:3000" } ] },
+                    { "type": "group", "children": [ { "type": "surface", "title": "Term", "kind": "terminal" } ] }
+                ]
+            }
         ]
     }
 }
 ```
 
-Every app type works in any pane. Dividers can be dragged to resize (this is not
-saved back to the config). Panes can also be created and closed interactively, and
-keyboard navigation treats every pane like an independent window — see
-[User Interface](user-interface.md#split-panes) and
-[Keyboard Shortcuts](keyboard-shortcuts.md).
+Every surface kind works in any pane. Dividers can be dragged to resize (this is not saved back to the config). Panes can also be created and closed interactively, and keyboard navigation treats every pane like an independent window — see [User Interface](user-interface.md#split-panes) and [Keyboard Shortcuts](keyboard-shortcuts.md).
 
-### `apps`
+## `apps`
 
 An optional object that overrides plugin app resolution for this window. Each key is an app name, and the value is an object with a `url` field pointing to an externally-running app instance. This is useful for developing plugin apps — you can run the app manually with a debugger and point Deepscape at it.
 
@@ -194,15 +203,18 @@ An optional object that overrides plugin app resolution for this window. Each ke
     "apps": {
         "preview": { "url": "http://localhost:9100/devtoken1" }
     },
-    "tabs": [
-        { "title": "README", "app": "preview", "args": { "file": "../README.md" } }
-    ]
+    "scene": {
+        "type": "group",
+        "children": [
+            { "type": "surface", "title": "README", "kind": "preview", "args": { "file": "../README.md" } }
+        ]
+    }
 }
 ```
 
 When an app has an entry in `apps`, Deepscape skips process management and uses this URL as the base for all tabs of that app type. The URL must include the security token as a path segment.
 
-### `window`
+## `window`
 
 Controls the window position and size. All sub-fields are optional — omitted values keep the system default.
 
@@ -244,68 +256,40 @@ The coordinate system uses a **top-left origin**: `x: 0, y: 0` places the window
 
 > **Note:** The final window frame is affected by the global **Window Inset** setting (Settings → Window Inset). Each window is shrunk by this many points on all sides, creating gaps between adjacent tiled windows. The default is 1 pt; set to 0 for flush tiling.
 
-### `alwaysOnTop`
+## `alwaysOnTop`
 
 Type: `boolean`. Default: `false`.
 
 Keep the window floating above all other windows.
 
-### `focusable`
+## `focusable`
 
 Type: `boolean`. Default: `true`.
 
 Whether this window participates in keyboard navigation. When set to `false`, the window is excluded from arrow-key spatial navigation, `[` / `]` sequential cycling, and `\` toggle-to-previous. Useful for status banners or always-on-top overlays that should not interrupt the navigation flow.
 
-### `toolbarStyle`
+## Toolbar chrome (`toolbarStyle` / `toolbarPosition` / `toolbarWidth` / `toolbarHidden`)
 
-Type: `string`. Default: `"large"`. Accepts: `"large"`, `"compact"`, `"tiny"`.
+A tab bar belongs to a **group**, not the window, so these live on `group` nodes in `scene` — see [`group` nodes](#group-nodes). Set them on the scene root group to control the window's primary tab bar; set them on a nested group to control that pane's strip.
 
-Controls the toolbar style:
+- **`toolbarStyle`** — `"large"` (default), `"compact"`, or `"tiny"`. Controls tab-button size only; for a vertical (`left`/`right`) menu it does **not** change the sidebar width.
+- **`toolbarPosition`** — `"top"` (default), `"bottom"`, `"left"`, or `"right"`. `left`/`right` render a vertical sidebar; a left sidebar insets its tabs below the traffic lights when visible.
+- **`toolbarWidth`** — width in points of a vertical sidebar (default 200); ignored for `top`/`bottom`. Draggable at runtime; the drag isn't written back to the config.
+- **`toolbarHidden`** — hide this group's tab bar. When the scene root group is hidden, you can still drag the window by the strip along its top edge, and right-clicking it opens a context menu for tab switching and settings.
 
-- **`"large"`** — standard unified toolbar with segmented tab picker
-- **`"compact"`** — shorter unified toolbar with segmented tab picker
-- **`"tiny"`** — standard macOS title bar height with small text tab labels
+When omitted, each falls back to the app-wide defaults (the **Toolbar Appearance** settings; `top` position, 200 pt width).
 
-For backward compatibility, `"compactToolbar": true` is still accepted and maps to `"compact"`.
-
-`toolbarStyle` controls tab-button size only. For a vertical (`left`/`right`) tab menu it does **not** change the sidebar width.
-
-### `toolbarPosition`
-
-Type: `string`. Default: `"top"`. Accepts: `"top"`, `"bottom"`, `"left"`, `"right"`.
-
-Chooses which edge the tab menu sits on:
-
-- **`"top"`** / **`"bottom"`** — a horizontal tab strip above or below the content.
-- **`"left"`** / **`"right"`** — a vertical tab sidebar. A left sidebar insets its tabs below the traffic lights when they are visible. Its width is set by `toolbarWidth` (independent of `toolbarStyle`).
-
-Can be set at the window level (default for all panes) and overridden per pane inside a `split`. Changing it at runtime is also available via the tab context menu's **Toolbar position** submenu.
-
-### `toolbarWidth`
-
-Type: `number` (points). Default: `200`.
-
-Width of a vertical (`left`/`right`) tab sidebar. Ignored for `top`/`bottom` positions. At runtime the sidebar can be resized by dragging the divider between it and the content; the drag is clamped between 120 and 600 points. Like split ratios, a runtime drag is not written back to the config file — `toolbarWidth` sets the initial width.
-
-### `toolbarHidden`
+## `trafficLightsHidden`
 
 Type: `boolean`. Default: `false`.
 
-Hide the toolbar entirely. When hidden, you can still drag the window by grabbing it near the top edge — the strip highlights along its top edge on hover. Right-clicking the title bar area opens a context menu for tab switching and settings.
-
-### `trafficLightsHidden`
-
-Type: `boolean`. Default: `false`.
-
-Hide the window traffic light buttons (close, minimize, zoom).
-
-When the **Control traffic lights separately** setting is off (the default), omitting this field causes traffic lights to follow the `toolbarHidden` value — so setting `"toolbarHidden": true` without specifying `trafficLightsHidden` will also hide the traffic lights. If you explicitly set `trafficLightsHidden`, its value is always respected regardless of the setting.
+Hide the window traffic light buttons (close, minimize, zoom). This is an independent window property — it is not coupled to any group's `toolbarHidden`. For a fully chrome-less window (e.g. a banner), set both `"trafficLightsHidden": true` and the scene group's `"toolbarHidden": true`.
 
 ## Macro Expansion in URLs
 
-Tab URLs support macros that Deepscape expands before loading. This is useful when multiple windows in the same project need to agree on ports or identity. For example, a terminal tab can start a dev server on a port derived from `DS_PORT_BASE`, while a browser tab loads that same URL using `{{DS_PORT_BASE}}` — both resolve to the same value, so they stay in sync. When multiple projects are open simultaneously, each gets its own port range, avoiding collisions. The folder ID can also be used to construct unique localhost names (e.g. `a1b2c3d4.localhost`), which keeps local storage and cookies isolated between projects.
+Surface URLs support macros that Deepscape expands before loading. This is useful when multiple windows in the same project need to agree on ports or identity. For example, a terminal surface can start a dev server on a port derived from `DS_PORT_BASE`, while a browser surface loads that same URL using `{{DS_PORT_BASE}}` — both resolve to the same value, so they stay in sync. When multiple projects are open simultaneously, each gets its own port range, avoiding collisions. The folder ID can also be used to construct unique localhost names (e.g. `a1b2c3d4.localhost`), which keeps local storage and cookies isolated between projects.
 
-Embedded terminal tabs (`"app": "terminal"`) receive the same values as environment variables (`DS_FOLDER_ID`, `DS_PORT_BASE`, `DS_PATH`) automatically — no macros or extra configuration needed. See [Terminal Windows](tty-windows.md#environment-variables) for details.
+Embedded terminal surfaces (`"kind": "terminal"`) receive the same values as environment variables (`DS_FOLDER_ID`, `DS_PORT_BASE`, `DS_PATH`) automatically — no macros or extra configuration needed. See [Terminal Windows](tty-windows.md#environment-variables) for details.
 
 | Macro              | Description                                      |
 |--------------------|--------------------------------------------------|
@@ -316,12 +300,12 @@ Embedded terminal tabs (`"app": "terminal"`) receive the same values as environm
 
 ```json
 {
-    "tabs": [
-        {
-            "title": "App",
-            "url": "http://{{DS_FOLDER_ID}}.localhost:{{DS_PORT_BASE}}"
-        }
-    ]
+    "scene": {
+        "type": "group",
+        "children": [
+            { "type": "surface", "title": "App", "url": "http://{{DS_FOLDER_ID}}.localhost:{{DS_PORT_BASE}}" }
+        ]
+    }
 }
 ```
 
@@ -335,7 +319,7 @@ The folder ID is a SHA256-based hash of the project path, so it stays the same a
 
 ## Terminal Configuration
 
-Embedded terminal tabs (`"app": "terminal"`) are powered by [Ghostty](https://ghostty.org). Their appearance — colors, font, cursor style, etc. — is controlled by a Ghostty configuration file at:
+Embedded terminal surfaces (`"kind": "terminal"`) are powered by [Ghostty](https://ghostty.org). Their appearance — colors, font, cursor style, etc. — is controlled by a Ghostty configuration file at:
 
 ```
 ~/.deepscape/ghostty.conf
@@ -364,15 +348,18 @@ A monitoring dashboard that stays on top with a compact toolbar:
 
 ```json
 {
-    "tabs": [
-        { "title": "Grafana", "url": "https://grafana.internal:3000" },
-        { "title": "Logs", "url": "https://kibana.internal:5601" }
-    ],
+    "scene": {
+        "type": "group",
+        "toolbarStyle": "compact",
+        "children": [
+            { "type": "surface", "title": "Grafana", "url": "https://grafana.internal:3000" },
+            { "type": "surface", "title": "Logs", "url": "https://kibana.internal:5601" }
+        ]
+    },
     "window": {
         "width": 900,
         "height": 600
     },
-    "alwaysOnTop": true,
-    "toolbarStyle": "compact"
+    "alwaysOnTop": true
 }
 ```

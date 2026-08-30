@@ -29,19 +29,25 @@ Run `ds` from the project directory to open all windows at once, or `ds main` to
 
 ## Config Schema
 
-All fields are optional. Omit any field to use the default.
+The window's content is a single `scene` node (the node tree); the other fields configure the window. All fields are optional — omit any to use the default.
 
 ```json
 {
-    "tabs": [
-        {
-            "title": "Tab Name",
-            "id": "my-tab",
-            "url": "https://example.com",
-            "style": "dark",
-            "injectScripts": ["script.js"]
-        }
-    ],
+    "scene": {
+        "type": "group",
+        "toolbarStyle": "large",
+        "toolbarPosition": "top",
+        "children": [
+            {
+                "type": "surface",
+                "title": "Tab Name",
+                "id": "my-tab",
+                "url": "https://example.com",
+                "style": "dark",
+                "injectScripts": ["script.js"]
+            }
+        ]
+    },
     "window": {
         "x": "25%",
         "y": "25%",
@@ -50,42 +56,70 @@ All fields are optional. Omit any field to use the default.
     },
     "alwaysOnTop": false,
     "focused": false,
-    "toolbarStyle": "large",
-    "toolbarPosition": "top",
-    "toolbarWidth": 200,
-    "toolbarHidden": false,
     "trafficLightsHidden": false
 }
 ```
 
-### Tabs
+**Window vs. scene.** Top-level keys (`window`, `alwaysOnTop`, `focused`, `focusable`, `trafficLightsHidden`, `apps`) configure the window. Everything about content — including a tab bar's style, position, and visibility — lives on nodes in `scene`, since a tab bar belongs to a group, not the window.
 
-- `title` — label in the tab bar.
-- `id` — optional stable identifier; tabs with the same `id` preserve their session across config changes.
-- `app` — `"browser"` (default), `"terminal"`, or a plugin app name (e.g. `"preview"`).
+## The Node Tree
+
+`scene` is a uniform tree of **nodes**. Every node declares a `type`, one of:
+
+- **`surface`** — a leaf view (browser page, terminal, plugin app, or blank chooser).
+- **`group`** — a tab group; its `children` are the tabs (each child's `title` is the tab label).
+- **`split`** — tiled panes; its `children` are laid out side by side or stacked with draggable dividers.
+
+The tree is recursive: a `group`'s tab or a `split`'s pane can be any node, so a tab can contain sub-tabs (a nested `group`) or a split, to any depth. A common window is a single `group` of surfaces.
+
+### `surface` nodes
+
+- `title` — tab label (used when the surface is a `group` child). Defaults to a name derived from `kind`.
+- `kind` — `"browser"` (default), `"terminal"`, `"new"` (blank chooser), or a plugin app name (e.g. `"preview"`).
+- `id` — optional stable identifier; surfaces with the same `id` preserve their session across config changes.
 - `url` — a web URL, a file path (relative to the project root), or a `data:text/html` URI for inline HTML.
+- `command` — command to run in a terminal surface (defaults to the user's shell).
 - `args` — key-value string pairs passed to plugin apps as URL query parameters. Relative paths in values are resolved relative to `.deepscape/`.
-- `sendSequence` — an array of steps to execute after the terminal surface is created. Each step is a single-key JSON object. Step types:
+- `sendSequence` — an array of steps to execute after a terminal surface is created. Each step is a single-key JSON object. Step types:
   - `{"text": "..."}` — send raw text to the PTY.
   - `{"press": "keyname"}` — simulate a key press and release (e.g. `"enter"`, `"tab"`, `"ctrl+c"`).
   - `{"keydown": "keyname"}` — send only the key-down event (for holding modifier keys across steps).
   - `{"keyup": "keyname"}` — send only the key-up event.
   - `{"pause": ms}` — wait the given number of milliseconds before the next step.
-  Key values can be a name string or a raw macOS keycode number. Modifier prefixes: `ctrl`, `shift`, `alt`/`opt`, `cmd`/`super`, joined with `+`. Named keys: `enter`/`return`, `tab`, `space`, `backspace`, `delete`, `escape`/`esc`, arrow keys, `home`, `end`, `pageup`, `pagedown`, letters `a`-`z`, digits `0`-`9`, and `f1`-`f12`. Only applies to `"terminal"` tabs.
+  Key values can be a name string or a raw macOS keycode number. Modifier prefixes: `ctrl`, `shift`, `alt`/`opt`, `cmd`/`super`, joined with `+`. Named keys: `enter`/`return`, `tab`, `space`, `backspace`, `delete`, `escape`/`esc`, arrow keys, `home`, `end`, `pageup`, `pagedown`, letters `a`-`z`, digits `0`-`9`, and `f1`-`f12`. Only applies to `"terminal"` surfaces.
 - `style` — `"light"`, `"dark"`, or omit to inherit from global settings.
 - `injectScripts` — array of `.js` file paths (relative to `.deepscape/`) or URLs to inject at page load.
+
+### `group` nodes
+
+- `children` — the group's tabs (each an arbitrary node).
+- `title` — tab label when this group is itself a tab (a nested group).
+- `selected` — optional index of the initially selected tab (default 0).
+- `toolbarHidden` / `toolbarStyle` / `toolbarPosition` / `toolbarWidth` — this group's own tab bar (see Appearance below). Every group owns its tab bar; the scene root group controls the window's primary one. Omitted fields fall back to app-wide defaults.
+
+### `split` nodes
+
+- `orientation` — `"horizontal"` (panes side by side, left→right) or `"vertical"` (panes stacked, top→bottom).
+- `ratios` — optional initial size fractions per child (divide width for `horizontal`, height for `vertical`); omit for equal sizes.
+- `children` — the child panes, each a `group` or nested `split`.
+- `title` — tab label when this split is itself a tab (a split inside a group).
 
 ### Window Geometry
 
 Position and size use a **top-left origin** with percentages or fractions relative to the usable screen area (excludes menu bar and Dock). You can also specify absolute values in points for exact window dimensions (e.g. `1200` instead of `"50%"`).
 
-### Appearance
+### Tab-bar chrome (on `group` nodes)
+
+These live on a `group` node — set them on the scene root group for the window's primary tab bar, or on a nested group for that pane. Omitted fields fall back to app-wide defaults.
 
 - `toolbarStyle` — `"large"` (default), `"compact"`, or `"tiny"`. Controls tab-button size only (not the width of a vertical tab menu).
 - `toolbarPosition` — which edge the tab menu sits on: `"top"` (default), `"bottom"`, `"left"`, or `"right"`. `"left"` / `"right"` render the tabs as a vertical sidebar.
 - `toolbarWidth` — width in points of a vertical (`"left"`/`"right"`) tab sidebar. Default `200`. Also draggable at runtime via the divider between the sidebar and content. Ignored for top/bottom.
-- `toolbarHidden` — hides the toolbar entirely; the web content fills the window.
-- `trafficLightsHidden` — hides the close/minimize/zoom buttons.
+- `toolbarHidden` — hides this group's tab bar; the content fills the pane.
+
+### Window properties (top-level)
+
+- `trafficLightsHidden` — hides the close/minimize/zoom buttons. Independent of any group's `toolbarHidden`; for a fully chrome-less window set both.
 - `alwaysOnTop` — keeps the window floating above all others.
 - `focused` — when opening multiple windows at once, the focused window becomes the topmost (key) window.
 
@@ -119,34 +153,52 @@ terminal.json  → { "window": { "x": "50%",  "y": "50%",   "width": "50%",  "he
 
 ## Split Views (Panes)
 
-Besides tiling separate windows, a **single** window can be split into panes. Use a
-top-level `split` instead of `tabs`. Each pane is a self-contained tab group (its
-own tab bar and tabs), and any content — browser, terminal, or plugin app — can go
-in any pane. Splits nest freely.
-
-A `split` node is `{ "orientation": "horizontal"|"vertical", "ratios": [numbers]?, "panes": [...] }`:
-
-- `orientation` — `"horizontal"` = panes side by side (left→right); `"vertical"` = panes stacked (top→bottom).
-- `ratios` — optional initial size fractions per pane (divide width for `horizontal`, height for `vertical`); omit for equal sizes.
-- `panes` — each entry is either another `split` node, or a pane written like the `tabs` shape: `{ "tabs": [...], "selected": 0, "toolbarHidden": false, "toolbarStyle": "large", "toolbarPosition": "top", "toolbarWidth": 200 }` (only `tabs` is required). `toolbarPosition` accepts `"top"` / `"bottom"` / `"left"` / `"right"` per pane; `toolbarWidth` (points) sizes a vertical sidebar.
+Besides tiling separate windows, a **single** window can be split into panes. Make `scene` a `split` node (or nest a `split` anywhere in the tree). Each pane is usually a `group` (its own tab bar and tabs); any surface kind can go in any pane. Splits nest freely.
 
 ```json
 {
-    "split": {
+    "scene": {
+        "type": "split",
         "orientation": "horizontal",
         "ratios": [0.5, 0.5],
-        "panes": [
-            { "tabs": [
-                { "title": "Shell", "app": "terminal" },
-                { "title": "Docs", "app": "preview", "args": { "file": "../README.md" } }
-            ] },
-            { "split": {
-                "orientation": "vertical",
-                "panes": [
-                    { "tabs": [ { "title": "App", "url": "http://localhost:3000" } ] },
-                    { "tabs": [ { "title": "Term", "app": "terminal" } ] }
+        "children": [
+            {
+                "type": "group",
+                "children": [
+                    { "type": "surface", "title": "Shell", "kind": "terminal" },
+                    { "type": "surface", "title": "Docs", "kind": "preview", "args": { "file": "../README.md" } }
                 ]
-            } }
+            },
+            {
+                "type": "split",
+                "orientation": "vertical",
+                "children": [
+                    { "type": "group", "children": [ { "type": "surface", "title": "App", "url": "http://localhost:3000" } ] },
+                    { "type": "group", "children": [ { "type": "surface", "title": "Term", "kind": "terminal" } ] }
+                ]
+            }
+        ]
+    }
+}
+```
+
+A tab can also contain sub-tabs — make that tab a nested `group`:
+
+```json
+{
+    "scene": {
+        "type": "group",
+        "toolbarPosition": "left",
+        "children": [
+            {
+                "type": "group",
+                "title": "Workspace",
+                "children": [
+                    { "type": "surface", "title": "Shell", "kind": "terminal" },
+                    { "type": "surface", "title": "Logs", "kind": "terminal" }
+                ]
+            },
+            { "type": "surface", "title": "Reference", "url": "https://example.com" }
         ]
     }
 }
@@ -154,15 +206,10 @@ A `split` node is `{ "orientation": "horizontal"|"vertical", "ratios": [numbers]
 
 Notes:
 
-- A plain `tabs` array is just a window with one pane — fully backward compatible.
-- Editing a split config live reloads it; if the pane **structure** is unchanged
-  (same orientations and pane counts), panes keep their sessions (terminal
-  scrollback, scroll position) — only structural changes rebuild.
-- Users can also split/close panes and drag dividers interactively; divider
-  positions are not written back to the config.
-- Prefer a split when the panes belong to the *same* window/task and should move
-  and focus together; prefer separate window configs (tiling) when they're
-  independent surfaces the user may want to rearrange separately.
+- A single `group` scene is just a window with one pane.
+- Editing the tree live reloads it; if the **structure** is unchanged (same node types, orientations, and pane counts), panes keep their sessions (terminal scrollback, scroll position) — only structural changes rebuild.
+- Users can also split/close panes and drag dividers interactively; divider positions are not written back to the config.
+- Prefer a split when the panes belong to the *same* window/task and should move and focus together; prefer separate window configs (tiling) when they're independent surfaces the user may want to rearrange separately.
 
 ## Overlay Windows
 
@@ -170,9 +217,17 @@ Sometimes it makes sense to have a small floating window on top of everything el
 
 ```json
 {
-    "tabs": [
-        { "title": "Must Watch", "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ" }
-    ],
+    "scene": {
+        "type": "group",
+        "toolbarHidden": true,
+        "children": [
+            {
+                "type": "surface",
+                "title": "Must Watch",
+                "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+            }
+        ]
+    },
     "window": {
         "x": "70%",
         "y": "70%",
@@ -180,22 +235,24 @@ Sometimes it makes sense to have a small floating window on top of everything el
         "height": "30%"
     },
     "alwaysOnTop": true,
-    "toolbarHidden": true,
     "trafficLightsHidden": true
 }
 ```
 
 ## Web Views
 
-Point a tab's `url` at any web address:
+Point a surface's `url` at any web address:
 
 ```json
 {
-    "tabs": [
-        { "title": "GitHub", "url": "https://github.com" },
-        { "title": "Docs", "url": "https://docs.example.com" },
-        { "title": "Local App", "url": "http://localhost:3000" }
-    ]
+    "scene": {
+        "type": "group",
+        "children": [
+            { "type": "surface", "title": "GitHub", "url": "https://github.com" },
+            { "type": "surface", "title": "Docs", "url": "https://docs.example.com" },
+            { "type": "surface", "title": "Local App", "url": "http://localhost:3000" }
+        ]
+    }
 }
 ```
 
@@ -203,16 +260,19 @@ File paths work too — relative paths resolve from the project root (parent of 
 
 ```json
 {
-    "tabs": [
-        { "title": "README", "url": "../README.md" },
-        { "title": "Guide", "url": "../docs/guide.md" }
-    ]
+    "scene": {
+        "type": "group",
+        "children": [
+            { "type": "surface", "title": "README", "url": "../README.md" },
+            { "type": "surface", "title": "Guide", "url": "../docs/guide.md" }
+        ]
+    }
 }
 ```
 
 ## Script Injection
 
-Use the `injectScripts` tab field to inject JavaScript into any page at document start. Scripts are `.js` files placed in `.deepscape/` (or anywhere — paths resolve relative to the configuration file). URLs with a scheme are loaded as external `<script>` tags. Wrap code in an IIFE to avoid global scope collisions.
+Use the `injectScripts` surface field to inject JavaScript into any page at document start. Scripts are `.js` files placed in `.deepscape/` (or anywhere — paths resolve relative to the configuration file). URLs with a scheme are loaded as external `<script>` tags. Wrap code in an IIFE to avoid global scope collisions.
 
 This is useful for customizing third-party pages you don't control — hiding UI elements, applying custom styles, loading fonts, or adding behavior.
 
@@ -233,32 +293,43 @@ Example — hide a sidebar and apply custom CSS on a dashboard:
 
 ```json
 {
-    "tabs": [
-        {
-            "title": "Dashboard",
-            "url": "https://example.com/dashboard",
-            "injectScripts": ["customize-dashboard.js"]
-        }
-    ]
+    "scene": {
+        "type": "group",
+        "children": [
+            {
+                "type": "surface",
+                "title": "Dashboard",
+                "url": "https://example.com/dashboard",
+                "injectScripts": ["customize-dashboard.js"]
+            }
+        ]
+    }
 }
 ```
 
 ## Terminal Windows
 
-Deepscape includes a native terminal powered by [Ghostty](https://ghostty.org)'s libghostty. Set a tab's `app` field to `"terminal"` to embed a terminal — no external tools needed.
+Deepscape includes a native terminal powered by [Ghostty](https://ghostty.org)'s libghostty. Set a surface's `kind` to `"terminal"` to embed a terminal — no external tools needed.
 
 ```json
 {
-    "tabs": [
-        { "title": "Shell", "app": "terminal" }
-    ],
+    "scene": {
+        "type": "group",
+        "toolbarHidden": true,
+        "children": [
+            {
+                "type": "surface",
+                "title": "Shell",
+                "kind": "terminal"
+            }
+        ]
+    },
     "window": {
         "x": "50%",
         "y": "50%",
         "width": "50%",
         "height": "50%"
     },
-    "toolbarHidden": true,
     "trafficLightsHidden": true
 }
 ```
@@ -267,9 +338,12 @@ Use the `command` field to run a specific command instead of the default shell:
 
 ```json
 {
-    "tabs": [
-        { "title": "Server", "app": "terminal", "command": "npm run dev" }
-    ]
+    "scene": {
+        "type": "group",
+        "children": [
+            { "type": "surface", "title": "Server", "kind": "terminal", "command": "npm run dev" }
+        ]
+    }
 }
 ```
 
@@ -277,23 +351,27 @@ Use `sendSequence` to type text and simulate key presses after the shell starts:
 
 ```json
 {
-    "tabs": [
-        {
-            "title": "Shell",
-            "app": "terminal",
-            "sendSequence": [
-                {"pause": 200},
-                {"text": "echo hello"},
-                {"press": "enter"}
-            ]
-        }
-    ]
+    "scene": {
+        "type": "group",
+        "children": [
+            {
+                "type": "surface",
+                "title": "Shell",
+                "kind": "terminal",
+                "sendSequence": [
+                    {"pause": 200},
+                    {"text": "echo hello"},
+                    {"press": "enter"}
+                ]
+            }
+        ]
+    }
 }
 ```
 
 Terminal appearance (colors, font, cursor style) is controlled by `~/.deepscape/ghostty.conf` using [Ghostty's config syntax](https://ghostty.org/docs/config).
 
-Each terminal session automatically receives `DS_FOLDER_ID`, `DS_PORT_BASE`, and `DS_PATH` as environment variables, so scripts can use project-specific ports and identifiers without any extra configuration. These are the same values available as `{{…}}` macros in browser tab URLs.
+Each terminal session automatically receives `DS_FOLDER_ID`, `DS_PORT_BASE`, and `DS_PATH` as environment variables, so scripts can use project-specific ports and identifiers without any extra configuration. These are the same values available as `{{…}}` macros in browser surface URLs.
 
 ## Inline HTML in URLs
 
@@ -301,19 +379,23 @@ Use `data:text/html` URLs to embed HTML directly — no server needed. This is i
 
 ```json
 {
-    "tabs": [
-        {
-            "title": "Banner",
-            "url": "data:text/html;charset=utf-8,<html><head><style>body{margin:0;background:linear-gradient(to right,rgb(74,144,217),rgb(217,74,142));display:flex;align-items:center;justify-content:center;height:100vh;font-family:system-ui}p{margin:0;color:rgba(255,255,255,0.85);font-size:min(70vh,8vw);font-weight:200;white-space:nowrap}</style></head><body><p>My Project</p></body></html>"
-        }
-    ],
+    "scene": {
+        "type": "group",
+        "toolbarHidden": true,
+        "children": [
+            {
+                "type": "surface",
+                "title": "Banner",
+                "url": "data:text/html;charset=utf-8,<html><head><style>body{margin:0;background:linear-gradient(to right,rgb(74,144,217),rgb(217,74,142));display:flex;align-items:center;justify-content:center;height:100vh;font-family:system-ui}p{margin:0;color:rgba(255,255,255,0.85);font-size:min(70vh,8vw);font-weight:200;white-space:nowrap}</style></head><body><p>My Project</p></body></html>"
+            }
+        ]
+    },
     "window": {
         "x": 0,
         "y": 0,
         "width": "100%",
         "height": "2.5%"
     },
-    "toolbarHidden": true,
     "trafficLightsHidden": true
 }
 ```
@@ -331,9 +413,23 @@ Key points for inline HTML:
 
 ```json
 {
-    "tabs": [{ "title": "Title", "url": "data:text/html;charset=utf-8,<html><body style='margin:0;background:%23222;color:%23aaa;display:flex;align-items:center;padding-left:2vw;height:100vh;font-family:system-ui;font-size:min(60vh,1.5vw);font-weight:500;letter-spacing:0.05em'>MY PROJECT</body></html>" }],
-    "window": { "x": "0%", "y": "0%", "width": "100%", "height": "2%" },
-    "toolbarHidden": true,
+    "scene": {
+        "type": "group",
+        "toolbarHidden": true,
+        "children": [
+            {
+                "type": "surface",
+                "title": "Title",
+                "url": "data:text/html;charset=utf-8,<html><body style='margin:0;background:%23222;color:%23aaa;display:flex;align-items:center;padding-left:2vw;height:100vh;font-family:system-ui;font-size:min(60vh,1.5vw);font-weight:500;letter-spacing:0.05em'>MY PROJECT</body></html>"
+            }
+        ]
+    },
+    "window": {
+        "x": "0%",
+        "y": "0%",
+        "width": "100%",
+        "height": "2%"
+    },
     "trafficLightsHidden": true
 }
 ```
@@ -342,12 +438,23 @@ Key points for inline HTML:
 
 ```json
 {
-    "tabs": [{
-        "title": "Vibe",
-        "url": "data:text/html;charset=utf-8,<html><body style='margin:0;background:%23111;color:%23eee;display:flex;align-items:center;justify-content:center;height:100vh;font-family:system-ui;font-size:min(60vh,1.8vw);font-weight:200'><span id='t'></span><script>var start=new Date('2025-06-01T00:00:00');setInterval(()=>{var d=Date.now()-start;var dd=Math.floor(d/864e5);var hh=Math.floor(d%%864e5/36e5);var mm=Math.floor(d%%36e5/6e4);document.getElementById('t').textContent='Vibing for '+dd+' days '+hh+' hours '+mm+' minutes'},1000)</script></body></html>"
-    }],
-    "window": { "x": "0%", "y": "0%", "width": "100%", "height": "3%" },
-    "toolbarHidden": true,
+    "scene": {
+        "type": "group",
+        "toolbarHidden": true,
+        "children": [
+            {
+                "type": "surface",
+                "title": "Vibe",
+                "url": "data:text/html;charset=utf-8,<html><body style='margin:0;background:%23111;color:%23eee;display:flex;align-items:center;justify-content:center;height:100vh;font-family:system-ui;font-size:min(60vh,1.8vw);font-weight:200'><span id='t'></span><script>var start=new Date('2025-06-01T00:00:00');setInterval(()=>{var d=Date.now()-start;var dd=Math.floor(d/864e5);var hh=Math.floor(d%%864e5/36e5);var mm=Math.floor(d%%36e5/6e4);document.getElementById('t').textContent='Vibing for '+dd+' days '+hh+' hours '+mm+' minutes'},1000)</script></body></html>"
+            }
+        ]
+    },
+    "window": {
+        "x": "0%",
+        "y": "0%",
+        "width": "100%",
+        "height": "3%"
+    },
     "trafficLightsHidden": true
 }
 ```
@@ -357,7 +464,7 @@ Key points for inline HTML:
 You don't need to build the entire workspace upfront. Start small and iterate — Deepscape watches the `.deepscape/` directory and reacts to every change in real time.
 
 1. Create the `.deepscape/` folder and run `ds` from the project directory. This starts Deepscape and begins monitoring the folder.
-2. Add a basic config file with no tabs (e.g. just `{}`) — a blank window appears. Ask the user what they want to see in it.
+2. Add a basic config file with no content (e.g. just `{}`) — a blank window appears. Ask the user what they want to see in it.
 3. As you add more `.json` files, new windows appear automatically.
 4. As you edit existing files, the corresponding windows update in place.
 5. If you delete a `.json` file, its window closes.
@@ -374,9 +481,12 @@ Plugin apps are external executables that serve rendered content to Deepscape's 
 
 ```json
 {
-    "tabs": [
-        { "title": "README", "app": "preview", "args": { "file": "../README.md" } }
-    ]
+    "scene": {
+        "type": "group",
+        "children": [
+            { "type": "surface", "title": "README", "kind": "preview", "args": { "file": "../README.md" } }
+        ]
+    }
 }
 ```
 
@@ -384,13 +494,17 @@ The preview app also supports a `watch` arg for live-reloading when sibling file
 
 ```json
 {
-    "tabs": [
-        {
-            "title": "Components",
-            "app": "preview",
-            "args": { "file": "../test/components/index.html", "watch": "ui/*.js" }
-        }
-    ]
+    "scene": {
+        "type": "group",
+        "children": [
+            {
+                "type": "surface",
+                "title": "Components",
+                "kind": "preview",
+                "args": { "file": "../test/components/index.html", "watch": "ui/*.js" }
+            }
+        ]
+    }
 }
 ```
 
@@ -403,9 +517,12 @@ HTML files can reference sibling files via relative paths (e.g. `<script src="ui
     "apps": {
         "preview": { "url": "http://localhost:9100/devtoken1" }
     },
-    "tabs": [
-        { "title": "README", "app": "preview", "args": { "file": "../README.md" } }
-    ]
+    "scene": {
+        "type": "group",
+        "children": [
+            { "type": "surface", "title": "README", "kind": "preview", "args": { "file": "../README.md" } }
+        ]
+    }
 }
 ```
 
@@ -415,9 +532,9 @@ Plugin apps are discovered from `~/.deepscape/apps/<name>/manifest.json` (global
 
 1. Create a `.deepscape/` directory in the project root.
 2. Add one `.json` file per window.
-3. Define `tabs` with URLs or inline HTML (or a `split` to tile a window into panes).
+3. Give each window a `scene` node — usually a `group` of `surface` tabs (or a `split` to tile a window into panes).
 4. Set `window` geometry to tile windows across the screen.
 5. Use `toolbarHidden` / `trafficLightsHidden` for chrome-less windows.
-6. For terminal windows, use `"app": "terminal"` tabs.
+6. For terminal windows, use `"kind": "terminal"` surfaces.
 7. Run `ds` from the project directory to open all windows.
 8. Edit any `.json` file — windows update automatically.

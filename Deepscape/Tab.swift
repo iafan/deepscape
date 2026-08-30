@@ -30,9 +30,11 @@ struct Tab: Identifiable, Hashable {
         self.init(id: id, title: title, configKey: configKey, pane: .surface(surface))
     }
 
-    init(id: UUID = UUID(), from config: WindowConfig.TabConfig, configKey: String) {
-        self.init(id: id, title: config.title, configKey: configKey,
-                  pane: .surface(Surface(from: config)))
+    /// Build a leaf tab from a surface config, labeling it from the config's title
+    /// (falling back to a name derived from the surface kind).
+    init(id: UUID = UUID(), from config: PaneConfig.SurfaceConfig, configKey: String) {
+        self.init(id: id, title: config.title ?? PaneBuilder.defaultTitle(forKind: config.kind),
+                  configKey: configKey, pane: .surface(Surface(from: config)))
     }
 
     /// The surface this tab shows, or nil when the tab is subdivided (`.split`).

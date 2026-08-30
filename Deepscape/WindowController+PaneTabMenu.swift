@@ -252,26 +252,11 @@ extension WindowController {
     /// that pane's toolbar *is* the window's toolbar; split panes each own an in-content
     /// tab strip driven by their `TabGroup`. These route a pane's toolbar menu actions to
     /// whichever backing store actually drives that pane's chrome.
-    /// Whether `group`'s tab bar is the window's native titlebar toolbar rather than an
-    /// in-content strip. Only the stable root group of a non-split root is — every other
-    /// pane (a top-level split's panes, or a group nested inside an in-tab split) owns an
-    /// in-content strip and must be driven by its own `TabGroup` chrome, not the
-    /// window-level toolbar properties.
-    private func rendersInTitlebar(_ group: TabGroup) -> Bool {
-        rootIsStableGroup && group === rootGroup
-    }
+    private func paneToolbarHidden(_ group: TabGroup) -> Bool { group.toolbarHidden }
 
-    private func paneToolbarHidden(_ group: TabGroup) -> Bool {
-        rendersInTitlebar(group) ? toolbarHidden : group.toolbarHidden
-    }
+    private func paneToolbarStyle(_ group: TabGroup) -> ToolbarStyle { group.toolbarStyle }
 
-    private func paneToolbarStyle(_ group: TabGroup) -> ToolbarStyle {
-        rendersInTitlebar(group) ? toolbarStyle : group.toolbarStyle
-    }
-
-    private func paneToolbarPosition(_ group: TabGroup) -> ToolbarPosition {
-        rendersInTitlebar(group) ? toolbarPosition : group.toolbarPosition
-    }
+    private func paneToolbarPosition(_ group: TabGroup) -> ToolbarPosition { group.toolbarPosition }
 
     private func paneToolbarStyleItem(for group: TabGroup) -> NSMenuItem {
         let item = NSMenuItem(title: "Toolbar size", action: nil, keyEquivalent: "")
@@ -420,12 +405,7 @@ extension WindowController {
 
     @objc private func paneContextToggleToolbar(_ sender: NSMenuItem) {
         guard let group = group(from: sender) else { return }
-        if rendersInTitlebar(group) {
-            // This pane is the window's titlebar tab bar.
-            toggleToolbar(sender)
-        } else {
-            group.toolbarHidden.toggle()
-        }
+        group.toolbarHidden.toggle()
     }
 
     @objc private func paneContextSetToolbarStyle(_ sender: NSMenuItem) {
@@ -433,12 +413,7 @@ extension WindowController {
               let group = info["group"] as? TabGroup,
               let raw = info["value"] as? String,
               let style = ToolbarStyle(rawValue: raw) else { return }
-        if rendersInTitlebar(group) {
-            toolbarStyle = style
-            applyToolbarStyle()
-        } else {
-            group.toolbarStyle = style
-        }
+        group.toolbarStyle = style
     }
 
     @objc private func paneContextSetToolbarPosition(_ sender: NSMenuItem) {
@@ -446,10 +421,6 @@ extension WindowController {
               let group = info["group"] as? TabGroup,
               let raw = info["value"] as? String,
               let position = ToolbarPosition(rawValue: raw) else { return }
-        if rendersInTitlebar(group) {
-            toolbarPosition = position
-        } else {
-            group.toolbarPosition = position
-        }
+        group.toolbarPosition = position
     }
 }
