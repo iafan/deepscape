@@ -200,14 +200,6 @@ struct PaneView: View {
     let projectDir: String?
     @ObservedObject var windowController: WindowController
 
-    private var toolbarHeight: CGFloat {
-        switch group.toolbarStyle {
-        case .large: 52
-        case .compact: 38
-        case .tiny: 30
-        }
-    }
-
     /// Width captured at the start of a sidebar-divider drag, so translation is applied
     /// against a stable base (mirrors RatioSplitView's `dragStartRatios`).
     @State private var dragStartWidth: CGFloat?
@@ -356,10 +348,11 @@ struct PaneView: View {
             // Keep a left sidebar's tabs clear of the window traffic lights.
             .padding(.top, leftStripTopInset)
         }
-        .frame(
-            width: group.toolbarPosition.isVertical ? group.toolbarWidth : nil,
-            height: group.toolbarPosition.isVertical ? nil : toolbarHeight
-        )
+        // A vertical strip fills the available height at a fixed width; a horizontal
+        // strip hugs the TabBar's own height (which enforces its content minimum) so
+        // it can't be trimmed, letting the content pane take the rest of the space.
+        .frame(width: group.toolbarPosition.isVertical ? group.toolbarWidth : nil)
+        .fixedSize(horizontal: false, vertical: !group.toolbarPosition.isVertical)
     }
 
     /// Start-pane choosers for blank tabs, mirroring ContentView.

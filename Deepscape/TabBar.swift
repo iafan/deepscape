@@ -49,7 +49,7 @@ struct TabBar: View {
     /// Length of an edge fade gradient (shown whenever tabs overflow that edge).
     private let fadeLength: CGFloat = 24
 
-    private var fontSize: CGFloat {
+    static func fontSize(for style: Style) -> CGFloat {
         switch style {
         case .large: 15
         case .compact: 13
@@ -57,7 +57,7 @@ struct TabBar: View {
         }
     }
 
-    private var verticalPadding: CGFloat {
+    static func verticalPadding(for style: Style) -> CGFloat {
         switch style {
         case .large: 5
         case .compact: 4
@@ -65,7 +65,7 @@ struct TabBar: View {
         }
     }
 
-    private var horizontalPadding: CGFloat {
+    static func horizontalPadding(for style: Style) -> CGFloat {
         switch style {
         case .large: 14
         case .compact: 12
@@ -75,7 +75,20 @@ struct TabBar: View {
 
     /// Inset between the tab buttons and the enclosing panel background. Same in
     /// both axes — the only layout difference is HStack vs VStack.
-    private let panelPadding: CGFloat = 1
+    static let panelPadding: CGFloat = 1
+
+    /// Intrinsic height of a horizontal strip at a given style: the pill height
+    /// (text line height + vertical button padding) plus the panel padding on each
+    /// side. Callers that give the strip a fixed frame use this so the buttons fit
+    /// fully instead of being trimmed.
+    static func intrinsicHeight(for style: Style) -> CGFloat {
+        fontSize(for: style) * 1.2 + verticalPadding(for: style) * 2 + panelPadding * 2
+    }
+
+    private var fontSize: CGFloat { Self.fontSize(for: style) }
+    private var verticalPadding: CGFloat { Self.verticalPadding(for: style) }
+    private var horizontalPadding: CGFloat { Self.horizontalPadding(for: style) }
+    private var panelPadding: CGFloat { Self.panelPadding }
 
     /// A tab button is always a pill (Capsule): its corner radius is half its height.
     /// Measured from a laid-out tab frame, with a font-based estimate before layout.
@@ -266,6 +279,12 @@ struct TabBar: View {
                 notificationArrow(leading: false, vertical: axisIsVertical, visible: notifiedTrailing)
             }
         }
+        // A horizontal strip refuses to shrink below its content: minHeight also
+        // raises the view's ideal height, so a host that lets it hug (rather than
+        // forcing a height) gets exactly the content height. The tabs inside fill
+        // whatever height the strip is given. Vertical strips size to their width
+        // and fill the available height, so they impose no minimum here.
+        .frame(minHeight: axisIsVertical ? nil : Self.intrinsicHeight(for: style))
         .onAppear { DispatchQueue.main.async { animationsEnabled = true } }
     }
 
