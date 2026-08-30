@@ -1,0 +1,28 @@
+{
+    "scene": {
+        "type": "split",
+        "orientation": "horizontal",
+        "ratios": [0.5, 0.5],
+        "children": [
+            {
+                "type": "split",
+                "orientation": "vertical",
+                "ratios": [0.5, 0.5],
+                "children": [
+                    { "type": "group", "children": [ { "type": "surface", "title": "Top Left", "kind": "new" } ] },
+                    { "type": "group", "children": [ { "type": "surface", "title": "Bottom Left", "kind": "new" } ] }
+                ]
+            },
+            {
+                "type": "split",
+                "orientation": "vertical",
+                "ratios": [0.5, 0.5],
+                "children": [
+                    { "type": "group", "children": [ { "type": "surface", "title": "Top Right", "kind": "new" } ] },
+                    { "type": "group", "children": [ { "type": "surface", "title": "Bottom Right", "kind": "new" } ] }
+                ]
+            }
+        ]
+    },
+    "window": { "x": "10%", "y": "10%", "width": "80%", "height": "80%" }
+}
