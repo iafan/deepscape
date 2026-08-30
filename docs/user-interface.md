@@ -129,6 +129,17 @@ When the toolbar is hidden, the web content fills the entire window. You can sti
 - **Drag the window** by grabbing it near the top edge — the strip highlights along its top edge on hover.
 - **Access the context menu** by right-clicking near the top edge of the window.
 
+## Saving & Restoring Layouts
+
+The **Layout** menu (in the menu bar, right after **Edit**) exports and imports layouts as JSON files, using the same format as [configuration files](configuration-files.md).
+
+- **Layout › Window › Export…** — save the whole window: its full pane tree (splits, tab groups, tabs), the window's size and position, and window options. Browser tabs are saved at their *current* URL (after any in-page navigation).
+- **Layout › Window › Import…** — open a saved layout as a brand-new window.
+- **Layout › Current Tab › Export…** — save just the selected tab's content (a single surface, or a nested split/group if the tab has been subdivided).
+- **Layout › Current Tab › Import…** — add the layout from any JSON file as a new tab in the focused pane.
+
+Import accepts either form: a window layout can be imported as a tab (its content becomes the tab), and a tab layout can be imported as a window.
+
 ## Settings
 
 See [Settings Window](ui-settings-window.md).

@@ -381,7 +381,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// Forward every live group's changes to this controller so SwiftUI observers
     /// of the computed `tabs` / `selectedTabID` proxies keep firing. Re-run whenever
     /// `rootPane` is rebuilt.
-    private func observeGroups() {
+    func observeGroups() {
         groupObservers = rootPane.allGroups.map { group in
             group.objectWillChange.sink { [weak self] in
                 self?.objectWillChange.send()
@@ -531,7 +531,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         var toolbarWidth: CGFloat
     }
 
-    private var buildDefaults: BuildDefaults {
+    var buildDefaults: BuildDefaults {
         BuildDefaults(
             toolbarHidden: false,
             toolbarStyle: ToolbarStyle(rawValue: AppSettings.shared.toolbarStyle.stringValue) ?? .large,

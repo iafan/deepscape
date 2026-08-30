@@ -38,7 +38,22 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             if !self.coldStartHandledURL {
                 WindowManager.shared.createWindow()
             }
+            // SwiftUI appends CommandMenu menus after the View menu; move Layout up so
+            // it sits directly after Edit, as designed.
+            self.moveLayoutMenuAfterEdit()
         }
+    }
+
+    /// Relocate the SwiftUI-inserted "Layout" menu to sit right after "Edit".
+    private func moveLayoutMenuAfterEdit() {
+        guard let mainMenu = NSApp.mainMenu,
+              let layoutItem = mainMenu.items.first(where: { $0.title == "Layout" }),
+              let editIndex = mainMenu.items.firstIndex(where: { $0.title == "Edit" }) else { return }
+        let currentIndex = mainMenu.index(of: layoutItem)
+        let target = editIndex + 1
+        guard currentIndex != target else { return }
+        mainMenu.removeItem(layoutItem)
+        mainMenu.insertItem(layoutItem, at: min(target, mainMenu.items.count))
     }
 
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
@@ -124,6 +139,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 @main
 struct DeepscapeApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+
+    /// The window controller for the current key window, used by menu commands.
+    static func keyController() -> WindowController? {
+        WindowController.allControllers.first { $0.window === NSApp.keyWindow }
+    }
 
     var body: some Scene {
         Settings { EmptyView() }
@@ -231,6 +251,16 @@ struct DeepscapeApp: App {
                     controller.findCommand = FindCommand(kind: .useSelection)
                 }
                 .keyboardShortcut("e")
+            }
+            CommandMenu("Layout") {
+                Menu("Window") {
+                    Button("Export\u{2026}") { Self.keyController()?.exportWindowLayout() }
+                    Button("Import\u{2026}") { Self.keyController()?.importWindowLayout() }
+                }
+                Menu("Current Tab") {
+                    Button("Export\u{2026}") { Self.keyController()?.exportCurrentTabLayout() }
+                    Button("Import\u{2026}") { Self.keyController()?.importTabLayout() }
+                }
             }
             CommandGroup(after: .windowArrangement) {
                 Button("Toggle Window Zoom (􀪗 Enter)") {

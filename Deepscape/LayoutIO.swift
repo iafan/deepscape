@@ -1,0 +1,234 @@
+//
+//  LayoutIO.swift
+//  Deepscape
+//
+//  Export and import of window / tab layouts as JSON. Export serializes the live
+//  pane tree back into the same `WindowConfig` / `PaneConfig` shape used by
+//  workspace configs (capturing navigated browser URLs and live split ratios);
+//  import reads either form back and builds a new window or a new tab.
+//
+
+import AppKit
+import UniformTypeIdentifiers
+import WebKit
+
+extension WindowController {
+
+    // MARK: - Menu actions
+
+    /// Save the entire window's layout (its pane tree, frame, and window flags) to JSON.
+    func exportWindowLayout() {
+        let config = WindowConfig(
+            scene: paneConfig(from: rootPane, title: nil),
+            window: currentWindowFrame(),
+            alwaysOnTop: alwaysOnTop ? true : nil,
+            focusable: focusable ? nil : false,
+            trafficLightsHidden: trafficLightsHidden ? true : nil,
+            apps: apps
+        )
+        guard let data = encodeJSON(config) else { return }
+        presentSavePanel(data: data, suggestedName: "window-layout")
+    }
+
+    /// Open a JSON layout file as a brand-new window. Accepts a full window layout or a
+    /// bare tab/pane layout (which becomes the new window's content).
+    func importWindowLayout() {
+        presentOpenPanel { [weak self] data in
+            guard let self, let config = self.decodeWindowConfig(from: data) else { return }
+            WindowManager.shared.createWindow(config: config)
+            NSApp.activate(ignoringOtherApps: true)
+        }
+    }
+
+    /// Save the current (selected) tab's content — a surface, or a nested split/group —
+    /// to JSON.
+    func exportCurrentTabLayout() {
+        guard let tab = activeGroup.selectedTab else { return }
+        guard let data = encodeJSON(tabConfig(from: tab)) else { return }
+        presentSavePanel(data: data, suggestedName: sanitizedFileName(tab.title, fallback: "tab-layout"))
+    }
+
+    /// Open any JSON layout file as a new tab in the active pane. Accepts a bare
+    /// tab/pane layout or a full window layout (whose scene becomes the tab's content).
+    func importTabLayout() {
+        presentOpenPanel { [weak self] data in
+            guard let self, let pane = self.decodePaneConfig(from: data) else { return }
+            self.addTab(with: pane, to: self.activeGroup)
+        }
+    }
+
+    /// Append a tab whose content is built from `config` and select it.
+    func addTab(with config: PaneConfig, to group: TabGroup) {
+        let defaults = buildDefaults
+        let tab = PaneBuilder.buildTab(
+            config,
+            defaultToolbarHidden: defaults.toolbarHidden,
+            defaultToolbarStyle: defaults.toolbarStyle,
+            defaultToolbarPosition: defaults.toolbarPosition,
+            defaultToolbarWidth: defaults.toolbarWidth
+        )
+        group.tabs.append(tab)
+        group.selectedTabID = tab.id
+        // The imported tab may contain nested groups; re-observe so their changes
+        // propagate, and bump the token so surface bookkeeping refreshes.
+        observeGroups()
+        rootPaneToken = UUID()
+    }
+
+    // MARK: - Serialization (live tree -> config)
+
+    /// Serialize a live pane node into its config form. `title` labels the node when it
+    /// sits as a group child (i.e. becomes a tab's label).
+    private func paneConfig(from node: PaneNode, title: String?) -> PaneConfig {
+        switch node {
+        case .surface(let surface):
+            return .surface(surfaceConfig(from: surface, title: title, tabID: nil))
+        case .split(let split):
+            return .split(PaneConfig.SplitConfig(
+                title: title,
+                id: nil,
+                orientation: split.orientation,
+                ratios: split.ratios,
+                children: split.children.map { paneConfig(from: $0, title: nil) }
+            ))
+        case .group(let group):
+            return .group(groupConfig(from: group, title: title))
+        }
+    }
+
+    private func groupConfig(from group: TabGroup, title: String?) -> PaneConfig.GroupConfig {
+        PaneConfig.GroupConfig(
+            title: title,
+            id: nil,
+            selected: group.tabs.firstIndex { $0.id == group.selectedTabID },
+            toolbarHidden: group.toolbarHidden,
+            toolbarStyle: group.toolbarStyle,
+            toolbarPosition: group.toolbarPosition,
+            toolbarWidth: Double(group.toolbarWidth),
+            children: group.tabs.map { tabConfig(from: $0) }
+        )
+    }
+
+    /// Serialize a tab (a group child) into a config labeled with the tab's title.
+    private func tabConfig(from tab: Tab) -> PaneConfig {
+        switch tab.pane {
+        case .surface(let surface):
+            return .surface(surfaceConfig(from: surface, title: tab.title, tabID: tab.id))
+        case .split, .group:
+            return paneConfig(from: tab.pane, title: tab.title)
+        }
+    }
+
+    private func surfaceConfig(from surface: Surface, title: String?, tabID: UUID?) -> PaneConfig.SurfaceConfig {
+        PaneConfig.SurfaceConfig(
+            title: title,
+            kind: surface.app,
+            url: tabID.map { liveURL(forTab: $0, surface: surface) } ?? surface.url,
+            command: surface.command,
+            sendSequence: surface.sendSequence,
+            injectScripts: surface.injectScripts.isEmpty ? nil : surface.injectScripts,
+            id: nil,
+            args: surface.args.isEmpty ? nil : surface.args,
+            style: surface.styleOverride
+        )
+    }
+
+    /// The URL to persist for a surface. For browser tabs this is the live web view's
+    /// current URL (after in-page navigation), falling back to the surface's stored URL.
+    /// Plugin URLs carry a runtime port/token, so their static config is kept instead.
+    private func liveURL(forTab tabID: UUID, surface: Surface) -> URL? {
+        guard case .browser = surface.app else { return surface.url }
+        return tabViewStore?.coordinator(for: tabID)?.wkWebView?.url ?? surface.url
+    }
+
+    /// The window's current frame in the same coordinate convention `applyWindowFrame`
+    /// reads: x/y are offsets from the screen's visible-frame top-left, in points.
+    private func currentWindowFrame() -> WindowConfig.WindowFrame? {
+        guard let window else { return nil }
+        let visible = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? window.frame
+        // Undo the inset applyWindowFrame will re-apply, so the layout round-trips.
+        let inset = CGFloat(AppSettings.shared.windowInset.intValue)
+        let base = window.frame.insetBy(dx: -inset, dy: -inset)
+        let x = base.origin.x - visible.origin.x
+        let y = visible.origin.y + visible.height - base.origin.y - base.height
+        return WindowConfig.WindowFrame(
+            x: .points(Double(x)),
+            y: .points(Double(y)),
+            width: .points(Double(base.width)),
+            height: .points(Double(base.height))
+        )
+    }
+
+    // MARK: - Parsing (config <- data)
+
+    /// A layout file is a full `WindowConfig` unless its top level is a pane node
+    /// (identified by a `type` discriminator), in which case it's a bare `PaneConfig`.
+    private func topLevelIsPaneConfig(_ data: Data) -> Bool {
+        (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["type"] is String
+    }
+
+    /// Decode a window layout, wrapping a bare pane layout as the window's scene.
+    private func decodeWindowConfig(from data: Data) -> WindowConfig? {
+        if topLevelIsPaneConfig(data) {
+            return (try? JSONDecoder().decode(PaneConfig.self, from: data)).map { WindowConfig(scene: $0) }
+        }
+        return try? JSONDecoder().decode(WindowConfig.self, from: data)
+    }
+
+    /// Decode a pane layout, unwrapping a full window layout's scene when given one.
+    private func decodePaneConfig(from data: Data) -> PaneConfig? {
+        if topLevelIsPaneConfig(data) {
+            return try? JSONDecoder().decode(PaneConfig.self, from: data)
+        }
+        return (try? JSONDecoder().decode(WindowConfig.self, from: data))?.sceneNode
+    }
+
+    // MARK: - Encoding / panels
+
+    private func encodeJSON<T: Encodable>(_ value: T) -> Data? {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .withoutEscapingSlashes]
+        return try? encoder.encode(value)
+    }
+
+    /// Strip path separators from a tab title so it's usable as a suggested file name.
+    private func sanitizedFileName(_ title: String, fallback: String) -> String {
+        let cleaned = title
+            .components(separatedBy: CharacterSet(charactersIn: "/\\:"))
+            .joined(separator: "-")
+            .trimmingCharacters(in: .whitespaces)
+        return cleaned.isEmpty ? fallback : cleaned
+    }
+
+    private func presentSavePanel(data: Data, suggestedName: String) {
+        guard let window else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]
+        panel.nameFieldStringValue = suggestedName + ".json"
+        panel.canCreateDirectories = true
+        panel.beginSheetModal(for: window) { response in
+            guard response == .OK, let url = panel.url else { return }
+            do {
+                try data.write(to: url)
+                debugLog("WindowController: exported layout to \(url.path)")
+            } catch {
+                debugLog("WindowController: layout export failed: \(error)")
+            }
+        }
+    }
+
+    private func presentOpenPanel(completion: @escaping (Data) -> Void) {
+        guard let window else { return }
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.allowsMultipleSelection = false
+        panel.beginSheetModal(for: window) { response in
+            guard response == .OK, let url = panel.url else { return }
+            guard let data = try? Data(contentsOf: url) else {
+                debugLog("WindowController: could not read layout file at \(url.path)")
+                return
+            }
+            completion(data)
+        }
+    }
+}
