@@ -33,16 +33,26 @@ final class TabGroup: ObservableObject, Identifiable {
     @Published var toolbarHidden: Bool
     @Published var toolbarStyle: ToolbarStyle
     @Published var toolbarPosition: ToolbarPosition
+    /// Width (points) of a vertical (left/right) tab menu. Set from config and mutated
+    /// live by dragging the sidebar divider. Ignored for top/bottom positions.
+    @Published var toolbarWidth: CGFloat
 
     init(tabs: [Tab], selectedTabID: UUID? = nil,
          toolbarHidden: Bool = false, toolbarStyle: ToolbarStyle = .large,
-         toolbarPosition: ToolbarPosition = .top) {
+         toolbarPosition: ToolbarPosition = .top,
+         toolbarWidth: CGFloat = TabGroup.defaultToolbarWidth) {
         self.tabs = tabs
         self.selectedTabID = selectedTabID ?? tabs.first?.id
         self.toolbarHidden = toolbarHidden
         self.toolbarStyle = toolbarStyle
         self.toolbarPosition = toolbarPosition
+        self.toolbarWidth = toolbarWidth
     }
+
+    /// Default vertical sidebar width, and the drag clamp bounds.
+    static let defaultToolbarWidth: CGFloat = 200
+    static let minToolbarWidth: CGFloat = 120
+    static let maxToolbarWidth: CGFloat = 600
 
     var selectedTab: Tab? {
         tabs.first { $0.id == selectedTabID }
@@ -147,7 +157,8 @@ enum PaneBuilder {
         _ config: PaneConfig,
         defaultToolbarHidden: Bool,
         defaultToolbarStyle: ToolbarStyle,
-        defaultToolbarPosition: ToolbarPosition
+        defaultToolbarPosition: ToolbarPosition,
+        defaultToolbarWidth: CGFloat
     ) -> PaneNode {
         switch config {
         case .tabGroup(let cfg):
@@ -163,13 +174,15 @@ enum PaneBuilder {
                 selectedTabID: selected,
                 toolbarHidden: cfg.toolbarHidden ?? defaultToolbarHidden,
                 toolbarStyle: cfg.toolbarStyle ?? defaultToolbarStyle,
-                toolbarPosition: cfg.toolbarPosition ?? defaultToolbarPosition
+                toolbarPosition: cfg.toolbarPosition ?? defaultToolbarPosition,
+                toolbarWidth: cfg.toolbarWidth.map { CGFloat($0) } ?? defaultToolbarWidth
             ))
         case .split(let cfg):
             let children = cfg.panes.map {
                 build($0, defaultToolbarHidden: defaultToolbarHidden,
                       defaultToolbarStyle: defaultToolbarStyle,
-                      defaultToolbarPosition: defaultToolbarPosition)
+                      defaultToolbarPosition: defaultToolbarPosition,
+                      defaultToolbarWidth: defaultToolbarWidth)
             }
             return .split(SplitNode(orientation: cfg.orientation,
                                     children: children, ratios: cfg.ratios))

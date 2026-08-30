@@ -52,6 +52,7 @@ All fields are optional. Omit any field to use the default.
     "focused": false,
     "toolbarStyle": "large",
     "toolbarPosition": "top",
+    "toolbarWidth": 200,
     "toolbarHidden": false,
     "trafficLightsHidden": false
 }
@@ -82,6 +83,7 @@ Position and size use a **top-left origin** with percentages or fractions relati
 
 - `toolbarStyle` — `"large"` (default), `"compact"`, or `"tiny"`. Controls tab-button size only (not the width of a vertical tab menu).
 - `toolbarPosition` — which edge the tab menu sits on: `"top"` (default), `"bottom"`, `"left"`, or `"right"`. `"left"` / `"right"` render the tabs as a vertical sidebar.
+- `toolbarWidth` — width in points of a vertical (`"left"`/`"right"`) tab sidebar. Default `200`. Also draggable at runtime via the divider between the sidebar and content. Ignored for top/bottom.
 - `toolbarHidden` — hides the toolbar entirely; the web content fills the window.
 - `trafficLightsHidden` — hides the close/minimize/zoom buttons.
 - `alwaysOnTop` — keeps the window floating above all others.
@@ -126,7 +128,7 @@ A `split` node is `{ "orientation": "horizontal"|"vertical", "ratios": [numbers]
 
 - `orientation` — `"horizontal"` = panes side by side (left→right); `"vertical"` = panes stacked (top→bottom).
 - `ratios` — optional initial size fractions per pane (divide width for `horizontal`, height for `vertical`); omit for equal sizes.
-- `panes` — each entry is either another `split` node, or a pane written like the `tabs` shape: `{ "tabs": [...], "selected": 0, "toolbarHidden": false, "toolbarStyle": "large", "toolbarPosition": "top" }` (only `tabs` is required). `toolbarPosition` accepts `"top"` / `"bottom"` / `"left"` / `"right"` per pane.
+- `panes` — each entry is either another `split` node, or a pane written like the `tabs` shape: `{ "tabs": [...], "selected": 0, "toolbarHidden": false, "toolbarStyle": "large", "toolbarPosition": "top", "toolbarWidth": 200 }` (only `tabs` is required). `toolbarPosition` accepts `"top"` / `"bottom"` / `"left"` / `"right"` per pane; `toolbarWidth` (points) sizes a vertical sidebar.
 
 ```json
 {

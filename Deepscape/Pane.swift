@@ -45,11 +45,12 @@ indirect enum PaneConfig: Codable, Equatable {
         var toolbarHidden: Bool?
         var toolbarStyle: ToolbarStyle?
         var toolbarPosition: ToolbarPosition?
+        var toolbarWidth: Double?
     }
 
     private enum CodingKeys: String, CodingKey {
         case split
-        case tabs, selected, toolbarHidden, toolbarStyle, toolbarPosition
+        case tabs, selected, toolbarHidden, toolbarStyle, toolbarPosition, toolbarWidth
     }
 
     init(from decoder: Decoder) throws {
@@ -63,10 +64,12 @@ indirect enum PaneConfig: Codable, Equatable {
             let toolbarHidden = try container.decodeIfPresent(Bool.self, forKey: .toolbarHidden)
             let toolbarStyle = try container.decodeIfPresent(ToolbarStyle.self, forKey: .toolbarStyle)
             let toolbarPosition = try container.decodeIfPresent(ToolbarPosition.self, forKey: .toolbarPosition)
+            let toolbarWidth = try container.decodeIfPresent(Double.self, forKey: .toolbarWidth)
             self = .tabGroup(TabGroupConfig(
                 tabs: tabs, selected: selected,
                 toolbarHidden: toolbarHidden, toolbarStyle: toolbarStyle,
-                toolbarPosition: toolbarPosition
+                toolbarPosition: toolbarPosition,
+                toolbarWidth: toolbarWidth
             ))
         }
     }
@@ -82,6 +85,7 @@ indirect enum PaneConfig: Codable, Equatable {
             try container.encodeIfPresent(cfg.toolbarHidden, forKey: .toolbarHidden)
             try container.encodeIfPresent(cfg.toolbarStyle, forKey: .toolbarStyle)
             try container.encodeIfPresent(cfg.toolbarPosition, forKey: .toolbarPosition)
+            try container.encodeIfPresent(cfg.toolbarWidth, forKey: .toolbarWidth)
         }
     }
 }

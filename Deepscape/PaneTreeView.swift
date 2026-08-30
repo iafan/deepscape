@@ -49,8 +49,6 @@ struct RatioSplitView<Child: View>: View {
     private let minFraction: CGFloat = 0.05
 
     @State private var dragStartRatios: [Double]?
-    @State private var hoveredIndex: Int?
-    @State private var draggingIndex: Int?
 
     /// A coordinate space fixed to this split's container. The divider drag is
     /// measured here, NOT in the divider's own (moving) frame — otherwise the
@@ -86,49 +84,77 @@ struct RatioSplitView<Child: View>: View {
     }
 
     private func divider(horizontal: Bool, index: Int, available: CGFloat) -> some View {
-        // Blends with the panes at rest (theme background); highlights on hover/drag.
-        // Stays highlighted for the whole drag even when a fast move outruns the
-        // thin divider's hover region.
-        let highlighted = hoveredIndex == index || draggingIndex == index
+        PaneDivider(
+            orientation: horizontal ? .vertical : .horizontal,
+            thickness: dividerThickness,
+            coordinateSpace: .named(spaceName),
+            onChanged: { translation in
+                let start = dragStartRatios ?? node.ratios
+                if dragStartRatios == nil { dragStartRatios = start }
+                guard available > 0 else { return }
+                let t = horizontal ? translation.width : translation.height
+                var delta = Double(t / available)
+                // Clamp so neither neighbor shrinks below the minimum.
+                let minF = Double(minFraction)
+                delta = max(delta, minF - start[index])
+                delta = min(delta, start[index + 1] - minF)
+                var updated = start
+                updated[index] += delta
+                updated[index + 1] -= delta
+                node.ratios = updated
+            },
+            onEnded: { dragStartRatios = nil }
+        )
+    }
+}
+
+/// A thin draggable resize handle shared by split panes and the vertical tab
+/// sidebar. It blends with the theme background at rest and highlights while
+/// hovered or dragged. Drag translation is reported in `coordinateSpace`, which
+/// callers pin to a stable container so the handle doesn't jitter as it re-lays-out.
+struct PaneDivider: View {
+    /// `.vertical` = a tall thin bar dragged left/right (resizes width);
+    /// `.horizontal` = a wide thin bar dragged up/down (resizes height).
+    enum Orientation { case vertical, horizontal }
+
+    let orientation: Orientation
+    var thickness: CGFloat = 4
+    let coordinateSpace: CoordinateSpace
+    let onChanged: (_ translation: CGSize) -> Void
+    let onEnded: () -> Void
+
+    @State private var hovered = false
+    @State private var dragging = false
+
+    var body: some View {
+        let highlighted = hovered || dragging
         let color = highlighted
             ? AppSettings.shared.themeColor("colors.selectionBg")
             : AppSettings.shared.themeColor("colors.bg")
-        return Rectangle()
+        Rectangle()
             .fill(color)
             .frame(
-                width: horizontal ? dividerThickness : nil,
-                height: horizontal ? nil : dividerThickness
+                width: orientation == .vertical ? thickness : nil,
+                height: orientation == .vertical ? nil : thickness
             )
             .contentShape(Rectangle())
             .onHover { inside in
-                hoveredIndex = inside ? index : (hoveredIndex == index ? nil : hoveredIndex)
+                hovered = inside
                 if inside {
-                    (horizontal ? NSCursor.resizeLeftRight : NSCursor.resizeUpDown).push()
+                    (orientation == .vertical ? NSCursor.resizeLeftRight : NSCursor.resizeUpDown).push()
                 } else {
                     NSCursor.pop()
                 }
             }
             .gesture(
-                DragGesture(minimumDistance: 1, coordinateSpace: .named(spaceName))
+                DragGesture(minimumDistance: 1, coordinateSpace: coordinateSpace)
                     .onChanged { value in
-                        let start = dragStartRatios ?? node.ratios
-                        if dragStartRatios == nil { dragStartRatios = start }
-                        draggingIndex = index
-                        guard available > 0 else { return }
-                        let translation = horizontal ? value.translation.width : value.translation.height
-                        var delta = Double(translation / available)
-                        // Clamp so neither neighbor shrinks below the minimum.
-                        let minF = Double(minFraction)
-                        delta = max(delta, minF - start[index])
-                        delta = min(delta, start[index + 1] - minF)
-                        var updated = start
-                        updated[index] += delta
-                        updated[index + 1] -= delta
-                        node.ratios = updated
+                        dragging = true
+                        onChanged(value.translation)
                     }
                     .onEnded { _ in
-                        dragStartRatios = nil
-                        draggingIndex = nil
+                        dragging = false
+                        onEnded()
                     }
             )
     }
@@ -151,9 +177,13 @@ struct PaneView: View {
         }
     }
 
-    /// Fixed width of a vertical (left/right) tab menu. Independent of toolbar size —
-    /// size only changes tab-button size. Phase 2 will make this draggable/configurable.
-    private let verticalToolbarWidth: CGFloat = 200
+    /// Width captured at the start of a sidebar-divider drag, so translation is applied
+    /// against a stable base (mirrors RatioSplitView's `dragStartRatios`).
+    @State private var dragStartWidth: CGFloat?
+
+    /// Stable coordinate space for measuring the sidebar-divider drag, pinned to this
+    /// pane so the divider doesn't jitter as the strip width changes mid-drag.
+    private var paneSpaceName: String { "pane-\(group.id.uuidString)" }
 
     /// Top inset for a LEFT vertical strip so its tabs clear the window traffic lights.
     private var leftStripTopInset: CGFloat {
@@ -200,11 +230,31 @@ struct PaneView: View {
             case .bottom:
                 VStack(spacing: 0) { paneContent; tabStrip }
             case .left:
-                HStack(spacing: 0) { tabStrip; paneContent }
+                HStack(spacing: 0) { tabStrip; sidebarDivider; paneContent }
+                    .coordinateSpace(name: paneSpaceName)
             case .right:
-                HStack(spacing: 0) { paneContent; tabStrip }
+                HStack(spacing: 0) { paneContent; sidebarDivider; tabStrip }
+                    .coordinateSpace(name: paneSpaceName)
             }
         }
+    }
+
+    /// Draggable divider between a vertical sidebar and the content. Adjusts the live
+    /// `group.toolbarWidth` (points); dragging toward the content widens the sidebar.
+    private var sidebarDivider: some View {
+        PaneDivider(
+            orientation: .vertical,
+            coordinateSpace: .named(paneSpaceName),
+            onChanged: { translation in
+                let start = dragStartWidth ?? group.toolbarWidth
+                if dragStartWidth == nil { dragStartWidth = start }
+                // Left sidebar grows as the divider moves right; right sidebar the reverse.
+                let sign: CGFloat = group.toolbarPosition == .left ? 1 : -1
+                let width = start + sign * translation.width
+                group.toolbarWidth = min(max(width, TabGroup.minToolbarWidth), TabGroup.maxToolbarWidth)
+            },
+            onEnded: { dragStartWidth = nil }
+        )
     }
 
     @ViewBuilder private var paneContent: some View {
@@ -261,7 +311,7 @@ struct PaneView: View {
             .padding(.top, leftStripTopInset)
         }
         .frame(
-            width: group.toolbarPosition.isVertical ? verticalToolbarWidth : nil,
+            width: group.toolbarPosition.isVertical ? group.toolbarWidth : nil,
             height: group.toolbarPosition.isVertical ? nil : toolbarHeight
         )
     }

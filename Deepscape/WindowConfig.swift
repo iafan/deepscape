@@ -226,12 +226,13 @@ struct WindowConfig: Codable {
     var focusable: Bool?
     var toolbarStyle: ToolbarStyle?
     var toolbarPosition: ToolbarPosition?
+    var toolbarWidth: Double?
     var toolbarHidden: Bool?
     var trafficLightsHidden: Bool?
     var apps: [String: AppOverride]?
 
     private enum CodingKeys: String, CodingKey {
-        case tabs, split, window, alwaysOnTop, focused, focusable, toolbarStyle, toolbarPosition, toolbarHidden, trafficLightsHidden, apps
+        case tabs, split, window, alwaysOnTop, focused, focusable, toolbarStyle, toolbarPosition, toolbarWidth, toolbarHidden, trafficLightsHidden, apps
         case compactToolbar // backward compat
     }
 
@@ -244,6 +245,7 @@ struct WindowConfig: Codable {
         focusable: Bool? = nil,
         toolbarStyle: ToolbarStyle? = nil,
         toolbarPosition: ToolbarPosition? = nil,
+        toolbarWidth: Double? = nil,
         toolbarHidden: Bool? = nil,
         trafficLightsHidden: Bool? = nil,
         apps: [String: AppOverride]? = nil
@@ -256,6 +258,7 @@ struct WindowConfig: Codable {
         self.focusable = focusable
         self.toolbarStyle = toolbarStyle
         self.toolbarPosition = toolbarPosition
+        self.toolbarWidth = toolbarWidth
         self.toolbarHidden = toolbarHidden
         self.trafficLightsHidden = trafficLightsHidden
         self.apps = apps
@@ -279,6 +282,7 @@ struct WindowConfig: Codable {
         focused = try container.decodeIfPresent(Bool.self, forKey: .focused)
         focusable = try container.decodeIfPresent(Bool.self, forKey: .focusable)
         toolbarPosition = try container.decodeIfPresent(ToolbarPosition.self, forKey: .toolbarPosition)
+        toolbarWidth = try container.decodeIfPresent(Double.self, forKey: .toolbarWidth)
         toolbarHidden = try container.decodeIfPresent(Bool.self, forKey: .toolbarHidden)
         trafficLightsHidden = try container.decodeIfPresent(Bool.self, forKey: .trafficLightsHidden)
         apps = try container.decodeIfPresent([String: AppOverride].self, forKey: .apps)
@@ -300,6 +304,7 @@ struct WindowConfig: Codable {
         try container.encodeIfPresent(focusable, forKey: .focusable)
         try container.encodeIfPresent(toolbarStyle, forKey: .toolbarStyle)
         try container.encodeIfPresent(toolbarPosition, forKey: .toolbarPosition)
+        try container.encodeIfPresent(toolbarWidth, forKey: .toolbarWidth)
         try container.encodeIfPresent(toolbarHidden, forKey: .toolbarHidden)
         try container.encodeIfPresent(trafficLightsHidden, forKey: .trafficLightsHidden)
         try container.encodeIfPresent(apps, forKey: .apps)

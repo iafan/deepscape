@@ -302,6 +302,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
                 rootGroup.toolbarHidden = g.toolbarHidden
                 rootGroup.toolbarStyle = g.toolbarStyle
                 rootGroup.toolbarPosition = g.toolbarPosition
+                rootGroup.toolbarWidth = g.toolbarWidth
                 rootPane = .group(rootGroup)
             } else {
                 rootPane = survivor
@@ -339,6 +340,9 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     }
     @Published var toolbarStyle: ToolbarStyle = .large {
         didSet { rootGroup.toolbarStyle = toolbarStyle }
+    }
+    @Published var toolbarWidth: CGFloat = TabGroup.defaultToolbarWidth {
+        didSet { rootGroup.toolbarWidth = toolbarWidth }
     }
     @Published var toolbarPosition: ToolbarPosition = .top {
         didSet { rootGroup.toolbarPosition = toolbarPosition }
@@ -646,7 +650,8 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             .split(split),
             defaultToolbarHidden: config.toolbarHidden ?? false,
             defaultToolbarStyle: config.toolbarStyle ?? toolbarStyle,
-            defaultToolbarPosition: config.toolbarPosition ?? toolbarPosition
+            defaultToolbarPosition: config.toolbarPosition ?? toolbarPosition,
+            defaultToolbarWidth: config.toolbarWidth.map { CGFloat($0) } ?? toolbarWidth
         )
         activeGroupID = rootPane.allGroups.first?.id ?? rootGroup.id
         observeGroups()
@@ -795,6 +800,9 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         }
         if let value = config.toolbarPosition, value != toolbarPosition {
             toolbarPosition = value
+        }
+        if let value = config.toolbarWidth.map({ CGFloat($0) }), value != toolbarWidth {
+            toolbarWidth = value
         }
         if let value = config.toolbarHidden, value != toolbarHidden {
             // Toggle toolbar state without frame preservation; the correct

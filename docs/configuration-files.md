@@ -42,6 +42,7 @@ The configuration file is a JSON object. All fields are optional — omit any fi
     "alwaysOnTop": false,
     "toolbarStyle": "large",
     "toolbarPosition": "top",
+    "toolbarWidth": 200,
     "toolbarHidden": false,
     "trafficLightsHidden": false
 }
@@ -141,6 +142,7 @@ which is a tab group written just like the top-level `tabs` shape:
 | `toolbarHidden` | boolean | Optional — hide this pane's tab bar |
 | `toolbarStyle`  | string  | Optional per-pane `"large"` / `"compact"` / `"tiny"` |
 | `toolbarPosition` | string | Optional per-pane `"top"` / `"bottom"` / `"left"` / `"right"` |
+| `toolbarWidth`  | number  | Optional per-pane vertical-sidebar width in points (default 200) |
 
 `horizontal` places panes **side by side**; `vertical` **stacks** them:
 
@@ -275,9 +277,15 @@ Type: `string`. Default: `"top"`. Accepts: `"top"`, `"bottom"`, `"left"`, `"righ
 Chooses which edge the tab menu sits on:
 
 - **`"top"`** / **`"bottom"`** — a horizontal tab strip above or below the content.
-- **`"left"`** / **`"right"`** — a vertical tab sidebar. A left sidebar insets its tabs below the traffic lights when they are visible. The sidebar has a fixed width (independent of `toolbarStyle`).
+- **`"left"`** / **`"right"`** — a vertical tab sidebar. A left sidebar insets its tabs below the traffic lights when they are visible. Its width is set by `toolbarWidth` (independent of `toolbarStyle`).
 
 Can be set at the window level (default for all panes) and overridden per pane inside a `split`. Changing it at runtime is also available via the tab context menu's **Toolbar position** submenu.
+
+### `toolbarWidth`
+
+Type: `number` (points). Default: `200`.
+
+Width of a vertical (`left`/`right`) tab sidebar. Ignored for `top`/`bottom` positions. At runtime the sidebar can be resized by dragging the divider between it and the content; the drag is clamped between 120 and 600 points. Like split ratios, a runtime drag is not written back to the config file — `toolbarWidth` sets the initial width.
 
 ### `toolbarHidden`
 
