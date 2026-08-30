@@ -9,6 +9,7 @@
 //
 
 import AppKit
+import WebKit
 
 extension WindowController {
 
@@ -35,13 +36,16 @@ extension WindowController {
         // Browser tabs (which have a URL) edit both URL and title. Terminal and
         // split-container tabs have no URL, so they only edit the title.
         if let tabURL = tab.surface?.url {
+            // Prefer the live web view's current URL (after in-page navigation)
+            // over the surface's stored URL, which only holds the initial value.
+            let currentURL = tabViewStore?.coordinator(for: tabID)?.wkWebView?.url ?? tabURL
             urlInputPanel.onSubmit = { [weak group] (url: URL, title: String) in
                 guard let group,
                       let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
                 group.tabs[i].title = title
                 group.tabs[i].updateSurface { $0.url = url }
             }
-            urlInputPanel.present(relativeTo: window, url: tabURL.absoluteString, title: tab.title)
+            urlInputPanel.present(relativeTo: window, url: currentURL.absoluteString, title: tab.title)
         } else {
             presentTitleEditor(relativeTo: window, currentTitle: tab.title) { [weak group] newTitle in
                 guard let group,
