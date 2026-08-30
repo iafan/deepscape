@@ -193,6 +193,16 @@ struct TabBar: View {
             let offset = max(0, axisIsVertical ? -scrollProbeFrame.minY : -scrollProbeFrame.minX)
             let leadingHidden = offset
             let trailingHidden = max(0, contentLength - viewport - offset)
+            // A notification tab is (partially) hidden past an edge when its frame
+            // extends beyond the visible window [offset, offset + viewport].
+            let notifiedLeading = highlightedTabs.contains { idx in
+                guard let f = tabFrames[idx] else { return false }
+                return (axisIsVertical ? f.minY : f.minX) < offset - 1
+            }
+            let notifiedTrailing = highlightedTabs.contains { idx in
+                guard let f = tabFrames[idx] else { return false }
+                return (axisIsVertical ? f.maxY : f.maxX) > offset + viewport + 1
+            }
 
             ScrollView(axisIsVertical ? .vertical : .horizontal, showsIndicators: false) {
                 strip
@@ -203,13 +213,13 @@ struct TabBar: View {
                     )
                     .coordinateSpace(name: "tabBar")
                     // Attention outlines: an inset frame in the selection color with
-                    // black spacing inside (the spatial-navigation border style),
-                    // drawn at full opacity above the dimmed tabs.
+                    // background-colored spacing inside (theme-aware, spatial-navigation
+                    // border style), drawn at full opacity above the dimmed tabs.
                     .overlay {
                         ForEach(Array(highlightedTabs), id: \.self) { index in
                             if let frame = tabFrames[index] {
                                 ZStack {
-                                    Capsule().strokeBorder(Color.black, lineWidth: 3)
+                                    Capsule().strokeBorder(backgroundColor, lineWidth: 3)
                                     Capsule().strokeBorder(AppSettings.shared.themeColor("colors.selectionBg"), lineWidth: 1.5)
                                 }
                                 .frame(width: frame.width, height: frame.height)
@@ -247,6 +257,14 @@ struct TabBar: View {
             .overlay(alignment: axisIsVertical ? .bottom : .trailing) {
                 edgeFade(leading: false, hidden: trailingHidden, vertical: axisIsVertical)
             }
+            // Point a triangle toward a notification tab hidden past that edge, inviting
+            // the user to scroll that way.
+            .overlay(alignment: axisIsVertical ? .top : .leading) {
+                notificationArrow(leading: true, vertical: axisIsVertical, visible: notifiedLeading)
+            }
+            .overlay(alignment: axisIsVertical ? .bottom : .trailing) {
+                notificationArrow(leading: false, vertical: axisIsVertical, visible: notifiedTrailing)
+            }
         }
         .onAppear { DispatchQueue.main.async { animationsEnabled = true } }
     }
@@ -263,6 +281,26 @@ struct TabBar: View {
                 endPoint: vertical ? (leading ? .bottom : .top) : (leading ? .trailing : .leading)
             )
             .frame(width: vertical ? nil : fadeLength, height: vertical ? fadeLength : nil)
+            .allowsHitTesting(false)
+        }
+    }
+
+    /// A small triangle pointing toward the given edge, shown over the fade when a
+    /// notification tab is scrolled past that edge. Uses the selection color to match
+    /// the notification outline.
+    @ViewBuilder
+    private func notificationArrow(leading: Bool, vertical: Bool, visible: Bool) -> some View {
+        if visible {
+            let symbol = vertical
+                ? (leading ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill")
+                : (leading ? "arrowtriangle.left.fill" : "arrowtriangle.right.fill")
+            ZStack {
+                // A slightly larger background-colored copy forms a theme-aware outline.
+                Image(systemName: symbol).foregroundStyle(backgroundColor).scaleEffect(1.7)
+                Image(systemName: symbol).foregroundStyle(AppSettings.shared.themeColor("colors.selectionBg"))
+            }
+            .font(.system(size: 8))
+            .padding(vertical ? .vertical : .horizontal, 2)
             .allowsHitTesting(false)
         }
     }
