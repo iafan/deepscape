@@ -137,6 +137,18 @@ struct PaneDivider: View {
                 width: orientation == .vertical ? thickness : nil,
                 height: orientation == .vertical ? nil : thickness
             )
+            // Optional 2px line down the middle of the divider so the split is visible
+            // at rest. Hidden while highlighted, where the whole bar takes the accent.
+            .overlay {
+                if AppSettings.shared.showSplitLines.boolValue && !highlighted {
+                    Rectangle()
+                        .fill(AppSettings.shared.themeColor("colors.fg").opacity(0.06))
+                        .frame(
+                            width: orientation == .vertical ? 2 : nil,
+                            height: orientation == .vertical ? nil : 2
+                        )
+                }
+            }
             .contentShape(Rectangle())
             .onHover { inside in
                 hovered = inside

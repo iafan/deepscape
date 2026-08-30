@@ -112,6 +112,13 @@
         "description": "Round the corners of each pane's app content. Most visible in split layouts, where panes read as separate tiles. In full screen, also rounds the whole window surface with black corners.",
         "control": "toggle",
         "default": true
+      },
+      {
+        "key": "showSplitLines",
+        "name": "Show split lines",
+        "description": "Draw a thin line down the middle of each split divider so pane boundaries are visible at rest.",
+        "control": "toggle",
+        "default": false
       }
     ]
   },

@@ -32,6 +32,7 @@ class AppSettings {
     let terminalStyle = Setting(key: "terminalStyle")
     let adaptiveToolbarTheme = Setting(key: "adaptiveToolbarTheme")
     let roundedPaneCorners = Setting(key: "roundedPaneCorners")
+    let showSplitLines = Setting(key: "showSplitLines")
 
     // MARK: - Helpers
 
