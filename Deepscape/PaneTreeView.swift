@@ -363,7 +363,8 @@ struct PaneView: View {
                 fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme),
                 isActive: isActivePane && windowController.isWindowFocused,
                 onBrowser: { setSelected { $0.title = "Browser"; $0.updateSurface { $0.app = .browser } } },
-                onTerminal: { setSelected { $0.title = "Terminal"; $0.updateSurface { $0.app = .terminal } } }
+                onTerminal: { setSelected { $0.title = "Terminal"; $0.updateSurface { $0.app = .terminal } } },
+                onLoadLayout: { windowController.loadLayoutIntoTab(in: group) }
             )
         } else if let tab = group.selectedTab, tab.surface?.app == .browser, tab.surface?.url == nil {
             BrowserStartPane(

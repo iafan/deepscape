@@ -57,6 +57,39 @@ extension WindowController {
         }
     }
 
+    /// Open a JSON layout file and load it into `group`'s selected tab, replacing that
+    /// tab's content in place. Used from the blank start pane (press "L"). Accepts a bare
+    /// tab/pane layout or a full window layout (whose scene becomes the tab's content).
+    func loadLayoutIntoTab(in group: TabGroup) {
+        presentOpenPanel { [weak self] data in
+            guard let self, let pane = self.decodePaneConfig(from: data) else { return }
+            self.replaceSelectedTab(in: group, with: pane)
+        }
+    }
+
+    /// Replace `group`'s selected tab with one built from `config`, or append if there is
+    /// no current selection.
+    private func replaceSelectedTab(in group: TabGroup, with config: PaneConfig) {
+        guard let index = group.tabs.firstIndex(where: { $0.id == group.selectedTabID }) else {
+            addTab(with: config, to: group)
+            return
+        }
+        let defaults = buildDefaults
+        let tab = PaneBuilder.buildTab(
+            config,
+            defaultToolbarHidden: defaults.toolbarHidden,
+            defaultToolbarStyle: defaults.toolbarStyle,
+            defaultToolbarPosition: defaults.toolbarPosition,
+            defaultToolbarWidth: defaults.toolbarWidth
+        )
+        group.tabs[index] = tab
+        group.selectedTabID = tab.id
+        // The imported tab may contain nested groups; re-observe so their changes
+        // propagate, and bump the token so surface bookkeeping refreshes.
+        observeGroups()
+        rootPaneToken = UUID()
+    }
+
     /// Append a tab whose content is built from `config` and select it.
     func addTab(with config: PaneConfig, to group: TabGroup) {
         let defaults = buildDefaults

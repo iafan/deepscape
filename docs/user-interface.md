@@ -140,6 +140,8 @@ The **Layout** menu (in the menu bar, right after **Edit**) exports and imports 
 
 Import accepts either form: a window layout can be imported as a tab (its content becomes the tab), and a tab layout can be imported as a window.
 
+You can also load a layout straight into a blank tab: on the start page (where you choose **Browser** or **Terminal**), press **⌘O** to pick a JSON file, and its layout replaces that tab's content in place.
+
 ## Settings
 
 See [Settings Window](ui-settings-window.md).

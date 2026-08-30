@@ -8,6 +8,7 @@ struct TabTypeSelectorPane: View {
     var isActive: Bool = true
     var onBrowser: () -> Void
     var onTerminal: () -> Void
+    var onLoadLayout: () -> Void = {}
 
     @FocusState private var isFocused: Bool
 
@@ -35,6 +36,12 @@ struct TabTypeSelectorPane: View {
         .focused($isFocused)
         .onKeyPress("b") { onBrowser(); return .handled }
         .onKeyPress("t") { onTerminal(); return .handled }
+        // Cmd+O loads a saved layout into this blank tab.
+        .onKeyPress(phases: .down) { press in
+            guard press.key == KeyEquivalent("o"), press.modifiers.contains(.command) else { return .ignored }
+            onLoadLayout()
+            return .handled
+        }
         .background(FocusGrabber(isFocused: $isFocused))
         // Re-grab focus when this pane becomes active (e.g. clicked after another pane
         // had keyboard focus). FocusGrabber alone only fires on first attach.
