@@ -36,7 +36,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Defer blank window creation so `application(_:open:)` runs first
         DispatchQueue.main.async {
             if !self.coldStartHandledURL {
-                WindowManager.shared.createWindow()
+                // Restore last session's windows; only fall back to a blank window when
+                // there's nothing to restore.
+                if !SessionManager.shared.restoreIfNeeded() {
+                    WindowManager.shared.createWindow()
+                }
             }
             // SwiftUI appends CommandMenu menus after the View menu; move Layout up so
             // it sits directly after Edit, as designed.
@@ -58,6 +62,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
         false
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        // Snapshot the still-open windows before they close during quit, so the session
+        // persists across relaunch.
+        SessionManager.shared.prepareForTermination()
     }
 
     // Cold start — URL arrives before applicationDidFinishLaunching completes

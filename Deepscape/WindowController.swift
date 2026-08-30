@@ -50,6 +50,14 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// Every tab across all panes (not just the active group).
     var allTabs: [Tab] { rootPane.allGroups.flatMap { $0.tabs } }
 
+    /// Whether this window is in its blank default state — a single group holding one
+    /// "new" chooser tab. Such windows aren't worth persisting to the session.
+    var isEmptyDefault: Bool {
+        guard case .group(let group) = rootPane, group.tabs.count == 1,
+              case .surface(let surface)? = group.tabs.first?.pane else { return false }
+        return surface.app == .new
+    }
+
     /// The groups currently rendered as content leaves — descending only through each
     /// group's *selected* tab, and stopping at a group whose selected tab shows a
     /// surface. Excludes container groups (whose selected tab is a nested split) and

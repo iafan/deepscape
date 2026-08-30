@@ -53,6 +53,7 @@ class WindowManager {
         windowController.apply(resolvedConfig)
 
         windows.append(window)
+        SessionManager.shared.windowOpened(windowController)
         NotificationCenter.default.addObserver(
             forName: NSWindow.willCloseNotification,
             object: window,
@@ -60,8 +61,10 @@ class WindowManager {
         ) { [weak self] notification in
             guard let self else { return }
             let w = notification.object as! NSWindow
-            let cp = WindowController.allControllers.first(where: { $0.window === w })?.configPath
-            debugLog("WindowManager: window closed (configPath=\(cp ?? "nil"))")
+            if let controller = WindowController.allControllers.first(where: { $0.window === w }) {
+                debugLog("WindowManager: window closed (configPath=\(controller.configPath ?? "nil"))")
+                SessionManager.shared.windowClosed(controller)
+            }
             self.windows.removeAll { $0 === w }
         }
 

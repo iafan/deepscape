@@ -144,6 +144,15 @@ Import and Paste accept either form: a window layout can be brought in as a tab 
 
 You can also load a layout straight into a blank tab: on the start page (where you choose **Browser** or **Terminal**), press **⌘O** to pick a JSON file, or **⌘V** to paste one from the clipboard, and its layout replaces that tab's content in place.
 
+## Session Restore
+
+Deepscape remembers your open windows between runs. As you work, the current set of windows is saved to `~/.deepscape/session.json`; when you launch the app and it has no windows to show yet, it restores that session automatically.
+
+- Blank windows (a lone start page with nothing chosen yet) aren't saved — only windows with real content.
+- Windows opened from a project config (via the `ds` command) are restored by reopening their `.deepscape/*.json` file, so they stay in sync with the project. If that file has since been moved or deleted, the window is skipped (noted in the debug log) rather than restored from a stale copy.
+- Other windows are restored from a snapshot of their exact layout — splits, tabs, and current browser URLs.
+- Launching via the `ds` command takes precedence: when it opens windows at startup, the saved session is left untouched.
+
 ## Settings
 
 See [Settings Window](ui-settings-window.md).

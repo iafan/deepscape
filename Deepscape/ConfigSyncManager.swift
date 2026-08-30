@@ -88,6 +88,25 @@ class ConfigSyncManager {
         }
     }
 
+    /// Reopen a config-backed window from its `.deepscape/*.json` path during session
+    /// restore, re-establishing its live-reload watch (as if opened via `ds`). A missing
+    /// file is skipped and logged; returns whether a window was opened.
+    @discardableResult
+    func restoreConfigWindow(path: String) -> Bool {
+        guard FileManager.default.fileExists(atPath: path) else {
+            debugLog("ConfigSyncManager: session restore skipped, config file missing: \(path)")
+            return false
+        }
+        guard var config = loadConfig(at: path) else {
+            debugLog("ConfigSyncManager: session restore skipped, config unreadable: \(path)")
+            return false
+        }
+        applyDefaultWindowFrame(to: &config)
+        WindowManager.shared.createWindow(config: config, configPath: path)
+        startFileWatch(filePath: path)
+        return true
+    }
+
     func handleClose(_ url: URL) {
         debugLog("ConfigSyncManager: handleClose received \(url.absoluteString)")
         guard let target = URLResolver.shared.resolve(url) else { return }

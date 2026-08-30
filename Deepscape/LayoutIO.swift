@@ -23,8 +23,8 @@ extension WindowController {
     }
 
     /// The whole window's live layout as a `WindowConfig` (its pane tree, frame, and
-    /// window flags). Shared by export (to file) and copy (to clipboard).
-    private func currentWindowConfig() -> WindowConfig {
+    /// window flags). Shared by export (to file), copy (to clipboard), and the session.
+    func currentWindowConfig() -> WindowConfig {
         WindowConfig(
             scene: paneConfig(from: rootPane, title: nil),
             window: currentWindowFrame(),
