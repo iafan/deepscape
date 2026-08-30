@@ -213,6 +213,12 @@ struct ContentView: View {
         }
         .ignoresSafeArea(.container, edges: .top)
         .background(AppSettings.shared.themeColor("colors.bg", for: toolbarColorScheme))
+        // In full screen, round the whole window surface with black corners (regardless of
+        // theme). macOS otherwise fills the display edge-to-edge with square corners.
+        .modifier(FullScreenRoundedClip(
+            enabled: windowController.isFullScreen && AppSettings.shared.roundedPaneCorners.boolValue,
+            cornerRadius: PaneView.paneCornerRadius
+        ))
         .preferredColorScheme(toolbarColorScheme)
     }
 
@@ -225,6 +231,25 @@ struct ContentView: View {
         return (max(size.height - f.maxY, 0) + 8, max(size.width - f.maxX, 0) + 8)
     }
 
+}
+
+/// Rounds the whole window surface and fills the exposed corners with black (theme
+/// independent) when enabled; a pass-through otherwise. Used for full-screen mode.
+private struct FullScreenRoundedClip: ViewModifier {
+    let enabled: Bool
+    let cornerRadius: CGFloat
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                // Drawn behind the clipped content at its full (square) bounds, so the
+                // corners the rounding cuts away read as black.
+                .background(Color.black)
+        } else {
+            content
+        }
+    }
 }
 
 #Preview {

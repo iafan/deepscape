@@ -421,21 +421,29 @@ class LeaderKeyManager {
 
     private func showPaneHighlight(frame: CGRect, windowFrame: CGRect) {
         let borderWidth: CGFloat = 3
-        // Corners that coincide with the window's corners get the window's radius;
-        // interior corners (meeting a divider) stay square.
-        let windowRadius: CGFloat = 16
-        let tol: CGFloat = 2
-        func near(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) <= tol }
-        let atLeft = near(frame.minX, windowFrame.minX)
-        let atRight = near(frame.maxX, windowFrame.maxX)
-        let atTop = near(frame.maxY, windowFrame.maxY)     // screen y-up: top = maxY
-        let atBottom = near(frame.minY, windowFrame.minY)
-        let radii = RectangleCornerRadii(
-            topLeading: atTop && atLeft ? windowRadius : 0,
-            bottomLeading: atBottom && atLeft ? windowRadius : 0,
-            bottomTrailing: atBottom && atRight ? windowRadius : 0,
-            topTrailing: atTop && atRight ? windowRadius : 0
-        )
+        let radii: RectangleCornerRadii
+        if AppSettings.shared.roundedPaneCorners.boolValue {
+            // Panes are rounded on every corner — match that radius all around so the
+            // highlight hugs the rounded pane, including at interior (divider) corners.
+            let r = PaneView.paneCornerRadius
+            radii = RectangleCornerRadii(topLeading: r, bottomLeading: r, bottomTrailing: r, topTrailing: r)
+        } else {
+            // Square panes: corners that coincide with the window's corners get the
+            // window's radius; interior corners (meeting a divider) stay square.
+            let windowRadius: CGFloat = 16
+            let tol: CGFloat = 2
+            func near(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) <= tol }
+            let atLeft = near(frame.minX, windowFrame.minX)
+            let atRight = near(frame.maxX, windowFrame.maxX)
+            let atTop = near(frame.maxY, windowFrame.maxY)     // screen y-up: top = maxY
+            let atBottom = near(frame.minY, windowFrame.minY)
+            radii = RectangleCornerRadii(
+                topLeading: atTop && atLeft ? windowRadius : 0,
+                bottomLeading: atBottom && atLeft ? windowRadius : 0,
+                bottomTrailing: atBottom && atRight ? windowRadius : 0,
+                topTrailing: atTop && atRight ? windowRadius : 0
+            )
+        }
         let view = PaneHighlightView(radii: radii, borderWidth: borderWidth)
 
         if panePanel == nil {

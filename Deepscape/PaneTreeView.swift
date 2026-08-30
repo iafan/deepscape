@@ -208,6 +208,10 @@ struct PaneView: View {
         windowController.activeGroupID == group.id
     }
 
+    /// Corner radius applied to a leaf surface when `roundedPaneCorners` is enabled.
+    /// Shared with the full-screen window rounding so the two stay in sync.
+    static let paneCornerRadius: CGFloat = 8
+
     var body: some View {
         paneLayout
             .background(AppSettings.shared.themeColor("colors.bg", for: toolbarColorScheme))
@@ -263,17 +267,28 @@ struct PaneView: View {
             if let tab = group.selectedTab {
                 switch tab.pane {
                 case .surface:
-                    TabContentContainerView(
-                        store: store,
-                        selectedTab: tab,
-                        projectDir: projectDir,
-                        style: contentColorScheme == .light ? "light" : "dark",
-                        isActive: isActivePane && windowController.isWindowFocused
-                    )
-                    paneStartOverlays
+                    // Round + clip only the leaf surface (the app/plugin content), not the
+                    // pane chrome or internal container panes. SwiftUI's clip masks the
+                    // backing layer subtree, so the embedded terminal/web NSViews are
+                    // clipped natively — no overlaid corner masks needed.
+                    ZStack {
+                        TabContentContainerView(
+                            store: store,
+                            selectedTab: tab,
+                            projectDir: projectDir,
+                            style: contentColorScheme == .light ? "light" : "dark",
+                            isActive: isActivePane && windowController.isWindowFocused
+                        )
+                        paneStartOverlays
+                    }
+                    .modifier(RoundedPaneClip(
+                        enabled: AppSettings.shared.roundedPaneCorners.boolValue,
+                        cornerRadius: Self.paneCornerRadius
+                    ))
                 case .split, .group:
                     // The tab is subdivided — render its nested pane tree in place of a
-                    // single surface. Recurses back through PaneTreeView → PaneView.
+                    // single surface. Recurses back through PaneTreeView → PaneView, whose
+                    // own leaves round themselves.
                     PaneTreeView(node: tab.pane, store: store, projectDir: projectDir,
                                  windowController: windowController)
                 }
@@ -346,6 +361,21 @@ struct PaneView: View {
 private extension Array {
     subscript(safe index: Int) -> Element? {
         indices.contains(index) ? self[index] : nil
+    }
+}
+
+/// Clips a pane to a rounded rectangle when enabled; a pass-through otherwise so a
+/// disabled setting adds no mask. `.continuous` matches macOS's squircle corners.
+private struct RoundedPaneClip: ViewModifier {
+    let enabled: Bool
+    let cornerRadius: CGFloat
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        } else {
+            content
+        }
     }
 }
 

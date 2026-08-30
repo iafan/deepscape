@@ -31,6 +31,7 @@ class AppSettings {
     let style = Setting(key: "style")
     let terminalStyle = Setting(key: "terminalStyle")
     let adaptiveToolbarTheme = Setting(key: "adaptiveToolbarTheme")
+    let roundedPaneCorners = Setting(key: "roundedPaneCorners")
 
     // MARK: - Helpers
 

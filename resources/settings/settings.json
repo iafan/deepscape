@@ -104,6 +104,18 @@
     ]
   },
   {
+    "name": "Split Pane Appearance",
+    "settings": [
+      {
+        "key": "roundedPaneCorners",
+        "name": "Rounded pane corners",
+        "description": "Round the corners of each pane's app content. Most visible in split layouts, where panes read as separate tiles. In full screen, also rounds the whole window surface with black corners.",
+        "control": "toggle",
+        "default": true
+      }
+    ]
+  },
+  {
     "name": "Default Window Geometry",
     "settings": [
       {

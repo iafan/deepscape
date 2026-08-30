@@ -348,6 +348,9 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         didSet { rootGroup.toolbarPosition = toolbarPosition }
     }
     @Published var isWindowFocused = false
+    /// Whether the window is in macOS full-screen. Drives the black-cornered rounding
+    /// of the whole window surface when `roundedPaneCorners` is enabled.
+    @Published var isFullScreen = false
     var isFindBarVisible = false
     var alwaysOnTop = false
     var focusable = true
@@ -449,6 +452,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         guard self.window == nil else { return }
         self.window = window
         isWindowFocused = window.isKeyWindow
+        isFullScreen = window.styleMask.contains(.fullScreen)
         applyToolbarStyle()
 
         let becomeKey = NotificationCenter.default.addObserver(
@@ -457,6 +461,12 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         let resignKey = NotificationCenter.default.addObserver(
             forName: NSWindow.didResignKeyNotification, object: window, queue: .main
         ) { [weak self] _ in self?.isWindowFocused = false }
+        let enterFullScreen = NotificationCenter.default.addObserver(
+            forName: NSWindow.didEnterFullScreenNotification, object: window, queue: .main
+        ) { [weak self] _ in self?.isFullScreen = true }
+        let exitFullScreen = NotificationCenter.default.addObserver(
+            forName: NSWindow.didExitFullScreenNotification, object: window, queue: .main
+        ) { [weak self] _ in self?.isFullScreen = false }
         let willClose = NotificationCenter.default.addObserver(
             forName: NSWindow.willCloseNotification, object: window, queue: .main
         ) { [weak self] _ in
@@ -465,7 +475,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             debugLog("WindowController: clearing tabs on window close")
             for group in self.rootPane.allGroups { group.tabs = [] }
         }
-        focusObservers = [becomeKey, resignKey, willClose]
+        focusObservers = [becomeKey, resignKey, enterFullScreen, exitFullScreen, willClose]
 
         updateWindowTitle()
     }
