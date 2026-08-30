@@ -10,6 +10,13 @@ import SwiftUI
 class WindowDragView: NSView {
     var contextMenu: NSMenu?
 
+    /// The window frame captured the moment we expanded to full screen, so a
+    /// second double-click can restore it. We track this ourselves rather than
+    /// using NSWindow.zoom(_:) because AppKit's zoom bookkeeping is corrupted by
+    /// macOS's own edge/toolbar double-click resizing — it can silently record a
+    /// full-screen frame as the "restore" frame, leaving nothing to collapse to.
+    private var preExpandFrame: NSRect?
+
     // Return false so AppKit does not auto-move the window on mouse-down and
     // instead delivers mouseDown to us — otherwise we could never detect the
     // double-click. We perform the drag manually via performDrag(with:).
@@ -19,10 +26,26 @@ class WindowDragView: NSView {
         // Double-click expands the window to fill the screen and collapses it
         // back to the remembered frame, matching macOS title-bar behavior.
         if event.clickCount == 2 {
-            window?.zoom(nil)
+            toggleExpansion()
             return
         }
         window?.performDrag(with: event)
+    }
+
+    private func toggleExpansion() {
+        guard let window else { return }
+        if let saved = preExpandFrame {
+            // Collapse back to the frame captured before we expanded.
+            preExpandFrame = nil
+            window.setFrame(saved, display: true, animate: true)
+        } else {
+            // Save the current frame explicitly, then expand. Capturing it only
+            // here (not on arbitrary geometry changes) keeps the restore target
+            // correct even if the window was resized between clicks.
+            let target = (window.screen ?? NSScreen.main)?.visibleFrame ?? window.frame
+            preExpandFrame = window.frame
+            window.setFrame(target, display: true, animate: true)
+        }
     }
 
     override func rightMouseDown(with event: NSEvent) {
