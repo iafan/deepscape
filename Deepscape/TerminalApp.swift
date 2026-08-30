@@ -32,13 +32,16 @@ final class TerminalApp {
             return
         }
 
-        // Load configuration from ~/.deepscape/ghostty.conf.
+        // Load configuration from ~/.deepscape/ghostty.conf only. We deliberately do NOT
+        // load Ghostty's default user configs (~/.config/ghostty/config,
+        // ~/Library/Application Support/com.mitchellh.ghostty/config): a standalone Ghostty
+        // install would otherwise bleed its settings (e.g. font-size) into Deepscape's
+        // terminals, making them render differently from machine to machine. Deepscape's
+        // terminal appearance is driven solely by its own settings.
         guard let cfg = ghostty_config_new() else {
             debugLog("TerminalApp: ghostty_config_new failed")
             return
         }
-        ghostty_config_load_default_files(cfg)
-        ghostty_config_load_recursive_files(cfg)
         Self.configPath.withCString { ghostty_config_load_file(cfg, $0) }
         ghostty_config_finalize(cfg)
         self.config = cfg

@@ -334,7 +334,7 @@ font-family = "JetBrains Mono"
 cursor-color = #ffffff
 ```
 
-This file is loaded on top of the user's standard Ghostty config (`~/.config/ghostty/config`), so values in `ghostty.conf` take precedence. Changes require an app restart to take effect.
+This file is the *only* Ghostty config Deepscape loads — it deliberately ignores any standalone Ghostty install's config (`~/.config/ghostty/config` or `~/Library/Application Support/com.mitchellh.ghostty/config`), so embedded terminals look the same on every machine regardless of what else is installed. Changes require an app restart to take effect.
 
 ## Live Reloading
 
