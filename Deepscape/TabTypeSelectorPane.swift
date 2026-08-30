@@ -42,7 +42,7 @@ struct TabTypeSelectorPane: View {
             onLoadLayout()
             return .handled
         }
-        .background(FocusGrabber(isFocused: $isFocused))
+        .background(FocusGrabber(isFocused: $isFocused, isEnabled: isActive))
         // Re-grab focus when this pane becomes active (e.g. clicked after another pane
         // had keyboard focus). FocusGrabber alone only fires on first attach.
         .onChange(of: isActive) { _, active in

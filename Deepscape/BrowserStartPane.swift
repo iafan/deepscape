@@ -59,7 +59,7 @@ struct BrowserStartPane: View {
             // Keep the input clear of the pane edges on narrow layouts.
             .padding(.horizontal, 24)
         }
-        .background(FocusGrabber(isFocused: $isFocused))
+        .background(FocusGrabber(isFocused: $isFocused, isEnabled: isActive))
         // Re-grab focus when this pane becomes active (clicked after another pane held
         // keyboard focus); FocusGrabber alone only fires on first attach.
         .onChange(of: isActive) { _, active in
