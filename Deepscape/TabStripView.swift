@@ -69,6 +69,8 @@ struct TabStripView: View {
             fgColor: settings.themeColor("colors.fg", for: colorScheme),
             headingColor: settings.themeColor("colors.heading", for: colorScheme),
             backgroundColor: settings.themeColor("colors.bg", for: colorScheme),
+            selectionColor: settings.themeColor("colors.selectionBg", for: colorScheme),
+            animateSelection: settings.animateTabButtons.boolValue,
             highlightedTabs: highlightedTabs,
             dimmed: settings.dimInactiveWindowTabs.boolValue && !isWindowFocused,
             onSelect: { index in

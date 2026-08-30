@@ -31,6 +31,11 @@ struct TabBar: View {
     /// The strip's background color — used for the edge fade gradients that hint at
     /// scrolled-away tabs. Defaults to clear (no visible fade).
     var backgroundColor: Color = .clear
+    /// The selection color, used for the attention outlines and scroll-indicator arrows.
+    /// Passed in (rather than read from AppSettings) so this view stays previewable.
+    var selectionColor: Color = .white
+    /// Whether to animate the moving selection pill. Passed in from the app's settings.
+    var animateSelection: Bool = false
     var highlightedTabs: Set<Int> = []
     /// When true, the strip's tabs render de-emphasized (inactive pane / unfocused
     /// window). The attention outlines stay fully opaque on top regardless.
@@ -172,11 +177,11 @@ struct TabBar: View {
                 if let highlightBgColor {
                     Capsule().fill(highlightBgColor)
                         .matchedGeometryEffect(id: selectedIndex, in: highlight, isSource: false)
-                        .animation(animationsEnabled && AppSettings.shared.animateTabButtons.boolValue ? .spring(response: 0.35, dampingFraction: 0.75) : .none, value: selectedIndex)
+                        .animation(animationsEnabled && animateSelection ? .spring(response: 0.35, dampingFraction: 0.75) : .none, value: selectedIndex)
                 } else {
                     Capsule().fill(fgColor.opacity(0.3))
                         .matchedGeometryEffect(id: selectedIndex, in: highlight, isSource: false)
-                        .animation(animationsEnabled && AppSettings.shared.animateTabButtons.boolValue ? .spring(response: 0.35, dampingFraction: 0.75) : .none, value: selectedIndex)
+                        .animation(animationsEnabled && animateSelection ? .spring(response: 0.35, dampingFraction: 0.75) : .none, value: selectedIndex)
                 }
             }
         }
@@ -233,7 +238,7 @@ struct TabBar: View {
                             if let frame = tabFrames[index] {
                                 ZStack {
                                     Capsule().strokeBorder(backgroundColor, lineWidth: 3)
-                                    Capsule().strokeBorder(AppSettings.shared.themeColor("colors.selectionBg"), lineWidth: 1.5)
+                                    Capsule().strokeBorder(selectionColor, lineWidth: 1.5)
                                 }
                                 .frame(width: frame.width, height: frame.height)
                                 .position(x: frame.midX, y: frame.midY)
@@ -316,7 +321,7 @@ struct TabBar: View {
             ZStack {
                 // A slightly larger background-colored copy forms a theme-aware outline.
                 Image(systemName: symbol).foregroundStyle(backgroundColor).scaleEffect(1.7)
-                Image(systemName: symbol).foregroundStyle(AppSettings.shared.themeColor("colors.selectionBg"))
+                Image(systemName: symbol).foregroundStyle(selectionColor)
             }
             .font(.system(size: 8))
             .padding(vertical ? .vertical : .horizontal, 2)
