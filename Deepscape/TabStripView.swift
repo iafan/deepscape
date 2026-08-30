@@ -39,8 +39,17 @@ struct TabStripView: View {
 
     private var highlightedTabs: Set<Int> {
         Set(tabs.enumerated().compactMap { i, tab in
-            eventBus.has(sourceTabID: tab.id, type: "notification") ? i : nil
+            hasNotification(tab) ? i : nil
         })
+    }
+
+    /// True if the tab has a notification itself, or — for a tab that hosts a
+    /// nested split/group — if any of its descendant tabs does.
+    private func hasNotification(_ tab: Tab) -> Bool {
+        if eventBus.has(sourceTabID: tab.id, type: "notification") { return true }
+        return tab.pane.allGroups.contains { group in
+            group.tabs.contains { eventBus.has(sourceTabID: $0.id, type: "notification") }
+        }
     }
 
     var body: some View {
