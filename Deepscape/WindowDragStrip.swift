@@ -8,25 +8,46 @@
 import SwiftUI
 
 class WindowDragView: NSView {
-    override var mouseDownCanMoveWindow: Bool { true }
+    var contextMenu: NSMenu?
+
+    // Return false so AppKit does not auto-move the window on mouse-down and
+    // instead delivers mouseDown to us — otherwise we could never detect the
+    // double-click. We perform the drag manually via performDrag(with:).
+    override var mouseDownCanMoveWindow: Bool { false }
 
     override func mouseDown(with event: NSEvent) {
+        // Double-click expands the window to fill the screen and collapses it
+        // back to the remembered frame, matching macOS title-bar behavior.
+        if event.clickCount == 2 {
+            window?.zoom(nil)
+            return
+        }
         window?.performDrag(with: event)
     }
 
-    override func hitTest(_ point: NSPoint) -> NSView? {
-        // Pass through right-clicks so the tab bar's right-click overlay handles them
-        if let event = NSApp.currentEvent, event.type == .rightMouseDown { return nil }
-        return super.hitTest(point)
+    override func rightMouseDown(with event: NSEvent) {
+        if let contextMenu {
+            NSMenu.popUpContextMenu(contextMenu, with: event, for: self)
+        }
+    }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .arrow)
     }
 }
 
 struct WindowDragStrip: NSViewRepresentable {
+    var menu: NSMenu?
+
     func makeNSView(context: Context) -> WindowDragView {
-        WindowDragView()
+        let view = WindowDragView()
+        view.contextMenu = menu
+        return view
     }
 
-    func updateNSView(_ nsView: WindowDragView, context: Context) {}
+    func updateNSView(_ nsView: WindowDragView, context: Context) {
+        nsView.contextMenu = menu
+    }
 }
 
 /// The full-width strip along the window's top edge used to drag the window.
@@ -37,8 +58,7 @@ struct WindowDragStripBar: View {
     @State private var hovered = false
 
     var body: some View {
-        WindowDragStrip()
-            .overlay(CursorArea(contextMenu: menu))
+        WindowDragStrip(menu: menu)
             .overlay(alignment: .top) {
                 Rectangle()
                     .fill(

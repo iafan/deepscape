@@ -64,7 +64,6 @@
 				AboutWindow.swift,
 				BrowserStartPane.swift,
 				BuildInfo.swift,
-				CursorArea.swift,
 				DebugLog.swift,
 				FindBar.swift,
 				FocusGrabber.swift,

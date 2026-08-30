@@ -12,7 +12,6 @@ struct PlaceholderPanel<Content: View>: View {
     var body: some View {
         ZStack {
             bgColor
-                .overlay(CursorArea())
             content
         }
         .ignoresSafeArea()
