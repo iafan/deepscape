@@ -5,6 +5,7 @@ Open Settings with **Cmd+,** (or via the app menu). The Defaults tab contains:
 - **Compact toolbar by default** — new windows use the compact toolbar style.
 - **Dim tabs on inactive windows** — when enabled (default), the tab bar on unfocused windows is rendered at reduced opacity.
 - **Highlight active tab in focused window** — when enabled, the selected tab in the focused window uses a colored highlight instead of the default white capsule.
+- **Animate tab buttons** — when enabled (default), the highlight slides between tabs as the selection changes; when off, it switches instantly.
 - **Highlight color** — the color used for the active tab highlight (only effective when the above toggle is on).
 - **Default window geometry** — X, Y, Width, and Height percentages (relative to the screen) applied to windows that are not opened from a configuration file. The defaults are X 25%, Y 25%, Width 50%, Height 50%.
 - **Window inset** — shrinks each window by this many points on all sides. The default of 1 pt gives flush tiling.

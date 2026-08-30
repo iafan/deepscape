@@ -100,6 +100,13 @@
         "description": "When enabled, the selected tab in the focused window uses a colored highlight instead of the default white capsule.",
         "control": "toggle",
         "default": true
+      },
+      {
+        "key": "animateTabButtons",
+        "name": "Animate tab buttons",
+        "description": "When enabled, the highlight slides between tabs as the selection changes. When off, it switches instantly.",
+        "control": "toggle",
+        "default": true
       }
     ]
   },

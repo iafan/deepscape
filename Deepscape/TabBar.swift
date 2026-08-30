@@ -149,11 +149,11 @@ struct TabBar: View {
                 if let highlightBgColor {
                     Capsule().fill(highlightBgColor)
                         .matchedGeometryEffect(id: selectedIndex, in: highlight, isSource: false)
-                        .animation(animationsEnabled ? .spring(response: 0.35, dampingFraction: 0.75) : .none, value: selectedIndex)
+                        .animation(animationsEnabled && AppSettings.shared.animateTabButtons.boolValue ? .spring(response: 0.35, dampingFraction: 0.75) : .none, value: selectedIndex)
                 } else {
                     Capsule().fill(fgColor.opacity(0.3))
                         .matchedGeometryEffect(id: selectedIndex, in: highlight, isSource: false)
-                        .animation(animationsEnabled ? .spring(response: 0.35, dampingFraction: 0.75) : .none, value: selectedIndex)
+                        .animation(animationsEnabled && AppSettings.shared.animateTabButtons.boolValue ? .spring(response: 0.35, dampingFraction: 0.75) : .none, value: selectedIndex)
                 }
             }
         }
