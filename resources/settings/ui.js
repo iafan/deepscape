@@ -137,11 +137,19 @@ _styles.textContent = `
   /* ds-picker */
   ds-picker select {
     box-sizing: border-box;
-    padding: 4px 8px;
+    /* Reset the native control so the custom styling below applies consistently
+       across WebKit versions (older WebKit otherwise renders the native aqua
+       pop-up and ignores the author background/border). */
+    appearance: none;
+    -webkit-appearance: none;
+    padding: 4px 24px 4px 8px;
     height: 26px;
     border: 1px solid color-mix(in srgb, var(--deepscape-bg) 80%, var(--deepscape-fg));
     border-radius: 4px;
-    background: color-mix(in srgb, var(--deepscape-bg) 95%, var(--deepscape-fg));
+    /* Custom chevron (appearance:none removes the native one), plus the fill. */
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 8px center,
+      color-mix(in srgb, var(--deepscape-bg) 95%, var(--deepscape-fg));
     color: var(--deepscape-fg);
     font-family: var(--deepscape-font-regular);
     font-size: 12px;
