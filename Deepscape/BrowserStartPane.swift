@@ -56,6 +56,8 @@ struct BrowserStartPane: View {
                 Color.clear
                     .frame(height: titleSpacing + titleHeight)
             }
+            // Keep the input clear of the pane edges on narrow layouts.
+            .padding(.horizontal, 24)
         }
         .background(FocusGrabber(isFocused: $isFocused))
         // Re-grab focus when this pane becomes active (clicked after another pane held
