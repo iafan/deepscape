@@ -28,6 +28,9 @@ struct TabBar: View {
     var highlightFgColor: Color? = nil
     var fgColor: Color = .white
     var headingColor: Color = .white
+    /// The strip's background color — used for the edge fade gradients that hint at
+    /// scrolled-away tabs. Defaults to clear (no visible fade).
+    var backgroundColor: Color = .clear
     var highlightedTabs: Set<Int> = []
     /// When true, the strip's tabs render de-emphasized (inactive pane / unfocused
     /// window). The attention outlines stay fully opaque on top regardless.
@@ -39,6 +42,12 @@ struct TabBar: View {
     var accentedIndex: Int? = nil
 
     @State private var tabFrames: [Int: CGRect] = [:]
+    /// A leading-edge probe's frame in the scroll viewport's coordinate space; its
+    /// negative origin is the scroll offset. Drives the edge fade gradients.
+    @State private var scrollProbeFrame: CGRect = .zero
+
+    /// Length of an edge fade gradient (shown whenever tabs overflow that edge).
+    private let fadeLength: CGFloat = 24
 
     private var fontSize: CGFloat {
         switch style {
@@ -89,10 +98,11 @@ struct TabBar: View {
     @State private var animationsEnabled = false
 
     var body: some View {
-        let layout = axis == .vertical
+        let axisIsVertical = axis == .vertical
+        let layout = axisIsVertical
             ? AnyLayout(VStackLayout(spacing: 1))
             : AnyLayout(HStackLayout(spacing: 1))
-        return layout {
+        let strip = layout {
             ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                 let isSelected = index == selectedIndex
                 Button(action: {
@@ -162,34 +172,99 @@ struct TabBar: View {
         // Dim the tabs themselves when inactive; the attention outlines below are
         // layered after this so they stay fully opaque.
         .opacity(dimmed ? 0.5 : 1)
-        .onPreferenceChange(TabFramePreference.self) { tabFrames = $0 }
-        // Vertical strips stack from the top; horizontal strips stay centered.
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: axis == .vertical ? .top : .center)
-        .coordinateSpace(name: "tabBar")
-        // Attention outlines: an inset frame in the selection color with black
-        // spacing inside (the spatial-navigation border style), positioned over
-        // each highlighted tab and drawn at full opacity above dimmed tabs.
-        .overlay {
-            ForEach(Array(highlightedTabs), id: \.self) { index in
-                if let frame = tabFrames[index] {
-                    ZStack {
-                        Capsule().strokeBorder(Color.black, lineWidth: 3)
-                        Capsule().strokeBorder(AppSettings.shared.themeColor("colors.selectionBg"), lineWidth: 1.5)
+
+        // The bar owns its own scrolling: it fills the space it is given and scrolls
+        // its tabs within it (no visible indicators) — a horizontal bar scrolls
+        // horizontally, a vertical one vertically — so a long tab list never grows
+        // the bar or pushes sibling content aside. When the tabs fit, they fill the
+        // cross axis and stay centered (horizontal) or top-aligned (vertical).
+        //
+        // The "tabBar" coordinate space, tab-frame capture, and the overlays are all
+        // pinned to the viewport-sized frame *inside* the scroll content, so they
+        // scroll with the tabs and stay aligned whether the tabs overflow or are
+        // centered in extra space.
+        return GeometryReader { geo in
+            let viewport = axisIsVertical ? geo.size.height : geo.size.width
+            // Content length comes from the (reliable) tab frames; the scroll offset comes
+            // from a leading probe measured in the ScrollView's coordinate space, whose
+            // origin goes negative as you scroll.
+            let contentEnd = tabFrames.values.map { axisIsVertical ? $0.maxY : $0.maxX }.max() ?? 0
+            let contentLength = contentEnd + panelPadding
+            let offset = max(0, axisIsVertical ? -scrollProbeFrame.minY : -scrollProbeFrame.minX)
+            let leadingHidden = offset
+            let trailingHidden = max(0, contentLength - viewport - offset)
+
+            ScrollView(axisIsVertical ? .vertical : .horizontal, showsIndicators: false) {
+                strip
+                    .frame(
+                        minWidth: geo.size.width,
+                        minHeight: geo.size.height,
+                        alignment: axisIsVertical ? .top : .center
+                    )
+                    .coordinateSpace(name: "tabBar")
+                    // Attention outlines: an inset frame in the selection color with
+                    // black spacing inside (the spatial-navigation border style),
+                    // drawn at full opacity above the dimmed tabs.
+                    .overlay {
+                        ForEach(Array(highlightedTabs), id: \.self) { index in
+                            if let frame = tabFrames[index] {
+                                ZStack {
+                                    Capsule().strokeBorder(Color.black, lineWidth: 3)
+                                    Capsule().strokeBorder(AppSettings.shared.themeColor("colors.selectionBg"), lineWidth: 1.5)
+                                }
+                                .frame(width: frame.width, height: frame.height)
+                                .position(x: frame.midX, y: frame.midY)
+                            }
+                        }
+                        .allowsHitTesting(false)
                     }
-                    .frame(width: frame.width, height: frame.height)
-                    .position(x: frame.midX, y: frame.midY)
-                }
+                    .overlay {
+                        if onRightClick != nil || onBackgroundRightClick != nil {
+                            RightClickArea { view, event in
+                                handleRightClick(view: view, event: event)
+                            }
+                        }
+                    }
+                    .onPreferenceChange(TabFramePreference.self) { tabFrames = $0 }
+                    // A 1pt probe pinned to the content's leading edge; its position in
+                    // the ScrollView's coordinate space is the scroll offset.
+                    .overlay(alignment: axisIsVertical ? .top : .leading) {
+                        GeometryReader { p in
+                            Color.clear.preference(
+                                key: ScrollContentFramePreference.self,
+                                value: p.frame(in: .named("tabBarScroll"))
+                            )
+                        }
+                        .frame(width: 1, height: 1)
+                    }
+                    .onPreferenceChange(ScrollContentFramePreference.self) { scrollProbeFrame = $0 }
             }
-            .allowsHitTesting(false)
-        }
-        .overlay {
-            if onRightClick != nil || onBackgroundRightClick != nil {
-                RightClickArea { view, event in
-                    handleRightClick(view: view, event: event)
-                }
+            .coordinateSpace(name: "tabBarScroll")
+            // Fade the edges when tabs are scrolled out of view on that side.
+            .overlay(alignment: axisIsVertical ? .top : .leading) {
+                edgeFade(leading: true, hidden: leadingHidden, vertical: axisIsVertical)
+            }
+            .overlay(alignment: axisIsVertical ? .bottom : .trailing) {
+                edgeFade(leading: false, hidden: trailingHidden, vertical: axisIsVertical)
             }
         }
         .onAppear { DispatchQueue.main.async { animationsEnabled = true } }
+    }
+
+    /// A fade-out gradient hugging one edge of the scroll viewport, ramping from the
+    /// strip's background color (fully opaque at the edge) to clear. It has a fixed
+    /// length and is shown only when tabs are scrolled past that edge.
+    @ViewBuilder
+    private func edgeFade(leading: Bool, hidden: CGFloat, vertical: Bool) -> some View {
+        if hidden > 0 {
+            LinearGradient(
+                colors: [backgroundColor, backgroundColor.opacity(0)],
+                startPoint: vertical ? (leading ? .top : .bottom) : (leading ? .leading : .trailing),
+                endPoint: vertical ? (leading ? .bottom : .top) : (leading ? .trailing : .leading)
+            )
+            .frame(width: vertical ? nil : fadeLength, height: vertical ? fadeLength : nil)
+            .allowsHitTesting(false)
+        }
     }
 
     private func handleRightClick(view: NSView, event: NSEvent) {
@@ -210,6 +285,13 @@ private struct TabFramePreference: PreferenceKey {
     static var defaultValue: [Int: CGRect] = [:]
     static func reduce(value: inout [Int: CGRect], nextValue: () -> [Int: CGRect]) {
         value.merge(nextValue(), uniquingKeysWith: { $1 })
+    }
+}
+
+private struct ScrollContentFramePreference: PreferenceKey {
+    static var defaultValue: CGRect = .zero
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
+        value = nextValue()
     }
 }
 
@@ -270,6 +352,8 @@ private struct TabBarPreview: View {
                         onSelect: { selectedIndices[style] = $0 },
                         accentedIndex: style == .large ? 2 : nil
                     )
+                    // TabBar fills its space and scrolls internally; give it a height in the preview.
+                    .frame(height: 44)
                     .opacity(style == .tiny ? 0.5 : 1)
                 }
             }
@@ -282,6 +366,7 @@ private struct TabBarPreview: View {
                     items: [.init(content: .image(systemName: "plus"))],
                     onSelect: { _ in }
                 )
+                .frame(height: 44)
             }
             Button(showNotification ? "Clear Notification" : "Notify Reddit") {
                 showNotification.toggle()

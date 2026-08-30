@@ -190,9 +190,9 @@ struct PaneView: View {
         group.toolbarPosition == .left && !windowController.trafficLightsHidden ? 28 : 0
     }
 
-    /// Breathing room between a vertical sidebar's tabs and the pane edges, so the
-    /// strip doesn't touch the sides (mirrors the horizontal strip's top/bottom margin).
-    private let verticalStripInset: CGFloat = 8
+    /// Breathing room between the tab strip and the pane edges, on all sides, so the
+    /// strip doesn't touch the edges (applies to both horizontal and vertical strips).
+    private let stripInset: CGFloat = 8
 
     private var toolbarColorScheme: ColorScheme {
         AppSettings.shared.toolbarColorScheme(forSelectedTab: group.selectedTab)
@@ -320,8 +320,8 @@ struct PaneView: View {
                     windowController.showPaneBackgroundMenu(group: group, from: view, event: event)
                 }
             )
-            // Inset the vertical strip so it doesn't touch the pane edges.
-            .padding(group.toolbarPosition.isVertical ? verticalStripInset : 0)
+            // Inset the strip on all sides so it doesn't touch the pane edges.
+            .padding(stripInset)
             // Keep a left sidebar's tabs clear of the window traffic lights.
             .padding(.top, leftStripTopInset)
         }
