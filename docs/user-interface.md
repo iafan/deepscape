@@ -150,7 +150,7 @@ Deepscape remembers your open windows between runs. As you work, the current set
 
 - Blank windows (a lone start page with nothing chosen yet) aren't saved — only windows with real content.
 - Windows opened from a project config (via the `ds` command) are restored by reopening their `.deepscape/*.json` file, so they stay in sync with the project. If that file has since been moved or deleted, the window is skipped (noted in the debug log) rather than restored from a stale copy.
-- Other windows are restored from a snapshot of their exact layout — splits, tabs, and current browser URLs.
+- Other windows are restored from a snapshot of their exact layout — splits, tabs, current browser URLs, and each terminal's working directory (so it reopens where you left it; a fresh shell, not scrollback).
 - Launching via the `ds` command takes precedence: when it opens windows at startup, the saved session is left untouched.
 
 ## Settings

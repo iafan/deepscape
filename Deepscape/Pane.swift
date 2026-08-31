@@ -42,6 +42,8 @@ indirect enum PaneConfig: Codable, Equatable {
         var kind: TabApp?
         var url: URL?
         var command: String?
+        /// Terminal starting directory (absolute path). Persisted across sessions.
+        var workingDirectory: String?
         var sendSequence: [SendStep]?
         var injectScripts: [URL]?
         var id: String?
@@ -51,16 +53,18 @@ indirect enum PaneConfig: Codable, Equatable {
         var rawURLString: String?
 
         private enum CodingKeys: String, CodingKey {
-            case title, kind, url, command, sendSequence, injectScripts, id, args, style
+            case title, kind, url, command, workingDirectory, sendSequence, injectScripts, id, args, style
         }
 
         init(title: String? = nil, kind: TabApp? = nil, url: URL? = nil, command: String? = nil,
+             workingDirectory: String? = nil,
              sendSequence: [SendStep]? = nil, injectScripts: [URL]? = nil, id: String? = nil,
              args: [String: String]? = nil, style: String? = nil, rawURLString: String? = nil) {
             self.title = title
             self.kind = kind
             self.url = url
             self.command = command
+            self.workingDirectory = workingDirectory
             self.sendSequence = sendSequence
             self.injectScripts = injectScripts
             self.id = id
@@ -75,6 +79,7 @@ indirect enum PaneConfig: Codable, Equatable {
             kind = try container.decodeIfPresent(TabApp.self, forKey: .kind)
             id = try container.decodeIfPresent(String.self, forKey: .id)
             command = try container.decodeIfPresent(String.self, forKey: .command)
+            workingDirectory = try container.decodeIfPresent(String.self, forKey: .workingDirectory)
             sendSequence = try container.decodeIfPresent([SendStep].self, forKey: .sendSequence)
             args = try container.decodeIfPresent([String: String].self, forKey: .args)
             style = try container.decodeIfPresent(String.self, forKey: .style)
@@ -93,6 +98,7 @@ indirect enum PaneConfig: Codable, Equatable {
             try container.encodeIfPresent(kind, forKey: .kind)
             try container.encodeIfPresent(rawURLString ?? url?.absoluteString, forKey: .url)
             try container.encodeIfPresent(command, forKey: .command)
+            try container.encodeIfPresent(workingDirectory, forKey: .workingDirectory)
             try container.encodeIfPresent(sendSequence, forKey: .sendSequence)
             try container.encodeIfPresent(injectScripts?.map(\.absoluteString), forKey: .injectScripts)
             try container.encodeIfPresent(id, forKey: .id)

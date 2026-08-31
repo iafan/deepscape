@@ -19,19 +19,24 @@ struct Surface: Equatable, Identifiable {
     var app: TabApp
     var url: URL?
     var command: String?
+    /// Terminal starting directory (absolute). Persisted so a restored terminal reopens
+    /// where it was left; nil falls back to the project directory / shell default.
+    var workingDirectory: String?
     var sendSequence: [SendStep]?
     var injectScripts: [URL]
     var args: [String: String]
     var styleOverride: String?  // nil = inherit, "light", "dark"
 
     init(id: UUID = UUID(), app: TabApp = .browser, url: URL? = nil,
-         command: String? = nil, sendSequence: [SendStep]? = nil,
+         command: String? = nil, workingDirectory: String? = nil,
+         sendSequence: [SendStep]? = nil,
          injectScripts: [URL] = [], args: [String: String] = [:],
          styleOverride: String? = nil) {
         self.id = id
         self.app = app
         self.url = url
         self.command = command
+        self.workingDirectory = workingDirectory
         self.sendSequence = sendSequence
         self.injectScripts = injectScripts
         self.args = args
@@ -43,6 +48,7 @@ struct Surface: Equatable, Identifiable {
         self.app = config.kind ?? .browser
         self.url = config.url
         self.command = config.command
+        self.workingDirectory = config.workingDirectory
         self.sendSequence = config.sendSequence
         self.injectScripts = config.injectScripts ?? []
         self.args = config.args ?? [:]

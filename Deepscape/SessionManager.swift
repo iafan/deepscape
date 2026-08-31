@@ -25,8 +25,15 @@ final class SessionManager {
     /// Suppresses saves while the app is quitting, so windows closing during termination
     /// don't erase the session we want to restore next launch.
     private var isTerminating = false
-    private var saveWorkItem: DispatchWorkItem?
-    /// Per-controller subscriptions to content changes, so structural edits reschedule a save.
+    /// Set when something worth persisting changed (structural edit, window open/close, a
+    /// terminal's cwd). The periodic timer writes only when this is set; the file is also
+    /// written unconditionally at quit. This keeps writes infrequent instead of on every
+    /// change, while still capturing silent changes (cwd, live URLs) within one interval.
+    private var isDirty = false
+    private var flushTimer: Timer?
+    /// How often a dirty session is flushed to disk.
+    private let flushInterval: TimeInterval = 300  // 5 minutes
+    /// Per-controller subscriptions to content changes, so structural edits mark dirty.
     private var observers: [ObjectIdentifier: AnyCancellable] = [:]
 
     private var sessionURL: URL {
@@ -38,29 +45,44 @@ final class SessionManager {
 
     // MARK: - Window lifecycle hooks
 
-    /// Track a newly created window: observe its content changes and record the session.
+    /// Track a newly created window: observe its content changes (mark dirty) and start
+    /// the periodic flush.
     func windowOpened(_ controller: WindowController) {
         observers[ObjectIdentifier(controller)] = controller.objectWillChange.sink { [weak self] in
-            self?.scheduleSave()
+            self?.markDirty()
         }
-        scheduleSave()
+        startFlushTimerIfNeeded()
+        markDirty()
     }
 
-    /// A window closed by the user: drop its observer and record the smaller session.
-    /// During termination this is a no-op so the session isn't emptied as windows close.
+    /// A window closed by the user: drop its observer and mark the session dirty.
     func windowClosed(_ controller: WindowController) {
         observers[ObjectIdentifier(controller)] = nil
-        scheduleSave()
+        markDirty()
+    }
+
+    /// Note that the session needs saving. Cheap — no write happens here; the periodic
+    /// timer (or quit) does the actual write. Called for structural edits, window
+    /// open/close, and terminal working-directory changes.
+    func markDirty() {
+        guard !isTerminating else { return }
+        isDirty = true
     }
 
     // MARK: - Save
 
-    private func scheduleSave() {
-        guard !isTerminating else { return }
-        saveWorkItem?.cancel()
-        let item = DispatchWorkItem { [weak self] in self?.saveNow() }
-        saveWorkItem = item
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.75, execute: item)
+    private func startFlushTimerIfNeeded() {
+        guard flushTimer == nil else { return }
+        flushTimer = Timer.scheduledTimer(withTimeInterval: flushInterval, repeats: true) { [weak self] _ in
+            self?.flush()
+        }
+    }
+
+    /// Write the session if it changed since the last write.
+    private func flush() {
+        guard isDirty, !isTerminating else { return }
+        saveNow()
+        isDirty = false
     }
 
     /// Write the current open windows to the session file immediately, front-to-back so
@@ -115,10 +137,12 @@ final class SessionManager {
 
     // MARK: - Termination
 
-    /// Take one final snapshot (capturing live URLs) and then stop saving, so windows
-    /// closing during quit don't shrink the session.
+    /// Take one final snapshot (capturing live URLs and terminal cwds) and then stop
+    /// saving, so windows closing during quit don't shrink the session.
     func prepareForTermination() {
-        saveWorkItem?.cancel()
+        debugLog("SessionManager: termination — writing final session snapshot")
+        flushTimer?.invalidate()
+        flushTimer = nil
         saveNow()
         isTerminating = true
     }

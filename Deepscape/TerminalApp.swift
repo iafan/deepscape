@@ -25,6 +25,16 @@ final class TerminalApp {
         // Ensure ghostty.conf exists and reflects current settings.
         GhosttyConfigSync.sync()
 
+        // Point libghostty at its bundled resources (the shell-integration scripts) so it
+        // can inject cwd/title reporting into the shell. Without this, libghostty logs
+        // "no resources dir set, shell integration disabled" and OSC 7 pwd events — which
+        // drive terminal working-directory persistence — never fire.
+        if let dir = Bundle.main.resourceURL?
+            .appendingPathComponent("resources/ghostty", isDirectory: true).path {
+            setenv("GHOSTTY_RESOURCES_DIR", dir, 1)
+            debugLog("TerminalApp: GHOSTTY_RESOURCES_DIR=\(dir)")
+        }
+
         // ghostty_init must be called once before anything else.
         let argc = UInt(CommandLine.argc)
         guard ghostty_init(argc, CommandLine.unsafeArgv) == GHOSTTY_SUCCESS else {
@@ -70,6 +80,19 @@ final class TerminalApp {
                     DispatchQueue.main.async {
                         let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
                         container.onNotification?(title, body)
+                    }
+                    return true
+
+                case GHOSTTY_ACTION_PWD:
+                    guard let ptr = action.action.pwd.pwd else { return true }
+                    let pwd = String(cString: ptr)
+                    DispatchQueue.main.async {
+                        let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
+                        guard container.currentPwd != pwd else { return }
+                        container.currentPwd = pwd
+                        // The cwd lives on the view, not the model, so it wouldn't otherwise
+                        // trigger a session save — mark the session dirty for the next flush.
+                        SessionManager.shared.markDirty()
                     }
                     return true
 
@@ -206,8 +229,7 @@ final class TerminalApp {
             debugLog("TerminalApp: reloadConfig – ghostty_config_new failed")
             return
         }
-        ghostty_config_load_default_files(cfg)
-        ghostty_config_load_recursive_files(cfg)
+        // Load only Deepscape's own config — not external Ghostty configs (see init()).
         Self.configPath.withCString { ghostty_config_load_file(cfg, $0) }
         ghostty_config_finalize(cfg)
 

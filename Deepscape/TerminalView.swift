@@ -18,6 +18,11 @@ final class TerminalContainer: NSView {
     var onSurfaceClosed: (() -> Void)?
     var onNotification: ((_ title: String, _ body: String) -> Void)?
 
+    /// The shell's current working directory, as reported by Ghostty's OSC 7 shell
+    /// integration (absolute path). Read at session-serialization time so a restored
+    /// terminal reopens where it was left. Nil until the shell first reports it.
+    var currentPwd: String?
+
     // Search callbacks (set by TabViewStore)
     var onSearchStart: ((_ needle: String) -> Void)?
     var onSearchTotal: ((_ total: Int?) -> Void)?

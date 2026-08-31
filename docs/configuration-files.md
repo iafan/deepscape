@@ -71,6 +71,7 @@ If `scene` is omitted, the window opens empty.
 | `kind`          | string   | `"browser"` (default), `"terminal"` (embedded terminal), `"new"` (blank chooser), or a plugin app name |
 | `url`           | string   | URL or file path to load (browser surfaces) |
 | `command`       | string   | Command to run in the terminal (optional, defaults to user's shell) |
+| `workingDirectory` | string | Absolute directory the terminal starts in (terminal surfaces). Falls back to the project directory if omitted or if the path no longer exists. Written automatically when a layout/session is saved, capturing the shell's current directory |
 | `id`            | string   | Optional stable identifier (see below) |
 | `args`          | object   | Key-value string pairs passed to plugin apps as URL query parameters |
 | `style`         | string   | `"light"`, `"dark"`, or omit to inherit from global settings |

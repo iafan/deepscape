@@ -54,6 +54,13 @@ class WindowManager {
 
         windows.append(window)
         SessionManager.shared.windowOpened(windowController)
+        // A window's frame lives on NSWindow (not the model), so moving/resizing it wouldn't
+        // otherwise mark the session dirty — flag it so the new frame is persisted.
+        for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
+            NotificationCenter.default.addObserver(
+                forName: name, object: window, queue: .main
+            ) { _ in SessionManager.shared.markDirty() }
+        }
         NotificationCenter.default.addObserver(
             forName: NSWindow.willCloseNotification,
             object: window,

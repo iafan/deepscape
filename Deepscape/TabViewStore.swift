@@ -69,6 +69,12 @@ class TabViewStore {
         coordinators[tabID]
     }
 
+    /// The live terminal view for a tab, if the tab currently hosts one. Lets layout
+    /// serialization read the shell's current working directory.
+    func terminalContainer(for tabID: UUID) -> TerminalContainer? {
+        views[tabID] as? TerminalContainer
+    }
+
     /// Move a live surface (and its bookkeeping) from one tab id to another, preserving
     /// the underlying WKWebView / terminal. Used when splitting a tab: the tab becomes a
     /// container and its surface migrates into a freshly-created leaf tab, so nothing
@@ -207,7 +213,7 @@ class TabViewStore {
                 debugLog("TabViewStore: recreating terminal surface for \(tab.title)")
                 container.destroySurface()
                 container.createSurface(
-                    workingDirectory: projectDir,
+                    workingDirectory: Self.resolveWorkingDirectory(surface, projectDir: projectDir),
                     command: surface.command,
                     envVars: Self.terminalEnvVars(projectDir: projectDir)
                 )
@@ -229,6 +235,19 @@ class TabViewStore {
         }
 
         cachedSurfaces[tab.id] = surface
+    }
+
+    /// The directory a terminal should start in: the surface's persisted working
+    /// directory when it still exists on disk, otherwise the project directory (then
+    /// Ghostty's shell default). Guards against a saved dir that has since been removed.
+    private static func resolveWorkingDirectory(_ surface: Surface, projectDir: String?) -> String? {
+        guard let dir = surface.workingDirectory else { return projectDir }
+        var isDir: ObjCBool = false
+        if FileManager.default.fileExists(atPath: dir, isDirectory: &isDir), isDir.boolValue {
+            return dir
+        }
+        debugLog("TabViewStore: saved working directory no longer exists, falling back: \(dir)")
+        return projectDir
     }
 
     private static func terminalEnvVars(projectDir: String?) -> [(key: String, value: String)] {
@@ -501,9 +520,10 @@ class TabViewStore {
             let sendSequence = surface.sendSequence
             let command = surface.command
             let container = TerminalContainer(frame: .zero)
+            let workingDirectory = Self.resolveWorkingDirectory(surface, projectDir: projectDir)
             let startSurface: (TerminalContainer) -> Void = { container in
                 container.createSurface(
-                    workingDirectory: projectDir,
+                    workingDirectory: workingDirectory,
                     command: command,
                     envVars: envVars
                 )

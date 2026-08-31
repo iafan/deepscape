@@ -202,6 +202,7 @@ extension WindowController {
             kind: surface.app,
             url: tabID.map { liveURL(forTab: $0, surface: surface) } ?? surface.url,
             command: surface.command,
+            workingDirectory: tabID.map { livePwd(forTab: $0, surface: surface) } ?? surface.workingDirectory,
             sendSequence: surface.sendSequence,
             injectScripts: surface.injectScripts.isEmpty ? nil : surface.injectScripts,
             id: nil,
@@ -216,6 +217,14 @@ extension WindowController {
     private func liveURL(forTab tabID: UUID, surface: Surface) -> URL? {
         guard case .browser = surface.app else { return surface.url }
         return tabViewStore?.coordinator(for: tabID)?.wkWebView?.url ?? surface.url
+    }
+
+    /// The working directory to persist for a surface. For terminal tabs this is the
+    /// shell's live cwd (from Ghostty's OSC 7 reporting), falling back to the surface's
+    /// stored directory. Non-terminal surfaces keep their stored value.
+    private func livePwd(forTab tabID: UUID, surface: Surface) -> String? {
+        guard case .terminal = surface.app else { return surface.workingDirectory }
+        return tabViewStore?.terminalContainer(for: tabID)?.currentPwd ?? surface.workingDirectory
     }
 
     /// The window's current frame in the same coordinate convention `applyWindowFrame`
