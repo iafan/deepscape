@@ -133,6 +133,8 @@ When the toolbar is hidden, the web content fills the entire window. You can sti
 
 The **Layout** menu (in the menu bar, right after **Edit**) exports and imports layouts as JSON files, using the same format as [configuration files](configuration-files.md).
 
+- **Layout › Session › Export…** — save *all* open windows to a single JSON file (the same `session.json` format described under [Session Restore](#session-restore) below).
+- **Layout › Session › Import…** — open the windows from a saved session file, *adding* them to whatever is already open (nothing is closed).
 - **Layout › Window › Export…** — save the whole window: its full pane tree (splits, tab groups, tabs), the window's size and position, and window options. Browser tabs are saved at their *current* URL (after any in-page navigation).
 - **Layout › Window › Import…** — open a saved layout as a brand-new window.
 - **Layout › Current Tab › Export…** — save just the selected tab's content (a single surface, or a nested split/group if the tab has been subdivided).
@@ -152,6 +154,7 @@ Deepscape remembers your open windows between runs. As you work, the current set
 - Windows opened from a project config (via the `ds` command) are restored by reopening their `.deepscape/*.json` file, so they stay in sync with the project. If that file has since been moved or deleted, the window is skipped (noted in the debug log) rather than restored from a stale copy.
 - Other windows are restored from a snapshot of their exact layout — splits, tabs, the selected tab and focused pane, current browser URLs, and each terminal's working directory (so it reopens where you left it; a fresh shell, not scrollback).
 - Launching via the `ds` command takes precedence: when it opens windows at startup, the saved session is left untouched.
+- You can also save and reopen a session on demand with **Layout › Session › Export…** / **Import…** (above). Importing *adds* the file's windows to the ones already open, so it's a handy way to keep and switch between named window sets.
 
 ## Settings
 

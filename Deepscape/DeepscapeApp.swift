@@ -263,6 +263,10 @@ struct DeepscapeApp: App {
                 .keyboardShortcut("e")
             }
             CommandMenu("Layout") {
+                Menu("Session") {
+                    Button("Export\u{2026}") { SessionManager.shared.exportSession() }
+                    Button("Import\u{2026}") { SessionManager.shared.importSession() }
+                }
                 Menu("Window") {
                     Button("Export\u{2026}") { Self.keyController()?.exportWindowLayout() }
                     Button("Import\u{2026}") { Self.keyController()?.importWindowLayout() }

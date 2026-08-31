@@ -11,6 +11,7 @@
 
 import AppKit
 import Combine
+import UniformTypeIdentifiers
 
 final class SessionManager {
     static let shared = SessionManager()
@@ -88,26 +89,39 @@ final class SessionManager {
     /// Write the current open windows to the session file immediately, front-to-back so
     /// z-order is restored (the frontmost window is created last, ending up on top).
     private func saveNow() {
+        guard let data = encodeSession(currentEntries()) else {
+            debugLog("SessionManager: failed to save session")
+            return
+        }
+        do {
+            try data.write(to: sessionURL)
+            debugLog("SessionManager: saved session")
+        } catch {
+            debugLog("SessionManager: failed to save session: \(error)")
+        }
+    }
+
+    /// Snapshot the currently-open windows as session entries, front-to-back so z-order is
+    /// restored (the frontmost window is created last, ending up on top). Config-backed
+    /// windows are stored as path references; ad-hoc windows as their full inline layout;
+    /// empty default windows are skipped.
+    private func currentEntries() -> [Entry] {
         let ordered = NSApp.orderedWindows.reversed().compactMap { window in
             WindowController.allControllers.first { $0.window === window }
         }
-        let entries: [Entry] = ordered.compactMap { controller in
+        return ordered.compactMap { controller in
             if let path = controller.configPath {
                 return Entry(configPath: path, layout: nil)
             }
             guard !controller.isEmptyDefault else { return nil }
             return Entry(configPath: nil, layout: controller.currentWindowConfig())
         }
+    }
 
+    private func encodeSession(_ entries: [Entry]) -> Data? {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .withoutEscapingSlashes]
-        do {
-            let data = try encoder.encode(SessionFile(windows: entries))
-            try data.write(to: sessionURL)
-            debugLog("SessionManager: saved session with \(entries.count) window(s)")
-        } catch {
-            debugLog("SessionManager: failed to save session: \(error)")
-        }
+        return try? encoder.encode(SessionFile(windows: entries))
     }
 
     // MARK: - Restore
@@ -121,18 +135,82 @@ final class SessionManager {
         guard let session = try? JSONDecoder().decode(SessionFile.self, from: data),
               !session.windows.isEmpty else { return false }
 
-        var restored = 0
-        for entry in session.windows {
-            if let path = entry.configPath {
-                if ConfigSyncManager.shared.restoreConfigWindow(path: path) { restored += 1 }
-            } else if let layout = entry.layout {
-                WindowManager.shared.createWindow(config: layout)
-                restored += 1
-            }
-        }
+        let restored = openWindows(from: session)
         debugLog("SessionManager: restored \(restored) of \(session.windows.count) window(s)")
         if restored > 0 { NSApp.activate(ignoringOtherApps: true) }
         return restored > 0
+    }
+
+    /// Open every window a session file describes, front-to-back, without touching any
+    /// window already open. Config-backed entries reopen from their project file (keeping
+    /// live-reload); inline entries create an ad-hoc window. Returns how many opened.
+    @discardableResult
+    private func openWindows(from session: SessionFile) -> Int {
+        var opened = 0
+        for entry in session.windows {
+            if let path = entry.configPath {
+                if ConfigSyncManager.shared.restoreConfigWindow(path: path) { opened += 1 }
+            } else if let layout = entry.layout {
+                WindowManager.shared.createWindow(config: layout)
+                opened += 1
+            }
+        }
+        return opened
+    }
+
+    // MARK: - Manual export / import
+
+    /// Save the current session (all open windows) to a JSON file the user picks.
+    func exportSession() {
+        guard let data = encodeSession(currentEntries()) else {
+            debugLog("SessionManager: session export failed to encode")
+            return
+        }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]
+        panel.nameFieldStringValue = "session.json"
+        panel.canCreateDirectories = true
+        let complete: (NSApplication.ModalResponse) -> Void = { response in
+            guard response == .OK, let url = panel.url else { return }
+            do {
+                try data.write(to: url)
+                debugLog("SessionManager: exported session to \(url.path)")
+            } catch {
+                debugLog("SessionManager: session export failed: \(error)")
+            }
+        }
+        if let window = NSApp.keyWindow {
+            panel.beginSheetModal(for: window, completionHandler: complete)
+        } else {
+            complete(panel.runModal())
+        }
+    }
+
+    /// Open a session JSON file the user picks, adding its windows to the ones already
+    /// open (nothing existing is closed).
+    func importSession() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.allowsMultipleSelection = false
+        let complete: (NSApplication.ModalResponse) -> Void = { [weak self] response in
+            guard response == .OK, let url = panel.url else { return }
+            guard let data = try? Data(contentsOf: url) else {
+                debugLog("SessionManager: could not read session file at \(url.path)")
+                return
+            }
+            guard let session = try? JSONDecoder().decode(SessionFile.self, from: data) else {
+                debugLog("SessionManager: ignoring invalid session file at \(url.path)")
+                return
+            }
+            let opened = self?.openWindows(from: session) ?? 0
+            debugLog("SessionManager: imported \(opened) window(s) from \(url.path)")
+            if opened > 0 { NSApp.activate(ignoringOtherApps: true) }
+        }
+        if let window = NSApp.keyWindow {
+            panel.beginSheetModal(for: window, completionHandler: complete)
+        } else {
+            complete(panel.runModal())
+        }
     }
 
     // MARK: - Termination
