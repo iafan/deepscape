@@ -110,8 +110,8 @@ class TabViewStore {
 
         case .browser:
             guard let coordinator = coordinators[tab.id],
-                  let webView = coordinator.wkWebView else { return }
-            webView.reload()
+                  coordinator.wkWebView != nil else { return }
+            coordinator.reload()
             debugLog("TabViewStore: reloaded browser tab \(tab.title)")
 
         case .terminal:
@@ -122,8 +122,8 @@ class TabViewStore {
 
         case .plugin:
             guard let coordinator = coordinators[tab.id],
-                  let webView = coordinator.wkWebView else { return }
-            webView.reload()
+                  coordinator.wkWebView != nil else { return }
+            coordinator.reload()
             debugLog("TabViewStore: reloaded plugin tab \(tab.title)")
         }
     }

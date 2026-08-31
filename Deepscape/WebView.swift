@@ -223,6 +223,10 @@ enum WebView {
         /// True when the navigation failed before committing (didFailProvisionalNavigation).
         /// The previous page is still loaded in the webview.
         let isProvisional: Bool
+        /// The URL whose load failed, so a retry can re-issue it directly. On a
+        /// provisional failure `webView.url` is nil or still the previous page, so
+        /// `webView.reload()` cannot recover the failing URL on its own.
+        let failingURL: URL?
     }
 
     class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
@@ -348,7 +352,21 @@ enum WebView {
                 debugLog("WebView: navigation failed – \(displayURL) – \(message)")
             }
 
-            navigationError = NavigationError(message: message, detail: displayURL, isProvisional: isProvisional)
+            navigationError = NavigationError(message: message, detail: displayURL, isProvisional: isProvisional, failingURL: failingURL)
+        }
+
+        /// Reload the browser tab. If the current page failed to load, the failing
+        /// URL is re-issued directly (a plain `reload()` can't recover it, since no
+        /// page committed); otherwise the committed page is reloaded normally.
+        func reload() {
+            guard let webView = wkWebView else { return }
+            let retryURL = navigationError?.failingURL
+            navigationError = nil
+            if let retryURL {
+                webView.load(URLRequest(url: retryURL))
+            } else {
+                webView.reload()
+            }
         }
     }
 }

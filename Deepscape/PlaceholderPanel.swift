@@ -18,13 +18,20 @@ struct PlaceholderPanel<Content: View>: View {
     }
 }
 
-/// A centered message card with an image, a label, and an optional selectable detail line.
+/// A labeled action shown as a button in a `PlaceholderMessage`.
+struct PlaceholderButton: Identifiable {
+    let id = UUID()
+    var title: String
+    var action: () -> Void
+}
+
+/// A centered message card with an image, a label, an optional selectable detail
+/// line, and any number of action buttons laid out in a row.
 struct PlaceholderMessage: View {
     var systemImage: String
     var text: String
     var detail: String?
-    var buttonTitle: String?
-    var onButtonTap: (() -> Void)?
+    var buttons: [PlaceholderButton] = []
     var fgColor: Color
 
     var body: some View {
@@ -44,9 +51,13 @@ struct PlaceholderMessage: View {
                     .lineLimit(3)
                     .padding(.horizontal, 40)
             }
-            if let buttonTitle, let onButtonTap {
-                Button(buttonTitle, action: onButtonTap)
-                    .controlSize(.regular)
+            if !buttons.isEmpty {
+                HStack(spacing: 8) {
+                    ForEach(buttons) { button in
+                        Button(button.title, action: button.action)
+                            .controlSize(.regular)
+                    }
+                }
             }
         }
     }

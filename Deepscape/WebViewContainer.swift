@@ -57,7 +57,7 @@ class WebViewContainer: NSView {
 
     // MARK: - Error Overlay
 
-    func showError(message: String, detail: String?, buttonTitle: String? = nil, onButtonTap: (() -> Void)? = nil) {
+    func showError(message: String, detail: String?, buttons: [PlaceholderButton] = []) {
         errorOverlay?.removeFromSuperview()
         coordinator?.wkWebView?.isHidden = true
         let colorScheme: ColorScheme = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light
@@ -67,8 +67,7 @@ class WebViewContainer: NSView {
                     systemImage: "exclamationmark.triangle",
                     text: message,
                     detail: detail,
-                    buttonTitle: buttonTitle,
-                    onButtonTap: onButtonTap,
+                    buttons: buttons,
                     fgColor: AppSettings.shared.themeColor("colors.fg", for: colorScheme)
                 )
             }
@@ -92,26 +91,27 @@ class WebViewContainer: NSView {
 
         let webView = coordinator?.wkWebView
 
+        var buttons: [PlaceholderButton] = []
+
+        // Reload retries the failing URL directly (see Coordinator.reload), which
+        // clears the error and, on success, dismisses this overlay.
+        buttons.append(PlaceholderButton(title: "Reload") { [weak self] in
+            self?.coordinator?.reload()
+        })
+
         // Provisional failure: navigation failed before committing, previous page is still loaded.
         // Committed failure: webview navigated away, need goBack() to return.
-        let showButton: Bool
-        if error.isProvisional {
-            showButton = webView?.url != nil
-        } else {
-            showButton = webView?.canGoBack == true
-        }
-
-        showError(
-            message: error.message,
-            detail: error.detail,
-            buttonTitle: showButton ? "Go Back" : nil,
-            onButtonTap: showButton ? { [weak self] in
+        let showGoBack = error.isProvisional ? (webView?.url != nil) : (webView?.canGoBack == true)
+        if showGoBack {
+            buttons.append(PlaceholderButton(title: "Go Back") { [weak self] in
                 if !error.isProvisional {
                     webView?.goBack()
                 }
                 self?.coordinator?.navigationError = nil
-            } : nil
-        )
+            })
+        }
+
+        showError(message: error.message, detail: error.detail, buttons: buttons)
     }
 }
 
