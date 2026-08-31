@@ -26,11 +26,15 @@ import WebKit
 ///   during live resize from triggering additional layout passes.
 class WebViewContainer: NSView {
     private var errorOverlay: NSView?
+    private var authOverlay: NSView?
 
     var coordinator: WebView.Coordinator? {
         didSet {
             coordinator?.onNavigationErrorChanged = { [weak self] in
                 self?.updateErrorOverlay()
+            }
+            coordinator?.onAuthChallengeChanged = { [weak self] in
+                self?.updateAuthOverlay()
             }
         }
     }
@@ -57,10 +61,18 @@ class WebViewContainer: NSView {
 
     // MARK: - Error Overlay
 
+    private var colorScheme: ColorScheme {
+        effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light
+    }
+
+    /// The web view is hidden whenever a full-cover overlay is showing.
+    private func syncWebViewVisibility() {
+        coordinator?.wkWebView?.isHidden = errorOverlay != nil || authOverlay != nil
+    }
+
     func showError(message: String, detail: String?, buttons: [PlaceholderButton] = []) {
         errorOverlay?.removeFromSuperview()
-        coordinator?.wkWebView?.isHidden = true
-        let colorScheme: ColorScheme = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light
+        let colorScheme = self.colorScheme
         let hosting = NSHostingView(rootView:
             PlaceholderPanel(bgColor: AppSettings.shared.themeColor("colors.bg", for: colorScheme)) {
                 PlaceholderMessage(
@@ -75,12 +87,13 @@ class WebViewContainer: NSView {
         addSubview(hosting)
         hosting.frame = bounds
         errorOverlay = hosting
+        syncWebViewVisibility()
     }
 
     func hideError() {
         errorOverlay?.removeFromSuperview()
         errorOverlay = nil
-        coordinator?.wkWebView?.isHidden = false
+        syncWebViewVisibility()
     }
 
     private func updateErrorOverlay() {
@@ -112,6 +125,43 @@ class WebViewContainer: NSView {
         }
 
         showError(message: error.message, detail: error.detail, buttons: buttons)
+    }
+
+    // MARK: - Auth Overlay
+
+    private func updateAuthOverlay() {
+        authOverlay?.removeFromSuperview()
+        authOverlay = nil
+
+        guard let challenge = coordinator?.authChallenge else {
+            syncWebViewVisibility()
+            return
+        }
+
+        let colorScheme = self.colorScheme
+        let hosting = NSHostingView(rootView:
+            PlaceholderPanel(bgColor: AppSettings.shared.themeColor("colors.bg", for: colorScheme)) {
+                AuthChallengeView(
+                    host: challenge.host,
+                    realm: challenge.realm,
+                    failed: challenge.failed,
+                    fgColor: AppSettings.shared.themeColor("colors.fg", for: colorScheme),
+                    onSubmit: { username, password in
+                        challenge.submit(username: username, password: password)
+                    },
+                    onCancel: {
+                        challenge.cancel()
+                    }
+                )
+            }
+        )
+        addSubview(hosting)
+        hosting.frame = bounds
+        authOverlay = hosting
+        syncWebViewVisibility()
+
+        // Give the hosting view's text field first responder so typing starts immediately.
+        window?.makeFirstResponder(hosting)
     }
 }
 

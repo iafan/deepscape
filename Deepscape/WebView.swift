@@ -217,6 +217,33 @@ enum WebView {
         return (container, webView, coordinator)
     }
 
+    /// A pending HTTP authentication challenge awaiting user-supplied credentials.
+    /// The overlay UI resolves it by calling `submit`/`cancel`, which forward the
+    /// disposition back to WebKit's completion handler.
+    struct AuthChallenge {
+        let host: String
+        let realm: String?
+        /// True when a prior credential was rejected, so the prompt can say so.
+        let failed: Bool
+        private let completion: (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+
+        init(host: String, realm: String?, failed: Bool,
+             completion: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+            self.host = host
+            self.realm = realm
+            self.failed = failed
+            self.completion = completion
+        }
+
+        func submit(username: String, password: String) {
+            completion(.useCredential, URLCredential(user: username, password: password, persistence: .forSession))
+        }
+
+        func cancel() {
+            completion(.cancelAuthenticationChallenge, nil)
+        }
+    }
+
     struct NavigationError {
         let message: String
         let detail: String?
@@ -241,6 +268,11 @@ enum WebView {
         }
         var onNavigationErrorChanged: (() -> Void)?
 
+        var authChallenge: AuthChallenge? {
+            didSet { onAuthChallengeChanged?() }
+        }
+        var onAuthChallengeChanged: (() -> Void)?
+
         func userContentController(_ userContentController: WKUserContentController,
                                    didReceive message: WKScriptMessage) {
             NSLog("[WebView JS] %@", String(describing: message.body))
@@ -263,6 +295,32 @@ enum WebView {
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
                       withError error: Error) {
             reportNavigationError(error, webView: webView, isProvisional: true)
+        }
+
+        // MARK: - Authentication
+
+        func webView(_ webView: WKWebView,
+                      didReceive challenge: URLAuthenticationChallenge,
+                      completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+            let space = challenge.protectionSpace
+            switch space.authenticationMethod {
+            case NSURLAuthenticationMethodHTTPBasic,
+                 NSURLAuthenticationMethodHTTPDigest,
+                 NSURLAuthenticationMethodNTLM:
+                debugLog("WebView: auth challenge for \(space.host) realm=\(space.realm ?? "-") failures=\(challenge.previousFailureCount)")
+                authChallenge = AuthChallenge(
+                    host: space.host,
+                    realm: space.realm,
+                    failed: challenge.previousFailureCount > 0,
+                    completion: { [weak self] disposition, credential in
+                        self?.authChallenge = nil
+                        completionHandler(disposition, credential)
+                    }
+                )
+            default:
+                // Server trust and other methods use WebKit's default handling.
+                completionHandler(.performDefaultHandling, nil)
+            }
         }
 
         // MARK: - Download Policy
