@@ -254,6 +254,14 @@ class TabViewStore {
         var vars: [(key: String, value: String)] = [
             (key: "TERM_HOST", value: "Deepscape"),
         ]
+        // Ghostty sets TERM=xterm-ghostty; make that entry resolvable by pointing the
+        // shell's terminfo search at our bundled copy first, then the system defaults
+        // (trailing colon). Without this the child can't find xterm-ghostty and cursor
+        // handling (e.g. backspace) breaks.
+        if let terminfo = Bundle.main.resourceURL?
+            .appendingPathComponent("resources/ghostty/terminfo", isDirectory: true).path {
+            vars.append((key: "TERMINFO_DIRS", value: terminfo + ":"))
+        }
         if let projectDir {
             let info = FolderRegistry.shared.register(projectDir)
             vars += [
