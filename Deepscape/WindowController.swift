@@ -82,6 +82,29 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         }
     }
 
+    /// The currently rendered container groups — those whose selected tab hosts a nested
+    /// split/group rather than a surface. Their content area belongs to descendant leaves,
+    /// but their own chrome (the tab bar) is theirs. Outermost first, so `last(where:)`
+    /// over a click point yields the innermost container whose chrome was hit.
+    var visibleContainerGroups: [TabGroup] { Self.visibleContainerGroups(in: rootPane) }
+
+    private static func visibleContainerGroups(in node: PaneNode) -> [TabGroup] {
+        switch node {
+        case .surface:
+            return []
+        case .split(let split):
+            return split.children.flatMap { visibleContainerGroups(in: $0) }
+        case .group(let group):
+            guard let selected = group.selectedTab else { return [] }
+            switch selected.pane {
+            case .surface:
+                return []
+            case .split, .group:
+                return [group] + visibleContainerGroups(in: selected.pane)
+            }
+        }
+    }
+
     /// Make the active pane's selected surface the window's first responder, so keyboard
     /// focus follows the highlighted pane. Safe to call when views aren't ready yet
     /// (`focusView` no-ops until the view exists).
