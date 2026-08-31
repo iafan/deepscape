@@ -100,6 +100,7 @@ The `injectScripts` field lists JavaScript files to inject into the page at docu
 | `children`        | array   | The group's tabs — each an arbitrary node |
 | `title`           | string  | Tab label when this group is itself a tab (a nested group) |
 | `selected`        | number  | Optional index of the initially selected tab (default 0) |
+| `active`          | boolean | Optional — marks this pane as the initially focused one. At most one group per window should set it; defaults to the first pane. Written automatically when a layout/session is saved |
 | `toolbarHidden`   | boolean | Optional — hide this group's tab bar |
 | `toolbarStyle`    | string  | Optional per-group `"large"` / `"compact"` / `"tiny"` |
 | `toolbarPosition` | string  | Optional per-group `"top"` / `"bottom"` / `"left"` / `"right"` |

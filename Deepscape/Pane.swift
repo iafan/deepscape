@@ -138,6 +138,10 @@ indirect enum PaneConfig: Codable, Equatable {
         var id: String?
         /// Index of the initially selected tab. Defaults to 0.
         var selected: Int?
+        /// Marks this group as the window's active (focused) pane. At most one group in a
+        /// window carries it; on restore it drives which pane gets keyboard focus and the
+        /// tab highlight. Omitted (nil) for non-active groups.
+        var active: Bool?
         /// Per-pane chrome overrides. When nil, inherit the window-level default.
         var toolbarHidden: Bool?
         var toolbarStyle: ToolbarStyle?
@@ -146,7 +150,7 @@ indirect enum PaneConfig: Codable, Equatable {
         var children: [PaneConfig]
 
         private enum CodingKeys: String, CodingKey {
-            case title, id, selected, toolbarHidden, toolbarStyle, toolbarPosition, toolbarWidth, children
+            case title, id, selected, active, toolbarHidden, toolbarStyle, toolbarPosition, toolbarWidth, children
         }
     }
 

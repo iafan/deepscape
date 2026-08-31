@@ -82,6 +82,14 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         }
     }
 
+    /// Make the active pane's selected surface the window's first responder, so keyboard
+    /// focus follows the highlighted pane. Safe to call when views aren't ready yet
+    /// (`focusView` no-ops until the view exists).
+    func focusActivePaneSurface() {
+        guard let tabID = activeGroup.selectedTabID else { return }
+        tabViewStore?.focusView(for: tabID)
+    }
+
     /// Make `group` the active pane and focus its selected tab's surface. Used by
     /// keyboard navigation so panes behave like windows.
     func activatePane(_ group: TabGroup) {
@@ -460,7 +468,14 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
 
         let becomeKey = NotificationCenter.default.addObserver(
             forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main
-        ) { [weak self] _ in self?.isWindowFocused = true }
+        ) { [weak self] _ in
+            self?.isWindowFocused = true
+            // Drive keyboard focus from the active pane rather than whatever AppKit's
+            // key-view loop picks. Matters on session restore, where the pane tree is
+            // built before the window is key, so no pane claims focus and AppKit would
+            // otherwise first-respond an arbitrary (e.g. the last) pane.
+            self?.focusActivePaneSurface()
+        }
         let resignKey = NotificationCenter.default.addObserver(
             forName: NSWindow.didResignKeyNotification, object: window, queue: .main
         ) { [weak self] _ in self?.isWindowFocused = false }
@@ -710,10 +725,34 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             defaultToolbarPosition: defaults.toolbarPosition,
             defaultToolbarWidth: defaults.toolbarWidth
         )
-        activeGroupID = rootPane.allGroups.first?.id ?? rootGroup.id
+        // Restore the active (focused) pane from the config's `active` marker, falling
+        // back to the first pane.
+        activeGroupID = Self.activeGroup(in: rootPane, config: scene)?.id
+            ?? rootPane.allGroups.first?.id ?? rootGroup.id
         observeGroups()
         rootPaneToken = UUID()
         debugLog("WindowController: built pane tree with \(rootPane.allGroups.count) pane(s)")
+    }
+
+    /// Walk a freshly-built live tree alongside the config it was built from (they're
+    /// structurally identical) to find the group the config marked `active`. Descends into
+    /// each group's tabs so a nested (in-tab) split's active pane is found too.
+    private static func activeGroup(in node: PaneNode, config: PaneConfig) -> TabGroup? {
+        switch (node, config) {
+        case let (.group(group), .group(cfg)):
+            if cfg.active == true { return group }
+            for (tab, childCfg) in zip(group.tabs, cfg.children) {
+                if let found = activeGroup(in: tab.pane, config: childCfg) { return found }
+            }
+            return nil
+        case let (.split(splitNode), .split(cfg)):
+            for (child, childCfg) in zip(splitNode.children, cfg.children) {
+                if let found = activeGroup(in: child, config: childCfg) { return found }
+            }
+            return nil
+        default:
+            return nil
+        }
     }
 
     /// Whether a live pane tree has the same shape (node types, split orientations +

@@ -178,6 +178,7 @@ extension WindowController {
             title: title,
             id: nil,
             selected: group.tabs.firstIndex { $0.id == group.selectedTabID },
+            active: group.id == activeGroupID ? true : nil,
             toolbarHidden: group.toolbarHidden,
             toolbarStyle: group.toolbarStyle,
             toolbarPosition: group.toolbarPosition,

@@ -176,7 +176,18 @@ final class TerminalContainer: NSView {
         // Set up mouse tracking
         updateTrackingAreas()
 
-        debugLog("TerminalContainer: surface created")
+        // Initialize focus to match first-responder reality. A newly created surface
+        // defaults to focused, so a background pane (e.g. the second terminal of a
+        // restored split) would show a blinking cursor even though it isn't the first
+        // responder. The active pane, which is (or becomes) first responder, stays lit.
+        // Initialize focus to match first-responder reality. A newly created surface
+        // defaults to focused, so a background pane (e.g. the second terminal of a
+        // restored split) would show a blinking cursor even though it isn't the first
+        // responder. The active pane, which is (or becomes) first responder, stays lit.
+        if let surface {
+            let focused = window?.isKeyWindow == true && window?.firstResponder === self
+            ghostty_surface_set_focus(surface, focused)
+        }
     }
 
     func destroySurface() {
