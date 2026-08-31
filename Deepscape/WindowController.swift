@@ -625,7 +625,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// Key-based diffing: match a group's existing tabs to new child configs by config
     /// key, reusing tab identities (and their live surfaces / nested panes) where
     /// possible. Unmatched children get fresh UUIDs; removed tabs drop out.
-    private func reconcileTabs(in group: TabGroup, with children: [PaneConfig], defaults: BuildDefaults) {
+    private func reconcileTabs(in group: TabGroup, with children: [PaneConfig], selected: Int?, defaults: BuildDefaults) {
         let oldTabs = group.tabs
         let newKeys = Self.computeConfigKeys(for: children)
 
@@ -658,10 +658,14 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         let reused = newTabs.count - created
         debugLog("WindowController: reconcileTabs reused=\(reused) created=\(created) removed=\(oldTabs.count - reused)")
 
-        // Preserve selection if it still exists
+        // Preserve the live selection across reloads if it still exists; otherwise fall
+        // back to the config's `selected` index (initial populate / session restore), then
+        // to the first tab.
         let newSelectedID: UUID?
         if let current = group.selectedTabID, newTabs.contains(where: { $0.id == current }) {
             newSelectedID = current
+        } else if let selected, newTabs.indices.contains(selected) {
+            newSelectedID = newTabs[selected].id
         } else {
             newSelectedID = newTabs.first?.id
         }
@@ -699,7 +703,14 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             rootGroup.toolbarPosition = cfg.toolbarPosition ?? defaults.toolbarPosition
             rootGroup.toolbarWidth = cfg.toolbarWidth.map { CGFloat($0) } ?? defaults.toolbarWidth
             DispatchQueue.main.async {
-                self.reconcileTabs(in: self.rootGroup, with: cfg.children, defaults: defaults)
+                self.reconcileTabs(in: self.rootGroup, with: cfg.children, selected: cfg.selected, defaults: defaults)
+                // Restore the active (focused) pane once the (possibly nested) tree is
+                // built. Only override when the config actually marks a pane active, so a
+                // plain config reload doesn't steal focus from the current pane.
+                if let active = Self.activeGroup(in: self.rootPane, config: scene) {
+                    self.activeGroupID = active.id
+                    self.focusActivePaneSurface()
+                }
                 self.rootPaneToken = UUID()
             }
             return
@@ -779,7 +790,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     private func reconcilePane(_ node: PaneNode, _ config: PaneConfig, defaults: BuildDefaults) {
         switch (node, config) {
         case let (.group(group), .group(cfg)):
-            reconcileTabs(in: group, with: cfg.children, defaults: defaults)
+            reconcileTabs(in: group, with: cfg.children, selected: cfg.selected, defaults: defaults)
         case let (.split(splitNode), .split(cfg)):
             for (child, childCfg) in zip(splitNode.children, cfg.children) {
                 reconcilePane(child, childCfg, defaults: defaults)
