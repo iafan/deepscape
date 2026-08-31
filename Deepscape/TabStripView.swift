@@ -26,7 +26,8 @@ struct TabStripView: View {
     /// Index accented while its context menu is open, or nil.
     let accentedIndex: Int?
 
-    /// Selecting an existing tab at the given index.
+    /// Selecting an existing tab at the given index. Fires on every click, including a
+    /// click on the already-selected tab (so a container tab can re-activate its pane).
     var onSelect: (Int) -> Void
     /// Selecting the placeholder shown when there are no tabs.
     var onAddTab: () -> Void

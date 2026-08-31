@@ -40,8 +40,8 @@ struct TabBar: View {
     /// When true, the strip's tabs render de-emphasized (inactive pane / unfocused
     /// window). The attention outlines stay fully opaque on top regardless.
     var dimmed: Bool = false
+    /// Fires on every tab click, including a click on the already-selected tab.
     var onSelect: (Int) -> Void
-    var onReselect: ((Int) -> Void)?
     var onRightClick: ((Int, NSView, NSEvent) -> Void)? = nil
     var onBackgroundRightClick: ((NSView, NSEvent) -> Void)? = nil
     var accentedIndex: Int? = nil
@@ -124,11 +124,7 @@ struct TabBar: View {
             ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                 let isSelected = index == selectedIndex
                 Button(action: {
-                    if isSelected {
-                        onReselect?(index)
-                    } else {
-                        onSelect(index)
-                    }
+                    onSelect(index)
                 }) {
                     Group {
                         switch item.content {
