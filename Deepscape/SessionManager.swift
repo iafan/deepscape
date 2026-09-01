@@ -37,6 +37,13 @@ final class SessionManager {
     /// Per-controller subscriptions to content changes, so structural edits mark dirty.
     private var observers: [ObjectIdentifier: AnyCancellable] = [:]
 
+    /// Fires whenever the session is marked dirty — i.e. anything worth persisting changed
+    /// (structural edit, window open/close, tab rename, terminal cwd). Live observers such
+    /// as the Layout Tree window subscribe to refresh reactively. Coalesce on the receiving
+    /// side: this can fire many times in one runloop turn, and from `objectWillChange` it
+    /// fires just *before* the mutation, so defer reads (e.g. debounce on the main runloop).
+    let didChange = PassthroughSubject<Void, Never>()
+
     private var sessionURL: URL {
         let dir = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".deepscape", isDirectory: true)
@@ -68,6 +75,7 @@ final class SessionManager {
     func markDirty() {
         guard !isTerminating else { return }
         isDirty = true
+        didChange.send()
     }
 
     // MARK: - Save

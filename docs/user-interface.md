@@ -146,6 +146,10 @@ Import and Paste accept either form: a window layout can be brought in as a tab 
 
 You can also load a layout straight into a blank tab: on the start page (where you choose **Browser** or **Terminal**), press **⌘O** to pick a JSON file, or **⌘V** to paste one from the clipboard, and its layout replaces that tab's content in place.
 
+### Show Tree
+
+**Layout › Show Tree** opens a floating tool window with a live outline of the whole session — each open window, its scene, and the groups, splits, and leaf panes nested inside, with the selected tab in each group highlighted. It updates automatically as you split, close, rename, or otherwise change any window, so it always reflects the current structure. The window is read-only (a view of the layout, not a way to edit it).
+
 ## Session Restore
 
 Deepscape remembers your open windows between runs. As you work, the current set of windows is saved to `~/.deepscape/session.json`; when you launch the app and it has no windows to show yet, it restores that session automatically.

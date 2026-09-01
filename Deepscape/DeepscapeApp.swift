@@ -281,6 +281,8 @@ struct DeepscapeApp: App {
                     Button("Copy") { Self.keyController()?.copyCurrentTabLayout() }
                     Button("Paste") { Self.keyController()?.pasteTabLayout() }
                 }
+                Divider()
+                Button("Show Tree") { LayoutTreeWindowController.shared.show() }
             }
             CommandGroup(after: .windowArrangement) {
                 Button("Toggle Window Zoom (􀪗 Enter)") {

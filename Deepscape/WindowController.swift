@@ -732,6 +732,11 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             rootGroup.toolbarWidth = cfg.toolbarWidth.map { CGFloat($0) } ?? defaults.toolbarWidth
             DispatchQueue.main.async {
                 self.reconcileTabs(in: self.rootGroup, with: cfg.children, selected: cfg.selected, defaults: defaults)
+                // Re-subscribe now that the (possibly nested) tree is built: reconcileTabs
+                // creates the nested split groups here, after the earlier observeGroups()
+                // saw only the bare rootGroup. Without this, edits in a nested group don't
+                // reach objectWillChange (no dirty mark / live Layout Tree update).
+                self.observeGroups()
                 // Restore the active (focused) pane once the (possibly nested) tree is
                 // built. Only override when the config actually marks a pane active, so a
                 // plain config reload doesn't steal focus from the current pane.
@@ -751,6 +756,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         if Self.structureMatches(rootPane, scene) {
             appliedRoot = scene
             reconcilePane(rootPane, scene, defaults: defaults)
+            observeGroups()
             rootPaneToken = UUID()
             debugLog("WindowController: reconciled scene in place (\(rootPane.allGroups.count) pane(s))")
             return
