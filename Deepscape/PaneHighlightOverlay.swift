@@ -4,11 +4,12 @@
 //
 //  The single source of truth for pane-border highlights — the accent outline drawn
 //  around a pane by keyboard navigation (LeaderKeyManager) and by the split/close
-//  context-menu preview (WindowController+SplitPreview). Keeping the corner geometry
-//  and the border view here means every highlight hugs the window's rounded corners
-//  identically, with no drift between the two call sites.
+//  context-menu preview (WindowController+SplitPreview). Both drive the same
+//  `PaneHighlightOverlay`, so the geometry, the border view, and the panel lifecycle
+//  live in one place with no drift between the two call sites.
 //
 
+import AppKit
 import SwiftUI
 
 enum PaneHighlightGeometry {
@@ -109,5 +110,89 @@ private struct DividerBar: View {
                    height: isVertical ? nil : thickness)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(isVertical ? .vertical : .horizontal, endInset)
+    }
+}
+
+/// A reusable floating overlay that draws a pane highlight — the accent border, plus
+/// an optional `PaneHighlightMode` decoration — around a pane or a sub-region of it.
+/// Owns a single borderless panel; callers just ask it to `show`/`hide`. Both keyboard
+/// navigation and the context-menu split preview hold their own instance (with their
+/// own panel level and fade behavior) instead of each managing panels and geometry.
+final class PaneHighlightOverlay {
+    /// Which of a group's window-relative rects to trace.
+    enum Region { case pane, content }
+
+    private let level: NSWindow.Level
+    private let fadeOutDuration: TimeInterval
+    private var panel: NSPanel?
+    /// Bumped on every show/hide so a fade-out's completion can't order out a panel a
+    /// later show has already revealed (the classic rapid-toggle inversion).
+    private var generation = 0
+
+    /// - Parameters:
+    ///   - level: window level for the panel (e.g. above the window, below the menu).
+    ///   - fadeOutDuration: 0 hides instantly (right for hover, which flips fast); a
+    ///     small value fades out (right for navigation).
+    init(level: NSWindow.Level, fadeOutDuration: TimeInterval = 0) {
+        self.level = level
+        self.fadeOutDuration = fadeOutDuration
+    }
+
+    /// Highlight `group`'s `region` (optionally with a mode decoration) in `window`.
+    func show(group: TabGroup, region: Region = .pane,
+              mode: PaneHighlightMode? = nil, in window: NSWindow) {
+        let frameInWindow = region == .content ? group.contentFrameInWindow : group.frameInWindow
+        guard frameInWindow != .zero else { hide(); return }
+        show(screenFrame: window.convertToScreen(frameInWindow),
+             windowFrame: window.frame, mode: mode)
+    }
+
+    /// Highlight an explicit screen-space rect within `windowFrame`. Lets a caller that
+    /// already resolved the frame (e.g. navigation's `PaneTarget`) reuse the overlay.
+    func show(screenFrame: CGRect, windowFrame: CGRect, mode: PaneHighlightMode? = nil) {
+        let radii = PaneHighlightGeometry.cornerRadii(paneFrame: screenFrame, windowFrame: windowFrame)
+        let content = ZStack {
+            PaneBorderView(radii: radii)
+            if let mode { mode.overlay }
+        }
+        generation += 1
+        let panel = ensurePanel()
+        panel.contentView = NSHostingView(rootView: content)
+        panel.setFrame(screenFrame, display: true)
+        // Cancel any in-flight fade-out so it can't keep animating this shown panel.
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0
+            panel.animator().alphaValue = 1
+        }
+        panel.orderFront(nil)
+    }
+
+    func hide() {
+        guard let panel, panel.alphaValue > 0 else { return }
+        generation += 1
+        guard fadeOutDuration > 0 else { panel.orderOut(nil); return }
+        let token = generation
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = fadeOutDuration
+            panel.animator().alphaValue = 0
+        }, completionHandler: { [weak self, weak panel] in
+            guard let self, self.generation == token else { return }
+            panel?.orderOut(nil)
+        })
+    }
+
+    private func ensurePanel() -> NSPanel {
+        if let panel { return panel }
+        let p = NSPanel(contentRect: .zero,
+                        styleMask: [.borderless, .nonactivatingPanel],
+                        backing: .buffered, defer: false)
+        p.level = level
+        p.isOpaque = false
+        p.backgroundColor = .clear
+        p.ignoresMouseEvents = true
+        p.collectionBehavior = [.canJoinAllSpaces, .transient]
+        p.hasShadow = false
+        panel = p
+        return p
     }
 }

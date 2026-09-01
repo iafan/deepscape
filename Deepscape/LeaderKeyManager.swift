@@ -40,7 +40,12 @@ class LeaderKeyManager {
     private var indicatorPanel: NSPanel?
     private var indicatorState = LeaderKeyState()
     private var highlightPanel: NSPanel?
-    private var panePanel: NSPanel?
+    /// Pane-border highlight for the focused pane. Sits above the window highlight; fades
+    /// out (navigation isn't a rapid hover). Shared implementation with the context-menu
+    /// split preview.
+    private let paneOverlay = PaneHighlightOverlay(
+        level: NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 2),
+        fadeOutDuration: 0.1)
     private var cursorDotPanel: NSPanel?
     private var bindings: [UInt16: LeaderAction] = [:]
     /// Virtual cursor for spatial navigation — preserves the cross-axis
@@ -138,9 +143,9 @@ class LeaderKeyManager {
         guard isActive && AppSettings.shared.highlightWhenNavigating.boolValue else { return }
         if target.isMultiPane {
             hideWindowHighlight()
-            showPaneHighlight(frame: target.frame, windowFrame: window.frame)
+            paneOverlay.show(screenFrame: target.frame, windowFrame: window.frame)
         } else {
-            hidePaneHighlight()
+            paneOverlay.hide()
             showWindowHighlight(for: window)
         }
         if AppSettings.shared.showNavigationCursor.boolValue {
@@ -150,7 +155,7 @@ class LeaderKeyManager {
 
     private func hideAllHighlights() {
         hideWindowHighlight()
-        hidePaneHighlight()
+        paneOverlay.hide()
     }
 
     /// Track the two most recently activated panes for `\` toggle-to-previous.
@@ -415,49 +420,6 @@ class LeaderKeyManager {
             panel.orderOut(nil)
         })
         hideCursorDot()
-    }
-
-    // MARK: - Pane Highlight
-
-    private func showPaneHighlight(frame: CGRect, windowFrame: CGRect) {
-        // Shared geometry so navigation and the split-preview highlight match exactly:
-        // corners at the window edge hug the window's radius; interior corners take the
-        // pane radius (rounded panes) or stay square.
-        let radii = PaneHighlightGeometry.cornerRadii(paneFrame: frame, windowFrame: windowFrame)
-        let view = PaneBorderView(radii: radii)
-
-        if panePanel == nil {
-            let panel = NSPanel(
-                contentRect: frame,
-                styleMask: [.borderless, .nonactivatingPanel],
-                backing: .buffered,
-                defer: false
-            )
-            // Above the window highlight so the pane border reads on top of it.
-            panel.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 2)
-            panel.isOpaque = false
-            panel.backgroundColor = .clear
-            panel.ignoresMouseEvents = true
-            panel.collectionBehavior = [.canJoinAllSpaces, .transient]
-            panel.hasShadow = false
-            panePanel = panel
-        }
-
-        // Rebuild the content each time — the per-corner radii change per pane.
-        panePanel?.contentView = NSHostingView(rootView: view)
-        panePanel?.setFrame(frame, display: true)
-        panePanel?.alphaValue = 1
-        panePanel?.orderFront(nil)
-    }
-
-    private func hidePaneHighlight() {
-        guard let panel = panePanel else { return }
-        NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = 0.1
-            panel.animator().alphaValue = 0
-        }, completionHandler: {
-            panel.orderOut(nil)
-        })
     }
 
     // MARK: - Cursor Dot

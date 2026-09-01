@@ -16,14 +16,16 @@
 //
 
 import AppKit
-import SwiftUI
 
 /// Menu delegate that highlights the area a split/close item will affect on hover.
 /// A dedicated object (not the WindowController itself) so it never collides with the
 /// controller's own `menuNeedsUpdate` handling on the toolbar menu.
 final class SplitPreviewMenuDelegate: NSObject, NSMenuDelegate {
     private weak var controller: WindowController?
-    private var panel: NSPanel?
+    // Above the window but below the open menu (which sits at popUpMenu level). No fade:
+    // hover flips between items rapidly, so the highlight must track instantly.
+    private let overlay = PaneHighlightOverlay(
+        level: NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1))
 
     init(controller: WindowController) {
         self.controller = controller
@@ -36,61 +38,16 @@ final class SplitPreviewMenuDelegate: NSObject, NSMenuDelegate {
               let area = info["previewArea"] as? String,
               let group = info["group"] as? TabGroup,
               let window = controller?.window else {
-            hide()
+            overlay.hide()
             return
         }
-        let frameInWindow = area == "content" ? group.contentFrameInWindow : group.frameInWindow
-        guard frameInWindow != .zero else {
-            hide()
-            return
-        }
+        let region: PaneHighlightOverlay.Region = area == "content" ? .content : .pane
         let mode = (info["highlightMode"] as? String).flatMap(PaneHighlightMode.init)
-        show(frameInWindow: frameInWindow, mode: mode, window: window)
+        overlay.show(group: group, region: region, mode: mode, in: window)
     }
 
     func menuDidClose(_ menu: NSMenu) {
-        hide()
-    }
-
-    // MARK: - Overlay
-
-    private func show(frameInWindow: CGRect, mode: PaneHighlightMode?, window: NSWindow) {
-        let frame = window.convertToScreen(frameInWindow)
-        // Same corner geometry as keyboard-navigation highlights: corners touching the
-        // window edge hug the window's radius, interior corners stay pane-rounded/square.
-        let radii = PaneHighlightGeometry.cornerRadii(paneFrame: frame, windowFrame: window.frame)
-
-        if panel == nil {
-            let p = NSPanel(
-                contentRect: frame,
-                styleMask: [.borderless, .nonactivatingPanel],
-                backing: .buffered,
-                defer: false
-            )
-            // Above the window but below the open menu, which sits at popUpMenu level.
-            p.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
-            p.isOpaque = false
-            p.backgroundColor = .clear
-            p.ignoresMouseEvents = true
-            p.collectionBehavior = [.canJoinAllSpaces, .transient]
-            p.hasShadow = false
-            panel = p
-        }
-        // No fade: hover flips between items rapidly, so the highlight must track the
-        // hovered item instantly. An async fade would let a stale hide/show land out of
-        // order and leave the highlight inverted.
-        let overlay = ZStack {
-            PaneBorderView(radii: radii)
-            if let mode { mode.overlay }
-        }
-        panel?.contentView = NSHostingView(rootView: overlay)
-        panel?.setFrame(frame, display: true)
-        panel?.alphaValue = 1
-        panel?.orderFront(nil)
-    }
-
-    private func hide() {
-        panel?.orderOut(nil)
+        overlay.hide()
     }
 }
 
