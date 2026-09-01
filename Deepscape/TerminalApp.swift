@@ -73,12 +73,19 @@ final class TerminalApp {
                 let surface = target.target.surface
                 guard let userdata = ghostty_surface_userdata(surface) else { return false }
 
+                // Resolve the owning container synchronously, while ghostty still holds
+                // this surface's userdata (so the container is guaranteed alive), and
+                // capture it strongly in each async block below. Resolving inside the
+                // block instead let the container be deallocated before the block ran —
+                // e.g. when a pane collapse tears the surface down first — so the block's
+                // `takeUnretainedValue()` retained freed memory and crashed in objc_retain.
+                let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
+
                 switch action.tag {
                 case GHOSTTY_ACTION_DESKTOP_NOTIFICATION:
                     let title = String(cString: action.action.desktop_notification.title)
                     let body = String(cString: action.action.desktop_notification.body)
                     DispatchQueue.main.async {
-                        let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
                         container.onNotification?(title, body)
                     }
                     return true
@@ -87,7 +94,6 @@ final class TerminalApp {
                     guard let ptr = action.action.pwd.pwd else { return true }
                     let pwd = String(cString: ptr)
                     DispatchQueue.main.async {
-                        let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
                         guard container.currentPwd != pwd else { return }
                         container.currentPwd = pwd
                         // The cwd lives on the view, not the model, so it wouldn't otherwise
@@ -104,14 +110,12 @@ final class TerminalApp {
                         needle = nil
                     }
                     DispatchQueue.main.async {
-                        let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
                         container.onSearchStart?(needle ?? "")
                     }
                     return true
 
                 case GHOSTTY_ACTION_END_SEARCH:
                     DispatchQueue.main.async {
-                        let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
                         container.onSearchEnd?()
                     }
                     return true
@@ -120,7 +124,6 @@ final class TerminalApp {
                     let total = action.action.search_total.total
                     let value: Int? = total >= 0 ? Int(total) : nil
                     DispatchQueue.main.async {
-                        let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
                         container.onSearchTotal?(value)
                     }
                     return true
@@ -129,7 +132,6 @@ final class TerminalApp {
                     let selected = action.action.search_selected.selected
                     let value: Int? = selected >= 0 ? Int(selected) : nil
                     DispatchQueue.main.async {
-                        let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
                         container.onSearchSelected?(value)
                     }
                     return true

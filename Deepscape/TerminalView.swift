@@ -113,6 +113,12 @@ final class TerminalContainer: NSView {
 
     deinit {
         removeWindowFocusObservers()
+        // Free the ghostty surface if it wasn't already torn down explicitly. ghostty
+        // holds this view as the surface's `userdata` (unretained); if the container is
+        // released without the surface being freed, `ghostty_app_tick` keeps walking a
+        // dangling pointer and crashes in a callback. `destroySurface` is a no-op when
+        // the surface is already nil, so this is safe after an explicit teardown.
+        destroySurface()
     }
 
     // MARK: Lifecycle
