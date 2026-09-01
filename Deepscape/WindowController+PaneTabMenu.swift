@@ -140,22 +140,22 @@ extension WindowController {
 
             let splitH = NSMenuItem(title: "Split Horizontally", action: #selector(paneContextSplitTabHorizontal(_:)), keyEquivalent: "")
             splitH.target = self
-            splitH.representedObject = info()
+            splitH.representedObject = info(["previewArea": "content", "highlightMode": "splitHorizontal"])
             splitH.image = NSImage(systemSymbolName: "rectangle.split.2x1", accessibilityDescription: nil)
             menu.addItem(splitH)
 
             let splitV = NSMenuItem(title: "Split Vertically", action: #selector(paneContextSplitTabVertical(_:)), keyEquivalent: "")
             splitV.target = self
-            splitV.representedObject = info()
+            splitV.representedObject = info(["previewArea": "content", "highlightMode": "splitVertical"])
             splitV.image = NSImage(systemSymbolName: "rectangle.split.1x2", accessibilityDescription: nil)
             menu.addItem(splitV)
 
             menu.addItem(.separator())
         }
 
-        let closeItem = NSMenuItem(title: "Close", action: #selector(paneContextClose(_:)), keyEquivalent: "")
+        let closeItem = NSMenuItem(title: "Close Tab", action: #selector(paneContextClose(_:)), keyEquivalent: "")
         closeItem.target = self
-        closeItem.representedObject = info()
+        closeItem.representedObject = info(["previewArea": "content"])
         closeItem.image = NSImage(systemSymbolName: "xmark.rectangle", accessibilityDescription: nil)
         menu.addItem(closeItem)
 
@@ -173,6 +173,7 @@ extension WindowController {
             menu.addItem(item.copy() as! NSMenuItem)
         }
 
+        installSplitPreviewDelegate(on: menu)
         group.accentedIndex = tabIndex
         NSMenu.popUpContextMenu(menu, with: event, for: view)
         group.accentedIndex = nil
@@ -216,6 +217,7 @@ extension WindowController {
         menu.addItem(.separator())
         for item in paneLayoutMenuItems(for: group) { menu.addItem(item) }
 
+        installSplitPreviewDelegate(on: menu)
         NSMenu.popUpContextMenu(menu, with: event, for: view)
     }
 
@@ -313,21 +315,21 @@ extension WindowController {
     func paneLayoutMenuItems(for group: TabGroup) -> [NSMenuItem] {
         let splitH = NSMenuItem(title: "Split Horizontally", action: #selector(paneContextSplitHorizontal(_:)), keyEquivalent: "")
         splitH.target = self
-        splitH.representedObject = ["group": group]
+        splitH.representedObject = ["group": group, "previewArea": "pane", "highlightMode": "splitHorizontal"]
         splitH.image = NSImage(systemSymbolName: "rectangle.split.2x1", accessibilityDescription: nil)
 
         let splitV = NSMenuItem(title: "Split Vertically", action: #selector(paneContextSplitVertical(_:)), keyEquivalent: "")
         splitV.target = self
-        splitV.representedObject = ["group": group]
+        splitV.representedObject = ["group": group, "previewArea": "pane", "highlightMode": "splitVertical"]
         splitV.image = NSImage(systemSymbolName: "rectangle.split.1x2", accessibilityDescription: nil)
 
         let close = NSMenuItem(title: "Close Pane", action: #selector(paneContextClosePane(_:)), keyEquivalent: "")
         close.target = self
-        close.representedObject = ["group": group]
+        close.representedObject = ["group": group, "previewArea": "pane"]
         close.image = NSImage(systemSymbolName: "xmark.square", accessibilityDescription: nil)
         close.isEnabled = rootPane.allGroups.count > 1
 
-        return [splitH, splitV, close]
+        return [splitH, splitV, .separator(), close]
     }
 
     @objc private func paneContextSplitHorizontal(_ sender: NSMenuItem) {

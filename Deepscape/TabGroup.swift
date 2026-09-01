@@ -26,6 +26,11 @@ final class TabGroup: ObservableObject, Identifiable {
     /// window moves; convert to screen with `window.convertToScreen` at use time.
     /// Not @Published — read on demand during navigation, not observed.
     var frameInWindow: CGRect = .zero
+    /// This pane's CONTENT area (the region below/beside the tab strip) in window base
+    /// coords, kept current by PaneView alongside `frameInWindow`. Used to preview the
+    /// area a tab-content split will affect. Equals `frameInWindow` when the toolbar is
+    /// hidden. Not @Published — read on demand.
+    var contentFrameInWindow: CGRect = .zero
     /// Per-pane chrome; falls back to the window default when nil at build time.
     /// @Published so a pane's own context menu can hide its tab bar or change its
     /// toolbar size and have just that pane re-render. `var` also lets a collapse fold

@@ -317,6 +317,9 @@ struct PaneView: View {
                 }
             }
         }
+        // Report this pane's content region (window-relative) so a tab-content split
+        // preview can highlight exactly the area it will subdivide.
+        .background(PaneFrameReporter { group.contentFrameInWindow = $0 })
     }
 
     private var tabStrip: some View {

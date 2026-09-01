@@ -420,31 +420,11 @@ class LeaderKeyManager {
     // MARK: - Pane Highlight
 
     private func showPaneHighlight(frame: CGRect, windowFrame: CGRect) {
-        let borderWidth: CGFloat = 3
-        let radii: RectangleCornerRadii
-        if AppSettings.shared.roundedPaneCorners.boolValue {
-            // Panes are rounded on every corner — match that radius all around so the
-            // highlight hugs the rounded pane, including at interior (divider) corners.
-            let r = PaneView.paneCornerRadius
-            radii = RectangleCornerRadii(topLeading: r, bottomLeading: r, bottomTrailing: r, topTrailing: r)
-        } else {
-            // Square panes: corners that coincide with the window's corners get the
-            // window's radius; interior corners (meeting a divider) stay square.
-            let windowRadius: CGFloat = 16
-            let tol: CGFloat = 2
-            func near(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) <= tol }
-            let atLeft = near(frame.minX, windowFrame.minX)
-            let atRight = near(frame.maxX, windowFrame.maxX)
-            let atTop = near(frame.maxY, windowFrame.maxY)     // screen y-up: top = maxY
-            let atBottom = near(frame.minY, windowFrame.minY)
-            radii = RectangleCornerRadii(
-                topLeading: atTop && atLeft ? windowRadius : 0,
-                bottomLeading: atBottom && atLeft ? windowRadius : 0,
-                bottomTrailing: atBottom && atRight ? windowRadius : 0,
-                topTrailing: atTop && atRight ? windowRadius : 0
-            )
-        }
-        let view = PaneHighlightView(radii: radii, borderWidth: borderWidth)
+        // Shared geometry so navigation and the split-preview highlight match exactly:
+        // corners at the window edge hug the window's radius; interior corners take the
+        // pane radius (rounded panes) or stay square.
+        let radii = PaneHighlightGeometry.cornerRadii(paneFrame: frame, windowFrame: windowFrame)
+        let view = PaneBorderView(radii: radii)
 
         if panePanel == nil {
             let panel = NSPanel(
@@ -602,25 +582,6 @@ private struct WindowHighlightView: View {
             RoundedRectangle(cornerRadius: cornerRadius)
                 .strokeBorder(Color.black, lineWidth: borderWidth * 2)
             RoundedRectangle(cornerRadius: cornerRadius)
-                .strokeBorder(AppSettings.shared.themeColor("colors.selectionBg"), lineWidth: borderWidth)
-        }
-    }
-}
-
-// MARK: - Pane Highlight View
-
-/// Like `WindowHighlightView`, but with independent per-corner radii so the pane
-/// border can match the window's rounded corners where they coincide and stay
-/// square at interior (divider) corners.
-private struct PaneHighlightView: View {
-    let radii: RectangleCornerRadii
-    let borderWidth: CGFloat
-
-    var body: some View {
-        ZStack {
-            UnevenRoundedRectangle(cornerRadii: radii)
-                .strokeBorder(Color.black, lineWidth: borderWidth * 2)
-            UnevenRoundedRectangle(cornerRadii: radii)
                 .strokeBorder(AppSettings.shared.themeColor("colors.selectionBg"), lineWidth: borderWidth)
         }
     }
