@@ -18,16 +18,31 @@ Plugin apps embed their frontend assets into the Go binary, so after any fronten
 
 ## Release
 
-Build Release, then zip the `.app` with `ditto` (preserves bundle symlinks/permissions) into `~/Downloads` for transfer:
+Run the release script to produce a **notarized, stapled** `~/Downloads/Deepscape.zip`
+that opens on any Mac with no Gatekeeper prompt:
 
 ```
-DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -scheme Deepscape -configuration Release build -project Deepscape.xcodeproj
-ditto -c -k --sequesterRsrc --keepParent \
-  ~/Library/Developer/Xcode/DerivedData/Deepscape-*/Build/Products/Release/Deepscape.app \
-  ~/Downloads/Deepscape.zip
+scripts/release.sh
 ```
 
-The build is signed for local development only (not notarized), so on another machine Gatekeeper blocks first launch — right-click the app → Open to allow it.
+It archives Release (arm64-only — the bundled GhosttyKit.xcframework has no x86_64
+slice), re-signs with the Developer ID Application identity + hardened runtime, submits
+to Apple's notary service (`--wait`), staples the ticket onto the `.app`, and packages it
+with `ditto`.
+
+One-time setup: a "Developer ID Application" certificate in the login keychain, and a
+stored notary profile:
+
+```
+xcrun notarytool store-credentials "deepscape-notary" --apple-id <you@example.com> --team-id 6B85G693M7
+```
+
+(uses an app-specific password from appleid.apple.com). `exportArchive` is intentionally
+not used — this Xcode won't offer a Developer ID export path for this app, so the script
+signs the archived product directly.
+
+For a quick **local, unsigned** build instead (Gatekeeper blocks first launch — right-click
+→ Open), just `ditto` the Release build product from DerivedData into `~/Downloads`.
 
 ## Logging
 

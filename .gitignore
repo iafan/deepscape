@@ -9,3 +9,4 @@ app/statusbar/dist/ds-statusbar
 app/codespace/dist/ds-codespace
 *.profraw
 Deepscape/BuildInfo.swift
+build/
