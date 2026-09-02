@@ -49,7 +49,13 @@ extension WindowController {
                 guard let group,
                       let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
                 group.tabs[i].title = title
-                group.tabs[i].updateSurface { $0.url = url }
+                // Only touch the surface URL when it actually changed, so editing
+                // just the title doesn't reload the page. The presented URL may be
+                // the live web-view URL, which differs from the stored surface URL;
+                // reassigning it unconditionally would look like a change.
+                if url != currentURL {
+                    group.tabs[i].updateSurface { $0.url = url }
+                }
             }
             tabEditDialog.present(relativeTo: window, url: currentURL.absoluteString, title: tab.title)
         } else {
