@@ -19,16 +19,20 @@ struct PaneTreeView: View {
     let store: TabViewStore
     let projectDir: String?
     @ObservedObject var windowController: WindowController
+    /// The color scheme of the enclosing container (the parent tab's content scheme),
+    /// inherited as the base by every pane in this subtree. Nil at the window root,
+    /// where the global style is the base.
+    var inheritedScheme: ColorScheme? = nil
 
     var body: some View {
         switch node {
         case .group(let group):
             PaneView(group: group, store: store, projectDir: projectDir,
-                     windowController: windowController)
+                     windowController: windowController, inheritedScheme: inheritedScheme)
         case .split(let split):
             RatioSplitView(node: split) { child in
                 PaneTreeView(node: child, store: store, projectDir: projectDir,
-                             windowController: windowController)
+                             windowController: windowController, inheritedScheme: inheritedScheme)
             }
         case .surface:
             // A bare surface as a tree node (not owned by a tab) isn't produced by the
@@ -199,6 +203,9 @@ struct PaneView: View {
     let store: TabViewStore
     let projectDir: String?
     @ObservedObject var windowController: WindowController
+    /// Scheme of the enclosing container, inherited as the base for this pane's own
+    /// theming (see `PaneTreeView.inheritedScheme`).
+    var inheritedScheme: ColorScheme? = nil
 
     /// Width captured at the start of a sidebar-divider drag, so translation is applied
     /// against a stable base (mirrors RatioSplitView's `dragStartRatios`).
@@ -218,11 +225,11 @@ struct PaneView: View {
     private let stripInset: CGFloat = 8
 
     private var toolbarColorScheme: ColorScheme {
-        AppSettings.shared.toolbarColorScheme(forSelectedTab: group.selectedTab)
+        AppSettings.shared.toolbarColorScheme(forSelectedTab: group.selectedTab, inherited: inheritedScheme)
     }
 
     private var contentColorScheme: ColorScheme {
-        AppSettings.shared.contentColorScheme(forSelectedTab: group.selectedTab)
+        AppSettings.shared.contentColorScheme(forSelectedTab: group.selectedTab, inherited: inheritedScheme)
     }
 
     /// Whether this pane is the window's active pane. Only the active pane shows the
@@ -286,15 +293,17 @@ struct PaneView: View {
 
     @ViewBuilder private var paneContent: some View {
         ZStack {
-            AppSettings.shared.themeColor("colors.bg", for: contentColorScheme)
             if let tab = group.selectedTab {
                 switch tab.pane {
                 case .surface:
-                    // Round + clip only the leaf surface (the app/plugin content), not the
-                    // pane chrome or internal container panes. SwiftUI's clip masks the
-                    // backing layer subtree, so the embedded terminal/web NSViews are
-                    // clipped natively — no overlaid corner masks needed.
+                    // Round + clip the leaf surface (the app/plugin content) together with
+                    // its own content-colored backdrop, so the corners the rounding cuts
+                    // away reveal the pane's parent-colored background (below), letting the
+                    // tab blend into its parent regardless of its own content style. SwiftUI's
+                    // clip masks the backing layer subtree, so the embedded terminal/web
+                    // NSViews are clipped natively — no overlaid corner masks needed.
                     ZStack {
+                        AppSettings.shared.themeColor("colors.bg", for: contentColorScheme)
                         TabContentContainerView(
                             store: store,
                             selectedTab: tab,
@@ -311,9 +320,11 @@ struct PaneView: View {
                 case .split, .group:
                     // The tab is subdivided — render its nested pane tree in place of a
                     // single surface. Recurses back through PaneTreeView → PaneView, whose
-                    // own leaves round themselves.
+                    // own leaves round themselves. Children inherit this tab's content
+                    // scheme as their base, so a light tab makes everything inside light
+                    // unless a child redefines its own style.
                     PaneTreeView(node: tab.pane, store: store, projectDir: projectDir,
-                                 windowController: windowController)
+                                 windowController: windowController, inheritedScheme: contentColorScheme)
                 }
             }
         }

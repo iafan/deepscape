@@ -52,25 +52,31 @@ class AppSettings {
     /// Shared by the window's tab bar (ContentView) and split-pane tab bars (PaneView)
     /// so the theming rules can't drift between them. A per-tab `styleOverride` applies
     /// only to the tab's content (see `contentColorScheme`), not the tab bar around it.
-    func toolbarColorScheme(forSelectedTab tab: Tab?) -> ColorScheme {
+    ///
+    /// `inherited` is the scheme of the enclosing container (the parent tab's content
+    /// scheme, for a nested pane), used as the base instead of the global style. It's
+    /// nil at the top level, where the global style is the base.
+    func toolbarColorScheme(forSelectedTab tab: Tab?, inherited: ColorScheme? = nil) -> ColorScheme {
+        let base = inherited ?? (style.stringValue == "light" ? .light : .dark)
         guard adaptiveToolbarTheme.boolValue else {
-            return style.stringValue == "light" ? .light : .dark
+            return base
         }
         if tab?.surface?.app == .terminal {
             var variant = terminalStyle.stringValue
-            if variant == "inherit" { variant = style.stringValue }
+            if variant == "inherit" { variant = base == .light ? "light" : "dark" }
             return variant == "light" ? .light : .dark
         }
-        return style.stringValue == "light" ? .light : .dark
+        return base
     }
 
     /// The color scheme for tab content, given the selected tab. A per-tab style
-    /// override wins; otherwise it follows the toolbar scheme.
-    func contentColorScheme(forSelectedTab tab: Tab?) -> ColorScheme {
+    /// override wins; otherwise it follows the toolbar scheme (which inherits from the
+    /// enclosing container via `inherited`).
+    func contentColorScheme(forSelectedTab tab: Tab?, inherited: ColorScheme? = nil) -> ColorScheme {
         if let override = tab?.surface?.styleOverride {
             return override == "light" ? .light : .dark
         }
-        return toolbarColorScheme(forSelectedTab: tab)
+        return toolbarColorScheme(forSelectedTab: tab, inherited: inherited)
     }
 
     // MARK: - Init
