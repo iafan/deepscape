@@ -139,8 +139,15 @@ class LeaderKeyManager {
         target.controller.activatePane(target.group)
         lastFocusedWindow = window
         recordActivePane(target.group)
+        showHighlight(for: target)
+    }
 
-        guard isActive && AppSettings.shared.highlightWhenNavigating.boolValue else { return }
+    /// Show the navigation highlight for a pane target: a border around the active
+    /// PANE only in a multi-pane window (no window border), or the window border for
+    /// a single-pane window.
+    private func showHighlight(for target: PaneTarget) {
+        guard let window = target.window,
+              isActive, AppSettings.shared.highlightWhenNavigating.boolValue else { return }
         if target.isMultiPane {
             hideWindowHighlight()
             paneOverlay.show(screenFrame: target.frame, windowFrame: window.frame)
@@ -323,6 +330,7 @@ class LeaderKeyManager {
         if let target = currentPaneTarget() {
             navigationCursor = CGPoint(x: target.frame.midX, y: target.frame.midY)
             recordActivePane(target.group)
+            showHighlight(for: target)
         } else if let window = lastFocusedWindow {
             navigationCursor = CGPoint(x: window.frame.midX, y: window.frame.midY)
         }
