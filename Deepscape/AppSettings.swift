@@ -50,13 +50,11 @@ class AppSettings {
 
     /// The color scheme for a tab bar / toolbar, given the currently selected tab.
     /// Shared by the window's tab bar (ContentView) and split-pane tab bars (PaneView)
-    /// so the theming rules can't drift between them.
+    /// so the theming rules can't drift between them. A per-tab `styleOverride` applies
+    /// only to the tab's content (see `contentColorScheme`), not the tab bar around it.
     func toolbarColorScheme(forSelectedTab tab: Tab?) -> ColorScheme {
         guard adaptiveToolbarTheme.boolValue else {
             return style.stringValue == "light" ? .light : .dark
-        }
-        if let override = tab?.surface?.styleOverride {
-            return override == "light" ? .light : .dark
         }
         if tab?.surface?.app == .terminal {
             var variant = terminalStyle.stringValue
