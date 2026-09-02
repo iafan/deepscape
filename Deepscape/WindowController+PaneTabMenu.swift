@@ -39,48 +39,20 @@ extension WindowController {
             // Prefer the live web view's current URL (after in-page navigation)
             // over the surface's stored URL, which only holds the initial value.
             let currentURL = tabViewStore?.coordinator(for: tabID)?.wkWebView?.url ?? tabURL
-            urlInputPanel.onSubmit = { [weak group] (url: URL, title: String) in
+            tabEditDialog.onSubmit = { [weak group] (url: URL, title: String) in
                 guard let group,
                       let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
                 group.tabs[i].title = title
                 group.tabs[i].updateSurface { $0.url = url }
             }
-            urlInputPanel.present(relativeTo: window, url: currentURL.absoluteString, title: tab.title)
+            tabEditDialog.present(relativeTo: window, url: currentURL.absoluteString, title: tab.title)
         } else {
-            presentTitleEditor(relativeTo: window, currentTitle: tab.title) { [weak group] newTitle in
+            tabEditDialog.onSubmitTitle = { [weak group] newTitle in
                 guard let group,
                       let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
                 group.tabs[i].title = newTitle
             }
-        }
-    }
-
-    /// A minimal sheet to rename a tab that has no editable URL.
-    private func presentTitleEditor(relativeTo window: NSWindow,
-                                    currentTitle: String,
-                                    onSubmit: @escaping (String) -> Void) {
-        let alert = NSAlert()
-        alert.messageText = "Edit Tab Title"
-        alert.addButton(withTitle: "OK")
-        alert.addButton(withTitle: "Cancel")
-
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
-        field.stringValue = currentTitle
-        field.usesSingleLineMode = true
-        field.cell?.wraps = false
-        field.cell?.isScrollable = true
-        alert.accessoryView = field
-
-        alert.beginSheetModal(for: window) { response in
-            guard response == .alertFirstButtonReturn else { return }
-            let title = field.stringValue.trimmingCharacters(in: .whitespaces)
-            guard !title.isEmpty else { return }
-            onSubmit(title)
-        }
-        // Focus the field and select its contents so typing replaces the title.
-        DispatchQueue.main.async {
-            field.window?.makeFirstResponder(field)
-            field.currentEditor()?.selectAll(nil)
+            tabEditDialog.presentTitleOnly(relativeTo: window, title: tab.title)
         }
     }
 

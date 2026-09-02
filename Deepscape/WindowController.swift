@@ -411,7 +411,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     private var focusObservers: [NSObjectProtocol] = []
     var toolbarMenuItems: [String: NSMenuItem] = [:]
     lazy var menu: NSMenu = buildToolbarMenu()
-    lazy var urlInputPanel = URLInputPanel()
+    lazy var tabEditDialog = TabEditDialog()
 
     override init() {
         rootPane = .group(rootGroup)
