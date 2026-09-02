@@ -47,6 +47,11 @@ struct TabContentContainerView: NSViewRepresentable {
            webView.appearance?.name != desired?.name {
             webView.appearance = desired
         }
+        // The terminal ignores NSAppearance — its colors come from a per-surface Ghostty
+        // config, so push the matching variant down explicitly.
+        if let terminal = child as? TerminalContainer {
+            terminal.applyTheme(style)
+        }
 
         if container.subviews.first !== child {
             container.subviews.forEach { $0.removeFromSuperview() }

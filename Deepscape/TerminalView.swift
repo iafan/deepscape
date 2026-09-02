@@ -18,6 +18,26 @@ final class TerminalContainer: NSView {
     var onSurfaceClosed: (() -> Void)?
     var onNotification: ((_ title: String, _ body: String) -> Void)?
 
+    /// This terminal's resolved theme variant ("light"/"dark"), from its tab's content
+    /// color scheme. Drives a per-surface config override so a light tab renders a light
+    /// terminal even while a dark tab sits beside it.
+    private(set) var themeVariant: String?
+
+    /// Set the terminal's theme. No-op if unchanged. Applies immediately when the
+    /// surface already exists; otherwise `createSurface` applies it once the surface is up.
+    func applyTheme(_ variant: String) {
+        guard themeVariant != variant else { return }
+        themeVariant = variant
+        applyThemeToSurface()
+    }
+
+    /// Push the current theme variant's config onto the live surface.
+    func applyThemeToSurface() {
+        guard let surface, let variant = themeVariant,
+              let cfg = TerminalApp.shared.themeConfig(for: variant) else { return }
+        ghostty_surface_update_config(surface, cfg)
+    }
+
     /// The shell's current working directory, as reported by Ghostty's OSC 7 shell
     /// integration (absolute path). Read at session-serialization time so a restored
     /// terminal reopens where it was left. Nil until the shell first reports it.
@@ -194,6 +214,11 @@ final class TerminalContainer: NSView {
             let focused = window?.isKeyWindow == true && window?.firstResponder === self
             ghostty_surface_set_focus(surface, focused)
         }
+
+        // Apply this tab's theme (set before the surface existed, or the default) and
+        // register so the theme can be re-applied after a settings reload.
+        TerminalApp.shared.registerContainer(self)
+        applyThemeToSurface()
     }
 
     func destroySurface() {

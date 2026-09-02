@@ -321,13 +321,15 @@ The folder ID is a SHA256-based hash of the project path, so it stays the same a
 
 ## Terminal Configuration
 
-Embedded terminal surfaces (`"kind": "terminal"`) are powered by [Ghostty](https://ghostty.org). Their appearance — colors, font, cursor style, etc. — is controlled by a Ghostty configuration file at:
+Embedded terminal surfaces (`"kind": "terminal"`) are powered by [Ghostty](https://ghostty.org). Their appearance — colors, font, cursor style, etc. — is driven by Deepscape's own settings (colors, terminal style, padding) and materialized into Ghostty configuration files under `~/.deepscape/`:
 
 ```
-~/.deepscape/ghostty.conf
+~/.deepscape/ghostty.conf         # app default (the global terminal style)
+~/.deepscape/ghostty-light.conf   # light variant
+~/.deepscape/ghostty-dark.conf    # dark variant
 ```
 
-On first launch, Deepscape creates this file with a default color theme. You can edit it to customize the terminal. The file uses [Ghostty's configuration syntax](https://ghostty.org/docs/config) — a simple `key = value` format:
+Deepscape regenerates all three from its settings on launch and whenever settings change, using [Ghostty's configuration syntax](https://ghostty.org/docs/config) — a simple `key = value` format:
 
 ```
 background = #1e1e1e
@@ -336,7 +338,9 @@ font-family = "JetBrains Mono"
 cursor-color = #ffffff
 ```
 
-This file is the *only* Ghostty config Deepscape loads — it deliberately ignores any standalone Ghostty install's config (`~/.config/ghostty/config` or `~/Library/Application Support/com.mitchellh.ghostty/config`), so embedded terminals look the same on every machine regardless of what else is installed. Changes require an app restart to take effect.
+**Per-tab theme.** Each terminal surface is themed individually: a tab set to render light gets the light variant, one set to dark gets the dark variant, so a light terminal and a dark terminal can sit side by side in the same window. A tab with no explicit style follows the theme it inherits from its container (ultimately the global terminal style). Changes apply live — no restart needed.
+
+These are the *only* Ghostty configs Deepscape loads — it deliberately ignores any standalone Ghostty install's config (`~/.config/ghostty/config` or `~/Library/Application Support/com.mitchellh.ghostty/config`), so embedded terminals look the same on every machine regardless of what else is installed. Because the files are regenerated from Deepscape's settings, edit the terminal colors/font in Deepscape's settings rather than in these files (manual edits are overwritten on the next sync).
 
 ## Live Reloading
 
