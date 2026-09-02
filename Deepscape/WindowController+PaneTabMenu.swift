@@ -109,8 +109,8 @@ extension WindowController {
             mi.target = self
             mi.representedObject = info(["value": value])
             mi.state = {
-                if value == "inherit" { return tab.surface?.styleOverride == nil ? .on : .off }
-                return tab.surface?.styleOverride == value ? .on : .off
+                if value == "inherit" { return tab.styleOverride == nil ? .on : .off }
+                return tab.styleOverride == value ? .on : .off
             }()
             styleSub.addItem(mi)
         }
@@ -357,7 +357,7 @@ extension WindowController {
               let id = info["tabID"] as? UUID,
               let value = info["value"] as? String,
               let index = group.tabs.firstIndex(where: { $0.id == id }) else { return }
-        group.tabs[index].updateSurface { $0.styleOverride = value == "inherit" ? nil : value }
+        group.tabs[index].styleOverride = value == "inherit" ? nil : value
     }
 
     @objc private func paneContextClose(_ sender: NSMenuItem) {

@@ -74,7 +74,7 @@ If `scene` is omitted, the window opens empty.
 | `workingDirectory` | string | Absolute directory the terminal starts in (terminal surfaces). Falls back to the project directory if omitted or if the path no longer exists. Written automatically when a layout/session is saved, capturing the shell's current directory |
 | `id`            | string   | Optional stable identifier (see below) |
 | `args`          | object   | Key-value string pairs passed to plugin apps as URL query parameters |
-| `style`         | string   | `"light"`, `"dark"`, or omit to inherit from global settings |
+| `style`         | string   | `"light"`, `"dark"`, or omit to inherit from the tab's container (ultimately global settings). Themes the tab's content (including embedded terminals), not the tab bar around it |
 | `injectScripts` | string[] | JavaScript files to inject into the page (optional, browser surfaces only) |
 
 The `kind` field selects which renderer to use. The default is `"browser"` (WKWebView). Set it to `"terminal"` to embed a native terminal powered by [Ghostty](https://ghostty.org). Terminal surfaces don't need a `url` — they start the user's default shell in the project directory; use `command` to run a specific command instead. Any other value is treated as a **plugin app name** — see [Plugin Apps](plugin-apps.md).
@@ -99,6 +99,7 @@ The `injectScripts` field lists JavaScript files to inject into the page at docu
 |-------------------|---------|-------------|
 | `children`        | array   | The group's tabs — each an arbitrary node |
 | `title`           | string  | Tab label when this group is itself a tab (a nested group) |
+| `style`           | string  | `"light"`, `"dark"`, or omit to inherit — when this group is itself a tab, sets the base theme for its content and everything inside it (unless a descendant overrides its own) |
 | `selected`        | number  | Optional index of the initially selected tab (default 0) |
 | `active`          | boolean | Optional — marks this pane as the initially focused one. At most one group per window should set it; defaults to the first pane. Written automatically when a layout/session is saved |
 | `toolbarHidden`   | boolean | Optional — hide this group's tab bar |
@@ -153,6 +154,7 @@ A tab can itself contain sub-tabs — make that tab a nested `group`:
 | `children`    | array    | The child panes (each a `group` or nested `split`) |
 | `ratios`      | number[] | Optional initial size fractions per child. `orientation` decides whether they divide width (`horizontal`) or height (`vertical`). Omit for equal sizes. |
 | `title`       | string   | Tab label when this split is itself a tab (a split inside a group) |
+| `style`       | string   | `"light"`, `"dark"`, or omit to inherit — when this split is itself a tab, sets the base theme for everything inside it (unless a descendant overrides its own) |
 
 `horizontal` places children **side by side**; `vertical` **stacks** them:
 

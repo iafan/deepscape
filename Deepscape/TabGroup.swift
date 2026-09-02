@@ -229,7 +229,7 @@ enum PaneBuilder {
                              defaultToolbarStyle: defaultToolbarStyle,
                              defaultToolbarPosition: defaultToolbarPosition,
                              defaultToolbarWidth: defaultToolbarWidth)
-            return Tab(title: config.title ?? "Group", pane: pane)
+            return Tab(title: config.title ?? "Group", styleOverride: config.style, pane: pane)
         }
     }
 }

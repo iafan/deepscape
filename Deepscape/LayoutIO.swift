@@ -156,27 +156,31 @@ extension WindowController {
 
     /// Serialize a live pane node into its config form. `title` labels the node when it
     /// sits as a group child (i.e. becomes a tab's label).
-    private func paneConfig(from node: PaneNode, title: String?) -> PaneConfig {
+    /// `title` and `style` label the node when it sits as a group child (i.e. carries a
+    /// tab's own metadata); both are nil for interior (non-tab) nodes.
+    private func paneConfig(from node: PaneNode, title: String?, style: String? = nil) -> PaneConfig {
         switch node {
         case .surface(let surface):
-            return .surface(surfaceConfig(from: surface, title: title, tabID: nil))
+            return .surface(surfaceConfig(from: surface, title: title, tabID: nil, style: style))
         case .split(let split):
             return .split(PaneConfig.SplitConfig(
                 title: title,
                 id: nil,
                 orientation: split.orientation,
                 ratios: split.ratios,
-                children: split.children.map { paneConfig(from: $0, title: nil) }
+                children: split.children.map { paneConfig(from: $0, title: nil) },
+                style: style
             ))
         case .group(let group):
-            return .group(groupConfig(from: group, title: title))
+            return .group(groupConfig(from: group, title: title, style: style))
         }
     }
 
-    private func groupConfig(from group: TabGroup, title: String?) -> PaneConfig.GroupConfig {
+    private func groupConfig(from group: TabGroup, title: String?, style: String? = nil) -> PaneConfig.GroupConfig {
         PaneConfig.GroupConfig(
             title: title,
             id: nil,
+            style: style,
             selected: group.tabs.firstIndex { $0.id == group.selectedTabID },
             active: group.id == activeGroupID ? true : nil,
             toolbarHidden: group.toolbarHidden,
@@ -187,17 +191,18 @@ extension WindowController {
         )
     }
 
-    /// Serialize a tab (a group child) into a config labeled with the tab's title.
+    /// Serialize a tab (a group child) into a config labeled with the tab's title and
+    /// carrying its per-tab style override.
     private func tabConfig(from tab: Tab) -> PaneConfig {
         switch tab.pane {
         case .surface(let surface):
-            return .surface(surfaceConfig(from: surface, title: tab.title, tabID: tab.id))
+            return .surface(surfaceConfig(from: surface, title: tab.title, tabID: tab.id, style: tab.styleOverride))
         case .split, .group:
-            return paneConfig(from: tab.pane, title: tab.title)
+            return paneConfig(from: tab.pane, title: tab.title, style: tab.styleOverride)
         }
     }
 
-    private func surfaceConfig(from surface: Surface, title: String?, tabID: UUID?) -> PaneConfig.SurfaceConfig {
+    private func surfaceConfig(from surface: Surface, title: String?, tabID: UUID?, style: String?) -> PaneConfig.SurfaceConfig {
         PaneConfig.SurfaceConfig(
             title: title,
             kind: surface.app,
@@ -208,7 +213,7 @@ extension WindowController {
             injectScripts: surface.injectScripts.isEmpty ? nil : surface.injectScripts,
             id: nil,
             args: surface.args.isEmpty ? nil : surface.args,
-            style: surface.styleOverride
+            style: style
         )
     }
 

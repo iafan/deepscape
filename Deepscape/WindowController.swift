@@ -637,7 +637,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             if let oldTab, Self.structureMatches(oldTab.pane, child) {
                 reconcilePane(oldTab.pane, child, defaults: defaults)
                 return Tab(id: id, title: child.title ?? oldTab.title,
-                           configKey: configKey, pane: oldTab.pane)
+                           configKey: configKey, styleOverride: child.style, pane: oldTab.pane)
             }
             let pane = PaneBuilder.build(
                 child,
@@ -646,7 +646,8 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
                 defaultToolbarPosition: defaults.toolbarPosition,
                 defaultToolbarWidth: defaults.toolbarWidth
             )
-            return Tab(id: id, title: child.title ?? "Group", configKey: configKey, pane: pane)
+            return Tab(id: id, title: child.title ?? "Group", configKey: configKey,
+                       styleOverride: child.style, pane: pane)
         }
     }
 

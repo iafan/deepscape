@@ -126,9 +126,11 @@ indirect enum PaneConfig: Codable, Equatable {
         /// mismatched in count. Live divider drags override these in memory only.
         var ratios: [Double]?
         var children: [PaneConfig]
+        /// Per-tab theme override when this split is a tab's content ("light"/"dark"/nil).
+        var style: String?
 
         private enum CodingKeys: String, CodingKey {
-            case title, id, orientation, ratios, children
+            case title, id, orientation, ratios, children, style
         }
     }
 
@@ -136,6 +138,8 @@ indirect enum PaneConfig: Codable, Equatable {
     struct GroupConfig: Codable, Equatable {
         var title: String?
         var id: String?
+        /// Per-tab theme override when this group is a tab's content ("light"/"dark"/nil).
+        var style: String?
         /// Index of the initially selected tab. Defaults to 0.
         var selected: Int?
         /// Marks this group as the window's active (focused) pane. At most one group in a
@@ -150,7 +154,7 @@ indirect enum PaneConfig: Codable, Equatable {
         var children: [PaneConfig]
 
         private enum CodingKeys: String, CodingKey {
-            case title, id, selected, active, toolbarHidden, toolbarStyle, toolbarPosition, toolbarWidth, children
+            case title, id, selected, active, toolbarHidden, toolbarStyle, toolbarPosition, toolbarWidth, children, style
         }
     }
 
@@ -200,6 +204,15 @@ extension PaneConfig {
         case .surface(let cfg): return cfg.title
         case .split(let cfg): return cfg.title
         case .group(let cfg): return cfg.title
+        }
+    }
+
+    /// The node's per-tab theme override (used when it is a group child).
+    var style: String? {
+        switch self {
+        case .surface(let cfg): return cfg.style
+        case .split(let cfg): return cfg.style
+        case .group(let cfg): return cfg.style
         }
     }
 

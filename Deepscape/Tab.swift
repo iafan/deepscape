@@ -17,24 +17,33 @@ struct Tab: Identifiable, Hashable {
     var configKey: String
     /// This tab's content. `.surface` renders one app; `.split` renders sub-panes.
     var pane: PaneNode
+    /// Per-tab theme override: nil = inherit, "light", "dark". Lives on the tab (like
+    /// `title`) rather than the surface so a subdivided tab (`.split`/`.group`) can carry
+    /// it too, setting the base theme for everything inside it.
+    var styleOverride: String?
 
-    init(id: UUID = UUID(), title: String, configKey: String = "", pane: PaneNode) {
+    init(id: UUID = UUID(), title: String, configKey: String = "",
+         styleOverride: String? = nil, pane: PaneNode) {
         self.id = id
         self.title = title
         self.configKey = configKey
+        self.styleOverride = styleOverride
         self.pane = pane
     }
 
     /// Convenience for the common leaf case: a tab showing a single surface.
-    init(id: UUID = UUID(), title: String, surface: Surface, configKey: String = "") {
-        self.init(id: id, title: title, configKey: configKey, pane: .surface(surface))
+    init(id: UUID = UUID(), title: String, surface: Surface, configKey: String = "",
+         styleOverride: String? = nil) {
+        self.init(id: id, title: title, configKey: configKey,
+                  styleOverride: styleOverride, pane: .surface(surface))
     }
 
     /// Build a leaf tab from a surface config, labeling it from the config's title
     /// (falling back to a name derived from the surface kind).
     init(id: UUID = UUID(), from config: PaneConfig.SurfaceConfig, configKey: String) {
         self.init(id: id, title: config.title ?? PaneBuilder.defaultTitle(forKind: config.kind),
-                  configKey: configKey, pane: .surface(Surface(from: config)))
+                  configKey: configKey, styleOverride: config.style,
+                  pane: .surface(Surface(from: config)))
     }
 
     /// The surface this tab shows, or nil when the tab is subdivided (`.split`).
@@ -58,6 +67,7 @@ struct Tab: Identifiable, Hashable {
         lhs.id == rhs.id
             && lhs.title == rhs.title
             && lhs.configKey == rhs.configKey
+            && lhs.styleOverride == rhs.styleOverride
             && lhs.pane == rhs.pane
     }
 }

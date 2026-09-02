@@ -87,13 +87,14 @@ The tree is recursive: a `group`'s tab or a `split`'s pane can be any node, so a
   - `{"keyup": "keyname"}` — send only the key-up event.
   - `{"pause": ms}` — wait the given number of milliseconds before the next step.
   Key values can be a name string or a raw macOS keycode number. Modifier prefixes: `ctrl`, `shift`, `alt`/`opt`, `cmd`/`super`, joined with `+`. Named keys: `enter`/`return`, `tab`, `space`, `backspace`, `delete`, `escape`/`esc`, arrow keys, `home`, `end`, `pageup`, `pagedown`, letters `a`-`z`, digits `0`-`9`, and `f1`-`f12`. Only applies to `"terminal"` surfaces.
-- `style` — `"light"`, `"dark"`, or omit to inherit from global settings.
+- `style` — `"light"`, `"dark"`, or omit to inherit from the tab's container (ultimately global settings). Themes the tab's content (including embedded terminals), not the tab bar around it.
 - `injectScripts` — array of `.js` file paths (relative to `.deepscape/`) or URLs to inject at page load.
 
 ### `group` nodes
 
 - `children` — the group's tabs (each an arbitrary node).
 - `title` — tab label when this group is itself a tab (a nested group).
+- `style` — `"light"`, `"dark"`, or omit to inherit — when this group is itself a tab, sets the base theme for its content and everything inside it (unless a descendant overrides its own).
 - `selected` — optional index of the initially selected tab (default 0).
 - `toolbarHidden` / `toolbarStyle` / `toolbarPosition` / `toolbarWidth` — this group's own tab bar (see Appearance below). Every group owns its tab bar; the scene root group controls the window's primary one. Omitted fields fall back to app-wide defaults.
 
@@ -103,6 +104,7 @@ The tree is recursive: a `group`'s tab or a `split`'s pane can be any node, so a
 - `ratios` — optional initial size fractions per child (divide width for `horizontal`, height for `vertical`); omit for equal sizes.
 - `children` — the child panes, each a `group` or nested `split`.
 - `title` — tab label when this split is itself a tab (a split inside a group).
+- `style` — `"light"`, `"dark"`, or omit to inherit — when this split is itself a tab, sets the base theme for everything inside it (unless a descendant overrides its own).
 
 ### Window Geometry
 

@@ -30,7 +30,10 @@ struct PaneTreeView: View {
             PaneView(group: group, store: store, projectDir: projectDir,
                      windowController: windowController, inheritedScheme: inheritedScheme)
         case .split(let split):
-            RatioSplitView(node: split) { child in
+            // The split's dividers follow the inherited theme (the global style at the
+            // root), so a themed subtree's gaps match its panes.
+            let scheme = AppSettings.shared.toolbarColorScheme(forSelectedTab: nil, inherited: inheritedScheme)
+            RatioSplitView(node: split, colorScheme: scheme) { child in
                 PaneTreeView(node: child, store: store, projectDir: projectDir,
                              windowController: windowController, inheritedScheme: inheritedScheme)
             }
@@ -47,6 +50,8 @@ struct PaneTreeView: View {
 /// dividers that adjust the ratios in memory only (never persisted).
 struct RatioSplitView<Child: View>: View {
     @ObservedObject var node: SplitNode
+    /// Theme for the dividers between panes, so they match the subtree's scheme.
+    var colorScheme: ColorScheme = .dark
     @ViewBuilder let child: (PaneNode) -> Child
 
     private let dividerThickness: CGFloat = 4
@@ -91,6 +96,7 @@ struct RatioSplitView<Child: View>: View {
         PaneDivider(
             orientation: horizontal ? .vertical : .horizontal,
             thickness: dividerThickness,
+            colorScheme: colorScheme,
             coordinateSpace: .named(spaceName),
             onChanged: { translation in
                 let start = dragStartRatios ?? node.ratios
@@ -123,6 +129,8 @@ struct PaneDivider: View {
 
     let orientation: Orientation
     var thickness: CGFloat = 4
+    /// Theme this divider is drawn in, so it matches the panes it sits between.
+    var colorScheme: ColorScheme = .dark
     let coordinateSpace: CoordinateSpace
     let onChanged: (_ translation: CGSize) -> Void
     let onEnded: () -> Void
@@ -137,7 +145,7 @@ struct PaneDivider: View {
             let vertical = orientation == .vertical
             let length = vertical ? g.size.height : g.size.width
             let f = length > 0 ? min(24 / length, 0.5) : 0
-            let base = AppSettings.shared.themeColor("colors.fg").opacity(0.06)
+            let base = AppSettings.shared.themeColor("colors.fg", for: colorScheme).opacity(0.06)
             Rectangle()
                 .fill(LinearGradient(
                     stops: [
@@ -157,8 +165,8 @@ struct PaneDivider: View {
     var body: some View {
         let highlighted = hovered || dragging
         let color = highlighted
-            ? AppSettings.shared.themeColor("colors.selectionBg")
-            : AppSettings.shared.themeColor("colors.bg")
+            ? AppSettings.shared.themeColor("colors.selectionBg", for: colorScheme)
+            : AppSettings.shared.themeColor("colors.bg", for: colorScheme)
         Rectangle()
             .fill(color)
             .frame(
@@ -278,6 +286,7 @@ struct PaneView: View {
     private var sidebarDivider: some View {
         PaneDivider(
             orientation: .vertical,
+            colorScheme: toolbarColorScheme,
             coordinateSpace: .named(paneSpaceName),
             onChanged: { translation in
                 let start = dragStartWidth ?? group.toolbarWidth
@@ -322,9 +331,16 @@ struct PaneView: View {
                     // single surface. Recurses back through PaneTreeView → PaneView, whose
                     // own leaves round themselves. Children inherit this tab's content
                     // scheme as their base, so a light tab makes everything inside light
-                    // unless a child redefines its own style.
+                    // unless a child redefines its own style. Round the split's OUTER
+                    // boundary the same way a leaf surface is rounded, so a subdivided tab
+                    // gets the same rounded, parent-backed corners — the clip reveals the
+                    // pane's parent-colored background (below).
                     PaneTreeView(node: tab.pane, store: store, projectDir: projectDir,
                                  windowController: windowController, inheritedScheme: contentColorScheme)
+                        .modifier(RoundedPaneClip(
+                            enabled: AppSettings.shared.roundedPaneCorners.boolValue,
+                            cornerRadius: Self.paneCornerRadius
+                        ))
                 }
             }
         }

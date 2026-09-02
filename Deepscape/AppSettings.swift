@@ -57,13 +57,18 @@ class AppSettings {
     /// scheme, for a nested pane), used as the base instead of the global style. It's
     /// nil at the top level, where the global style is the base.
     func toolbarColorScheme(forSelectedTab tab: Tab?, inherited: ColorScheme? = nil) -> ColorScheme {
-        let base = inherited ?? (style.stringValue == "light" ? .light : .dark)
+        // An inherited scheme means an ancestor explicitly themed this subtree ("everything
+        // inside is <scheme>"). That intent wins over the global defaults — including the
+        // per-terminal default — for every descendant until one redefines its own style.
+        if let inherited { return inherited }
+
+        let base: ColorScheme = style.stringValue == "light" ? .light : .dark
         guard adaptiveToolbarTheme.boolValue else {
             return base
         }
         if tab?.surface?.app == .terminal {
             var variant = terminalStyle.stringValue
-            if variant == "inherit" { variant = base == .light ? "light" : "dark" }
+            if variant == "inherit" { variant = style.stringValue }
             return variant == "light" ? .light : .dark
         }
         return base
@@ -73,7 +78,7 @@ class AppSettings {
     /// override wins; otherwise it follows the toolbar scheme (which inherits from the
     /// enclosing container via `inherited`).
     func contentColorScheme(forSelectedTab tab: Tab?, inherited: ColorScheme? = nil) -> ColorScheme {
-        if let override = tab?.surface?.styleOverride {
+        if let override = tab?.styleOverride {
             return override == "light" ? .light : .dark
         }
         return toolbarColorScheme(forSelectedTab: tab, inherited: inherited)

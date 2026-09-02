@@ -25,13 +25,11 @@ struct Surface: Equatable, Identifiable {
     var sendSequence: [SendStep]?
     var injectScripts: [URL]
     var args: [String: String]
-    var styleOverride: String?  // nil = inherit, "light", "dark"
 
     init(id: UUID = UUID(), app: TabApp = .browser, url: URL? = nil,
          command: String? = nil, workingDirectory: String? = nil,
          sendSequence: [SendStep]? = nil,
-         injectScripts: [URL] = [], args: [String: String] = [:],
-         styleOverride: String? = nil) {
+         injectScripts: [URL] = [], args: [String: String] = [:]) {
         self.id = id
         self.app = app
         self.url = url
@@ -40,7 +38,6 @@ struct Surface: Equatable, Identifiable {
         self.sendSequence = sendSequence
         self.injectScripts = injectScripts
         self.args = args
-        self.styleOverride = styleOverride
     }
 
     init(from config: PaneConfig.SurfaceConfig) {
@@ -52,6 +49,5 @@ struct Surface: Equatable, Identifiable {
         self.sendSequence = config.sendSequence
         self.injectScripts = config.injectScripts ?? []
         self.args = config.args ?? [:]
-        self.styleOverride = config.style
     }
 }
