@@ -27,6 +27,10 @@ import WebKit
 class WebViewContainer: NSView {
     private var errorOverlay: NSView?
     private var authOverlay: NSView?
+    /// True while a retry (Reload from an error) is in flight: the web view stays
+    /// hidden — even though the error overlay is gone — until the navigation
+    /// commits, so the stale page doesn't flash before a repeated failure.
+    private var awaitingCommit = false
 
     var coordinator: WebView.Coordinator? {
         didSet {
@@ -35,6 +39,11 @@ class WebViewContainer: NSView {
             }
             coordinator?.onAuthChallengeChanged = { [weak self] in
                 self?.updateAuthOverlay()
+            }
+            coordinator?.onNavigationCommitted = { [weak self] in
+                guard let self, self.awaitingCommit else { return }
+                self.awaitingCommit = false
+                self.syncWebViewVisibility()
             }
         }
     }
@@ -67,7 +76,7 @@ class WebViewContainer: NSView {
 
     /// The web view is hidden whenever a full-cover overlay is showing.
     private func syncWebViewVisibility() {
-        coordinator?.wkWebView?.isHidden = errorOverlay != nil || authOverlay != nil
+        coordinator?.wkWebView?.isHidden = errorOverlay != nil || authOverlay != nil || awaitingCommit
     }
 
     func showError(message: String, detail: String?, buttons: [PlaceholderButton] = []) {
@@ -102,14 +111,22 @@ class WebViewContainer: NSView {
             return
         }
 
+        // The overlay now governs visibility; drop any pending retry gate so a
+        // later Go Back reveals the web view correctly.
+        awaitingCommit = false
+
         let webView = coordinator?.wkWebView
 
         var buttons: [PlaceholderButton] = []
 
         // Reload retries the failing URL directly (see Coordinator.reload), which
-        // clears the error and, on success, dismisses this overlay.
+        // clears the error and, on success, dismisses this overlay. Keep the web
+        // view hidden through the retry until the navigation commits, so the stale
+        // page doesn't flash before a repeated failure.
         buttons.append(PlaceholderButton(title: "Reload") { [weak self] in
-            self?.coordinator?.reload()
+            guard let self else { return }
+            self.awaitingCommit = true
+            self.coordinator?.reload()
         })
 
         // Provisional failure: navigation failed before committing, previous page is still loaded.

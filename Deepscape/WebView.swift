@@ -273,6 +273,10 @@ enum WebView {
         }
         var onAuthChallengeChanged: (() -> Void)?
 
+        /// Fired when a navigation commits (the server started responding), so the
+        /// container can reveal a web view it was keeping hidden during a retry.
+        var onNavigationCommitted: (() -> Void)?
+
         func userContentController(_ userContentController: WKUserContentController,
                                    didReceive message: WKScriptMessage) {
             NSLog("[WebView JS] %@", String(describing: message.body))
@@ -281,6 +285,7 @@ enum WebView {
         func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
             let isInternal = Coordinator.isInternalURL(webView.url)
             webView.setValue(!isInternal, forKey: "drawsBackground")
+            onNavigationCommitted?()
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
