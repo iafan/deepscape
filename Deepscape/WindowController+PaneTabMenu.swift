@@ -36,9 +36,15 @@ extension WindowController {
         // Browser tabs (which have a URL) edit both URL and title. Terminal and
         // split-container tabs have no URL, so they only edit the title.
         if let tabURL = tab.surface?.url {
-            // Prefer the live web view's current URL (after in-page navigation)
-            // over the surface's stored URL, which only holds the initial value.
-            let currentURL = tabViewStore?.coordinator(for: tabID)?.wkWebView?.url ?? tabURL
+            // Show what the tab is actually trying to load. On a failed navigation
+            // WebKit reverts `webView.url` to the last committed page, so prefer the
+            // failing URL — otherwise the dialog shows the old URL and re-submitting
+            // the intended one looks unchanged, so no reload fires. Fall back to the
+            // live URL (after in-page navigation), then the stored surface URL.
+            let coordinator = tabViewStore?.coordinator(for: tabID)
+            let currentURL = coordinator?.navigationError?.failingURL
+                ?? coordinator?.wkWebView?.url
+                ?? tabURL
             tabEditDialog.onSubmit = { [weak group] (url: URL, title: String) in
                 guard let group,
                       let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
