@@ -163,6 +163,11 @@ class LeaderKeyManager {
     private func hideAllHighlights() {
         hideWindowHighlight()
         paneOverlay.hide()
+        // Independent of which highlight was showing: the cursor dot accompanies both
+        // the window border and the pane overlay, so hide it here rather than coupling
+        // it to hideWindowHighlight (which early-returns in a multi-pane window where
+        // only the pane overlay — not the window panel — was ever shown).
+        hideCursorDot()
     }
 
     /// Track the two most recently activated panes for `\` toggle-to-previous.
@@ -427,7 +432,6 @@ class LeaderKeyManager {
         }, completionHandler: {
             panel.orderOut(nil)
         })
-        hideCursorDot()
     }
 
     // MARK: - Cursor Dot
