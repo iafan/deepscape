@@ -396,6 +396,8 @@ final class LayoutTreeWindowController: NSObject, NSWindowDelegate {
             panel.contentView = NSHostingView(rootView: LayoutTreeView(model: model))
             panel.center()
             window = panel
+            // Join spatial (leader-key) navigation like a regular window.
+            LeaderKeyManager.shared.registerAuxiliaryWindow(panel)
         }
         // Force the window to Deepscape's preferred light/dark style (like the About
         // window), instead of following the OS appearance. Re-applied on each show so a

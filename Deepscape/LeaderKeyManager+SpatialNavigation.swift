@@ -50,7 +50,7 @@ extension LeaderKeyManager {
         var best: PaneTarget?
         var bestScore = CGFloat.infinity
 
-        for target in paneTargets() where target.group !== source.group {
+        for target in paneTargets() where !target.isSameTarget(as: source) {
             let frame = target.frame
             let dx = frame.midX - cursor.x
             let dy = frame.midY - cursor.y

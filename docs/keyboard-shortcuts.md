@@ -34,4 +34,6 @@ Press **Esc** twice in quick succession (within 200ms) to enter sticky mode. The
 
 Panes tile a window's content (see [Split Views](configuration-files.md)). For
 navigation (arrows, `[`, `]`, `\`), every pane behaves like an independent
-window — you move across panes and windows as one grid.
+window — you move across panes and windows as one grid. Helper windows such as
+the Layout Tree and About windows join the same grid, so the arrow keys move
+into and out of them too.

@@ -39,8 +39,8 @@ extension LeaderKeyManager {
 
         guard targets.count > 1 else { return }
 
-        let currentGroup = currentPaneTarget()?.group
-        let currentIndex = targets.firstIndex { $0.group === currentGroup } ?? 0
+        let current = currentPaneTarget()
+        let currentIndex = current.flatMap { cur in targets.firstIndex { $0.isSameTarget(as: cur) } } ?? 0
         let nextIndex = forward
             ? (currentIndex + 1) % targets.count
             : (currentIndex - 1 + targets.count) % targets.count

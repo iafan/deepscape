@@ -86,15 +86,63 @@ class LeaderKeyManager {
     /// A navigable pane: a leaf tab group with its on-screen frame. A non-split
     /// window contributes one target (≈ the window); a split window contributes one
     /// per pane.
+    /// A navigable rectangle: either a leaf tab group inside a WindowController, or a
+    /// standalone auxiliary window (Layout Tree, About, …) that opts in via
+    /// `registerAuxiliaryWindow`. Both participate in spatial navigation identically —
+    /// only pane-specific behavior (activating a pane, the multi-pane overlay) is gated
+    /// on the `.pane` case.
     struct PaneTarget {
-        let controller: WindowController
-        let group: TabGroup
+        enum Kind {
+            case pane(controller: WindowController, group: TabGroup)
+            case auxiliary(window: NSWindow)
+        }
+        let kind: Kind
         let frame: CGRect
-        var window: NSWindow? { controller.window }
-        var isMultiPane: Bool { controller.visibleLeafGroups.count > 1 }
+
+        var window: NSWindow? {
+            switch kind {
+            case .pane(let controller, _): return controller.window
+            case .auxiliary(let window): return window
+            }
+        }
+        var group: TabGroup? {
+            if case .pane(_, let group) = kind { return group }
+            return nil
+        }
+        var controller: WindowController? {
+            if case .pane(let controller, _) = kind { return controller }
+            return nil
+        }
+        /// Only a multi-pane window draws the per-pane overlay; an aux window (no panes)
+        /// always uses the plain window border.
+        var isMultiPane: Bool {
+            if case .pane(let controller, _) = kind { return controller.visibleLeafGroups.count > 1 }
+            return false
+        }
+        /// Identity for excluding the source from the candidate set: same pane group, or
+        /// same aux window.
+        func isSameTarget(as other: PaneTarget) -> Bool {
+            switch (kind, other.kind) {
+            case let (.pane(_, g1), .pane(_, g2)): return g1 === g2
+            case let (.auxiliary(w1), .auxiliary(w2)): return w1 === w2
+            default: return false
+            }
+        }
     }
 
-    /// All navigable panes across all focusable, visible windows on the active space.
+    /// Standalone helper windows that opt into spatial navigation. Weakly held so a
+    /// released window drops out on its own; `paneTargets` filters by visibility, so no
+    /// deregister-on-close is needed. Helper controllers register once at creation.
+    private let auxiliaryWindows = NSHashTable<NSWindow>.weakObjects()
+
+    /// Opt a standalone helper window (Layout Tree, About, …) into spatial navigation.
+    /// Idempotent — safe to call once when the window is created.
+    func registerAuxiliaryWindow(_ window: NSWindow) {
+        auxiliaryWindows.add(window)
+    }
+
+    /// All navigable targets across all visible windows on the active space: leaf panes
+    /// of focusable WindowControllers, plus registered auxiliary windows.
     func paneTargets() -> [PaneTarget] {
         var targets: [PaneTarget] = []
         for controller in WindowController.allControllers {
@@ -109,22 +157,27 @@ class LeaderKeyManager {
                 let frame = group.frameInWindow != .zero
                     ? window.convertToScreen(group.frameInWindow)
                     : window.frame
-                targets.append(PaneTarget(controller: controller, group: group, frame: frame))
+                targets.append(PaneTarget(kind: .pane(controller: controller, group: group), frame: frame))
             }
+        }
+        for window in auxiliaryWindows.allObjects {
+            guard window.isOnActiveSpace, !window.isMiniaturized, window.isVisible else { continue }
+            targets.append(PaneTarget(kind: .auxiliary(window: window), frame: window.frame))
         }
         return targets
     }
 
-    /// The pane the user is currently in (active group of the key window).
+    /// The target the user is currently in: the active pane of the key WindowController,
+    /// or the key auxiliary window.
     func currentPaneTarget() -> PaneTarget? {
-        guard let window = NSApp.keyWindow,
-              let controller = WindowController.allControllers.first(where: { $0.window === window }) else {
-            return nil
-        }
-        let group = controller.activeGroup
+        guard let window = NSApp.keyWindow else { return nil }
         let targets = paneTargets()
-        return targets.first { $0.group === group }
-            ?? targets.first { $0.controller === controller }
+        if let controller = WindowController.allControllers.first(where: { $0.window === window }) {
+            let group = controller.activeGroup
+            return targets.first { $0.group === group }
+                ?? targets.first { $0.controller === controller }
+        }
+        return targets.first { $0.window === window }
     }
 
     /// Focus a pane target: raise its window, make it the active pane, focus its
@@ -136,9 +189,13 @@ class LeaderKeyManager {
         if window !== NSApp.keyWindow {
             window.makeKeyAndOrderFront(nil)
         }
-        target.controller.activatePane(target.group)
+        // Pane-specific: activate the pane and remember it for `\` toggle. Aux windows
+        // have no panes — raising the window (above) is the whole focus action.
+        if case .pane(let controller, let group) = target.kind {
+            controller.activatePane(group)
+            recordActivePane(group)
+        }
         lastFocusedWindow = window
-        recordActivePane(target.group)
         showHighlight(for: target)
     }
 
@@ -334,7 +391,7 @@ class LeaderKeyManager {
         lastFocusedWindow = NSApp.keyWindow
         if let target = currentPaneTarget() {
             navigationCursor = CGPoint(x: target.frame.midX, y: target.frame.midY)
-            recordActivePane(target.group)
+            if let group = target.group { recordActivePane(group) }
             showHighlight(for: target)
         } else if let window = lastFocusedWindow {
             navigationCursor = CGPoint(x: window.frame.midX, y: window.frame.midY)

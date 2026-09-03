@@ -139,6 +139,9 @@ class AboutWindowController: NSWindowController {
         window.isReleasedWhenClosed = false
 
         super.init(window: window)
+
+        // Join spatial (leader-key) navigation like a regular window.
+        LeaderKeyManager.shared.registerAuxiliaryWindow(window)
     }
 
     required init?(coder: NSCoder) {
