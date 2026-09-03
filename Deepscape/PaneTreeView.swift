@@ -139,13 +139,12 @@ struct PaneDivider: View {
     @State private var dragging = false
 
     /// A 2px line down the middle of the divider that fades out over the last 24px at
-    /// each end, in a semitransparent foreground color.
-    private var splitLine: some View {
+    /// each end, in the given color.
+    private func splitLine(color base: Color) -> some View {
         GeometryReader { g in
             let vertical = orientation == .vertical
             let length = vertical ? g.size.height : g.size.width
             let f = length > 0 ? min(24 / length, 0.5) : 0
-            let base = AppSettings.shared.themeColor("colors.fg", for: colorScheme).opacity(0.06)
             Rectangle()
                 .fill(LinearGradient(
                     stops: [
@@ -164,20 +163,20 @@ struct PaneDivider: View {
 
     var body: some View {
         let highlighted = hovered || dragging
-        let color = highlighted
-            ? AppSettings.shared.themeColor("colors.selectionBg", for: colorScheme)
-            : AppSettings.shared.themeColor("colors.bg", for: colorScheme)
         Rectangle()
-            .fill(color)
+            .fill(AppSettings.shared.themeColor("colors.bg", for: colorScheme))
             .frame(
                 width: orientation == .vertical ? thickness : nil,
                 height: orientation == .vertical ? nil : thickness
             )
-            // Optional 2px line down the middle of the divider so the split is visible
-            // at rest. Hidden while highlighted, where the whole bar takes the accent.
+            // The 2px line down the middle of the divider. When hovered/dragged it takes
+            // the selection color to mark the active split; otherwise it's a faint
+            // foreground line shown only when the "show split lines" setting is on.
             .overlay {
-                if AppSettings.shared.showSplitLines.boolValue && !highlighted {
-                    splitLine
+                if highlighted {
+                    splitLine(color: AppSettings.shared.themeColor("colors.selectionBg", for: colorScheme))
+                } else if AppSettings.shared.showSplitLines.boolValue {
+                    splitLine(color: AppSettings.shared.themeColor("colors.fg", for: colorScheme).opacity(0.06))
                 }
             }
             .contentShape(Rectangle())
