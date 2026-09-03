@@ -117,7 +117,7 @@ These live on a `group` node — set them on the scene root group for the window
 - `toolbarStyle` — `"large"` (default), `"compact"`, or `"tiny"`. Controls tab-button size only (not the width of a vertical tab menu).
 - `toolbarPosition` — which edge the tab menu sits on: `"top"` (default), `"bottom"`, `"left"`, or `"right"`. `"left"` / `"right"` render the tabs as a vertical sidebar.
 - `toolbarWidth` — width in points of a vertical (`"left"`/`"right"`) tab sidebar. Default `200`. Also draggable at runtime via the divider between the sidebar and content. Ignored for top/bottom.
-- `toolbarHidden` — hides this group's tab bar; the content fills the pane.
+- `toolbarHidden` — hides this group's tab bar; the content fills the pane. Applies only to a single-tab group — a group with two or more tabs always shows its bar so the tabs stay reachable.
 
 ### Window properties (top-level)
 

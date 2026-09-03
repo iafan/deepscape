@@ -279,7 +279,7 @@ A tab bar belongs to a **group**, not the window, so these live on `group` nodes
 - **`toolbarStyle`** — `"large"` (default), `"compact"`, or `"tiny"`. Controls tab-button size only; for a vertical (`left`/`right`) menu it does **not** change the sidebar width.
 - **`toolbarPosition`** — `"top"` (default), `"bottom"`, `"left"`, or `"right"`. `left`/`right` render a vertical sidebar; a left sidebar insets its tabs below the traffic lights when visible.
 - **`toolbarWidth`** — width in points of a vertical sidebar (default 200); ignored for `top`/`bottom`. Draggable at runtime; the drag isn't written back to the config.
-- **`toolbarHidden`** — hide this group's tab bar. When the scene root group is hidden, you can still drag the window by the strip along its top edge, and right-clicking it opens a context menu for tab switching and settings.
+- **`toolbarHidden`** — hide this group's tab bar. Only takes effect while the group holds a single tab; a group with two or more tabs always shows its bar so its tabs stay reachable, and adding a second tab to a hidden group reveals the bar. When the scene root group is hidden, you can still drag the window by the strip along its top edge, and right-clicking it opens a context menu for tab switching and settings.
 
 When omitted, each falls back to the app-wide defaults (the **Toolbar Appearance** settings; `top` position, 200 pt width).
 

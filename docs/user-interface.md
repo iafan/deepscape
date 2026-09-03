@@ -76,7 +76,7 @@ on that pane alone, so a pane behaves like an independent window:
 
 - **New Tab** — add a tab to this pane.
 - **Toolbar size** — set this pane's tab-bar height.
-- **Hide toolbar / Show toolbar** — toggle this pane's tab bar.
+- **Hide toolbar / Show toolbar** — toggle this pane's tab bar. Disabled while the pane holds two or more tabs, since hiding the bar would leave no way to see or switch between them.
 - **Current tab** — the active tab's actions (Reload, Edit, Style, Split Horizontally / Split Vertically, Close).
 - **Split Horizontally** — divide this pane into two side-by-side panes.
 - **Split Vertically** — divide it into two stacked panes.

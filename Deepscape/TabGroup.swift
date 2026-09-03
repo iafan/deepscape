@@ -17,7 +17,7 @@ import Foundation
 /// A live pane holding its own set of tabs and selection — the tiling unit.
 final class TabGroup: ObservableObject, Identifiable {
     let id = UUID()
-    @Published var tabs: [Tab]
+    @Published var tabs: [Tab] { didSet { enforceToolbarInvariant() } }
     @Published var selectedTabID: UUID?
     /// Index accented while its context menu is open (mirrors the window tab bar).
     @Published var accentedIndex: Int?
@@ -35,7 +35,7 @@ final class TabGroup: ObservableObject, Identifiable {
     /// @Published so a pane's own context menu can hide its tab bar or change its
     /// toolbar size and have just that pane re-render. `var` also lets a collapse fold
     /// a pane's chrome into the stable root group.
-    @Published var toolbarHidden: Bool
+    @Published var toolbarHidden: Bool { didSet { enforceToolbarInvariant() } }
     @Published var toolbarStyle: ToolbarStyle
     @Published var toolbarPosition: ToolbarPosition
     /// Width (points) of a vertical (left/right) tab menu. Set from config and mutated
@@ -48,7 +48,9 @@ final class TabGroup: ObservableObject, Identifiable {
          toolbarWidth: CGFloat = TabGroup.defaultToolbarWidth) {
         self.tabs = tabs
         self.selectedTabID = selectedTabID ?? tabs.first?.id
-        self.toolbarHidden = toolbarHidden
+        // A multi-tab group always shows its bar (see enforceToolbarInvariant); clamp
+        // here too since didSet does not fire during init.
+        self.toolbarHidden = toolbarHidden && tabs.count < 2
         self.toolbarStyle = toolbarStyle
         self.toolbarPosition = toolbarPosition
         self.toolbarWidth = toolbarWidth
@@ -61,6 +63,16 @@ final class TabGroup: ObservableObject, Identifiable {
 
     var selectedTab: Tab? {
         tabs.first { $0.id == selectedTabID }
+    }
+
+    /// Force the tab bar visible whenever the pane holds two or more tabs — hiding it
+    /// would leave no way to see or switch between them and makes keyboard navigation
+    /// unpredictable. Enforced from both `tabs` and `toolbarHidden` didSet (and init),
+    /// so the stored `toolbarHidden` is always truthful no matter which caller grew the
+    /// tab list or set the flag. Adding a second tab to a hidden pane reveals the bar;
+    /// the preference is not restored if the pane later drops back to one tab.
+    private func enforceToolbarInvariant() {
+        if toolbarHidden && tabs.count >= 2 { toolbarHidden = false }
     }
 
     func select(_ tabID: UUID) {

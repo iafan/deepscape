@@ -279,6 +279,9 @@ extension WindowController {
                               action: #selector(paneContextToggleToolbar(_:)), keyEquivalent: "")
         item.target = self
         item.representedObject = ["group": group]
+        // A pane with two or more tabs must keep its tab bar — hiding it would leave no
+        // way to see or switch tabs — so the toggle is unavailable there.
+        item.isEnabled = group.tabs.count < 2
         return item
     }
 
@@ -391,6 +394,8 @@ extension WindowController {
 
     @objc private func paneContextToggleToolbar(_ sender: NSMenuItem) {
         guard let group = group(from: sender) else { return }
+        // Never hide the tab bar of a multi-tab pane (see paneToolbarToggleItem).
+        guard group.tabs.count < 2 else { return }
         group.toolbarHidden.toggle()
     }
 
