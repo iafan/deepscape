@@ -265,6 +265,13 @@ struct PaneView: View {
     @ViewBuilder private var paneLayout: some View {
         if group.toolbarHidden {
             paneContent
+        } else if group.tabs.isEmpty {
+            // No tabs: the strip shows only its add-tab placeholder and there is no
+            // content to render. Let the pane fill its full allotted space (so the
+            // keyboard-nav highlight covers the whole pane, not just the strip)
+            // while the strip stays centered within it.
+            tabStrip
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             switch group.toolbarPosition {
             case .top:
