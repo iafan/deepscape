@@ -236,7 +236,7 @@ enum WebView {
         }
 
         func submit(username: String, password: String) {
-            completion(.useCredential, URLCredential(user: username, password: password, persistence: .forSession))
+            completion(.useCredential, URLCredential(user: username, password: password, persistence: .permanent))
         }
 
         func cancel() {
