@@ -160,6 +160,7 @@ enum WebView {
         controller.addUserScript(injectCSSScript)
         controller.addUserScript(findHelperScript)
         controller.addUserScript(DeepscapeBridge.userScript)
+        controller.addUserScript(FileSystemAPIBridge.userScript)
         for script in DownloadManager.userScripts() {
             controller.addUserScript(script)
         }
@@ -192,6 +193,7 @@ enum WebView {
         config.preferences.setValue(true, forKey: "developerExtrasEnabled")
         config.userContentController.add(coordinator, name: "logger")
         config.userContentController.addScriptMessageHandler(coordinator.bridge, contentWorld: .page, name: "deepscape")
+        config.userContentController.addScriptMessageHandler(coordinator.fileSystemBridge, contentWorld: .page, name: "fileSystemAPI")
         addAllScripts(to: config.userContentController, injectScripts: injectScripts)
 
         if let schemeHandler {
@@ -212,6 +214,7 @@ enum WebView {
         container.coordinator = coordinator
         coordinator.wkWebView = webView
         coordinator.bridge.webView = webView
+        coordinator.fileSystemBridge.webView = webView
         coordinator.currentURL = url
         coordinator.currentInjectScripts = injectScripts
         return (container, webView, coordinator)
@@ -262,6 +265,7 @@ enum WebView {
         var currentInjectScripts: [URL] = []
         let downloadManager = DownloadManager()
         let bridge = DeepscapeBridge()
+        let fileSystemBridge = FileSystemAPIBridge()
 
         var navigationError: NavigationError? {
             didSet { onNavigationErrorChanged?() }

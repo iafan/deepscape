@@ -1,0 +1,71 @@
+# Deepscape Bridge (`window.deepscape`)
+
+Pages served over the `deepscape://` scheme get a `window.deepscape` object that
+lets them read and write Deepscape's settings and open the native macOS color
+picker. It is the JavaScript side of the app's built-in UI (settings window,
+plugin app frontends), backed natively by `Deepscape/DeepscapeBridge.swift`.
+
+## Availability
+
+- **Scheme:** `deepscape:` only. On any other origin (`https:`, `file:`, …) the
+  bridge is not defined and every native call is rejected with `"Access denied"`.
+- **Frame:** main frame only.
+
+This scoping is enforced on both sides: the injected script bails out unless
+`window.location.protocol === 'deepscape:'`, and the native handler re-checks the
+frame's URL scheme and main-frame status on every message.
+
+## API
+
+All methods return a `Promise`.
+
+### `getSettings()` → `Promise<object>`
+
+Resolves with the full settings dictionary (the contents of
+`~/.deepscape/settings.json`, with defaults filled in).
+
+```js
+const settings = await window.deepscape.getSettings();
+```
+
+### `getSettingValue(key)` → `Promise<any>`
+
+Resolves with the value for a single settings key (or `null` if unset).
+
+```js
+const style = await window.deepscape.getSettingValue('style');
+```
+
+### `setSettingValue(key, value)` → `Promise<any>`
+
+Writes a settings key and resolves with the value that was set. The change is
+persisted to `settings.json` and applied live across the app.
+
+```js
+await window.deepscape.setSettingValue('style', 'light');
+```
+
+### `showColorPicker(color, onChange)` → `Promise<string>`
+
+Opens the shared macOS `NSColorPanel`, seeded with `color` (a `#rrggbb` hex
+string). The optional `onChange` callback fires with the new hex color every time
+the user adjusts the picker (the panel is continuous). The promise resolves with
+the final hex color when the panel closes.
+
+```js
+const finalColor = await window.deepscape.showColorPicker('#3366ff', (hex) => {
+  document.body.style.background = hex;
+});
+```
+
+Only one color-picker session is active at a time; opening a new one resolves the
+previous session's promise.
+
+## Implementation notes
+
+- The native side (`DeepscapeBridge`) is a `WKScriptMessageHandlerWithReply`
+  registered under the message-handler name `deepscape`.
+- Settings are stored by `SettingsStore` in `~/.deepscape/settings.json`; the file
+  is watched, so external edits and edits made through this bridge stay in sync.
+- Color-change callbacks are delivered by evaluating
+  `window.deepscape._onColorChange(id, hex)` back in the page.
