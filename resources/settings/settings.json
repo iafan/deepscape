@@ -118,7 +118,7 @@
         "name": "Show split lines",
         "description": "Draw a thin line down the middle of each split divider so pane boundaries are visible at rest.",
         "control": "toggle",
-        "default": false
+        "default": true
       }
     ]
   },
