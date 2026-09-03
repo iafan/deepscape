@@ -41,9 +41,14 @@ extension LeaderKeyManager {
         let dirVec = direction.vector
         let cosThreshold: CGFloat = 0.707 // cos(45°)
 
+        // Off-axis misalignment weighs this much more than along-axis distance, so a
+        // pane a little off the direction line still loses to one squarely in line —
+        // but only when they're at comparable distance. A pane merely spanning the
+        // cursor line (perpDist 0) no longer shadows a much closer, well-aligned pane.
+        let offAxisPenalty: CGFloat = 2.0
+
         var best: PaneTarget?
-        var bestPerpDist = CGFloat.infinity
-        var bestAlongDist = CGFloat.infinity
+        var bestScore = CGFloat.infinity
 
         for target in paneTargets() where target.group !== source.group {
             let frame = target.frame
@@ -58,10 +63,9 @@ extension LeaderKeyManager {
             let cosAngle = projection / centerDist
             guard cosAngle >= cosThreshold else { continue }
 
-            // Perpendicular distance from the direction line to the nearest
-            // edge of the candidate pane. Panes whose range spans the cursor on
-            // the cross-axis get perpDist=0, so adjacent panes aren't penalized
-            // for a small center offset.
+            // Perpendicular distance from the direction line to the nearest edge of the
+            // candidate pane. Panes whose range spans the cursor on the cross-axis get
+            // perpDist=0, so adjacent panes aren't penalized for a small center offset.
             let perpDist: CGFloat
             if abs(dirVec.x) > 0 {
                 perpDist = max(0, frame.minY - cursor.y, cursor.y - frame.maxY)
@@ -69,9 +73,13 @@ extension LeaderKeyManager {
                 perpDist = max(0, frame.minX - cursor.x, cursor.x - frame.maxX)
             }
 
-            if perpDist < bestPerpDist || (perpDist == bestPerpDist && projection < bestAlongDist) {
-                bestPerpDist = perpDist
-                bestAlongDist = projection
+            // Combine along- and off-axis distance into one score rather than treating
+            // perpDist as an absolute priority: otherwise a far full-span neighbor
+            // (perpDist 0) always beats a much closer pane sitting a pixel off the seam
+            // between two stacked panes.
+            let score = projection + perpDist * offAxisPenalty
+            if score < bestScore {
+                bestScore = score
                 best = target
             }
         }
