@@ -209,6 +209,7 @@ extension WindowController {
             url: tabID.map { liveURL(forTab: $0, surface: surface) } ?? surface.url,
             command: surface.command,
             workingDirectory: tabID.map { livePwd(forTab: $0, surface: surface) } ?? surface.workingDirectory,
+            autorun: surface.autorun ? true : nil,
             sendSequence: surface.sendSequence,
             injectScripts: surface.injectScripts.isEmpty ? nil : surface.injectScripts,
             id: nil,

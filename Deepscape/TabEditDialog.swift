@@ -1,14 +1,20 @@
 import AppKit
 
-/// A sheet for editing a tab. Browser tabs edit both Title and URL; other tabs
-/// (terminal, split-container) edit the Title only. Both modes share one
-/// consistent look with OK / Cancel buttons below — unlike the system NSAlert,
-/// which renders differently across macOS versions.
+/// A sheet for editing a tab. Browser tabs edit both Title and URL; terminal tabs
+/// edit Title + Command + an Auto-run toggle; other tabs (split-container) edit the
+/// Title only. All modes share one consistent look with OK / Cancel buttons below —
+/// unlike the system NSAlert, which renders differently across macOS versions.
 class TabEditDialog: NSPanel, NSTextFieldDelegate {
+    /// Which set of fields the sheet presents.
+    private enum Mode { case browser, titleOnly, terminal }
+
     private let urlField = NSTextField()
     private let titleField = NSTextField()
+    private let commandField = NSTextField()
     private let urlLabel = NSTextField(labelWithString: "URL:")
     private let titleLabel = NSTextField(labelWithString: "Title:")
+    private let commandLabel = NSTextField(labelWithString: "Command:")
+    private let autorunCheckbox = NSButton(checkboxWithTitle: "Auto-run on open", target: nil, action: nil)
     private let okButton = NSButton()
     private let cancelButton = NSButton()
 
@@ -16,8 +22,10 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
     var onSubmit: ((URL, String) -> Void)?
     /// Called on OK for a title-only tab.
     var onSubmitTitle: ((String) -> Void)?
+    /// Called on OK for a terminal tab: title, command (nil when blank), and autorun.
+    var onSubmitTerminal: ((_ title: String, _ command: String?, _ autorun: Bool) -> Void)?
 
-    private var showsURL = true
+    private var mode: Mode = .browser
     private var modeConstraints: [NSLayoutConstraint] = []
 
     init() {
@@ -44,6 +52,12 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
         titleField.cell?.wraps = false
         titleField.cell?.isScrollable = true
 
+        setPlaceholder("interactive shell", on: commandField)
+        commandField.delegate = self
+        commandField.usesSingleLineMode = true
+        commandField.cell?.wraps = false
+        commandField.cell?.isScrollable = true
+
         okButton.title = "OK"
         okButton.bezelStyle = .rounded
         okButton.keyEquivalent = "\r"
@@ -59,18 +73,23 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
         let container = NSView()
         contentView = container
 
-        for view in [urlLabel, titleLabel, urlField, titleField, okButton, cancelButton] {
+        for view in [urlLabel, titleLabel, commandLabel, urlField, titleField,
+                     commandField, autorunCheckbox, okButton, cancelButton] {
             view.translatesAutoresizingMaskIntoConstraints = false
             container.addSubview(view)
         }
     }
 
-    /// Rebuilds the field layout for the current mode (Title always first; URL
-    /// below when shown). The button row is pinned to the bottom in both modes.
+    /// Rebuilds the field layout for the current mode (Title always first; URL, or
+    /// Command + Auto-run, below depending on mode). The button row is pinned to the
+    /// bottom in every mode.
     private func applyLayout() {
         NSLayoutConstraint.deactivate(modeConstraints)
-        urlLabel.isHidden = !showsURL
-        urlField.isHidden = !showsURL
+        urlLabel.isHidden = mode != .browser
+        urlField.isHidden = mode != .browser
+        commandLabel.isHidden = mode != .terminal
+        commandField.isHidden = mode != .terminal
+        autorunCheckbox.isHidden = mode != .terminal
 
         let container = contentView!
         let p: CGFloat = 24
@@ -89,7 +108,8 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
             okButton.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -p),
         ]
 
-        if showsURL {
+        switch mode {
+        case .browser:
             c += [
                 urlLabel.topAnchor.constraint(equalTo: titleField.bottomAnchor, constant: 16),
                 urlLabel.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: p),
@@ -99,7 +119,20 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
                 urlField.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -p),
                 okButton.topAnchor.constraint(equalTo: urlField.bottomAnchor, constant: 20),
             ]
-        } else {
+        case .terminal:
+            c += [
+                commandLabel.topAnchor.constraint(equalTo: titleField.bottomAnchor, constant: 16),
+                commandLabel.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: p),
+
+                commandField.topAnchor.constraint(equalTo: commandLabel.bottomAnchor, constant: 4),
+                commandField.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: p),
+                commandField.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -p),
+
+                autorunCheckbox.topAnchor.constraint(equalTo: commandField.bottomAnchor, constant: 12),
+                autorunCheckbox.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: p),
+                okButton.topAnchor.constraint(equalTo: autorunCheckbox.bottomAnchor, constant: 20),
+            ]
+        case .titleOnly:
             c += [
                 okButton.topAnchor.constraint(equalTo: titleField.bottomAnchor, constant: 20),
             ]
@@ -128,7 +161,7 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
 
     /// Present the browser-tab editor (Title + URL).
     func present(relativeTo parentWindow: NSWindow, url: String = "", title: String = "") {
-        showsURL = true
+        mode = .browser
         applyLayout()
         urlField.stringValue = url
         titleField.stringValue = title
@@ -139,9 +172,21 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
 
     /// Present the title-only editor (no URL field).
     func presentTitleOnly(relativeTo parentWindow: NSWindow, title: String = "") {
-        showsURL = false
+        mode = .titleOnly
         applyLayout()
         titleField.stringValue = title
+        parentWindow.beginSheet(self)
+        makeFirstResponder(titleField)
+    }
+
+    /// Present the terminal editor (Title + Command + Auto-run).
+    func presentTerminal(relativeTo parentWindow: NSWindow, title: String = "",
+                         command: String = "", autorun: Bool = false) {
+        mode = .terminal
+        applyLayout()
+        titleField.stringValue = title
+        commandField.stringValue = command
+        autorunCheckbox.state = autorun ? .on : .off
         parentWindow.beginSheet(self)
         makeFirstResponder(titleField)
     }
@@ -151,7 +196,8 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
     }
 
     private func submit() {
-        if showsURL {
+        switch mode {
+        case .browser:
             let input = urlField.stringValue.trimmingCharacters(in: .whitespaces)
             guard !input.isEmpty, let resolved = resolveInput(input) else { return }
             let title = titleField.stringValue.isEmpty
@@ -159,7 +205,14 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
                 : titleField.stringValue
             onSubmit?(resolved.url, title)
             dismiss()
-        } else {
+        case .terminal:
+            let title = titleField.stringValue.trimmingCharacters(in: .whitespaces)
+            guard !title.isEmpty else { return }
+            let trimmedCommand = commandField.stringValue.trimmingCharacters(in: .whitespaces)
+            let command = trimmedCommand.isEmpty ? nil : trimmedCommand
+            onSubmitTerminal?(title, command, autorunCheckbox.state == .on)
+            dismiss()
+        case .titleOnly:
             let title = titleField.stringValue.trimmingCharacters(in: .whitespaces)
             guard !title.isEmpty else { return }
             onSubmitTitle?(title)

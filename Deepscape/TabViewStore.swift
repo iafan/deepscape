@@ -75,6 +75,13 @@ class TabViewStore {
         views[tabID] as? TerminalContainer
     }
 
+    /// Start a manual terminal's command on demand (from the run card). No-op if the tab
+    /// isn't a terminal or the surface is already running.
+    func startTerminal(for tabID: UUID) {
+        guard let container = views[tabID] as? TerminalContainer, !container.hasSurface else { return }
+        container.start()
+    }
+
     /// Move a live surface (and its bookkeeping) from one tab id to another, preserving
     /// the underlying WKWebView / terminal. Used when splitting a tab: the tab becomes a
     /// container and its surface migrates into a freshly-created leaf tab, so nothing
@@ -208,15 +215,26 @@ class TabViewStore {
             }
 
         case .terminal:
-            if oldSurface.command != surface.command,
+            if (oldSurface.command != surface.command || oldSurface.autorun != surface.autorun),
                let container = views[tab.id] as? TerminalContainer {
-                debugLog("TabViewStore: recreating terminal surface for \(tab.title)")
+                debugLog("TabViewStore: relaunching terminal surface for \(tab.title)")
                 container.destroySurface()
-                container.createSurface(
+                // Re-arm exit handling for the new command/autorun (manual ⇒ no restart).
+                let manual = surface.command != nil && !surface.autorun
+                container.onSurfaceClosed = { [weak container] in
+                    guard let container else { return }
+                    container.destroySurface()
+                    if !manual { container.start() }
+                }
+                // launch() runs it now for interactive/autorun, or stays idle for a manual
+                // command (TerminalPane shows its card and starts it on click).
+                container.launch(TerminalLaunchSpec(
                     workingDirectory: Self.resolveWorkingDirectory(surface, projectDir: projectDir),
                     command: surface.command,
-                    envVars: Self.terminalEnvVars(projectDir: projectDir)
-                )
+                    autorun: surface.autorun,
+                    envVars: Self.terminalEnvVars(projectDir: projectDir),
+                    sendSequence: surface.sendSequence
+                ))
                 focusView(for: tab.id)
             }
 
@@ -524,28 +542,25 @@ class TabViewStore {
             return container
 
         case .terminal:
-            let envVars = Self.terminalEnvVars(projectDir: projectDir)
-            let sendSequence = surface.sendSequence
-            let command = surface.command
             let container = TerminalContainer(frame: .zero)
-            let workingDirectory = Self.resolveWorkingDirectory(surface, projectDir: projectDir)
-            let startSurface: (TerminalContainer) -> Void = { container in
-                container.createSurface(
-                    workingDirectory: workingDirectory,
-                    command: command,
-                    envVars: envVars
-                )
-                if let sendSequence {
-                    container.executeSendSequence(sendSequence)
-                }
-            }
+            let spec = TerminalLaunchSpec(
+                workingDirectory: Self.resolveWorkingDirectory(surface, projectDir: projectDir),
+                command: surface.command,
+                autorun: surface.autorun,
+                envVars: Self.terminalEnvVars(projectDir: projectDir),
+                sendSequence: surface.sendSequence
+            )
+            // On process exit: an interactive shell / autorun command restarts; a manual
+            // command just tears down (destroySurface fires onRunningChanged(false), so
+            // TerminalPane shows its "click to run" card again).
+            let manual = surface.command != nil && !surface.autorun
             container.onSurfaceClosed = { [weak container] in
                 guard let container else { return }
                 container.destroySurface()
-                startSurface(container)
+                if !manual { container.start() }
             }
             DispatchQueue.main.async {
-                startSurface(container)
+                container.launch(spec)
             }
             container.onNotification = { [weak self] notifTitle, body in
                 self?.onTabNotification?(tabID, notifTitle, body, true)

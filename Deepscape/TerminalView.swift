@@ -11,12 +11,34 @@ import GhosttyKit
 
 // MARK: - NSView Container
 
+/// Everything needed to start a terminal's contents. Stored on the container so a manual
+/// (non-autorun) command can be started later, on a click, and so the surface can be
+/// re-started with the same parameters when the process exits.
+struct TerminalLaunchSpec {
+    var workingDirectory: String?
+    var command: String?
+    /// With a `command`, whether it runs immediately (true) or waits for a click (false).
+    var autorun: Bool
+    var envVars: [(key: String, value: String)]
+    var sendSequence: [SendStep]?
+}
+
 /// NSView subclass that hosts a single Ghostty terminal surface.
 /// Handles Metal rendering, keyboard/mouse input, and resize events.
 final class TerminalContainer: NSView {
     var surface: ghostty_surface_t?
     var onSurfaceClosed: (() -> Void)?
     var onNotification: ((_ title: String, _ body: String) -> Void)?
+    /// Fired when the live surface appears (true) or is torn down (false). Lets the SwiftUI
+    /// wrapper (`TerminalPane`) mirror the run state and show its "click to run" card when
+    /// a manual command hasn't started yet.
+    var onRunningChanged: ((Bool) -> Void)?
+
+    /// Whether a live terminal surface currently exists.
+    var hasSurface: Bool { surface != nil }
+
+    /// The spec used to start (or re-start) this terminal. Set by `launch`.
+    private var launchSpec: TerminalLaunchSpec?
 
     /// This terminal's resolved theme variant ("light"/"dark"), from its tab's content
     /// color scheme. Drives a per-surface config override so a light tab renders a light
@@ -115,7 +137,11 @@ final class TerminalContainer: NSView {
     }
     private var windowFocusObservers: [NSObjectProtocol] = []
 
-    override var acceptsFirstResponder: Bool { true }
+    // Only a live terminal accepts keyboard focus. While a manual command is pending (no
+    // surface yet), the empty container must not be a first-responder candidate — otherwise
+    // it grabs focus on window/session activation and steals it from the SwiftUI run card
+    // (TerminalPane), which then can't run on Enter until a tab switch re-grabs focus.
+    override var acceptsFirstResponder: Bool { surface != nil }
     override var isFlipped: Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
     override var intrinsicContentSize: NSSize {
@@ -142,6 +168,46 @@ final class TerminalContainer: NSView {
     }
 
     // MARK: Lifecycle
+
+    /// Prepare this terminal with `spec`. Starts the surface immediately for an interactive
+    /// shell or an autorun command; for a manual command (`command` set, `autorun` false) it
+    /// stays idle — the SwiftUI `TerminalPane` shows a "click to run" card and calls `start()`
+    /// when the user clicks.
+    func launch(_ spec: TerminalLaunchSpec) {
+        launchSpec = spec
+        if spec.command == nil || spec.autorun {
+            start()
+        }
+    }
+
+    /// Create the surface for the stored spec and run its send sequence. Triggered on the
+    /// Run tap (via `TabViewStore.startTerminal`) and by `launch` for non-manual terminals.
+    func start() {
+        guard let spec = launchSpec else { return }
+        createSurface(
+            workingDirectory: spec.workingDirectory,
+            command: spec.command.map(Self.interactiveShellCommand),
+            envVars: spec.envVars
+        )
+        if let sendSequence = spec.sendSequence {
+            executeSendSequence(sendSequence)
+        }
+    }
+
+    /// Wrap a user command so it resolves and runs exactly as it would when typed at an
+    /// interactive shell prompt. Ghostty execs a bare command in a minimal, non-interactive
+    /// shell (on macOS, `login … /bin/bash --noprofile --norc -c "exec -l <cmd>"`) that
+    /// doesn't source the user's shell config, so PATH additions from `~/.zprofile` /
+    /// `~/.zshrc` (where tools like `claude`, nvm, or Homebrew shims are put) are missing
+    /// and the command isn't found. Redirecting `<cmd>` to the user's own login +
+    /// interactive shell (`$SHELL -l -i -c`) sources those files first, so lookup matches
+    /// the interactive shell. Ghostty already prepends `exec -l`, so we must not add our
+    /// own `exec` here — the wrapper execs our shell directly, leaving no extra process.
+    static func interactiveShellCommand(_ command: String) -> String {
+        let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
+        let escaped = command.replacingOccurrences(of: "'", with: "'\\''")
+        return "'\(shell)' -l -i -c '\(escaped)'"
+    }
 
     func createSurface(
         workingDirectory: String?,
@@ -219,6 +285,8 @@ final class TerminalContainer: NSView {
         // register so the theme can be re-applied after a settings reload.
         TerminalApp.shared.registerContainer(self)
         applyThemeToSurface()
+
+        onRunningChanged?(true)
     }
 
     func destroySurface() {
@@ -226,6 +294,7 @@ final class TerminalContainer: NSView {
             ghostty_surface_free(s)
             surface = nil
             debugLog("TerminalContainer: surface destroyed")
+            onRunningChanged?(false)
         }
     }
 

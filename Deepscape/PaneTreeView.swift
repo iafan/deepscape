@@ -319,14 +319,28 @@ struct PaneView: View {
                     // NSViews are clipped natively — no overlaid corner masks needed.
                     ZStack {
                         AppSettings.shared.themeColor("colors.bg", for: contentColorScheme)
-                        TabContentContainerView(
-                            store: store,
-                            selectedTab: tab,
-                            projectDir: projectDir,
-                            style: contentColorScheme == .light ? "light" : "dark",
-                            isActive: isActivePane && windowController.isWindowFocused
-                        )
-                        paneStartOverlays
+                        if tab.surface?.app == .terminal {
+                            // Terminals route through TerminalPane, which shows either the
+                            // live terminal or a "click to run" card for a manual command.
+                            TerminalPane(
+                                store: store,
+                                tab: tab,
+                                projectDir: projectDir,
+                                style: contentColorScheme == .light ? "light" : "dark",
+                                isActive: isActivePane && windowController.isWindowFocused,
+                                bgColor: AppSettings.shared.themeColor("colors.bg", for: contentColorScheme),
+                                fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme)
+                            )
+                        } else {
+                            TabContentContainerView(
+                                store: store,
+                                selectedTab: tab,
+                                projectDir: projectDir,
+                                style: contentColorScheme == .light ? "light" : "dark",
+                                isActive: isActivePane && windowController.isWindowFocused
+                            )
+                            paneStartOverlays
+                        }
                     }
                     .modifier(RoundedPaneClip(
                         enabled: AppSettings.shared.roundedPaneCorners.boolValue,

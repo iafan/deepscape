@@ -30,6 +30,37 @@ To run a specific command instead of the default shell, use the `command` field:
 }
 ```
 
+A `command` runs through your **login + interactive shell** (`$SHELL -l -i -c`), so it
+resolves exactly as if you had typed it at the prompt — `~/.zprofile` / `~/.zshrc` (and
+their PATH additions, version managers, and shims) are sourced first. This means tools on
+your interactive `PATH` (e.g. `claude`, `nvm`-managed `node`) work without an absolute path.
+
+### Deferring a Command (Click to Run)
+
+By default a `command` runs immediately when the terminal opens. To instead present the
+command and let the user start it with a click, leave `autorun` off (the default). The
+terminal shows a centered card with the command and an **Enter** hint; clicking the card —
+or pressing Enter while the pane is focused — starts the command. When the command exits,
+the card reappears so it can be re-run.
+
+```json
+{
+    "scene": {
+        "type": "group",
+        "children": [
+            { "type": "surface", "title": "Server", "kind": "terminal", "command": "npm run dev", "autorun": false }
+        ]
+    }
+}
+```
+
+Set `"autorun": true` to run the command right away instead. Without a `command`, an
+interactive shell always opens and `autorun` has no effect.
+
+You can also set the command and auto-run behavior from the UI: right-click a terminal
+tab and choose **Edit…** to enter a **Command** and toggle **Auto-run on open**. Clearing
+the command reverts the tab to an interactive shell.
+
 ### Customizing Appearance
 
 Terminal appearance — colors, font, cursor style, etc. — is controlled by a Ghostty configuration file at `~/.deepscape/ghostty.conf`. See [Configuration Files](configuration-files.md#terminal-configuration) for details.

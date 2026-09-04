@@ -33,8 +33,8 @@ extension WindowController {
         let tab = group.tabs[index]
         group.selectedTabID = tabID
 
-        // Browser tabs (which have a URL) edit both URL and title. Terminal and
-        // split-container tabs have no URL, so they only edit the title.
+        // Browser tabs (which have a URL) edit both URL and title. Terminal tabs edit
+        // title + command + auto-run. Split-container tabs only edit the title.
         if let tabURL = tab.surface?.url {
             // Show what the tab is actually trying to load. On a failed navigation
             // WebKit reverts `webView.url` to the last committed page, so prefer the
@@ -58,6 +58,19 @@ extension WindowController {
                 }
             }
             tabEditDialog.present(relativeTo: window, url: currentURL.absoluteString, title: tab.title)
+        } else if tab.surface?.app == .terminal {
+            tabEditDialog.onSubmitTerminal = { [weak group] title, command, autorun in
+                guard let group,
+                      let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
+                group.tabs[i].title = title
+                group.tabs[i].updateSurface {
+                    $0.command = command
+                    $0.autorun = autorun
+                }
+            }
+            tabEditDialog.presentTerminal(relativeTo: window, title: tab.title,
+                                          command: tab.surface?.command ?? "",
+                                          autorun: tab.surface?.autorun ?? false)
         } else {
             tabEditDialog.onSubmitTitle = { [weak group] newTitle in
                 guard let group,

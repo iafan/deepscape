@@ -22,12 +22,15 @@ struct Surface: Equatable, Identifiable {
     /// Terminal starting directory (absolute). Persisted so a restored terminal reopens
     /// where it was left; nil falls back to the project directory / shell default.
     var workingDirectory: String?
+    /// When a `command` is set, whether it runs immediately. False shows a "click to run"
+    /// card instead. No effect without a `command`.
+    var autorun: Bool
     var sendSequence: [SendStep]?
     var injectScripts: [URL]
     var args: [String: String]
 
     init(id: UUID = UUID(), app: TabApp = .browser, url: URL? = nil,
-         command: String? = nil, workingDirectory: String? = nil,
+         command: String? = nil, workingDirectory: String? = nil, autorun: Bool = false,
          sendSequence: [SendStep]? = nil,
          injectScripts: [URL] = [], args: [String: String] = [:]) {
         self.id = id
@@ -35,6 +38,7 @@ struct Surface: Equatable, Identifiable {
         self.url = url
         self.command = command
         self.workingDirectory = workingDirectory
+        self.autorun = autorun
         self.sendSequence = sendSequence
         self.injectScripts = injectScripts
         self.args = args
@@ -46,6 +50,7 @@ struct Surface: Equatable, Identifiable {
         self.url = config.url
         self.command = config.command
         self.workingDirectory = config.workingDirectory
+        self.autorun = config.autorun ?? false
         self.sendSequence = config.sendSequence
         self.injectScripts = config.injectScripts ?? []
         self.args = config.args ?? [:]
