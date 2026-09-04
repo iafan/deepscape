@@ -66,6 +66,17 @@ struct TerminalPane: View {
         }
         .onAppear { syncWithContainer() }
         .onChange(of: tab.id) { _, _ in syncWithContainer() }
+        // Editing a tab's command/auto-run (Tab ▸ Edit…) mutates the surface but doesn't
+        // always trigger the store's global sync (e.g. for a tab in a split pane), so
+        // reconcile the live surface here: updateView relaunches it (or leaves it idle for
+        // a manual command), and its onRunningChanged drives the card. Idempotent — a later
+        // global sync sees no change and no-ops.
+        .onChange(of: tab.surface?.command) { _, _ in
+            store.updateView(for: tab, projectDir: projectDir)
+        }
+        .onChange(of: tab.surface?.autorun) { _, _ in
+            store.updateView(for: tab, projectDir: projectDir)
+        }
     }
 
     private func run() {
