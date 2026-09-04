@@ -15,9 +15,18 @@ import UniformTypeIdentifiers
 class FileSystemAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
     weak var webView: WKWebView?
 
-    /// Opaque handle id → the file URL a panel returned. Retained for the tab's
-    /// lifetime so getFile/write can resolve a handle after the picker closed.
-    private var handles: [String: URL] = [:]
+    /// A file a panel returned, plus whether writes to it are authorized.
+    /// Open-picker handles start read-only; save-picker handles are writable
+    /// (the user chose where to save). A read-only handle can be upgraded via
+    /// requestWritePermission, which prompts the user.
+    private struct Handle {
+        let url: URL
+        var writable: Bool
+    }
+
+    /// Opaque handle id → handle. Retained for the tab's lifetime so
+    /// getFile/write can resolve a handle after the picker closed.
+    private var handles: [String: Handle] = [:]
 
     static let userScript = WKUserScript(
         source: jsSource,
@@ -41,6 +50,8 @@ class FileSystemAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
         case "showSaveFilePicker": showSaveFilePicker(body, reply: replyHandler)
         case "getFile": getFile(body, reply: replyHandler)
         case "write": write(body, reply: replyHandler)
+        case "queryPermission": queryPermission(body, reply: replyHandler)
+        case "requestWritePermission": requestWritePermission(body, reply: replyHandler)
         default: replyHandler(nil, "Unknown action: \(action)")
         }
     }
@@ -61,7 +72,7 @@ class FileSystemAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
             }
             let handleList: [[String: String]] = panel.urls.map { url in
                 let id = UUID().uuidString
-                self.handles[id] = url
+                self.handles[id] = Handle(url: url, writable: false)
                 return ["id": id, "name": url.lastPathComponent]
             }
             reply(["handles": handleList], nil)
@@ -81,7 +92,7 @@ class FileSystemAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
                 return
             }
             let id = UUID().uuidString
-            self.handles[id] = url
+            self.handles[id] = Handle(url: url, writable: true)
             reply(["handle": ["id": id, "name": url.lastPathComponent]], nil)
         }
     }
@@ -89,7 +100,7 @@ class FileSystemAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
     // MARK: - Read / Write
 
     private func getFile(_ body: [String: Any], reply: @escaping (Any?, String?) -> Void) {
-        guard let id = body["id"] as? String, let url = handles[id] else {
+        guard let id = body["id"] as? String, let url = handles[id]?.url else {
             reply(["error": "Unknown handle"], nil)
             return
         }
@@ -113,10 +124,16 @@ class FileSystemAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
     }
 
     private func write(_ body: [String: Any], reply: @escaping (Any?, String?) -> Void) {
-        guard let id = body["id"] as? String, let url = handles[id] else {
+        guard let id = body["id"] as? String, let handle = handles[id] else {
             reply(nil, "Unknown handle")
             return
         }
+        // Hard gate: never write a read-only handle, whatever the JS side did.
+        guard handle.writable else {
+            reply(nil, "Write not permitted")
+            return
+        }
+        let url = handle.url
         guard let data = Data(base64Encoded: body["data"] as? String ?? "") else {
             reply(nil, "Invalid data")
             return
@@ -128,6 +145,61 @@ class FileSystemAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
             reply(["ok": true], nil)
         } catch {
             reply(nil, error.localizedDescription)
+        }
+    }
+
+    // MARK: - Permissions
+
+    /// Report the true permission state for a handle. `read` is always granted
+    /// (the user picked the file); `readwrite` is granted only once the handle
+    /// has been authorized for writing, otherwise `prompt`.
+    private func queryPermission(_ body: [String: Any], reply: @escaping (Any?, String?) -> Void) {
+        guard let id = body["id"] as? String, let handle = handles[id] else {
+            reply(["state": "denied"], nil)
+            return
+        }
+        let mode = body["mode"] as? String ?? "read"
+        if mode == "readwrite" {
+            reply(["state": handle.writable ? "granted" : "prompt"], nil)
+        } else {
+            reply(["state": "granted"], nil)
+        }
+    }
+
+    /// Upgrade a read-only handle to writable after confirming with the user.
+    /// Already-writable handles (and, trivially, read requests) resolve without
+    /// a prompt.
+    private func requestWritePermission(_ body: [String: Any], reply: @escaping (Any?, String?) -> Void) {
+        guard let id = body["id"] as? String, let handle = handles[id] else {
+            reply(["state": "denied"], nil)
+            return
+        }
+        if handle.writable {
+            reply(["state": "granted"], nil)
+            return
+        }
+
+        let origin = webView?.url?.absoluteString ?? "This page"
+        let alert = NSAlert()
+        alert.messageText = "Save changes to “\(handle.url.lastPathComponent)”?"
+        alert.informativeText = "\(origin) is requesting permission to save changes to file \(handle.url.path)"
+        alert.alertStyle = .warning
+        // NSAlert has no width knob; it sizes to its widest subview, so a
+        // zero-height spacer widens the whole dialog to fit long file paths.
+        alert.accessoryView = NSView(frame: NSRect(x: 0, y: 0, width: 480, height: 0))
+        alert.addButton(withTitle: "Allow")
+        alert.addButton(withTitle: "Cancel")
+
+        let grant: (NSApplication.ModalResponse) -> Void = { [weak self] response in
+            let allowed = (response == .alertFirstButtonReturn)
+            if allowed { self?.handles[id]?.writable = true }
+            reply(["state": allowed ? "granted" : "denied"], nil)
+        }
+
+        if let window = webView?.window {
+            alert.beginSheetModal(for: window, completionHandler: grant)
+        } else {
+            grant(alert.runModal())
         }
     }
 
@@ -287,6 +359,10 @@ private let jsSource = """
         }
 
         async createWritable(options) {
+            var perm = await this.requestPermission({ mode: 'readwrite' });
+            if (perm !== 'granted') {
+                throw new DOMException('Write permission was not granted.', 'NotAllowedError');
+            }
             var stream = new FileSystemWritableFileStream(this._id);
             if (options && options.keepExistingData) {
                 var res = await post({ action: 'getFile', id: this._id });
@@ -300,8 +376,18 @@ private let jsSource = """
             return stream;
         }
 
-        async queryPermission() { return 'granted'; }
-        async requestPermission() { return 'granted'; }
+        async queryPermission(descriptor) {
+            var mode = (descriptor && descriptor.mode) || 'read';
+            var res = await post({ action: 'queryPermission', id: this._id, mode: mode });
+            return (res && res.state) || 'denied';
+        }
+
+        async requestPermission(descriptor) {
+            var mode = (descriptor && descriptor.mode) || 'read';
+            if (mode !== 'readwrite') return 'granted';
+            var res = await post({ action: 'requestWritePermission', id: this._id });
+            return (res && res.state) || 'denied';
+        }
         async isSameEntry(other) { return !!other && other._id === this._id; }
     }
 

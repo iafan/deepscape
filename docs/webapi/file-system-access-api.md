@@ -17,7 +17,8 @@ disk. This is implemented in `Deepscape/FileSystemAPIBridge.swift`.
   - `kind` (`'file'`), `name`
   - `getFile()` → `File`
   - `createWritable({ keepExistingData })` → `FileSystemWritableFileStream`
-  - `queryPermission()` / `requestPermission()` → always `'granted'`
+  - `queryPermission({ mode })` / `requestPermission({ mode })` — report and
+    request the handle's real permission state (see **Permissions** below)
   - `isSameEntry(other)`
 - `FileSystemWritableFileStream`
   - `write(data)` where `data` is a string, `Blob`, `ArrayBuffer`, typed array,
@@ -33,6 +34,26 @@ and `types` with an `accept` MIME→extension map) follow the standard API. The
 Availability: all pages (main frame and iframes). The polyfill installs only when
 the native API is absent, so it is inert in any future WebKit that ships the real
 thing.
+
+## Permissions
+
+Following the standard API, read and write access are separate:
+
+- A handle from **`showOpenFilePicker`** is **read-only**. `getFile()` works, but
+  the first attempt to write it triggers a native confirmation dialog.
+- A handle from **`showSaveFilePicker`** is **writable** — the user already chose
+  where to save, so no extra prompt is shown.
+
+`createWritable()` implicitly requests write permission: on a read-only handle it
+shows an "Allow editing …?" dialog, and if the user declines it rejects with a
+`DOMException` named `NotAllowedError`. `requestPermission({ mode: 'readwrite' })`
+triggers the same dialog explicitly; `queryPermission({ mode: 'readwrite' })`
+returns `'granted'` once authorized and `'prompt'` before then. A granted upgrade
+lasts for the handle's lifetime (the tab), so subsequent writes do not re-prompt.
+
+The native `write` handler enforces this regardless of the JS layer: a write to a
+handle that has not been authorized is rejected, so a page cannot bypass the
+prompt by patching the injected script.
 
 ## What's not supported
 
