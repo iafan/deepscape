@@ -39,6 +39,15 @@ class FileSystemAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
         didReceive message: WKScriptMessage,
         replyHandler: @escaping (Any?, String?) -> Void
     ) {
+        // Native enforcement is the real boundary: a cross-origin iframe (ad,
+        // tracker, embed) must not be able to trigger native file dialogs. Allow
+        // the main frame, and nested frames only when same-origin with the top
+        // document — matching Chromium's Permissions-Policy default.
+        guard isFrameAllowed(message.frameInfo) else {
+            replyHandler(nil, "Access denied")
+            return
+        }
+
         guard let body = message.body as? [String: Any],
               let action = body["action"] as? String else {
             replyHandler(nil, "Invalid message format")
@@ -146,6 +155,24 @@ class FileSystemAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
         } catch {
             reply(nil, error.localizedDescription)
         }
+    }
+
+    // MARK: - Frame gating
+
+    /// Whether the requesting frame may use the API. The main frame always may;
+    /// a nested frame may only when its origin matches the top document's, so a
+    /// cross-origin embed cannot trigger native file dialogs.
+    private func isFrameAllowed(_ frame: WKFrameInfo) -> Bool {
+        if frame.isMainFrame { return true }
+        guard let top = webView?.url else { return false }
+        let origin = frame.securityOrigin
+        // WKSecurityOrigin reports the default port as 0; normalize both sides.
+        let topScheme = top.scheme?.lowercased() ?? ""
+        let topHost = top.host?.lowercased() ?? ""
+        let topPort = top.port ?? 0
+        return origin.protocol.lowercased() == topScheme
+            && origin.host.lowercased() == topHost
+            && origin.port == topPort
     }
 
     // MARK: - Permissions

@@ -31,9 +31,12 @@ The picker option shapes (`multiple`, `excludeAcceptAllOption`, `suggestedName`,
 and `types` with an `accept` MIME→extension map) follow the standard API. The
 `accept` extensions are mapped to macOS `UTType`s to filter the panel.
 
-Availability: all pages (main frame and iframes). The polyfill installs only when
-the native API is absent, so it is inert in any future WebKit that ships the real
-thing.
+Availability: the main frame, and nested iframes only when they are **same-origin**
+with the top-level document. Cross-origin iframes (ads, trackers, third-party
+embeds) cannot open native file dialogs — this is enforced natively, not just in
+the injected script, so a compromised page cannot bypass it. The polyfill installs
+only when the native API is absent, so it is inert in any future WebKit that ships
+the real thing.
 
 ## Permissions
 
