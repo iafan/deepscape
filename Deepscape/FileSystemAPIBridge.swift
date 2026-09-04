@@ -48,6 +48,13 @@ class FileSystemAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
             return
         }
 
+        // Secure-context only: no native file access for plaintext (or MITM'd)
+        // pages. The JS shim also declines to install off a secure context.
+        guard isSecureContext(message.frameInfo) else {
+            replyHandler(nil, "Access denied")
+            return
+        }
+
         guard let body = message.body as? [String: Any],
               let action = body["action"] as? String else {
             replyHandler(nil, "Invalid message format")
@@ -175,6 +182,20 @@ class FileSystemAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
             && origin.port == topPort
     }
 
+    /// Whether the frame's origin is a secure context. Secure schemes qualify
+    /// outright; plaintext http only on loopback hosts.
+    private func isSecureContext(_ frame: WKFrameInfo) -> Bool {
+        let origin = frame.securityOrigin
+        let scheme = origin.protocol.lowercased()
+        if ["https", "file", "deepscape"].contains(scheme) { return true }
+        if scheme == "http" {
+            let host = origin.host.lowercased()
+            return host == "localhost" || host.hasSuffix(".localhost")
+                || host == "127.0.0.1" || host == "::1"
+        }
+        return false
+    }
+
     // MARK: - Permissions
 
     /// Report the true permission state for a handle. `read` is always granted
@@ -270,6 +291,8 @@ class FileSystemAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
 private let jsSource = """
 (function() {
     if (window.showOpenFilePicker) return;
+    // Secure contexts only (native side enforces this too).
+    if (!window.isSecureContext) return;
     var mh = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.fileSystemAPI;
     if (!mh) return;
 
