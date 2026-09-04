@@ -120,6 +120,10 @@ class FileSystemAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
             reply(["error": "Unknown handle"], nil)
             return
         }
+        if isBlockedPath(url) {
+            reply(["error": "Access to this location is not permitted"], nil)
+            return
+        }
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
@@ -150,6 +154,10 @@ class FileSystemAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
             return
         }
         let url = handle.url
+        if isBlockedPath(url) {
+            reply(nil, "Write not permitted: protected location")
+            return
+        }
         guard let data = Data(base64Encoded: body["data"] as? String ?? "") else {
             reply(nil, "Invalid data")
             return
@@ -162,6 +170,41 @@ class FileSystemAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
         } catch {
             reply(nil, error.localizedDescription)
         }
+    }
+
+    // MARK: - Path blocklist
+
+    /// The user's real home directory. `NSHomeDirectory` returns the sandbox
+    /// container in a sandboxed app, but powerbox-picked files carry their true
+    /// path, so we resolve the actual home via the password database.
+    private var realHomeDirectory: URL {
+        if let pw = getpwuid(getuid()), let dir = pw.pointee.pw_dir {
+            return URL(fileURLWithPath: String(cString: dir))
+        }
+        return FileManager.default.homeDirectoryForCurrentUser
+    }
+
+    /// Whether the path is a protected location the API must not read or write:
+    /// /Applications, ~/Library, ~/Applications, and any dotfile/dot-directory
+    /// at the top level of the home directory (which covers ~/.ssh, shell rc
+    /// files, etc.). A best-effort subset of Chromium's blocklist.
+    private func isBlockedPath(_ url: URL) -> Bool {
+        let target = url.resolvingSymlinksInPath().standardizedFileURL
+        let path = target.path
+
+        if path == "/Applications" || path.hasPrefix("/Applications/") { return true }
+
+        let home = realHomeDirectory.resolvingSymlinksInPath().standardizedFileURL.path
+        guard path == home || path.hasPrefix(home + "/") else { return false }
+
+        // First path component below home.
+        let relative = path.dropFirst(home.count).drop(while: { $0 == "/" })
+        let first = relative.split(separator: "/", maxSplits: 1).first.map(String.init) ?? ""
+
+        if first.hasPrefix(".") { return true }   // ~/.ssh, ~/.zshrc, any home dotfile
+        if first == "Library" { return true }
+        if first == "Applications" { return true }
+        return false
     }
 
     // MARK: - Frame gating

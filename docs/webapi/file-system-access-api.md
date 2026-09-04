@@ -40,10 +40,14 @@ Availability:
 - **A user gesture is required.** A picker called without transient user
   activation (e.g. on page load or from a timer) rejects with a `DOMException`
   named `SecurityError`, matching the standard API.
+- **Protected locations are off-limits.** Reads and writes to `/Applications`,
+  `~/Library`, `~/Applications`, and any dotfile or dot-directory at the top of
+  the home directory (`~/.ssh`, `~/.zshrc`, …) are rejected even if the user
+  selects them in the panel. This is a best-effort subset of Chromium's blocklist.
 
-The secure-context and iframe rules are enforced natively, not just in the injected
-script, so a compromised page cannot bypass them; the user-gesture check is enforced
-in the injected script only. The polyfill installs only when the native API is
+The secure-context, iframe, and protected-location rules are enforced natively, not
+just in the injected script, so a compromised page cannot bypass them; the
+user-gesture check is enforced in the injected script only. The polyfill installs only when the native API is
 absent, so it is inert in any future WebKit that ships the real thing.
 
 ## Permissions
