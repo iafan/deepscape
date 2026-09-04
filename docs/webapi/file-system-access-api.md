@@ -37,10 +37,14 @@ Availability:
   hosts (`localhost`, `127.0.0.1`, `::1`). Plaintext `http:` pages get nothing.
 - **The main frame, and same-origin nested iframes.** Cross-origin iframes (ads,
   trackers, third-party embeds) cannot open native file dialogs.
+- **A user gesture is required.** A picker called without transient user
+  activation (e.g. on page load or from a timer) rejects with a `DOMException`
+  named `SecurityError`, matching the standard API.
 
-Both rules are enforced natively, not just in the injected script, so a compromised
-page cannot bypass them. The polyfill installs only when the native API is absent,
-so it is inert in any future WebKit that ships the real thing.
+The secure-context and iframe rules are enforced natively, not just in the injected
+script, so a compromised page cannot bypass them; the user-gesture check is enforced
+in the injected script only. The polyfill installs only when the native API is
+absent, so it is inert in any future WebKit that ships the real thing.
 
 ## Permissions
 

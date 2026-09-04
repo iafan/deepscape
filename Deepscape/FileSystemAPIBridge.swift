@@ -302,6 +302,14 @@ private let jsSource = """
         return new DOMException('The user aborted a request.', 'AbortError');
     }
 
+    // A picker must be triggered by a user gesture. Enforce only when the
+    // UserActivation API is present (Safari 16.4+); older WebKit skips the check.
+    function requireUserActivation() {
+        if (navigator.userActivation && !navigator.userActivation.isActive) {
+            throw new DOMException('Must be handling a user gesture to show a file picker.', 'SecurityError');
+        }
+    }
+
     function base64ToBytes(b64) {
         var bin = atob(b64 || '');
         var len = bin.length;
@@ -442,6 +450,7 @@ private let jsSource = """
     }
 
     window.showOpenFilePicker = async function(options) {
+        requireUserActivation();
         options = options || {};
         var res = await post({
             action: 'showOpenFilePicker',
@@ -454,6 +463,7 @@ private let jsSource = """
     };
 
     window.showSaveFilePicker = async function(options) {
+        requireUserActivation();
         options = options || {};
         var res = await post({
             action: 'showSaveFilePicker',
