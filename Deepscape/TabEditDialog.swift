@@ -1,18 +1,24 @@
 import AppKit
 
 /// A sheet for editing a tab. Browser tabs edit both Title and URL; terminal tabs
-/// edit Title + Command + an Auto-run toggle; other tabs (split-container) edit the
-/// Title only. All modes share one consistent look with OK / Cancel buttons below —
-/// unlike the system NSAlert, which renders differently across macOS versions.
+/// edit Title + Initial directory + Command + an Auto-run toggle; other tabs
+/// (split-container) edit the Title only. All modes share one consistent look with
+/// OK / Cancel buttons below — unlike the system NSAlert, which renders differently
+/// across macOS versions.
 class TabEditDialog: NSPanel, NSTextFieldDelegate {
     /// Which set of fields the sheet presents.
     private enum Mode { case browser, titleOnly, terminal }
 
     private let urlField = NSTextField()
     private let titleField = NSTextField()
+    private let initialDirField = NSTextField()
     private let commandField = NSTextField()
     private let urlLabel = NSTextField(labelWithString: "URL:")
     private let titleLabel = NSTextField(labelWithString: "Title:")
+    private let initialDirLabel = NSTextField(labelWithString: "Initial working directory:")
+    /// A link on the initial-directory row that fills the field with the terminal's live
+    /// current directory. Hidden when there is no known current directory.
+    private let useCurrentButton = LinkButton()
     private let commandLabel = NSTextField(labelWithString: "Command:")
     private let autorunCheckbox = NSButton(checkboxWithTitle: "Auto-run on open", target: nil, action: nil)
     private let okButton = NSButton()
@@ -22,11 +28,15 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
     var onSubmit: ((URL, String) -> Void)?
     /// Called on OK for a title-only tab.
     var onSubmitTitle: ((String) -> Void)?
-    /// Called on OK for a terminal tab: title, command (nil when blank), and autorun.
-    var onSubmitTerminal: ((_ title: String, _ command: String?, _ autorun: Bool) -> Void)?
+    /// Called on OK for a terminal tab: title, initial working directory (nil when blank),
+    /// command (nil when blank), and autorun.
+    var onSubmitTerminal: ((_ title: String, _ initialDirectory: String?,
+                            _ command: String?, _ autorun: Bool) -> Void)?
 
     private var mode: Mode = .browser
     private var modeConstraints: [NSLayoutConstraint] = []
+    /// The terminal's live current directory, inserted by the "Use current" link.
+    private var currentDirectory: String = ""
 
     init() {
         super.init(
@@ -52,7 +62,24 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
         titleField.cell?.wraps = false
         titleField.cell?.isScrollable = true
 
-        setPlaceholder("interactive shell", on: commandField)
+        initialDirField.delegate = self
+        initialDirField.usesSingleLineMode = true
+        initialDirField.cell?.wraps = false
+        initialDirField.cell?.isScrollable = true
+
+        useCurrentButton.isBordered = false
+        useCurrentButton.bezelStyle = .inline
+        useCurrentButton.setButtonType(.momentaryChange)
+        useCurrentButton.attributedTitle = NSAttributedString(
+            string: "Use current directory",
+            attributes: [
+                .foregroundColor: NSColor.linkColor,
+                .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
+            ]
+        )
+        useCurrentButton.target = self
+        useCurrentButton.action = #selector(useCurrentClicked)
+
         commandField.delegate = self
         commandField.usesSingleLineMode = true
         commandField.cell?.wraps = false
@@ -73,8 +100,9 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
         let container = NSView()
         contentView = container
 
-        for view in [urlLabel, titleLabel, commandLabel, urlField, titleField,
-                     commandField, autorunCheckbox, okButton, cancelButton] {
+        for view in [urlLabel, titleLabel, initialDirLabel, commandLabel, urlField, titleField,
+                     initialDirField, commandField, useCurrentButton, autorunCheckbox,
+                     okButton, cancelButton] {
             view.translatesAutoresizingMaskIntoConstraints = false
             container.addSubview(view)
         }
@@ -87,6 +115,11 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
         NSLayoutConstraint.deactivate(modeConstraints)
         urlLabel.isHidden = mode != .browser
         urlField.isHidden = mode != .browser
+        initialDirLabel.isHidden = mode != .terminal
+        initialDirField.isHidden = mode != .terminal
+        // Actual visibility depends on whether a current directory exists; presentTerminal
+        // refines this. Hide outright when not in terminal mode.
+        if mode != .terminal { useCurrentButton.isHidden = true }
         commandLabel.isHidden = mode != .terminal
         commandField.isHidden = mode != .terminal
         autorunCheckbox.isHidden = mode != .terminal
@@ -121,7 +154,18 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
             ]
         case .terminal:
             c += [
-                commandLabel.topAnchor.constraint(equalTo: titleField.bottomAnchor, constant: 16),
+                initialDirLabel.topAnchor.constraint(equalTo: titleField.bottomAnchor, constant: 16),
+                initialDirLabel.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: p),
+
+                useCurrentButton.leadingAnchor.constraint(greaterThanOrEqualTo: initialDirLabel.trailingAnchor, constant: 8),
+                useCurrentButton.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -p),
+                useCurrentButton.firstBaselineAnchor.constraint(equalTo: initialDirLabel.firstBaselineAnchor),
+
+                initialDirField.topAnchor.constraint(equalTo: initialDirLabel.bottomAnchor, constant: 4),
+                initialDirField.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: p),
+                initialDirField.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -p),
+
+                commandLabel.topAnchor.constraint(equalTo: initialDirField.bottomAnchor, constant: 16),
                 commandLabel.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: p),
 
                 commandField.topAnchor.constraint(equalTo: commandLabel.bottomAnchor, constant: 4),
@@ -179,12 +223,22 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
         makeFirstResponder(titleField)
     }
 
-    /// Present the terminal editor (Title + Command + Auto-run).
+    /// Present the terminal editor (Title + Initial working directory + Command + Auto-run).
+    /// `defaultDirectory` is the path a blank field falls back to (the project directory);
+    /// it's shown grayed as the field's placeholder so the user sees where blank lands.
+    /// `currentDirectory` is the terminal's live cwd; when non-empty, a "Use current" link
+    /// appears that fills the field with it.
     func presentTerminal(relativeTo parentWindow: NSWindow, title: String = "",
-                         command: String = "", autorun: Bool = false) {
+                         initialDirectory: String = "", defaultDirectory: String = "",
+                         currentDirectory: String = "", command: String = "",
+                         autorun: Bool = false) {
         mode = .terminal
         applyLayout()
         titleField.stringValue = title
+        setPlaceholder(defaultDirectory, on: initialDirField)
+        initialDirField.stringValue = initialDirectory
+        self.currentDirectory = currentDirectory
+        useCurrentButton.isHidden = currentDirectory.isEmpty
         commandField.stringValue = command
         autorunCheckbox.state = autorun ? .on : .off
         parentWindow.beginSheet(self)
@@ -208,9 +262,14 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
         case .terminal:
             let title = titleField.stringValue.trimmingCharacters(in: .whitespaces)
             guard !title.isEmpty else { return }
+            let trimmedDir = initialDirField.stringValue.trimmingCharacters(in: .whitespaces)
+            // Store an absolute path so it round-trips regardless of the app's cwd; expand
+            // a leading ~ the way the shell would.
+            let initialDirectory = trimmedDir.isEmpty
+                ? nil : (trimmedDir as NSString).expandingTildeInPath
             let trimmedCommand = commandField.stringValue.trimmingCharacters(in: .whitespaces)
             let command = trimmedCommand.isEmpty ? nil : trimmedCommand
-            onSubmitTerminal?(title, command, autorunCheckbox.state == .on)
+            onSubmitTerminal?(title, initialDirectory, command, autorunCheckbox.state == .on)
             dismiss()
         case .titleOnly:
             let title = titleField.stringValue.trimmingCharacters(in: .whitespaces)
@@ -222,6 +281,10 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
 
     @objc private func okClicked() { submit() }
     @objc private func cancelClicked() { dismiss() }
+    @objc private func useCurrentClicked() {
+        initialDirField.stringValue = currentDirectory
+        makeFirstResponder(initialDirField)
+    }
 
     // MARK: - NSTextFieldDelegate
 
@@ -241,5 +304,12 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
     func controlTextDidChange(_ obj: Notification) {
         guard let field = obj.object as? NSTextField, field === urlField else { return }
         updateTitlePlaceholder()
+    }
+}
+
+/// A borderless text button that shows the pointing-hand cursor on hover, like a hyperlink.
+private final class LinkButton: NSButton {
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .pointingHand)
     }
 }

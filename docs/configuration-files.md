@@ -72,7 +72,8 @@ If `scene` is omitted, the window opens empty.
 | `url`           | string   | URL or file path to load (browser surfaces) |
 | `command`       | string   | Command to run in the terminal (optional, defaults to user's shell) |
 | `autorun`       | bool     | For a terminal surface with a `command`, whether it runs immediately on open. Defaults to `false` — the terminal shows a "click to run" card and starts the command on click (and re-shows the card after it exits). Set `true` to run right away. Ignored without a `command` |
-| `workingDirectory` | string | Absolute directory the terminal starts in (terminal surfaces). Falls back to the project directory if omitted or if the path no longer exists. Written automatically when a layout/session is saved, capturing the shell's current directory |
+| `initialWorkingDirectory` | string | Absolute directory a **new** terminal session starts in (terminal surfaces), including the directory a manual command's "click to run" card launches into. Set explicitly by the user; unlike `workingDirectory` it is never overwritten on save. Falls back to the project directory if omitted or if the path no longer exists |
+| `workingDirectory` | string | Absolute directory a **restored** terminal reopens in (terminal surfaces). Written automatically when a layout/session is saved, capturing the shell's live current directory, so a session reopens where it was left. Falls back to `initialWorkingDirectory`, then the project directory, if omitted or if the path no longer exists |
 | `id`            | string   | Optional stable identifier (see below) |
 | `args`          | object   | Key-value string pairs passed to plugin apps as URL query parameters |
 | `style`         | string   | `"light"`, `"dark"`, or omit to inherit from the tab's container (ultimately global settings). Themes the tab's content (including embedded terminals), not the tab bar around it |

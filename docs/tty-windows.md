@@ -2,7 +2,7 @@
 
 ## Embedded Terminal
 
-Deepscape includes a native terminal powered by [Ghostty](https://ghostty.org)'s libghostty. Set a tab's `app` field to `"terminal"` to embed a terminal. The working directory is always the project directory — both for the default shell and for custom commands.
+Deepscape includes a native terminal powered by [Ghostty](https://ghostty.org)'s libghostty. Set a tab's `app` field to `"terminal"` to embed a terminal. By default a new terminal starts in the project directory — both for the default shell and for custom commands; set `initialWorkingDirectory` to start somewhere else (see [Initial Working Directory](#initial-working-directory)).
 
 ### Basic Usage
 
@@ -60,6 +60,29 @@ interactive shell always opens and `autorun` has no effect.
 You can also set the command and auto-run behavior from the UI: right-click a terminal
 tab and choose **Edit…** to enter a **Command** and toggle **Auto-run on open**. Clearing
 the command reverts the tab to an interactive shell.
+
+### Initial Working Directory
+
+By default a new terminal starts in the project directory. Set `initialWorkingDirectory`
+to an absolute path to start somewhere else:
+
+```json
+{
+    "scene": {
+        "type": "group",
+        "children": [
+            { "type": "surface", "title": "Server", "kind": "terminal", "initialWorkingDirectory": "/Users/me/code/api", "command": "npm run dev" }
+        ]
+    }
+}
+```
+
+This is where the shell (or a `command`, including a manual command started from its
+"click to run" card) begins. You can also set it from the **Edit…** dialog's **Initial
+working directory** field (a leading `~` is expanded). It applies only to **new** sessions:
+a restored terminal reopens in whatever directory the shell was last in (`workingDirectory`,
+captured automatically on save), so editing it doesn't disturb a shell that's already
+running. If the path no longer exists, the terminal falls back to the project directory.
 
 ### Customizing Appearance
 

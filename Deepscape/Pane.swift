@@ -42,8 +42,12 @@ indirect enum PaneConfig: Codable, Equatable {
         var kind: TabApp?
         var url: URL?
         var command: String?
-        /// Terminal starting directory (absolute path). Persisted across sessions.
+        /// Terminal current directory (absolute path). Written automatically on save,
+        /// capturing the shell's live directory; restores a session where it was left.
         var workingDirectory: String?
+        /// Terminal initial directory (absolute path), set explicitly by the user. Used
+        /// only when a new session starts; a restored session prefers `workingDirectory`.
+        var initialWorkingDirectory: String?
         /// When a `command` is set, whether it runs immediately on surface creation.
         /// Defaults to false (omitted): the terminal shows a "click to run" card and
         /// only starts the command when the user clicks. Ignored without a `command`.
@@ -57,11 +61,12 @@ indirect enum PaneConfig: Codable, Equatable {
         var rawURLString: String?
 
         private enum CodingKeys: String, CodingKey {
-            case title, kind, url, command, workingDirectory, autorun, sendSequence, injectScripts, id, args, style
+            case title, kind, url, command, workingDirectory, initialWorkingDirectory, autorun, sendSequence, injectScripts, id, args, style
         }
 
         init(title: String? = nil, kind: TabApp? = nil, url: URL? = nil, command: String? = nil,
-             workingDirectory: String? = nil, autorun: Bool? = nil,
+             workingDirectory: String? = nil, initialWorkingDirectory: String? = nil,
+             autorun: Bool? = nil,
              sendSequence: [SendStep]? = nil, injectScripts: [URL]? = nil, id: String? = nil,
              args: [String: String]? = nil, style: String? = nil, rawURLString: String? = nil) {
             self.title = title
@@ -69,6 +74,7 @@ indirect enum PaneConfig: Codable, Equatable {
             self.url = url
             self.command = command
             self.workingDirectory = workingDirectory
+            self.initialWorkingDirectory = initialWorkingDirectory
             self.autorun = autorun
             self.sendSequence = sendSequence
             self.injectScripts = injectScripts
@@ -85,6 +91,7 @@ indirect enum PaneConfig: Codable, Equatable {
             id = try container.decodeIfPresent(String.self, forKey: .id)
             command = try container.decodeIfPresent(String.self, forKey: .command)
             workingDirectory = try container.decodeIfPresent(String.self, forKey: .workingDirectory)
+            initialWorkingDirectory = try container.decodeIfPresent(String.self, forKey: .initialWorkingDirectory)
             autorun = try container.decodeIfPresent(Bool.self, forKey: .autorun)
             sendSequence = try container.decodeIfPresent([SendStep].self, forKey: .sendSequence)
             args = try container.decodeIfPresent([String: String].self, forKey: .args)
@@ -105,6 +112,7 @@ indirect enum PaneConfig: Codable, Equatable {
             try container.encodeIfPresent(rawURLString ?? url?.absoluteString, forKey: .url)
             try container.encodeIfPresent(command, forKey: .command)
             try container.encodeIfPresent(workingDirectory, forKey: .workingDirectory)
+            try container.encodeIfPresent(initialWorkingDirectory, forKey: .initialWorkingDirectory)
             try container.encodeIfPresent(autorun, forKey: .autorun)
             try container.encodeIfPresent(sendSequence, forKey: .sendSequence)
             try container.encodeIfPresent(injectScripts?.map(\.absoluteString), forKey: .injectScripts)

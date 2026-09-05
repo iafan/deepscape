@@ -59,16 +59,20 @@ extension WindowController {
             }
             tabEditDialog.present(relativeTo: window, url: currentURL.absoluteString, title: tab.title)
         } else if tab.surface?.app == .terminal {
-            tabEditDialog.onSubmitTerminal = { [weak group] title, command, autorun in
+            tabEditDialog.onSubmitTerminal = { [weak group] title, initialDirectory, command, autorun in
                 guard let group,
                       let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
                 group.tabs[i].title = title
                 group.tabs[i].updateSurface {
+                    $0.initialWorkingDirectory = initialDirectory
                     $0.command = command
                     $0.autorun = autorun
                 }
             }
             tabEditDialog.presentTerminal(relativeTo: window, title: tab.title,
+                                          initialDirectory: tab.surface?.initialWorkingDirectory ?? "",
+                                          defaultDirectory: projectDir ?? "",
+                                          currentDirectory: tabViewStore?.terminalContainer(for: tabID)?.currentPwd ?? "",
                                           command: tab.surface?.command ?? "",
                                           autorun: tab.surface?.autorun ?? false)
         } else {

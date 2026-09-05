@@ -19,9 +19,15 @@ struct Surface: Equatable, Identifiable {
     var app: TabApp
     var url: URL?
     var command: String?
-    /// Terminal starting directory (absolute). Persisted so a restored terminal reopens
-    /// where it was left; nil falls back to the project directory / shell default.
+    /// Terminal current directory (absolute). Tracked live and persisted so a restored
+    /// terminal reopens where it was left; nil falls back to the project directory /
+    /// shell default. Distinct from `initialWorkingDirectory`, which is used only when a
+    /// brand-new session starts.
     var workingDirectory: String?
+    /// Terminal initial directory (absolute), set explicitly by the user. Used when a new
+    /// session starts (including a manual command's run card); a restored session prefers
+    /// its live `workingDirectory` instead. nil falls back to the project directory.
+    var initialWorkingDirectory: String?
     /// When a `command` is set, whether it runs immediately. False shows a "click to run"
     /// card instead. No effect without a `command`.
     var autorun: Bool
@@ -30,7 +36,8 @@ struct Surface: Equatable, Identifiable {
     var args: [String: String]
 
     init(id: UUID = UUID(), app: TabApp = .browser, url: URL? = nil,
-         command: String? = nil, workingDirectory: String? = nil, autorun: Bool = false,
+         command: String? = nil, workingDirectory: String? = nil,
+         initialWorkingDirectory: String? = nil, autorun: Bool = false,
          sendSequence: [SendStep]? = nil,
          injectScripts: [URL] = [], args: [String: String] = [:]) {
         self.id = id
@@ -38,6 +45,7 @@ struct Surface: Equatable, Identifiable {
         self.url = url
         self.command = command
         self.workingDirectory = workingDirectory
+        self.initialWorkingDirectory = initialWorkingDirectory
         self.autorun = autorun
         self.sendSequence = sendSequence
         self.injectScripts = injectScripts
@@ -50,6 +58,7 @@ struct Surface: Equatable, Identifiable {
         self.url = config.url
         self.command = config.command
         self.workingDirectory = config.workingDirectory
+        self.initialWorkingDirectory = config.initialWorkingDirectory
         self.autorun = config.autorun ?? false
         self.sendSequence = config.sendSequence
         self.injectScripts = config.injectScripts ?? []

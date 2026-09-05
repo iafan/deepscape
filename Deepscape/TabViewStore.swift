@@ -215,8 +215,16 @@ class TabViewStore {
             }
 
         case .terminal:
-            if (oldSurface.command != surface.command || oldSurface.autorun != surface.autorun),
-               let container = views[tab.id] as? TerminalContainer {
+            // A command/autorun change relaunches (a running shell is torn down and
+            // restarted). An initial-directory change affects only new sessions, so it
+            // re-arms the spec when the terminal is still idle (a manual command's run
+            // card, not yet started) and otherwise leaves a running shell untouched.
+            if let container = views[tab.id] as? TerminalContainer {
+                let relaunch = oldSurface.command != surface.command
+                    || oldSurface.autorun != surface.autorun
+                let rearmIdle = oldSurface.initialWorkingDirectory != surface.initialWorkingDirectory
+                    && !container.hasSurface
+                guard relaunch || rearmIdle else { break }
                 debugLog("TabViewStore: relaunching terminal surface for \(tab.title)")
                 container.destroySurface()
                 // Re-arm exit handling for the new command/autorun (manual ⇒ no restart).
@@ -235,7 +243,9 @@ class TabViewStore {
                     envVars: Self.terminalEnvVars(projectDir: projectDir),
                     sendSequence: surface.sendSequence
                 ))
-                focusView(for: tab.id)
+                // Only steal focus for a real relaunch; re-arming an idle run card
+                // shouldn't pull focus to the card.
+                if relaunch { focusView(for: tab.id) }
             }
 
         case .plugin(let name):
@@ -255,11 +265,12 @@ class TabViewStore {
         cachedSurfaces[tab.id] = surface
     }
 
-    /// The directory a terminal should start in: the surface's persisted working
-    /// directory when it still exists on disk, otherwise the project directory (then
+    /// The directory a terminal should start in. A restored session prefers its live
+    /// (persisted) `workingDirectory`; a new session uses the user's explicit
+    /// `initialWorkingDirectory`. Either falls back to the project directory (then
     /// Ghostty's shell default). Guards against a saved dir that has since been removed.
     private static func resolveWorkingDirectory(_ surface: Surface, projectDir: String?) -> String? {
-        guard let dir = surface.workingDirectory else { return projectDir }
+        guard let dir = surface.workingDirectory ?? surface.initialWorkingDirectory else { return projectDir }
         var isDir: ObjCBool = false
         if FileManager.default.fileExists(atPath: dir, isDirectory: &isDir), isDir.boolValue {
             return dir

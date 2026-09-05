@@ -79,6 +79,7 @@ The tree is recursive: a `group`'s tab or a `split`'s pane can be any node, so a
 - `id` — optional stable identifier; surfaces with the same `id` preserve their session across config changes.
 - `url` — a web URL, a file path (relative to the project root), or a `data:text/html` URI for inline HTML.
 - `command` — command to run in a terminal surface (defaults to the user's shell).
+- `initialWorkingDirectory` — absolute directory a new terminal session starts in (terminal surfaces), including where a manual command's "click to run" card launches. Set by the user and never overwritten on save; falls back to the project directory. A restored terminal instead reopens in its auto-saved `workingDirectory`.
 - `autorun` — for a terminal surface with a `command`, whether it runs immediately on open. Defaults to `false`: the terminal shows a "click to run" card with the command; clicking it (or pressing Enter while the pane is focused) starts the command (and the card reappears after it exits). Set to `true` to run right away. No effect without a `command`.
 - `args` — key-value string pairs passed to plugin apps as URL query parameters. Relative paths in values are resolved relative to `.deepscape/`.
 - `sendSequence` — an array of steps to execute after a terminal surface is created. Each step is a single-key JSON object. Step types:
