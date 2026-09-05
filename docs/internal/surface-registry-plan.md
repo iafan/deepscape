@@ -335,8 +335,6 @@ is now bounded (cleared on sweep and on revival). This:
   (`gcUnreferenced`) unsuspends. Terminals intentionally keep running (undo should restore
   the live shell), just detached from any view. The deferred-GC grace window is now
   inaudible/inactive to the user while staying revivable.
-- Trim the development diagnostic logs (`detachTab`/`adoptSingleTab`/`receiveTab`, the
-  per-attach lines, `stamped`/`sweeping`) down to a sustainable structural set.
 - ~~The self-healing reparent flicker on move~~ — **done** (Phase 2 note): the ownership
   guard (`isLegitimateHost`) decides ownership from the live tab tree, so the source no
   longer grabs a moved surface back. This also fixed the attach-into-another-window
@@ -354,10 +352,16 @@ persists the right set. (Routing and cwd already follow the host, per Phase 3.)
 ### Phase 7 — drag-and-drop  *(last — the big UI lift)*
 
 Drag a tab out of a tab strip into another window's tab strip (insert at a drop index), or
-to empty space to detach. All of it reuses the `receiveTab`/`attachTab`/`adoptSingleTab`
+to empty space to detach. All of it reuses the `receiveTab`/`moveTab`/`adoptSingleTab`
 machinery already in place; the work is the drag interaction: an AppKit/SwiftUI drag
 session on the tab strip, a drop target that inserts at an index, a live drag preview, and
 the "keep the tab in its source until drop, then one atomic move" hand-off.
+
+### Phase 8 — cleanups  *(last)*
+
+- Trim the development diagnostic logs (`detachTab`/`adoptSingleTab`/`receiveTab`, the
+  per-attach lines, `stamped`/`sweeping`, the `refusing surface` ownership-guard line) down
+  to a sustainable structural set, once the feature has proven stable in daily use.
 
 ## Open questions
 
