@@ -30,7 +30,6 @@ class AppSettings {
     let showNavigationCursor = Setting(key: "showNavigationCursor")
     let style = Setting(key: "style")
     let terminalStyle = Setting(key: "terminalStyle")
-    let adaptiveToolbarTheme = Setting(key: "adaptiveToolbarTheme")
     let roundedPaneCorners = Setting(key: "roundedPaneCorners")
     let showSplitLines = Setting(key: "showSplitLines")
 
@@ -48,38 +47,35 @@ class AppSettings {
         return Color(hex: hex) ?? .gray
     }
 
-    /// The color scheme for a tab bar / toolbar, given the currently selected tab.
-    /// Shared by the window's tab bar (ContentView) and split-pane tab bars (PaneView)
-    /// so the theming rules can't drift between them. A per-tab `styleOverride` applies
-    /// only to the tab's content (see `contentColorScheme`), not the tab bar around it.
+    /// The color scheme for a tab bar / toolbar. The toolbar always follows the
+    /// enclosing container's resolved theme, never the kind of content a tab holds:
+    /// a terminal is rendered inside a container, so its own theme belongs to the
+    /// tab's content, not to the chrome around it.
     ///
     /// `inherited` is the scheme of the enclosing container (the parent tab's content
-    /// scheme, for a nested pane), used as the base instead of the global style. It's
-    /// nil at the top level, where the global style is the base.
-    func toolbarColorScheme(forSelectedTab tab: Tab?, inherited: ColorScheme? = nil) -> ColorScheme {
+    /// scheme, for a nested pane). It's nil at the top level, where the global style
+    /// is the base.
+    func toolbarColorScheme(forSelectedTab tab: Tab? = nil, inherited: ColorScheme? = nil) -> ColorScheme {
         // An inherited scheme means an ancestor explicitly themed this subtree ("everything
-        // inside is <scheme>"). That intent wins over the global defaults — including the
-        // per-terminal default — for every descendant until one redefines its own style.
+        // inside is <scheme>"). That intent wins over the global default for every
+        // descendant until one redefines its own style.
         if let inherited { return inherited }
-
-        let base: ColorScheme = style.stringValue == "light" ? .light : .dark
-        guard adaptiveToolbarTheme.boolValue else {
-            return base
-        }
-        if tab?.surface?.app == .terminal {
-            var variant = terminalStyle.stringValue
-            if variant == "inherit" { variant = style.stringValue }
-            return variant == "light" ? .light : .dark
-        }
-        return base
+        return style.stringValue == "light" ? .light : .dark
     }
 
     /// The color scheme for tab content, given the selected tab. A per-tab style
-    /// override wins; otherwise it follows the toolbar scheme (which inherits from the
-    /// enclosing container via `inherited`).
+    /// override wins; otherwise a terminal uses the default terminal theme, and any
+    /// other content follows the container's resolved theme (`toolbarColorScheme`).
     func contentColorScheme(forSelectedTab tab: Tab?, inherited: ColorScheme? = nil) -> ColorScheme {
         if let override = tab?.styleOverride {
             return override == "light" ? .light : .dark
+        }
+        // A terminal with no explicit override uses the default terminal theme — but
+        // only when no ancestor has already themed this subtree, which takes precedence.
+        if inherited == nil, tab?.surface?.app == .terminal {
+            var variant = terminalStyle.stringValue
+            if variant == "inherit" { variant = style.stringValue }
+            return variant == "light" ? .light : .dark
         }
         return toolbarColorScheme(forSelectedTab: tab, inherited: inherited)
     }
