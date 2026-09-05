@@ -59,6 +59,23 @@ final class SurfaceRegistry {
         webView.evaluateJavaScript("window.postMessage(\(json),'*')")
     }
 
+    // MARK: - Routing
+
+    /// Deliver a surface's notification to the window that *currently* hosts it (the one
+    /// whose tab tree contains the surface), rather than the window that created it — so a
+    /// surface that has been moved/attached notifies the right window. Each window installs
+    /// its own delivery closure on its `TabViewStore` facade (suppression + EventBus post);
+    /// we invoke the host's. Dropped if no window currently references the surface.
+    func deliverNotification(surfaceID: UUID, title: String, body: String, transient: Bool) {
+        guard let host = WindowController.allControllers.first(where: { controller in
+            controller.allTabs.contains { $0.surfaceID == surfaceID }
+        }) else {
+            debugLog("SurfaceRegistry: notification for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
+            return
+        }
+        host.tabViewStore?.onTabNotification?(surfaceID, title, body, transient)
+    }
+
     // MARK: - Lifecycle (context-free)
 
     /// Destroy a surface's live view and drop all its bookkeeping. Transient teardown

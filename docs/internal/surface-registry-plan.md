@@ -270,10 +270,13 @@ Incremental, each testable/committable:
    window's **last** tab out closes that (now-empty) window rather than leaving a blank New
    Tab — the New-Tab fallback is for *closing* a tab, not moving one away; an emptied pane
    in a still-populated split keeps the fallback.
-3. **Routing follows the host** — *(current)* — a moved surface's terminal notifications
-   (and later cwd tracking) currently stay wired to the window that *created* it. Make
-   routing resolve to the surface's current host window so a moved/attached surface reports
-   to the right place.
+3. **Routing follows the host** — done. The terminal notification closure no longer
+   captures the creating window's facade; it calls `SurfaceRegistry.deliverNotification`,
+   which resolves the surface's *current* host window (the controller whose tab tree
+   contains it) at fire time and invokes that window's `onTabNotification` (suppression +
+   EventBus post use the host's context). cwd tracking needed no change — it is pull-based
+   (whichever window serializes the tab reads the live pwd from the shared registry), and
+   search-result routing is already host-correct (initiated by the host's find bar).
 4. **Drag-and-drop** between tab bars and windows (keep the tab in its source until drop,
    then one atomic move). The big UI lift; last.
 

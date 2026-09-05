@@ -510,8 +510,11 @@ class TabViewStore {
             DispatchQueue.main.async {
                 container.launch(spec)
             }
-            container.onNotification = { [weak self] notifTitle, body in
-                self?.onTabNotification?(surfaceID, notifTitle, body, true)
+            // Route through the registry, which resolves the surface's *current* host
+            // window at fire time — so a moved/attached surface notifies whichever window
+            // now shows it, not the one that created it.
+            container.onNotification = { notifTitle, body in
+                SurfaceRegistry.shared.deliverNotification(surfaceID: surfaceID, title: notifTitle, body: body, transient: true)
             }
             debugLog("TabViewStore: created terminal for \(title)")
             return container
