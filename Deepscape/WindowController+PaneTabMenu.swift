@@ -16,7 +16,7 @@ extension WindowController {
     // MARK: - Operations
 
     func addTab(to group: TabGroup) {
-        let tab = Tab(title: "New Tab", surface: Surface(app: .new))
+        let tab = Tab.newTab()
         group.tabs.append(tab)
         group.selectedTabID = tab.id
     }
@@ -87,11 +87,19 @@ extension WindowController {
 
     func closeTab(id tabID: UUID, in group: TabGroup) {
         guard let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
+        // A lone New Tab can't be closed: doing so would only replace it with another
+        // New Tab. The context menu disables Close Tab in this state (buildPaneTabMenu),
+        // and this guard makes Cmd+W honor it too.
+        if group.tabs.count == 1 && group.tabs[index].isNewTab { return }
         let wasSelected = tabID == group.selectedTabID
         tabViewStore?.closeView(for: tabID)
         group.tabs.remove(at: index)
-        if wasSelected {
-            group.selectedTabID = group.tabs.isEmpty ? nil : group.tabs[max(index - 1, 0)].id
+        if group.tabs.isEmpty {
+            // Never leave a group without tabs — replace the closed last tab with a
+            // fresh New Tab (mirrors a new window's single tab).
+            addTab(to: group)
+        } else if wasSelected {
+            group.selectedTabID = group.tabs[max(index - 1, 0)].id
         }
     }
 
@@ -100,6 +108,9 @@ extension WindowController {
     /// Builds Reload / Edit / Style / Close for a tab in a specific pane group.
     func buildPaneTabMenu(for tab: Tab, in group: TabGroup) -> NSMenu {
         let menu = NSMenu()
+        // Honor each item's own `isEnabled` (e.g. Close Tab disabled on a lone New Tab)
+        // instead of NSMenu auto-enabling any item whose action resolves.
+        menu.autoenablesItems = false
         func info(_ extra: [String: Any] = [:]) -> [String: Any] {
             var d: [String: Any] = ["tabID": tab.id, "group": group]
             d.merge(extra) { _, new in new }
@@ -158,6 +169,9 @@ extension WindowController {
         closeItem.target = self
         closeItem.representedObject = info(["previewArea": "content"])
         closeItem.image = NSImage(systemSymbolName: "xmark.rectangle", accessibilityDescription: nil)
+        // A lone New Tab is the group's fallback state — closing it would only recreate
+        // it (see closeTab), so there's nothing to close.
+        closeItem.isEnabled = !(group.tabs.count == 1 && tab.isNewTab)
         menu.addItem(closeItem)
 
         return menu
@@ -168,6 +182,7 @@ extension WindowController {
         let tab = group.tabs[tabIndex]
 
         let menu = NSMenu()
+        menu.autoenablesItems = false
         menu.addItem(.sectionHeader(title: tab.title))
         menu.addItem(.separator())
         for item in buildPaneTabMenu(for: tab, in: group).items {
@@ -308,6 +323,7 @@ extension WindowController {
         let item = NSMenuItem(title: "Current tab", action: nil, keyEquivalent: "")
         item.image = NSImage(systemSymbolName: "capsule", accessibilityDescription: nil)
         let sub = NSMenu()
+        sub.autoenablesItems = false
         sub.addItem(.sectionHeader(title: tab.title))
         sub.addItem(.separator())
         for menuItem in buildPaneTabMenu(for: tab, in: group).items {

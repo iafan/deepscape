@@ -191,12 +191,15 @@ enum PaneBuilder {
         case .surface(let cfg):
             return .surface(Surface(from: cfg))
         case .group(let cfg):
-            let tabs = cfg.children.map {
+            var tabs = cfg.children.map {
                 buildTab($0, defaultToolbarHidden: defaultToolbarHidden,
                          defaultToolbarStyle: defaultToolbarStyle,
                          defaultToolbarPosition: defaultToolbarPosition,
                          defaultToolbarWidth: defaultToolbarWidth)
             }
+            // A group is never empty: an empty group in a config falls back to a single
+            // New Tab, just like a new window (see Tab.newTab).
+            if tabs.isEmpty { tabs = [Tab.newTab()] }
             let selected: UUID?
             if let idx = cfg.selected, idx >= 0, idx < tabs.count {
                 selected = tabs[idx].id

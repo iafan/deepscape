@@ -28,7 +28,7 @@ Clicking the Deepscape dock icon when the app is already running:
 
 Tabs appear as a segmented control in the toolbar. Click a segment to switch between tabs.
 
-When no tabs are open, a **+** button is shown in the toolbar. Click it to add your first tab.
+A tab group always holds at least one tab: a new window (or a newly split pane) starts with a single **New Tab** that shows a Browser / Terminal chooser, and closing the last tab replaces it with a fresh New Tab rather than leaving the group empty. To close a window, use its window controls (red button / **⌘⇧W**) rather than closing tabs.
 
 ### Adding a tab
 
@@ -45,7 +45,7 @@ Right-click the toolbar area and select **Edit current tab...** to change the ac
 
 ### Removing a tab
 
-Right-click the toolbar area and select **Close current tab** to close the active tab.
+Right-click the toolbar area and select **Close current tab** to close the active tab. Closing the last remaining tab replaces it with a fresh New Tab (a group is never left empty). **Close Tab** is disabled when the group holds a single New Tab, since closing it would only recreate it.
 
 ## Context Menu
 
@@ -86,7 +86,7 @@ When a pane's tab bar is hidden, its menu also lists that pane's tabs at the top
 you can switch between them. (In a window with no splits, these same controls live
 in the window's title-bar context menu.)
 
-A newly created pane starts empty and shows a Browser / Terminal chooser. There are
+A newly created pane starts with a single New Tab showing a Browser / Terminal chooser. There are
 also leader-key shortcuts for splitting and closing — see
 [Keyboard Shortcuts](keyboard-shortcuts.md).
 

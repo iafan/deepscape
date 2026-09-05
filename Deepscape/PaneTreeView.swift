@@ -355,12 +355,12 @@ struct PaneView: View {
         if group.toolbarHidden {
             paneContent
         } else if group.tabs.isEmpty {
-            // No tabs: the strip shows only its add-tab placeholder and there is no
-            // content to render. Let the pane fill its full allotted space (so the
-            // keyboard-nav highlight covers the whole pane, not just the strip)
-            // while the strip stays centered within it.
-            tabStrip
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // No tabs: render nothing — no tab strip (so no add-tab placeholder) and no
+            // personalization (which is drawn behind the strip). A group is only ever
+            // briefly empty at window creation, before its first tab is populated and
+            // while the window is still invisible; the plain theme background from
+            // `body` fills the pane until then.
+            Color.clear
         } else {
             switch group.toolbarPosition {
             case .top:
@@ -476,7 +476,6 @@ struct PaneView: View {
                     windowController.activeGroupID = group.id
                     group.select(group.tabs[index].id)
                 },
-                onAddTab: { windowController.addTab(to: group) },
                 onRightClick: { index, view, event in
                     windowController.showPaneTabContextMenu(group: group, tabIndex: index, from: view, event: event)
                 },

@@ -152,7 +152,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     func splitPane(_ group: TabGroup, orientation: PaneOrientation) {
         let active = group
         let newGroup = TabGroup(
-            tabs: [Tab(title: "New Tab", surface: Surface(app: .new))],
+            tabs: [Tab.newTab()],
             toolbarHidden: active.toolbarHidden,
             toolbarStyle: active.toolbarStyle
         )
@@ -707,9 +707,13 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             created += 1
         }
 
-        let newTabs = result.compactMap { $0 }
+        var newTabs = result.compactMap { $0 }
         let reused = newTabs.count - created
         debugLog("WindowController: reconcileTabs reused=\(reused) created=\(created) removed=\(oldTabs.count - reused)")
+
+        // A group is never left without tabs: an empty config (or one that removed every
+        // tab) falls back to a single New Tab, matching PaneBuilder.build and closeTab.
+        if newTabs.isEmpty { newTabs = [Tab.newTab()] }
 
         // Preserve the live selection across reloads if it still exists; otherwise fall
         // back to the config's `selected` index (initial populate / session restore), then

@@ -5,8 +5,7 @@
 //  Window-level tab operations and context menu. These now forward to the
 //  group-scoped implementations in `WindowController+PaneTabMenu`, acting on the
 //  active pane group — so there is a single implementation shared by the window's
-//  tab bar and split-pane tab bars (no drift). The only window-specific behavior
-//  is closing the window when its last tab is closed.
+//  tab bar and split-pane tab bars (no drift).
 //
 
 import AppKit
@@ -21,12 +20,10 @@ extension WindowController {
     }
 
     func closeTab(id tabID: UUID) {
-        let group = activeGroup
-        closeTab(id: tabID, in: group)
-        // A non-split window closes when its last tab is gone (legacy behavior).
-        if group.tabs.isEmpty && rootIsStableGroup {
-            window?.close()
-        }
+        // Closing the last tab no longer empties (or closes) the window: closeTab replaces
+        // it with a fresh New Tab, so a group is never left without tabs. The window is
+        // closed via the window controls (red button / Cmd+Shift+W), not by closing tabs.
+        closeTab(id: tabID, in: activeGroup)
     }
 
     func buildTabMenu(for tab: Tab) -> NSMenu {

@@ -46,11 +46,21 @@ struct Tab: Identifiable, Hashable {
                   pane: .surface(Surface(from: config)))
     }
 
+    /// A fresh, empty "New Tab" — the default tab a window/pane falls back to so a
+    /// group is never left without tabs (new window, closed last tab, empty config).
+    static func newTab() -> Tab {
+        Tab(title: "New Tab", surface: Surface(app: .new))
+    }
+
     /// The surface this tab shows, or nil when the tab is subdivided (`.split`).
     var surface: Surface? {
         if case .surface(let s) = pane { return s }
         return nil
     }
+
+    /// A blank "New Tab" — the app chooser, with nothing loaded into it yet. Used to
+    /// decide when closing the tab is pointless (it would only be replaced by another).
+    var isNewTab: Bool { surface?.app == .new }
 
     /// Mutate this tab's surface in place. No-op when the tab is subdivided.
     mutating func updateSurface(_ mutate: (inout Surface) -> Void) {

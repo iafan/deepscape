@@ -32,8 +32,6 @@ struct TabStripView: View {
     /// Selecting an existing tab at the given index. Fires on every click, including a
     /// click on the already-selected tab (so a container tab can re-activate its pane).
     var onSelect: (Int) -> Void
-    /// Selecting the placeholder shown when there are no tabs.
-    var onAddTab: () -> Void
     /// Right-clicking the tab at the given index.
     var onRightClick: (Int, NSView, NSEvent) -> Void
     /// Right-clicking the tab bar background (not on a tab).
@@ -62,9 +60,7 @@ struct TabStripView: View {
         TabBar(
             style: toolbarStyle.tabBarStyle,
             axis: toolbarPosition.isVertical ? .vertical : .horizontal,
-            items: tabs.isEmpty
-                ? [.init(content: .image(systemName: "plus"))]
-                : tabs.map { .init(content: .text($0.title)) },
+            items: tabs.map { .init(content: .text($0.title)) },
             selectedIndex: tabs.firstIndex { $0.id == selectedTabID },
             highlightBgColor: highlightActive
                 ? settings.themeColor("colors.selectionBg", for: colorScheme) : nil,
@@ -83,13 +79,9 @@ struct TabStripView: View {
             highlightedTabs: highlightedTabs,
             dimmed: settings.dimInactiveWindowTabs.boolValue && !isWindowFocused,
             onSelect: { index in
-                if tabs.isEmpty {
-                    onAddTab()
-                } else if index >= 0, index < tabs.count {
-                    onSelect(index)
-                }
+                if index >= 0, index < tabs.count { onSelect(index) }
             },
-            onRightClick: tabs.isEmpty ? nil : onRightClick,
+            onRightClick: onRightClick,
             onBackgroundRightClick: onBackgroundRightClick,
             accentedIndex: accentedIndex
         )

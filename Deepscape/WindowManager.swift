@@ -115,7 +115,9 @@ class WindowManager {
 }
 
 /// NSWindow subclass that routes Cmd+W (performClose:) to close the current
-/// tab instead of the window. The window closes when the last tab is removed.
+/// tab instead of the window. Closing the last tab replaces it with a fresh New
+/// Tab rather than closing the window (and Cmd+W is a no-op on a lone New Tab),
+/// so the window is closed via its controls / Cmd+Shift+W.
 class DeepscapeWindow: NSWindow {
     override func performClose(_ sender: Any?) {
         guard let controller = WindowController.allControllers.first(where: { $0.window === self }) else { return }
