@@ -25,6 +25,9 @@ struct TabStripView: View {
     let isWindowFocused: Bool
     /// Index accented while its context menu is open, or nil.
     let accentedIndex: Int?
+    /// Per-window color overrides for this tab bar; `nil` for each color keeps the theme
+    /// default. Only the top-level toolbar receives these (nested panes pass `nil`).
+    var tabBarColors: TabBarColors? = nil
 
     /// Selecting an existing tab at the given index. Fires on every click, including a
     /// click on the already-selected tab (so a container tab can re-activate its pane).
@@ -72,6 +75,11 @@ struct TabStripView: View {
             backgroundColor: settings.themeColor("colors.bg", for: colorScheme),
             selectionColor: settings.themeColor("colors.selectionBg", for: colorScheme),
             animateSelection: settings.animateTabButtons.boolValue,
+            tabBarBackgroundColor: tabBarColors?.background?.color,
+            inactiveButtonBackgroundColor: tabBarColors?.inactiveButtonBackground?.color,
+            inactiveButtonTextColor: tabBarColors?.inactiveButtonText?.color,
+            activeButtonBackgroundColor: tabBarColors?.activeButtonBackground?.color,
+            activeButtonTextColor: tabBarColors?.activeButtonText?.color,
             highlightedTabs: highlightedTabs,
             dimmed: settings.dimInactiveWindowTabs.boolValue && !isWindowFocused,
             onSelect: { index in

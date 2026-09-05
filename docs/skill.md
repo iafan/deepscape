@@ -126,7 +126,7 @@ These live on a `group` node — set them on the scene root group for the window
 - `trafficLightsHidden` — hides the close/minimize/zoom buttons. Independent of any group's `toolbarHidden`; for a fully chrome-less window set both.
 - `alwaysOnTop` — keeps the window floating above all others.
 - `focused` — when opening multiple windows at once, the focused window becomes the topmost (key) window.
-- `personalize` — fills behind the toolbar with one of: `{ "solid": "#RRGGBBAA" }`, `{ "gradient": { "start": "#RRGGBBAA", "end": "#RRGGBBAA" } }` (either color may be omitted — fades to transparent), or `{ "image": "path.png" }` (cover-fit; path absolute or relative to the config dir). Omit for none. Editable at runtime via the toolbar context menu's **Personalize…** item.
+- `personalize` — personalizes the toolbar chrome, with two optional parts: `background` (a fill behind the toolbar) and `tabBar` (top-level tab bar color overrides). `background` is one of `{ "solid": "#RRGGBBAA" }`, `{ "gradient": { "start": "#RRGGBBAA", "end": "#RRGGBBAA" } }` (either color may be omitted — fades to transparent), or `{ "image": "path.png" }` (cover-fit; path absolute or relative to the config dir). `tabBar` holds any of `background`, `inactiveButtonBackground`, `inactiveButtonText`, `activeButtonBackground`, `activeButtonText` (each `#RRGGBBAA`; omit a key to keep the theme default). Example: `{ "background": { "image": "bg.png" }, "tabBar": { "activeButtonBackground": "#3b82f6ff" } }`. A bare `solid`/`gradient`/`image` under `personalize` is still read as the `background` (legacy). Omit for none. Editable at runtime via the toolbar context menu's **Personalize…** item.
 
 ## Tiling Layouts
 

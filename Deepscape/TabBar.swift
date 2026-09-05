@@ -36,6 +36,15 @@ struct TabBar: View {
     var selectionColor: Color = .white
     /// Whether to animate the moving selection pill. Passed in from the app's settings.
     var animateSelection: Bool = false
+    /// Per-window color overrides (from window personalization). Each is `nil` to keep the
+    /// default: the panel behind the tabs, the rest fill behind non-selected tabs (none by
+    /// default), the non-selected label color, the selected pill fill, and the selected
+    /// label color.
+    var tabBarBackgroundColor: Color? = nil
+    var inactiveButtonBackgroundColor: Color? = nil
+    var inactiveButtonTextColor: Color? = nil
+    var activeButtonBackgroundColor: Color? = nil
+    var activeButtonTextColor: Color? = nil
     var highlightedTabs: Set<Int> = []
     /// When true, the strip's tabs render de-emphasized (inactive pane / unfocused
     /// window). The attention outlines stay fully opaque on top regardless.
@@ -141,7 +150,11 @@ struct TabBar: View {
                         }
                     }
                     .font(.system(size: fontSize, weight: .light))
-                    .foregroundStyle(isSelected && highlightFgColor != nil ? highlightFgColor! : isSelected ? headingColor : fgColor.opacity(0.7))
+                    .foregroundStyle(
+                        isSelected
+                            ? (activeButtonTextColor ?? highlightFgColor ?? headingColor)
+                            : (inactiveButtonTextColor ?? fgColor.opacity(0.7))
+                    )
                     .padding(.horizontal, horizontalPadding)
                     .padding(.vertical, verticalPadding)
                     .frame(maxWidth: axis == .vertical ? .infinity : nil, alignment: .leading)
@@ -158,6 +171,10 @@ struct TabBar: View {
                     }
                 )
                 .background {
+                    // A per-window rest fill behind every non-selected tab (off by default).
+                    if let inactiveButtonBackgroundColor, !isSelected {
+                        Capsule().fill(inactiveButtonBackgroundColor)
+                    }
                     if accentedIndex == index && !isSelected {
                         if let highlightBgColor {
                             Capsule().fill(highlightBgColor.opacity(0.2))
@@ -170,21 +187,18 @@ struct TabBar: View {
         }
         .background {
             if let selectedIndex {
-                if let highlightBgColor {
-                    Capsule().fill(highlightBgColor)
-                        .matchedGeometryEffect(id: selectedIndex, in: highlight, isSource: false)
-                        .animation(animationsEnabled && animateSelection ? .spring(response: 0.35, dampingFraction: 0.75) : .none, value: selectedIndex)
-                } else {
-                    Capsule().fill(fgColor.opacity(0.3))
-                        .matchedGeometryEffect(id: selectedIndex, in: highlight, isSource: false)
-                        .animation(animationsEnabled && animateSelection ? .spring(response: 0.35, dampingFraction: 0.75) : .none, value: selectedIndex)
-                }
+                // An explicit override wins; otherwise the focused-highlight color, then
+                // the neutral fallback pill.
+                Capsule().fill(activeButtonBackgroundColor ?? highlightBgColor ?? fgColor.opacity(0.3))
+                    .matchedGeometryEffect(id: selectedIndex, in: highlight, isSource: false)
+                    .animation(animationsEnabled && animateSelection ? .spring(response: 0.35, dampingFraction: 0.75) : .none, value: selectedIndex)
             }
         }
         .padding(panelPadding)
         // Always darken the area behind the tabs (never lighten it), so in dark mode —
-        // where the foreground is light — the panel doesn't read as a lighter patch.
-        .background(panelShape.fill(Color.black.opacity(0.06)))
+        // where the foreground is light — the panel doesn't read as a lighter patch. A
+        // per-window override replaces the wash outright.
+        .background(panelShape.fill(tabBarBackgroundColor ?? Color.black.opacity(0.06)))
         // Dim the tabs themselves when inactive; the attention outlines below are
         // layered after this so they stay fully opaque.
         .opacity(dimmed ? 0.5 : 1)

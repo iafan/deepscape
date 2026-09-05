@@ -2,11 +2,11 @@
 //  Personalization.swift
 //  Deepscape
 //
-//  A per-window personalization that tints the chrome behind top-level toolbars. It can
-//  be a solid color, a two-color gradient, or an external image (cover-fit). The fill is
-//  drawn in the toolbar-strip region and bleeds slightly toward the content. When it
-//  resolves to nothing (a transparent color, an empty gradient, or a missing path) there
-//  is nothing to draw.
+//  A per-window personalization of the chrome around top-level toolbars: a `background`
+//  fill drawn behind the strip (a solid color, a two-color gradient, or a cover-fit image,
+//  bleeding slightly toward the content) and per-color `tabBar` overrides for the top-level
+//  tab bar. Each part is optional; when everything resolves to nothing there is nothing to
+//  draw and nothing to serialize.
 //
 
 import SwiftUI
@@ -118,10 +118,10 @@ struct GradientColors: Codable, Equatable {
     }
 }
 
-/// A window's personalization: the fill drawn behind its top-level toolbars. One of a
-/// solid color, a two-color gradient, or an external image (cover-fit). Serialized as a
-/// `personalize` object whose single present key selects the kind.
-enum Personalization: Equatable {
+/// The fill drawn behind a window's top-level toolbars. One of a solid color, a two-color
+/// gradient, or an external image (cover-fit). Serialized as the `background` object of
+/// `personalize`, whose single present key selects the kind.
+enum PersonalizationBackground: Equatable {
     /// A flat fill of one color (with alpha).
     case solid(RGBAColor)
     /// A gradient running from the toolbar edge toward the content.
@@ -142,13 +142,13 @@ enum Personalization: Equatable {
         }
     }
 
-    /// The personalization normalized for serialization: `nil` when there is nothing to draw.
-    var normalized: Personalization? { isEffectivelyEmpty ? nil : self }
+    /// The fill normalized for serialization: `nil` when there is nothing to draw.
+    var normalized: PersonalizationBackground? { isEffectivelyEmpty ? nil : self }
 }
 
 // MARK: - Codable (as `{ "solid" | "gradient" | "image": … }`)
 
-extension Personalization: Codable {
+extension PersonalizationBackground: Codable {
     private enum CodingKeys: String, CodingKey { case solid, gradient, image }
 
     init(from decoder: Decoder) throws {
@@ -162,7 +162,7 @@ extension Personalization: Codable {
         } else {
             throw DecodingError.dataCorrupted(.init(
                 codingPath: decoder.codingPath,
-                debugDescription: "Empty personalize object. Expected one of \"solid\", \"gradient\", \"image\"."))
+                debugDescription: "Empty background object. Expected one of \"solid\", \"gradient\", \"image\"."))
         }
     }
 
@@ -173,5 +173,97 @@ extension Personalization: Codable {
         case .gradient(let gradient): try container.encode(gradient, forKey: .gradient)
         case .image(let path): try container.encode(path, forKey: .image)
         }
+    }
+}
+
+/// Per-window color overrides for the top-level tab bar. Each color is optional: an absent
+/// color keeps the theme default, so a present color is an explicit override. Serialized as
+/// the `tabBar` object of `personalize` — synthesized `Codable` omits the absent (nil)
+/// keys, so a disabled override is simply not written.
+struct TabBarColors: Codable, Equatable {
+    /// The area behind all the tab buttons (replaces the default darkening wash).
+    var background: RGBAColor?
+    /// The rest fill behind each non-selected tab (there is none by default).
+    var inactiveButtonBackground: RGBAColor?
+    /// The label color of non-selected tabs.
+    var inactiveButtonText: RGBAColor?
+    /// The selected tab's pill fill.
+    var activeButtonBackground: RGBAColor?
+    /// The selected tab's label color.
+    var activeButtonText: RGBAColor?
+
+    init(background: RGBAColor? = nil,
+         inactiveButtonBackground: RGBAColor? = nil,
+         inactiveButtonText: RGBAColor? = nil,
+         activeButtonBackground: RGBAColor? = nil,
+         activeButtonText: RGBAColor? = nil) {
+        self.background = background
+        self.inactiveButtonBackground = inactiveButtonBackground
+        self.inactiveButtonText = inactiveButtonText
+        self.activeButtonBackground = activeButtonBackground
+        self.activeButtonText = activeButtonText
+    }
+
+    /// Nothing overridden — every color falls back to the theme default.
+    var isEffectivelyEmpty: Bool {
+        background == nil && inactiveButtonBackground == nil && inactiveButtonText == nil
+            && activeButtonBackground == nil && activeButtonText == nil
+    }
+
+    /// Normalized for serialization: `nil` when no color is overridden.
+    var normalized: TabBarColors? { isEffectivelyEmpty ? nil : self }
+}
+
+/// A window's personalization: the fill behind its top-level toolbars (`background`) and
+/// per-color overrides for the top-level tab bar (`tabBar`). Serialized as the
+/// `personalize` object. For backward compatibility a `personalize` that holds a bare
+/// `solid`/`gradient`/`image` (the pre-`tabBar` shape) still decodes as the background.
+struct Personalization: Equatable {
+    var background: PersonalizationBackground?
+    var tabBar: TabBarColors?
+
+    init(background: PersonalizationBackground? = nil, tabBar: TabBarColors? = nil) {
+        self.background = background
+        self.tabBar = tabBar
+    }
+
+    /// Nothing to draw and nothing overridden.
+    var isEffectivelyEmpty: Bool {
+        (background?.isEffectivelyEmpty ?? true) && (tabBar?.isEffectivelyEmpty ?? true)
+    }
+
+    /// The personalization normalized for serialization: `nil` when it is effectively empty,
+    /// with each part independently dropped when empty.
+    var normalized: Personalization? {
+        let nb = background?.normalized
+        let nt = tabBar?.normalized
+        if nb == nil && nt == nil { return nil }
+        return Personalization(background: nb, tabBar: nt)
+    }
+}
+
+// MARK: - Codable (as `{ "background": {…}, "tabBar": {…} }`, with legacy fallback)
+
+extension Personalization: Codable {
+    private enum CodingKeys: String, CodingKey { case background, tabBar }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let bg = try container.decodeIfPresent(PersonalizationBackground.self, forKey: .background)
+        let tb = try container.decodeIfPresent(TabBarColors.self, forKey: .tabBar)
+        if bg == nil && tb == nil {
+            // Legacy shape: the fill enum sat directly under `personalize` as
+            // `{ "solid" | "gradient" | "image": … }`. Decode it as the background.
+            background = try? PersonalizationBackground(from: decoder)
+        } else {
+            background = bg
+        }
+        tabBar = tb
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(background, forKey: .background)
+        try container.encodeIfPresent(tabBar, forKey: .tabBar)
     }
 }

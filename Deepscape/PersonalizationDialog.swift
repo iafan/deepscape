@@ -35,6 +35,19 @@ final class PersonalizationModel: ObservableObject {
     // Image
     @Published var imagePath: String? { didSet { emit() } }
 
+    // Tab bar color overrides. Each is a toggle (serialized only when on) paired with the
+    // color it applies when enabled.
+    @Published var tabBgEnabled = false { didSet { emit() } }
+    @Published var tabBgColor = Color(.sRGB, white: 0, opacity: 0.2) { didSet { emit() } }
+    @Published var tabInactiveBgEnabled = false { didSet { emit() } }
+    @Published var tabInactiveBgColor = PersonalizationModel.defaultColor { didSet { emit() } }
+    @Published var tabInactiveTextEnabled = false { didSet { emit() } }
+    @Published var tabInactiveTextColor = Color(.sRGB, white: 1, opacity: 0.7) { didSet { emit() } }
+    @Published var tabActiveBgEnabled = false { didSet { emit() } }
+    @Published var tabActiveBgColor = PersonalizationModel.defaultColor { didSet { emit() } }
+    @Published var tabActiveTextEnabled = false { didSet { emit() } }
+    @Published var tabActiveTextColor = Color(.sRGB, white: 1, opacity: 1) { didSet { emit() } }
+
     // Theme colors, refreshed on each present so the card matches the current theme.
     @Published var bgColor: Color = .gray
     @Published var fgColor: Color = .white
@@ -59,22 +72,39 @@ final class PersonalizationModel: ObservableObject {
         return NSImage(contentsOfFile: path)
     }
 
-    /// The personalization currently described by the controls.
+    /// The personalization currently described by the controls (background fill + tab bar
+    /// overrides), normalized to `nil` when nothing is set.
     var current: Personalization? {
+        Personalization(background: currentBackground, tabBar: currentTabBar).normalized
+    }
+
+    /// The background fill described by the mode picker and its controls.
+    private var currentBackground: PersonalizationBackground? {
         switch mode {
         case .none:
             return nil
         case .solid:
-            return Personalization.solid(RGBAColor(NSColor(solidColor))).normalized
+            return PersonalizationBackground.solid(RGBAColor(NSColor(solidColor))).normalized
         case .gradient:
-            return Personalization.gradient(GradientColors(
+            return PersonalizationBackground.gradient(GradientColors(
                 start: startEnabled ? RGBAColor(NSColor(startColor)) : nil,
                 end: endEnabled ? RGBAColor(NSColor(endColor)) : nil
             )).normalized
         case .image:
             guard let path = imagePath else { return nil }
-            return Personalization.image(path).normalized
+            return PersonalizationBackground.image(path).normalized
         }
+    }
+
+    /// The tab bar overrides described by the toggles and their color wells.
+    private var currentTabBar: TabBarColors? {
+        TabBarColors(
+            background: tabBgEnabled ? RGBAColor(NSColor(tabBgColor)) : nil,
+            inactiveButtonBackground: tabInactiveBgEnabled ? RGBAColor(NSColor(tabInactiveBgColor)) : nil,
+            inactiveButtonText: tabInactiveTextEnabled ? RGBAColor(NSColor(tabInactiveTextColor)) : nil,
+            activeButtonBackground: tabActiveBgEnabled ? RGBAColor(NSColor(tabActiveBgColor)) : nil,
+            activeButtonText: tabActiveTextEnabled ? RGBAColor(NSColor(tabActiveTextColor)) : nil
+        ).normalized
     }
 
     /// Seed the editor from a personalization (its revert target) and the current theme.
@@ -99,7 +129,12 @@ final class PersonalizationModel: ObservableObject {
     func clearImage() { imagePath = nil }
 
     private func apply(_ personalization: Personalization?) {
-        switch personalization {
+        applyBackground(personalization?.background)
+        applyTabBar(personalization?.tabBar)
+    }
+
+    private func applyBackground(_ background: PersonalizationBackground?) {
+        switch background {
         case .solid(let color):
             mode = .solid
             solidColor = color.color
@@ -115,6 +150,19 @@ final class PersonalizationModel: ObservableObject {
         case nil:
             mode = .none
         }
+    }
+
+    private func applyTabBar(_ tabBar: TabBarColors?) {
+        tabBgEnabled = tabBar?.background != nil
+        if let c = tabBar?.background { tabBgColor = c.color }
+        tabInactiveBgEnabled = tabBar?.inactiveButtonBackground != nil
+        if let c = tabBar?.inactiveButtonBackground { tabInactiveBgColor = c.color }
+        tabInactiveTextEnabled = tabBar?.inactiveButtonText != nil
+        if let c = tabBar?.inactiveButtonText { tabInactiveTextColor = c.color }
+        tabActiveBgEnabled = tabBar?.activeButtonBackground != nil
+        if let c = tabBar?.activeButtonBackground { tabActiveBgColor = c.color }
+        tabActiveTextEnabled = tabBar?.activeButtonText != nil
+        if let c = tabBar?.activeButtonText { tabActiveTextColor = c.color }
     }
 
     private func emit() {
@@ -135,13 +183,18 @@ struct PersonalizationView: View {
                 .foregroundStyle(model.fgColor)
                 .padding(.bottom, 6)
 
-            Text("Fill the area behind the toolbar with a solid color, a gradient, or an "
-                 + "image (stretched to fill).")
+            Text("Fill the area behind the toolbar and override the tab bar colors, per "
+                 + "window.")
                 .font(.system(size: 11))
                 .foregroundStyle(model.secondaryColor)
                 .fixedSize(horizontal: false, vertical: true)
                 .lineSpacing(2)
                 .padding(.bottom, 16)
+
+            Text("Background")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(model.fgColor)
+                .padding(.bottom, 12)
 
             Picker("", selection: $model.mode) {
                 ForEach(PersonalizationModel.Mode.allCases) { mode in
@@ -155,6 +208,12 @@ struct PersonalizationView: View {
             // Fixed height so the panel (sized once, at present time) fits every mode.
             modeContent
                 .frame(height: 150, alignment: .topLeading)
+                .padding(.bottom, 20)
+
+            Divider()
+                .padding(.bottom, 16)
+
+            tabBarSection
                 .padding(.bottom, 24)
 
             HStack(spacing: 12) {
@@ -167,6 +226,26 @@ struct PersonalizationView: View {
         .padding(24)
         .frame(width: 360)
         .background(model.bgColor)
+    }
+
+    /// Tab bar color overrides. Each row's checkbox enables an explicit color that replaces
+    /// the theme default; unchecked rows fall back to the default and aren't serialized.
+    @ViewBuilder private var tabBarSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Tab bar")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(model.fgColor)
+            colorRow(label: "Background", enabled: $model.tabBgEnabled, color: $model.tabBgColor)
+            colorRow(label: "Inactive tab background", enabled: $model.tabInactiveBgEnabled, color: $model.tabInactiveBgColor)
+            colorRow(label: "Inactive tab text", enabled: $model.tabInactiveTextEnabled, color: $model.tabInactiveTextColor)
+            colorRow(label: "Active tab background", enabled: $model.tabActiveBgEnabled, color: $model.tabActiveBgColor)
+            colorRow(label: "Active tab text", enabled: $model.tabActiveTextEnabled, color: $model.tabActiveTextColor)
+            Text("Each color overrides the default only while its box is checked.")
+                .font(.system(size: 11))
+                .foregroundStyle(model.secondaryColor)
+                .fixedSize(horizontal: false, vertical: true)
+                .lineSpacing(2)
+        }
     }
 
     @ViewBuilder private var modeContent: some View {

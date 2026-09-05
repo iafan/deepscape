@@ -217,7 +217,7 @@ struct WindowConfig: Codable {
             personalization = personalize
         } else if let legacy = try container.decodeIfPresent(GradientColors.self, forKey: .accentColors) {
             // Legacy `accentColors` (pre-"Personalize") was always a gradient.
-            personalization = .gradient(legacy)
+            personalization = Personalization(background: .gradient(legacy))
         }
         apps = try container.decodeIfPresent([String: AppOverride].self, forKey: .apps)
     }
@@ -266,8 +266,8 @@ struct WindowConfig: Codable {
         if let scene {
             self.scene = scene.mappingSurfaces(resolve)
         }
-        if case .image(let path)? = personalization {
-            personalization = .image(Self.resolvePath(path, configDir: configDir))
+        if case .image(let path)? = personalization?.background {
+            personalization?.background = .image(Self.resolvePath(path, configDir: configDir))
         }
     }
 

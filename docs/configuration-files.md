@@ -295,21 +295,38 @@ Hide the window traffic light buttons (close, minimize, zoom). This is an indepe
 
 Type: `object`. Default: absent (no personalization).
 
-Fills the area behind the window's top-level toolbars — running from the toolbar edge and
-bleeding slightly past the strip toward the content. The object holds exactly one of
-`solid`, `gradient`, or `image`; the key that is present selects the kind.
+Personalizes the chrome around the window's top-level toolbars. It holds two independent,
+optional parts:
+
+- **`background`** — a fill drawn behind the toolbars, running from the toolbar edge and
+  bleeding slightly past the strip toward the content.
+- **`tabBar`** — per-color overrides for the top-level tab bar.
+
+```json
+"personalize": {
+    "background": { "image": "media/toolbar-bg.png" },
+    "tabBar": { "activeButtonBackground": "#3b82f6ff", "activeButtonText": "#ffffffff" }
+}
+```
+
+> **Legacy shape.** A `personalize` that holds a bare `solid`, `gradient`, or `image` (the
+> pre-`tabBar` format) is still accepted and read as the `background`.
+
+### `background`
+
+Exactly one of `solid`, `gradient`, or `image`; the key that is present selects the kind.
 
 **Solid** — a single flat color, given as `#RRGGBB` (opaque) or `#RRGGBBAA` (with alpha):
 
 ```json
-"personalize": { "solid": "#3b82f6cc" }
+"personalize": { "background": { "solid": "#3b82f6cc" } }
 ```
 
 **Gradient** — two colors rendered as a gradient. Both are optional:
 
 ```json
 "personalize": {
-    "gradient": { "start": "#3b82f680", "end": "#8b5cf600" }
+    "background": { "gradient": { "start": "#3b82f680", "end": "#8b5cf600" } }
 }
 ```
 
@@ -323,7 +340,7 @@ color fades into nothing.
 cropped to fit):
 
 ```json
-"personalize": { "image": "media/toolbar-bg.png" }
+"personalize": { "background": { "image": "media/toolbar-bg.png" } }
 ```
 
 The path may be absolute (a leading `/` or `~`) or relative to the config file's
@@ -331,10 +348,41 @@ directory. Relative paths only resolve when the config is loaded from a file —
 project config that is the `.deepscape/` directory; for the restored session it is
 `~/.deepscape/`.
 
-When the value resolves to nothing (a transparent solid, an empty gradient, or a missing
-image), no personalization is drawn. Edit it at runtime from the toolbar context menu
-(**Personalize…**), which offers a None / Solid / Gradient / Image picker with a live
-preview; **None** clears it.
+When the fill resolves to nothing (a transparent solid, an empty gradient, or a missing
+image), no background is drawn.
+
+### `tabBar`
+
+Color overrides for the window's top-level tab bar (nested split-pane strips keep the
+theme defaults). Each key is optional and given as `#RRGGBB` or `#RRGGBBAA`; an omitted key
+keeps the theme default, so a present key is an explicit override.
+
+```json
+"personalize": {
+    "tabBar": {
+        "background": "#00000033",
+        "inactiveButtonBackground": "#ffffff14",
+        "inactiveButtonText": "#ffffffb3",
+        "activeButtonBackground": "#3b82f6ff",
+        "activeButtonText": "#ffffffff"
+    }
+}
+```
+
+- **`background`** — the area behind all the tab buttons (replaces the default darkening
+  wash).
+- **`inactiveButtonBackground`** — a rest fill behind each non-selected tab (there is none
+  by default).
+- **`inactiveButtonText`** — the label color of non-selected tabs.
+- **`activeButtonBackground`** — the selected tab's pill fill.
+- **`activeButtonText`** — the selected tab's label color.
+
+### Editing at runtime
+
+Edit personalization from the toolbar context menu (**Personalize…**), which offers a
+None / Solid / Gradient / Image picker for the background with a live preview, and a
+checkbox + color well for each tab bar color. An unchecked tab bar color falls back to the
+default and is not written; **None** clears the background.
 
 ## Macro Expansion in URLs
 

@@ -282,10 +282,16 @@ struct PaneView: View {
         }
     }
 
-    /// Whether this pane draws the window's personalization behind its toolbar. Only
+    /// Whether this pane draws the window's background fill behind its toolbar. Only
     /// top-level panes carry it, and only when the window defines a non-empty fill.
     private var hasPersonalization: Bool {
-        isTopLevel && windowController.personalization?.isEffectivelyEmpty == false
+        isTopLevel && windowController.personalization?.background?.isEffectivelyEmpty == false
+    }
+
+    /// The top-level tab bar's color overrides, if any. Only the top-level toolbar carries
+    /// them; nested split panes keep the theme defaults.
+    private var tabBarColors: TabBarColors? {
+        isTopLevel ? windowController.personalization?.tabBar : nil
     }
 
     /// The window's personalization drawn behind the toolbar area of top-level panes,
@@ -295,8 +301,8 @@ struct PaneView: View {
     /// color fades into nothing); an image is cover-fit (stretched to fill, cropped).
     /// Empty for nested panes and undefined personalization.
     @ViewBuilder private var personalizationBackground: some View {
-        if hasPersonalization, let personalization = windowController.personalization {
-            switch personalization {
+        if hasPersonalization, let background = windowController.personalization?.background {
+            switch background {
             case .solid(let color):
                 // A background is not clipped, so the negative padding overflows the
                 // color past the strip's content-facing edge into the content region.
@@ -465,6 +471,7 @@ struct PaneView: View {
                 // Only the active pane of a focused window shows the focused highlight.
                 isWindowFocused: windowController.isWindowFocused && isActivePane,
                 accentedIndex: group.accentedIndex,
+                tabBarColors: tabBarColors,
                 onSelect: { index in
                     windowController.activeGroupID = group.id
                     group.select(group.tabs[index].id)

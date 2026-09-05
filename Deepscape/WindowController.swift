@@ -427,7 +427,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// Load (or clear) the cached personalization image to match the current value,
     /// skipping the disk read when the path hasn't changed.
     private func reloadPersonalizationImage() {
-        if case .image(let path)? = personalization {
+        if case .image(let path)? = personalization?.background {
             guard path != personalizationImagePath else { return }
             personalizationImagePath = path
             personalizationImage = NSImage(contentsOfFile: path)
