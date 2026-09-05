@@ -326,7 +326,7 @@ is now bounded (cleared on sweep and on revival). This:
 > running (undo should restore the live shell and any running command), just detached from
 > view.
 
-### Phase 5 — cleanup / hardening
+### Phase 5 — cleanup / hardening  *(done)*
 
 - ~~**Suspend stamped (grace-window) surfaces**~~ — **done** (introduced by Phase 4). When a
   surface is stamped, `SurfaceRegistry.suspend` calls `setAllMediaPlaybackSuspended(true)` on
@@ -339,8 +339,15 @@ is now bounded (cleared on sweep and on revival). This:
   guard (`isLegitimateHost`) decides ownership from the live tab tree, so the source no
   longer grabs a moved surface back. This also fixed the attach-into-another-window
   blank-terminal bug (source window closing orphaned the surface until a nudge).
-- Make GC **event-driven** (run on structural change, not per-`syncStore`-render — the
-  Phase 0 finding).
+- ~~Make GC **event-driven**~~ — **done** (the Phase 0 finding). `syncStore` now calls
+  `SurfaceRegistry.setNeedsGC()`, which coalesces the many change signals in one runloop turn
+  (several windows syncing for one edit) into a single sweep. `gcUnreferenced` then keeps the
+  referenced-surface union from the previous run (`lastReferenced`) and **skips its work when
+  that union is unchanged** — a pane switch, tab reorder, or config update fires the same
+  signals but leaves the set intact, and a new orphan can only appear by an id *leaving* the
+  union. So the sweep's work runs only on genuine structural change, without having to
+  enumerate every mutation site (a missed one would leak a live surface). Window close stays
+  a synchronous `gcUnreferenced(excluding:)` so a closing window's orphans are stamped at once.
 
 ### Phase 6 — session persistence
 

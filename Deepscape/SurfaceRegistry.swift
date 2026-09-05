@@ -60,6 +60,14 @@ final class SurfaceRegistry {
     /// Periodic sweep so idle (render-less) surfaces still expire; runs only while
     /// something is stamped.
     private var sweepTimer: Timer?
+    /// The referenced-surface union at the last GC. A pane switch, tab reorder, or config
+    /// update fires the same SwiftUI change signals as a structural edit but leaves this
+    /// set intact — so GC compares against it and skips its work when nothing changed,
+    /// making GC effectively event-driven (it acts only when a reference appears or drops).
+    private var lastReferenced: Set<UUID>?
+    /// Set while a coalesced GC is queued, so many change signals in one runloop turn
+    /// (several windows syncing for one edit) collapse into a single sweep.
+    private var gcScheduled = false
 
     // MARK: - Plugin messaging
 
@@ -134,11 +142,31 @@ final class SurfaceRegistry {
     /// them, unless re-referenced first (which revives them). `excluding` drops a window
     /// that is closing but has not yet left the controller registry, so its surfaces are
     /// stamped promptly. Being referenced clears any pending stamp/blank (revival).
+    /// Request a garbage-collection pass, coalesced to the end of the current runloop turn.
+    /// Callers that fire on any tab-tree change (`syncStore`) use this so redundant signals
+    /// collapse into one sweep; the `gcUnreferenced` union guard then skips it entirely when
+    /// nothing actually became unreferenced. Immediate variants (`gcUnreferenced(excluding:)`
+    /// on window close) stay synchronous.
+    func setNeedsGC() {
+        guard !gcScheduled else { return }
+        gcScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            self?.gcScheduled = false
+            self?.gcUnreferenced()
+        }
+    }
+
     func gcUnreferenced(excluding excluded: WindowController? = nil) {
         var referenced = Set<UUID>()
         for controller in WindowController.allControllers where controller !== excluded {
             referenced.formUnion(controller.allTabs.compactMap(\.surfaceID))
         }
+        // Skip the sweep when the referenced union is unchanged since the last GC: a new
+        // orphan can only appear by an id *leaving* the union, so an unchanged set means
+        // there is nothing new to stamp and nothing to revive. This is what turns a
+        // per-change trigger into effectively per-structural-change work.
+        if referenced == lastReferenced { return }
+        lastReferenced = referenced
         let now = Date()
         for id in views.keys {
             if referenced.contains(id) {

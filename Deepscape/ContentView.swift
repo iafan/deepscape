@@ -167,9 +167,11 @@ struct ContentView: View {
         tabViewStore.appOverrides = windowController.apps
         // Find state is keyed by tab id (per-window). Surface GC is global: the shared
         // registry reaps only surfaces no window references (union across all windows),
-        // so this window's sync never tears down another window's surfaces.
+        // so this window's sync never tears down another window's surfaces. GC is
+        // coalesced and only does work when the referenced union actually changed, so
+        // firing it from every tab-tree sync (incl. pane switches) is cheap.
         find.prune(validIDs: Set(windowController.allTabs.map(\.id)))
-        SurfaceRegistry.shared.gcUnreferenced()
+        SurfaceRegistry.shared.setNeedsGC()
         for tab in windowController.allTabs {
             tabViewStore.updateView(for: tab, projectDir: projectDir)
         }
