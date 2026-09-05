@@ -27,7 +27,11 @@ class WindowManager {
     }
 
     @discardableResult
-    func createWindow(config: WindowConfig? = nil, configPath: String? = nil) -> NSWindow {
+    /// Create a window. When `liveTab` is given, the window is a detached window: that
+    /// live tab becomes its whole content (its surface, already in the shared registry,
+    /// is reused — not recreated), installed synchronously so the surface is referenced
+    /// here before the caller removes it from its source window.
+    func createWindow(config: WindowConfig? = nil, configPath: String? = nil, liveTab: Tab? = nil) -> NSWindow {
         let windowController = WindowController()
         windowController.configPath = configPath
 
@@ -50,7 +54,14 @@ class WindowManager {
             .surface(.init(title: "New Tab", kind: .new))
         ])))
         ConfigSyncManager.shared.applyDefaultWindowFrame(to: &resolvedConfig)
-        windowController.apply(resolvedConfig)
+        if let liveTab {
+            // Detached window: install the live tab synchronously (no `apply`, whose scene
+            // path reconciles a placeholder New Tab in asynchronously and would clobber it).
+            // The window frame is still applied by the deferred applyWindowFrame below.
+            windowController.adoptSingleTab(liveTab)
+        } else {
+            windowController.apply(resolvedConfig)
+        }
 
         windows.append(window)
         SessionManager.shared.windowOpened(windowController)

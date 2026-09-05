@@ -85,6 +85,29 @@ extension WindowController {
         }
     }
 
+    /// Detach a tab into its own new window, keeping its surface live. Creates the new
+    /// window hosting the live tab first (so the shared registry sees it referenced there),
+    /// then removes it from this group — the surface is never unreferenced in between, so
+    /// it reparents into the new window with no reload. No-op if it's the window's only tab.
+    func detachTab(id tabID: UUID, in group: TabGroup) {
+        guard allTabs.count > 1,
+              let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
+        let tab = group.tabs[index]
+        debugLog("detachTab: moving [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") app=\(String(describing: tab.surface?.app))")
+
+        _ = WindowManager.shared.createWindow(liveTab: tab)
+
+        let wasSelected = tabID == group.selectedTabID
+        group.tabs.remove(at: index)
+        if group.tabs.isEmpty {
+            addTab(to: group)
+        } else if wasSelected {
+            group.selectedTabID = group.tabs[max(index - 1, 0)].id
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        debugLog("WindowController: detached tab \(tab.title) into a new window")
+    }
+
     func closeTab(id tabID: UUID, in group: TabGroup) {
         guard let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
         // A lone New Tab can't be closed: doing so would only replace it with another
@@ -164,6 +187,14 @@ extension WindowController {
 
             menu.addItem(.separator())
         }
+
+        let detachItem = NSMenuItem(title: "Detach", action: #selector(paneContextDetach(_:)), keyEquivalent: "")
+        detachItem.target = self
+        detachItem.representedObject = info()
+        detachItem.image = NSImage(systemSymbolName: "rectangle.on.rectangle", accessibilityDescription: nil)
+        // Nothing to detach if this tab is the window's only tab.
+        detachItem.isEnabled = allTabs.count > 1
+        menu.addItem(detachItem)
 
         let closeItem = NSMenuItem(title: "Close Tab", action: #selector(paneContextClose(_:)), keyEquivalent: "")
         closeItem.target = self
@@ -401,6 +432,11 @@ extension WindowController {
     @objc private func paneContextClose(_ sender: NSMenuItem) {
         guard let group = group(from: sender), let id = tabID(from: sender) else { return }
         closeTab(id: id, in: group)
+    }
+
+    @objc private func paneContextDetach(_ sender: NSMenuItem) {
+        guard let group = group(from: sender), let id = tabID(from: sender) else { return }
+        detachTab(id: id, in: group)
     }
 
     @objc private func paneContextSplitTabHorizontal(_ sender: NSMenuItem) {

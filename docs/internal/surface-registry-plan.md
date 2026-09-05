@@ -111,6 +111,18 @@ These are settled unless this doc says otherwise.
    precisely to prevent resurrection — under deferred GC, *controlled* resurrection
    within the grace window is the feature, so that set is reworked into the eol scheme.
 
+   > **Known issue this fixes — window-close GC oscillation.** Observed while testing
+   > Detach (see Phase 2): closing a window runs `gcUnreferenced` *synchronously* in the
+   > `willClose` handler, destroying that window's surfaces **before** SwiftUI tears its
+   > containers down. Each teardown render then calls `view(for:)`, which *recreates* the
+   > just-destroyed surface — a `GC remove → CREATE → GC remove → CREATE …` loop that
+   > briefly relaunches terminals / reloads webviews *while the window is closing*. The
+   > deferred-`eol` model eliminates this for free: a closing window's surfaces are
+   > stamped, not destroyed, so teardown renders reuse the still-live surface and the
+   > sweep reaps it later, after the window (and its containers) are gone. (Until `eol`
+   > lands, a stopgap is to defer the close GC past teardown, or tombstone the
+   > truly-unreferenced surfaces so a stale teardown render returns a blank view.)
+
 ## Architecture (target)
 
 ```
@@ -209,7 +221,36 @@ stamped rather than destroyed, and a periodic sweep reaps only the expired ones.
 is the lifecycle the future undo/redo of session changes (reopen a closed
 tab/window with its live surface) depends on.
 
-### Phase 2 — reparenting render  *(current)*
+### Phase 2 — reparenting render  *(current — validated via Detach)*
+
+**Test vehicle:** a **Detach** tab context-menu item (an early Phase 3 move) is the way
+we exercise cross-window reparenting, since reparenting can't be triggered without a
+move. It creates a new window hosting the *live* `Tab` and removes it from the source:
+
+- `WindowController.adoptSingleTab(_:)` installs the live tab as the new window's whole
+  content (reusing the stable `rootGroup`), **synchronously** — bypassing `apply`, whose
+  `.group` scene path reconciles a placeholder New Tab in asynchronously and would clobber
+  the adopted tab.
+- `WindowManager.createWindow(liveTab:)` takes that path; the frame is still applied by the
+  existing deferred `applyWindowFrame`.
+- Ordering is the GC-safety crux: the new window is created (and references the surface)
+  **before** the source removes the tab, so the global-union GC never sees the surface
+  unreferenced. Then `TabContentContainerView` reparents the shared `NSView` into the new
+  window on the next render — no reload.
+- Known gap (Phase 3 proper): a detached terminal's notifications still route to the
+  window that *created* the surface, since routing is captured at creation. Fine for
+  validating reparenting; to be fixed when routing follows the surface's host.
+
+> **Known issue to fix here — a self-healing reparent flicker on detach.** Verified from
+> the logs: right after the move, the *source's* about-to-be-dismantled container grabs
+> the shared `NSView` back (`attach surface … → <source container>; was in window=false`)
+> before the new window's deferred `reassertSurface` reclaims it. The surface lands in the
+> right window (the deferred reassert wins the tug-of-war, exactly as it does for
+> split-collapse), so it self-heals — but it's a wasted reparent and a possible one-frame
+> flicker. The clean fix belongs to this phase: a container should not (re)claim a surface
+> for a tab that is no longer in its group / is being torn down — decide ownership from the
+> live tab tree rather than racing deferred reasserts. Low priority (cosmetic).
+
 
 Teach `TabContentContainerView` / `PaneView` to reparent the registry's view into
 the current window rather than assume it belongs to this window's store. Handle

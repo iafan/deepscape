@@ -144,6 +144,23 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         closePane(activeGroup)
     }
 
+    /// Install a single live `tab` as this (freshly created) window's entire content,
+    /// reusing the stable `rootGroup`. Used when detaching a tab into its own window: the
+    /// tab keeps its surface id, so the shared `SurfaceRegistry` reuses its live view — the
+    /// surface simply reparents into this window on the next render, with no reload. Runs
+    /// synchronously (no async reconcile) so the new window references the surface before
+    /// the source window drops it, keeping the global-union GC from reaping it in between.
+    func adoptSingleTab(_ tab: Tab) {
+        debugLog("adoptSingleTab: [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") into new window's rootGroup \(ObjectIdentifier(rootGroup).hashValue & 0xffff)")
+        rootGroup.tabs = [tab]
+        rootGroup.selectedTabID = tab.id
+        rootPane = .group(rootGroup)
+        activeGroupID = rootGroup.id
+        appliedRoot = nil
+        observeGroups()
+        rootPaneToken = UUID()
+    }
+
     /// Split `group` along `orientation`, inserting a new blank pane beside it and
     /// focusing the new pane (which shows the Browser/Terminal chooser).
     func splitPane(_ group: TabGroup, orientation: PaneOrientation) {
