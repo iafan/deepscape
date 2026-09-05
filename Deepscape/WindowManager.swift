@@ -71,6 +71,10 @@ class WindowManager {
             if let controller = WindowController.allControllers.first(where: { $0.window === w }) {
                 debugLog("WindowManager: window closed (configPath=\(controller.configPath ?? "nil"))")
                 SessionManager.shared.windowClosed(controller)
+                // The closing window still appears in `allControllers` here (its weak entry
+                // clears on dealloc), so exclude it explicitly to reap its now-orphaned
+                // surfaces — those not shown in any other window — right away.
+                SurfaceRegistry.shared.gcUnreferenced(excluding: controller)
             }
             self.windows.removeAll { $0 === w }
         }

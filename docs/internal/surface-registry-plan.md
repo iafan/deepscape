@@ -168,7 +168,36 @@ conceptual debt. Behavior-preserving.
   removeView / GC / TOMBSTONE / container attach+reassert). The high-frequency
   per-render logs (`view(for:) reuse`, `syncStore`) were trimmed after verification.
 
-### Phase 1 — hoist to `SurfaceRegistry.shared`  *(current)*
+### Phase 1 — hoist to `SurfaceRegistry.shared`  *(done)*
+
+**Deviation from the original sketch, decided during implementation.** The `@State`
+per-window store is *not* deleted. It splits in two:
+
+- **`SurfaceRegistry.shared`** — the app-level heap: every storage collection (views,
+  coordinators, cached surfaces, plugin coordinators, tombstones, search state, `eol`)
+  plus the *context-free* lifecycle (`removeView`, `closeView`, `removeAll`,
+  `gcUnreferenced(excluding:)`, `postPluginMessage`). One instance for the whole app.
+- **`TabViewStore`** — kept as a thin **per-window facade** holding the state that is
+  genuinely per-window and whose endpoints live in the SwiftUI View layer: the project
+  directory, app overrides, and notification/search-result routing, plus the
+  create/update/search logic that reads and writes the shared heap.
+
+Why keep the facade: notification suppression + `EventBus` posting and the find bar
+(`FindCoordinator.states`) live in `ContentView`/`FindCoordinator`, reachable only
+through closures a window installs — not from the controller. Threading a routing
+sink and `appOverrides` down to the deep `view(for:)` render call site would be a
+large, risky change whose only Phase-1 payoff is "still works the same." The facade
+carries that context with zero behavior change, and the shared heap is what actually
+unblocks Phase 3 (any window can look up a moved surface's live view). Routing a
+moved surface's notifications to its *new* host is a Phase 3 task.
+
+GC is now the **global union** across `WindowController.allControllers` (a window
+close reaps the closed window's orphaned surfaces via `excluding:`). It still runs
+from `syncStore` per render for now — making it event-driven is the Phase 0 finding
+to revisit. `eol`/deferred-GC stays dormant (immediate GC) until undo/redo needs it,
+so no user-visible lingering of closed surfaces yet.
+
+Original sketch (still the eventual direction):
 
 Promote the store to an app-level singleton; remove the per-window `@State`; wire
 every window to it. GC becomes a global union across `WindowController.allControllers`
@@ -180,7 +209,7 @@ stamped rather than destroyed, and a periodic sweep reaps only the expired ones.
 is the lifecycle the future undo/redo of session changes (reopen a closed
 tab/window with its live surface) depends on.
 
-### Phase 2 — reparenting render
+### Phase 2 — reparenting render  *(current)*
 
 Teach `TabContentContainerView` / `PaneView` to reparent the registry's view into
 the current window rather than assume it belongs to this window's store. Handle

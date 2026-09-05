@@ -165,11 +165,11 @@ struct ContentView: View {
         windowController.tabViewStore = tabViewStore
         tabViewStore.projectDir = projectDir
         tabViewStore.appOverrides = windowController.apps
-        // Find state is keyed by tab id; the store's live views are keyed by surface id.
-        let tabIDs = Set(windowController.allTabs.map(\.id))
-        let surfaceIDs = Set(windowController.allTabs.compactMap(\.surfaceID))
-        find.prune(validIDs: tabIDs)
-        tabViewStore.removeAll(except: surfaceIDs)
+        // Find state is keyed by tab id (per-window). Surface GC is global: the shared
+        // registry reaps only surfaces no window references (union across all windows),
+        // so this window's sync never tears down another window's surfaces.
+        find.prune(validIDs: Set(windowController.allTabs.map(\.id)))
+        SurfaceRegistry.shared.gcUnreferenced()
         for tab in windowController.allTabs {
             tabViewStore.updateView(for: tab, projectDir: projectDir)
         }

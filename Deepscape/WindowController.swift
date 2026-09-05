@@ -231,7 +231,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         // Destroy the closed pane's surfaces for good. `closeView` (not `removeView`)
         // tombstones the surface ids so the closing pane rendering one last time during
         // the collapse can't resurrect the just-destroyed terminal/webview.
-        for tab in active.tabs { tabViewStore?.closeView(for: tab.surfaceID) }
+        for tab in active.tabs { SurfaceRegistry.shared.closeView(for: tab.surfaceID) }
 
         // Remove this pane's slot, then collapse the split if only one child remains,
         // so splitting and then closing returns the tree to its original shape (no

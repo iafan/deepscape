@@ -92,7 +92,7 @@ extension WindowController {
         // and this guard makes Cmd+W honor it too.
         if group.tabs.count == 1 && group.tabs[index].isNewTab { return }
         let wasSelected = tabID == group.selectedTabID
-        tabViewStore?.closeView(for: group.tabs[index].surfaceID)
+        SurfaceRegistry.shared.closeView(for: group.tabs[index].surfaceID)
         group.tabs.remove(at: index)
         if group.tabs.isEmpty {
             // Never leave a group without tabs — replace the closed last tab with a

@@ -310,7 +310,7 @@ class PluginManager {
            let surfaceUUID = UUID(uuidString: tab) {
             if let payload = try? JSONSerialization.data(withJSONObject: message),
                let jsonStr = String(data: payload, encoding: .utf8) {
-                TabViewStore.postPluginMessage(surfaceID: surfaceUUID, json: jsonStr)
+                SurfaceRegistry.shared.postPluginMessage(surfaceID: surfaceUUID, json: jsonStr)
             }
             return
         }
