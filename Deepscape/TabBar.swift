@@ -589,7 +589,11 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
         // detach preview starts hidden and only appears once the drag leaves every strip.
         TabDragPasteboard.activeDropTarget = true
         setUpDetachPreview(mouseDownEvent: event)
-        beginDraggingSession(with: [dragItem], event: event, source: self)
+        let session = beginDraggingSession(with: [dragItem], event: event, source: self)
+        // A drop in empty space ends the session "unaccepted" (operation == []) and we detach
+        // there. Suppress AppKit's slide-back-to-origin animation for that case, so the tab
+        // doesn't fly back before the detached window appears — the window opens instantly.
+        session.animatesToStartingPositionsOnCancelOrFail = false
     }
 
     /// Build the detach-preview overlay (sized to the source pane) and record the grab

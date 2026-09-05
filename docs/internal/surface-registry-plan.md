@@ -449,6 +449,10 @@ be created before dropping — and the new window materializes exactly there.
   `PaneTreeView → TabStripView → TabBar → TabDragArea`). A `grabOffset` from the pane origin to
   the mouse holds the tab under the cursor; `draggingSession(_:movedTo:)` repositions the overlay
   each move via `NSEvent.mouseLocation`.
+- **Only shown when a detach will actually occur.** `paneScreenFrame` returns `nil` — no overlay
+  built — when `windowController.allTabs.count <= 1`, mirroring `detachTab`'s own guard: the
+  window's only tab has nowhere to detach to, so no new-window affordance appears. A lone tab in
+  one pane of a *split* window still previews (dragging it out does detach).
 - **Show/hide.** Destination strips set `TabDragPasteboard.activeDropTarget` (true in
   `draggingUpdated` for any non-`.none` decision, false in `draggingExited`); the source reads it
   in `movedTo` and orders the overlay out while over an accepting strip, in otherwise. It starts
@@ -458,6 +462,10 @@ be created before dropping — and the new window materializes exactly there.
   `createWindow(liveTab:frame:)`, which `setFrame`s the window there instead of the config default.
   A `nil` frame (no preview / degenerate pane) falls back to the old default placement; the
   context-menu detach still passes `nil`.
+- **Instant appearance.** A detach drop ends the session unaccepted (`operation == []`), which
+  AppKit otherwise answers with a slide-back-to-origin animation — the tab flew back to the drag
+  start before the window appeared. `session.animatesToStartingPositionsOnCancelOrFail = false`
+  suppresses it, so the detached window opens immediately on release.
 
 Known gaps (candidates for Phase 8 polish): no drop animation / gap-opening in the destination
 strip (the insertion line is the only affordance), and the *in-strip* drag image is still a static
