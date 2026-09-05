@@ -68,6 +68,39 @@ class WebViewContainer: NSView {
         }
     }
 
+    // A WKWebView reparented into another pane/window can keep showing a blank or stale frame
+    // until the window's occlusion state next changes (e.g. it resigns key) — its content is
+    // composited from a separate process whose layer isn't re-attached on the move. Forcing a
+    // frame change recomposites it, the same way a manual window resize does.
+    //
+    // `viewDidMoveToWindow` alone misses the *same-window* move (dragging a tab into a sister
+    // pane): `addSubview` reparents the view directly between two containers in the same
+    // window, so `window` never transitions and that callback never fires. `viewDidMoveToSuperview`
+    // fires on every reparent (window change or not), so it's the reliable trigger; we keep the
+    // window hook too for the cross-window ordering where the view enters a window only later.
+    override func viewDidMoveToSuperview() {
+        super.viewDidMoveToSuperview()
+        scheduleReparentRepaint()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        scheduleReparentRepaint()
+    }
+
+    private func scheduleReparentRepaint() {
+        guard window != nil, coordinator?.wkWebView != nil else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.window != nil, let webView = self.coordinator?.wkWebView else { return }
+            let bounds = self.bounds
+            webView.frame = bounds.insetBy(dx: 0, dy: bounds.height > 1 ? 1 : 0)
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let webView = self.coordinator?.wkWebView else { return }
+                webView.frame = self.bounds
+            }
+        }
+    }
+
     // MARK: - Error Overlay
 
     private var colorScheme: ColorScheme {
