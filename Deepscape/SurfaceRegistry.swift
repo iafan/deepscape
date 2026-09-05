@@ -144,6 +144,7 @@ final class SurfaceRegistry {
             if referenced.contains(id) {
                 if eol.removeValue(forKey: id) != nil {
                     debugLog("SurfaceRegistry: revived \(id.uuidString.prefix(4)) (referenced again)")
+                    unsuspend(id)
                 }
                 closedSurfaceIDs.remove(id)
             } else {
@@ -159,7 +160,34 @@ final class SurfaceRegistry {
         guard eol[surfaceID] == nil else { return }
         eol[surfaceID] = now
         debugLog("SurfaceRegistry: stamped \(surfaceID.uuidString.prefix(4)) for eol (+\(Int(graceInterval))s)")
+        suspend(surfaceID)
         scheduleSweepIfNeeded()
+    }
+
+    // MARK: - Suspension of stamped surfaces
+
+    /// Suspend a just-stamped (grace-window) surface so a closed tab stops being audible or
+    /// active while it waits to be reaped or revived. Terminals intentionally keep running —
+    /// an undo should restore the live shell and any running command — so only web surfaces
+    /// are suspended: all media playback is suspended (which stops audio and pauses video),
+    /// and WebKit throttles a windowless view's timers on its own. Idempotent per stamp
+    /// (only ever called when a surface is newly stamped).
+    private func suspend(_ surfaceID: UUID) {
+        guard let webView = webView(for: surfaceID) else { return }
+        webView.setAllMediaPlaybackSuspended(true)
+        debugLog("SurfaceRegistry: suspended web surface \(surfaceID.uuidString.prefix(4))")
+    }
+
+    /// Resume a surface revived within its grace window (referenced again), undoing `suspend`.
+    private func unsuspend(_ surfaceID: UUID) {
+        guard let webView = webView(for: surfaceID) else { return }
+        webView.setAllMediaPlaybackSuspended(false)
+        debugLog("SurfaceRegistry: unsuspended web surface \(surfaceID.uuidString.prefix(4))")
+    }
+
+    /// The `WKWebView` backing a surface, whether it's a browser tab or a plugin.
+    private func webView(for surfaceID: UUID) -> WKWebView? {
+        coordinators[surfaceID]?.wkWebView ?? pluginCoordinators[surfaceID]?.wkWebView
     }
 
     /// Destroy surfaces whose grace window has elapsed. Called after every GC/close and by

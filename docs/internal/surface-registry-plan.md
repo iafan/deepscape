@@ -317,24 +317,24 @@ is now bounded (cleared on sweep and on revival). This:
 - **Lays the foundation for undo/redo of session changes** — reopening a just-closed
   tab/window re-references its still-live surface, so it comes back with full state.
 
-> **Follow-up this introduces — suspend stamped surfaces (MUST fix; tracked in Phase 5).**
-> A stamped surface stays *fully live* through its grace window, so a closed browser tab
-> keeps loading and **playing audio for up to ~60s**, and a closed terminal keeps its shell
-> and any running command alive. Keeping the shell/process is desirable (undo should bring
-> the running command back), but a closed surface must not remain *audible/active* to the
-> user. The fix: when a surface is stamped, **suspend** it — mute audio and pause/throttle
-> media and timers for a `WKWebView` (and stop foreground work), and unsuspend on revival.
-> Terminals keep running (that is the point), just detached from view. See Phase 5.
+> **Follow-up this introduced — suspend stamped surfaces — DONE (Phase 5).** A stamped
+> surface used to stay *fully live* through its grace window, so a closed browser tab kept
+> **playing audio for up to ~60s**. Now `stamp` suspends the surface's `WKWebView`
+> (`setAllMediaPlaybackSuspended(true)`, which stops audio and pauses video; WebKit also
+> throttles the now-windowless view's timers on its own), covering both browser and plugin
+> surfaces; the revival path in `gcUnreferenced` unsuspends. Terminals intentionally keep
+> running (undo should restore the live shell and any running command), just detached from
+> view.
 
 ### Phase 5 — cleanup / hardening
 
-- **Suspend stamped (grace-window) surfaces** *(must fix — introduced by Phase 4).* A
-  surface awaiting reaping stays fully live, so a closed browser tab keeps loading and
-  **playing audio for ~60s**. When a surface is stamped, suspend it — mute audio and
-  pause/throttle media and timers on the `WKWebView`, stop foreground work — and unsuspend
-  on revival. Terminals intentionally keep running (undo should restore the live shell),
-  just detached from any view. This makes the deferred-GC grace window invisible/inaudible
-  to the user while preserving revivability.
+- ~~**Suspend stamped (grace-window) surfaces**~~ — **done** (introduced by Phase 4). When a
+  surface is stamped, `SurfaceRegistry.suspend` calls `setAllMediaPlaybackSuspended(true)` on
+  its `WKWebView` (browser or plugin), so a closed tab stops audio/video within its grace
+  window; WebKit throttles the windowless view's timers on its own. The revival path
+  (`gcUnreferenced`) unsuspends. Terminals intentionally keep running (undo should restore
+  the live shell), just detached from any view. The deferred-GC grace window is now
+  inaudible/inactive to the user while staying revivable.
 - Trim the development diagnostic logs (`detachTab`/`adoptSingleTab`/`receiveTab`, the
   per-attach lines, `stamped`/`sweeping`) down to a sustainable structural set.
 - ~~The self-healing reparent flicker on move~~ — **done** (Phase 2 note): the ownership
