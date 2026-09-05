@@ -41,7 +41,7 @@ extension WindowController {
             // failing URL — otherwise the dialog shows the old URL and re-submitting
             // the intended one looks unchanged, so no reload fires. Fall back to the
             // live URL (after in-page navigation), then the stored surface URL.
-            let coordinator = tabViewStore?.coordinator(for: tabID)
+            let coordinator = tabViewStore?.coordinator(for: tab.surfaceID)
             let currentURL = coordinator?.navigationError?.failingURL
                 ?? coordinator?.wkWebView?.url
                 ?? tabURL
@@ -72,7 +72,7 @@ extension WindowController {
             tabEditDialog.presentTerminal(relativeTo: window, title: tab.title,
                                           initialDirectory: tab.surface?.initialWorkingDirectory ?? "",
                                           defaultDirectory: projectDir ?? "",
-                                          currentDirectory: tabViewStore?.terminalContainer(for: tabID)?.currentPwd ?? "",
+                                          currentDirectory: tabViewStore?.terminalContainer(for: tab.surfaceID)?.currentPwd ?? "",
                                           command: tab.surface?.command ?? "",
                                           autorun: tab.surface?.autorun ?? false)
         } else {
@@ -92,7 +92,7 @@ extension WindowController {
         // and this guard makes Cmd+W honor it too.
         if group.tabs.count == 1 && group.tabs[index].isNewTab { return }
         let wasSelected = tabID == group.selectedTabID
-        tabViewStore?.closeView(for: tabID)
+        tabViewStore?.closeView(for: group.tabs[index].surfaceID)
         group.tabs.remove(at: index)
         if group.tabs.isEmpty {
             // Never leave a group without tabs — replace the closed last tab with a

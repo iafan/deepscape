@@ -114,17 +114,14 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// focus follows the highlighted pane. Safe to call when views aren't ready yet
     /// (`focusView` no-ops until the view exists).
     func focusActivePaneSurface() {
-        guard let tabID = activeGroup.selectedTabID else { return }
-        tabViewStore?.focusView(for: tabID)
+        tabViewStore?.focusView(for: activeGroup.selectedTab?.surfaceID)
     }
 
     /// Make `group` the active pane and focus its selected tab's surface. Used by
     /// keyboard navigation so panes behave like windows.
     func activatePane(_ group: TabGroup) {
         activeGroupID = group.id
-        if let tabID = group.selectedTabID {
-            tabViewStore?.focusView(for: tabID)
-        }
+        tabViewStore?.focusView(for: group.selectedTab?.surfaceID)
     }
 
     // MARK: - Interactive split / close
@@ -198,9 +195,10 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
 
         // Child panes start in the default chrome state (top tab bar, default size,
         // visible) rather than inheriting the parent tab's toolbar settings.
-        // Child A adopts the tab's current surface, moved live so nothing reloads.
+        // Child A adopts the tab's current surface, moved live so nothing reloads: the
+        // surface value (and its stable id) moves into the leaf tab, and the store keys
+        // the live view by that surface id, so no view transfer is needed.
         let leafTab = Tab(title: tab.title, surface: surface)
-        tabViewStore?.transferView(from: tab.id, to: leafTab.id)
         let childA = TabGroup(tabs: [leafTab])
         // Child B is a fresh blank pane (Browser/Terminal chooser).
         let childB = TabGroup(tabs: [Tab(title: "New Tab", surface: Surface(app: .new))])
@@ -231,9 +229,9 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             ? firstGroup(in: parent.children[neighborIndex]) : nil
 
         // Destroy the closed pane's surfaces for good. `closeView` (not `removeView`)
-        // tombstones the ids so the closing pane rendering one last time during the
-        // collapse can't resurrect the just-destroyed terminal/webview.
-        for tab in active.tabs { tabViewStore?.closeView(for: tab.id) }
+        // tombstones the surface ids so the closing pane rendering one last time during
+        // the collapse can't resurrect the just-destroyed terminal/webview.
+        for tab in active.tabs { tabViewStore?.closeView(for: tab.surfaceID) }
 
         // Remove this pane's slot, then collapse the split if only one child remains,
         // so splitting and then closing returns the tree to its original shape (no
@@ -319,8 +317,8 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
 
     /// Collapse a split that has been reduced to a single child into that child, so
     /// the tree returns to the shape it had before the split was created. The survivor
-    /// keeps the same `TabGroup` instance (and its tab surfaces, keyed by tab id in the
-    /// store); it only moves to a new spot in the tree, so its hosting view is rebuilt
+    /// keeps the same `TabGroup` instance (and its tab surfaces, keyed by surface id in
+    /// the store); it only moves to a new spot in the tree, so its hosting view is rebuilt
     /// and its surface reparented — `TabContentContainer` re-asserts ownership of the
     /// shared surface after the transaction so it isn't orphaned in the old container.
     private func collapseIfDegenerate(_ split: SplitNode) {
@@ -329,13 +327,14 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
 
         // An in-tab split (the split is a tab's own `pane`, not a child of another
         // split): fold it back into the owning tab. If the survivor is a group with a
-        // single surface tab, the tab becomes a plain surface again (moving the live
-        // surface back onto the tab's id); otherwise the tab hosts the survivor directly.
+        // single surface tab, the tab becomes a plain surface again (the live surface
+        // moves back onto the tab via its pane); otherwise the tab hosts the survivor.
         if let (group, tabIndex) = findTabOwning(splitID: split.id, in: rootPane) {
             if case .group(let g) = survivor, g.tabs.count == 1,
                case .surface = g.tabs[0].pane {
                 let leaf = g.tabs[0]
-                tabViewStore?.transferView(from: leaf.id, to: group.tabs[tabIndex].id)
+                // The surface (with its stable id) moves back onto the owning tab via its
+                // pane; the store keys the live view by surface id, so no transfer needed.
                 group.tabs[tabIndex].pane = leaf.pane
             } else {
                 group.tabs[tabIndex].pane = survivor
@@ -374,6 +373,16 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     var selectedTabID: UUID? {
         get { activeGroup.selectedTabID }
         set { activeGroup.selectedTabID = newValue }
+    }
+    /// Surface id of the active pane's selected tab (nil for a subdivided tab). The key
+    /// under which that tab's live view lives in the store.
+    var selectedSurfaceID: UUID? { activeGroup.selectedTab?.surfaceID }
+
+    /// The tab (across all panes) that currently owns the surface with `surfaceID`, if
+    /// any. Bridges store callbacks — which speak surface ids — back to the tab-id-keyed
+    /// find bar and notification routing. A surface belongs to exactly one tab at a time.
+    func tabID(forSurface surfaceID: UUID) -> UUID? {
+        allTabs.first { $0.surfaceID == surfaceID }?.id
     }
     var accentedTabIndex: Int? {
         get { activeGroup.accentedIndex }

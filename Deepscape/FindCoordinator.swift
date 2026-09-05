@@ -27,8 +27,11 @@ final class FindCoordinator {
     func configure(windowController: WindowController, store: TabViewStore) {
         self.windowController = windowController
         self.store = store
-        store.onSearchMatchInfo = { [weak self] tabID, info in
-            self?.states[tabID]?.matchInfo = info
+        store.onSearchMatchInfo = { [weak self] surfaceID, info in
+            // The store speaks surface ids; the find bar is keyed by tab id. Map back
+            // through the current tabs (a surface belongs to exactly one tab).
+            guard let self, let tabID = self.windowController?.tabID(forSurface: surfaceID) else { return }
+            self.states[tabID]?.matchInfo = info
         }
     }
 
@@ -56,7 +59,7 @@ final class FindCoordinator {
         windowController?.isFindBarVisible = false
         if let tab = windowController?.tabs.first(where: { $0.id == tabID }) {
             store?.endSearch(for: tab)
-            store?.focusView(for: tabID)
+            store?.focusView(for: tab.surfaceID)
         }
     }
 

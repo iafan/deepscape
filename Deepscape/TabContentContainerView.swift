@@ -54,6 +54,7 @@ struct TabContentContainerView: NSViewRepresentable {
         }
 
         if container.subviews.first !== child {
+            debugLog("TabContentContainer: attach surface \(tab.surfaceID?.uuidString.prefix(4) ?? "nil") [\(tab.title)] \(type(of: child)) → container \(ObjectIdentifier(container).hashValue & 0xffff); was in window=\(child.window != nil)")
             container.subviews.forEach { $0.removeFromSuperview() }
             container.addSubview(child)
             child.frame = container.bounds
@@ -69,11 +70,11 @@ struct TabContentContainerView: NSViewRepresentable {
             container.currentTabID = tab.id
             if isActive {
                 if container.window != nil {
-                    store.focusView(for: tab.id)
+                    store.focusView(for: tab.surfaceID)
                 } else {
                     // View not in window yet (new window) — defer until added
-                    let tabID = tab.id
-                    container.pendingFocus = { store.focusView(for: tabID) }
+                    let surfaceID = tab.surfaceID
+                    container.pendingFocus = { store.focusView(for: surfaceID) }
                 }
             }
         }
@@ -119,6 +120,7 @@ class TabContentContainer: NSView {
         guard window != nil, let store, let tab = hostedTab else { return }
         let surface = store.view(for: tab, projectDir: projectDir)
         guard surface.superview !== self else { return }
+        debugLog("TabContentContainer: reassertSurface \(tab.surfaceID?.uuidString.prefix(4) ?? "nil") [\(tab.title)] → container \(ObjectIdentifier(self).hashValue & 0xffff)")
         surface.removeFromSuperview()
         addSubview(surface)
         surface.frame = bounds

@@ -225,7 +225,7 @@ extension WindowController {
     /// Plugin URLs carry a runtime port/token, so their static config is kept instead.
     private func liveURL(forTab tabID: UUID, surface: Surface) -> URL? {
         guard case .browser = surface.app else { return surface.url }
-        return tabViewStore?.coordinator(for: tabID)?.wkWebView?.url ?? surface.url
+        return tabViewStore?.coordinator(for: surface.id)?.wkWebView?.url ?? surface.url
     }
 
     /// The working directory to persist for a surface. For terminal tabs this is the
@@ -233,7 +233,7 @@ extension WindowController {
     /// stored directory. Non-terminal surfaces keep their stored value.
     private func livePwd(forTab tabID: UUID, surface: Surface) -> String? {
         guard case .terminal = surface.app else { return surface.workingDirectory }
-        return tabViewStore?.terminalContainer(for: tabID)?.currentPwd ?? surface.workingDirectory
+        return tabViewStore?.terminalContainer(for: surface.id)?.currentPwd ?? surface.workingDirectory
     }
 
     /// The window's current frame in the same coordinate convention `applyWindowFrame`

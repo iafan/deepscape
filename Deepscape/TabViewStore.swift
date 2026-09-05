@@ -12,24 +12,30 @@ import WebKit
 ///
 /// The store operates on *surface* tabs — a `Tab` whose `pane` is `.surface`.
 /// A subdivided tab (`.split`) has no surface of its own; its descendant leaf
-/// tabs each own one. Surfaces are keyed by the owning tab's id.
+/// tabs each own one. Every dictionary here is keyed by the **surface's stable id**
+/// (`Surface.id`), not the owning tab's id: a surface keeps its id as it moves
+/// between tabs (split/collapse, and later cross-window moves), so its live view is
+/// never recreated by the move. See docs/internal/surface-registry-plan.md.
 class TabViewStore {
     private var views: [UUID: NSView] = [:]
     private var coordinators: [UUID: WebView.Coordinator] = [:]
     /// Snapshot of the Surface used to create/update each view.
     private var cachedSurfaces: [UUID: Surface] = [:]
-    /// Tabs closed for good (via `closeView`). `view(for:)` refuses to recreate their
-    /// surface, so a pane that renders one last time while being torn down (e.g. when a
-    /// split collapses) can't resurrect the terminal/webview we just destroyed. Tab ids
-    /// are unique and a closed tab never returns, so this only ever grows by closes.
-    private var closedTabIDs: Set<UUID> = []
+    /// Surfaces closed for good (via `closeView`). `view(for:)` refuses to recreate
+    /// their view, so a pane that renders one last time while being torn down (e.g. when
+    /// a split collapses) can't resurrect the terminal/webview we just destroyed. Surface
+    /// ids are unique and a closed surface never returns, so this only grows by closes.
+    private var closedSurfaceIDs: Set<UUID> = []
 
     // MARK: - Static Plugin WebView Registry
 
+    /// Keyed by surface id, like the per-window dictionaries. Static because a plugin's
+    /// backing instance is shared app-wide, so its coordinator must be reachable
+    /// regardless of which window currently hosts the surface.
     private static var pluginCoordinators: [UUID: WebView.Coordinator] = [:]
 
-    static func postPluginMessage(tabID: UUID, json: String) {
-        guard let coordinator = pluginCoordinators[tabID],
+    static func postPluginMessage(surfaceID: UUID, json: String) {
+        guard let coordinator = pluginCoordinators[surfaceID],
               let webView = coordinator.wkWebView else { return }
         webView.evaluateJavaScript("window.postMessage(\(json),'*')")
     }
@@ -38,68 +44,58 @@ class TabViewStore {
     var projectDir: String?
     var appOverrides: [String: AppOverride]?
 
-    var onTabNotification: ((_ tabID: UUID, _ title: String, _ body: String, _ transient: Bool) -> Void)?
+    var onTabNotification: ((_ surfaceID: UUID, _ title: String, _ body: String, _ transient: Bool) -> Void)?
 
     func view(for tab: Tab, projectDir: String?) -> NSView {
         // Only surface tabs have a view; a subdivided tab renders its sub-panes.
         guard case .surface(let surface) = tab.pane else { return NSView() }
-        // A closed tab must not be resurrected by a stale render of a pane being torn
+        let key = surface.id
+        // A closed surface must not be resurrected by a stale render of a pane being torn
         // down. Return a throwaway blank view without creating/caching a real surface.
-        if closedTabIDs.contains(tab.id) { return NSView() }
-        if let cached = cachedSurfaces[tab.id] {
+        if closedSurfaceIDs.contains(key) { return NSView() }
+        if let cached = cachedSurfaces[key] {
             // App type changed — destroy the stale view so we recreate below.
             if cached.app != surface.app {
                 debugLog("TabViewStore: app changed for \(tab.title) from \(cached.app) to \(surface.app), recreating view")
-                removeView(for: tab.id)
+                removeView(for: key)
             }
             // Browser gained a URL (BrowserStartPane submitted) — replace the bare NSView with a WKWebView.
             else if surface.app == .browser, cached.url == nil, surface.url != nil {
                 debugLog("TabViewStore: browser tab \(tab.title) gained URL, recreating view")
-                removeView(for: tab.id)
+                removeView(for: key)
             }
         }
-        if let existing = views[tab.id] { return existing }
-        let view = createView(tabID: tab.id, title: tab.title, surface: surface, projectDir: projectDir)
-        views[tab.id] = view
-        cachedSurfaces[tab.id] = surface
+        if let existing = views[key] { return existing }
+        let view = createView(surfaceID: key, title: tab.title, surface: surface, projectDir: projectDir)
+        views[key] = view
+        cachedSurfaces[key] = surface
+        debugLog("TabViewStore: view(for:) CREATE \(key.uuidString.prefix(4)) [\(tab.title)] app=\(surface.app) \(type(of: view)) — live count \(views.count)")
         return view
     }
 
-    func coordinator(for tabID: UUID) -> WebView.Coordinator? {
-        coordinators[tabID]
+    func coordinator(for surfaceID: UUID?) -> WebView.Coordinator? {
+        guard let surfaceID else { return nil }
+        return coordinators[surfaceID]
     }
 
-    /// The live terminal view for a tab, if the tab currently hosts one. Lets layout
+    /// The live terminal view for a surface, if it currently hosts one. Lets layout
     /// serialization read the shell's current working directory.
-    func terminalContainer(for tabID: UUID) -> TerminalContainer? {
-        views[tabID] as? TerminalContainer
+    func terminalContainer(for surfaceID: UUID?) -> TerminalContainer? {
+        guard let surfaceID else { return nil }
+        return views[surfaceID] as? TerminalContainer
     }
 
-    /// Start a manual terminal's command on demand (from the run card). No-op if the tab
-    /// isn't a terminal or the surface is already running.
-    func startTerminal(for tabID: UUID) {
-        guard let container = views[tabID] as? TerminalContainer, !container.hasSurface else { return }
+    /// Start a manual terminal's command on demand (from the run card). No-op if the
+    /// surface isn't a terminal or is already running.
+    func startTerminal(for surfaceID: UUID?) {
+        guard let surfaceID, let container = views[surfaceID] as? TerminalContainer,
+              !container.hasSurface else { return }
         container.start()
     }
 
-    /// Move a live surface (and its bookkeeping) from one tab id to another, preserving
-    /// the underlying WKWebView / terminal. Used when splitting a tab: the tab becomes a
-    /// container and its surface migrates into a freshly-created leaf tab, so nothing
-    /// reloads.
-    func transferView(from oldTabID: UUID, to newTabID: UUID) {
-        guard oldTabID != newTabID else { return }
-        if let view = views.removeValue(forKey: oldTabID) { views[newTabID] = view }
-        if let coordinator = coordinators.removeValue(forKey: oldTabID) { coordinators[newTabID] = coordinator }
-        if let surface = cachedSurfaces.removeValue(forKey: oldTabID) { cachedSurfaces[newTabID] = surface }
-        if let search = searchStates.removeValue(forKey: oldTabID) { searchStates[newTabID] = search }
-        if let plugin = Self.pluginCoordinators.removeValue(forKey: oldTabID) {
-            Self.pluginCoordinators[newTabID] = plugin
-        }
-    }
-
     /// Make the appropriate responder (WKWebView or TerminalContainer) first responder.
-    func focusView(for tabID: UUID) {
-        guard let view = views[tabID] else { return }
+    func focusView(for surfaceID: UUID?) {
+        guard let surfaceID, let view = views[surfaceID] else { return }
         DispatchQueue.main.async {
             if let terminal = view as? TerminalContainer {
                 view.window?.makeFirstResponder(terminal)
@@ -110,65 +106,75 @@ class TabViewStore {
     }
 
     func reloadView(for tab: Tab, projectDir: String?) {
-        guard case .surface(let surface) = tab.pane, views[tab.id] != nil else { return }
+        guard case .surface(let surface) = tab.pane, views[surface.id] != nil else { return }
         switch surface.app {
         case .new:
             break
 
         case .browser:
-            guard let coordinator = coordinators[tab.id],
+            guard let coordinator = coordinators[surface.id],
                   coordinator.wkWebView != nil else { return }
             coordinator.reload()
             debugLog("TabViewStore: reloaded browser tab \(tab.title)")
 
         case .terminal:
-            guard let container = views[tab.id] as? TerminalContainer else { return }
+            guard let container = views[surface.id] as? TerminalContainer else { return }
             TerminalApp.shared.reloadConfig()
             container.reloadSurface()
             debugLog("TabViewStore: reloaded terminal tab \(tab.title)")
 
         case .plugin:
-            guard let coordinator = coordinators[tab.id],
+            guard let coordinator = coordinators[surface.id],
                   coordinator.wkWebView != nil else { return }
             coordinator.reload()
             debugLog("TabViewStore: reloaded plugin tab \(tab.title)")
         }
     }
 
-    func removeView(for tabID: UUID) {
-        if let view = views[tabID] {
+    func removeView(for surfaceID: UUID) {
+        if let view = views[surfaceID] {
+            debugLog("TabViewStore: removeView \(surfaceID.uuidString.prefix(4)) \(type(of: view)) superview=\(view.superview != nil) window=\(view.window != nil)")
             if let container = view as? TerminalContainer {
                 container.destroySurface()
-                debugLog("TabViewStore: destroyed terminal surface for \(tabID)")
-            } else if let coordinator = coordinators[tabID],
+                debugLog("TabViewStore: destroyed terminal surface for \(surfaceID)")
+            } else if let coordinator = coordinators[surfaceID],
                       let webView = coordinator.wkWebView {
                 webView.stopLoading()
                 webView.loadHTMLString("", baseURL: nil)
                 webView.removeFromSuperview()
                 coordinator.wkWebView = nil
-                debugLog("TabViewStore: destroyed webview for \(tabID)")
+                debugLog("TabViewStore: destroyed webview for \(surfaceID)")
             }
         }
-        views.removeValue(forKey: tabID)
-        coordinators.removeValue(forKey: tabID)
-        if Self.pluginCoordinators.removeValue(forKey: tabID) != nil {
-            PluginManager.shared.closeTab(tabID: tabID)
+        views.removeValue(forKey: surfaceID)
+        coordinators.removeValue(forKey: surfaceID)
+        if Self.pluginCoordinators.removeValue(forKey: surfaceID) != nil {
+            PluginManager.shared.closeTab(surfaceID: surfaceID)
         }
-        cachedSurfaces.removeValue(forKey: tabID)
-        searchStates.removeValue(forKey: tabID)
+        cachedSurfaces.removeValue(forKey: surfaceID)
+        searchStates.removeValue(forKey: surfaceID)
     }
 
-    /// Permanently close a tab's surface: destroy it and remember the id so a stale
-    /// render can't recreate it. Use this (not `removeView`) when a pane is closed for
-    /// good; `removeView` is for transient teardown that may recreate (e.g. app-type
-    /// change), so it must not tombstone.
-    func closeView(for tabID: UUID) {
-        closedTabIDs.insert(tabID)
-        removeView(for: tabID)
+    /// Permanently close a surface: destroy it and remember the id so a stale render
+    /// can't recreate it. Use this (not `removeView`) when a pane is closed for good;
+    /// `removeView` is for transient teardown that may recreate (e.g. app-type change),
+    /// so it must not tombstone.
+    func closeView(for surfaceID: UUID?) {
+        guard let surfaceID else { return }
+        debugLog("TabViewStore: closeView TOMBSTONE \(surfaceID.uuidString.prefix(4))")
+        closedSurfaceIDs.insert(surfaceID)
+        removeView(for: surfaceID)
     }
 
-    func removeAll(except validIDs: Set<UUID>) {
-        for id in views.keys where !validIDs.contains(id) {
+    /// Garbage-collect surfaces no longer referenced by any tab. `validSurfaceIDs` MUST
+    /// be surface ids (see `Tab.surfaceID`) — every dictionary here is keyed by surface
+    /// id, so passing tab ids here would tear down every live view.
+    func removeAll(except validSurfaceIDs: Set<UUID>) {
+        let doomed = views.keys.filter { !validSurfaceIDs.contains($0) }
+        if !doomed.isEmpty {
+            debugLog("TabViewStore: GC removing \(doomed.count) surface(s): \(doomed.map { $0.uuidString.prefix(4) }) — kept \(views.count - doomed.count)")
+        }
+        for id in doomed {
             removeView(for: id)
         }
     }
@@ -177,8 +183,9 @@ class TabViewStore {
     /// No-op for tabs without cached views or when nothing changed.
     func updateView(for tab: Tab, projectDir: String?) {
         guard case .surface(let surface) = tab.pane,
-              views[tab.id] != nil,
-              let oldSurface = cachedSurfaces[tab.id] else { return }
+              views[surface.id] != nil,
+              let oldSurface = cachedSurfaces[surface.id] else { return }
+        let key = surface.id
 
         // Nothing changed — skip.
         // Plugin tabs are an exception: their URL includes a port and auth token
@@ -195,7 +202,7 @@ class TabViewStore {
 
         // App type changed — remove stale view; view(for:) will recreate when displayed.
         if oldSurface.app != surface.app {
-            removeView(for: tab.id)
+            removeView(for: key)
             return
         }
 
@@ -205,13 +212,13 @@ class TabViewStore {
             break
 
         case .browser:
-            guard let coordinator = coordinators[tab.id],
+            guard let coordinator = coordinators[key],
                   let webView = coordinator.wkWebView else { return }
             if oldSurface.url != surface.url, let newURL = surface.url {
                 debugLog("TabViewStore: updating webview URL for \(tab.title): \(newURL.absoluteString)")
                 coordinator.currentURL = newURL
                 WebView.load(newURL, in: webView)
-                focusView(for: tab.id)
+                focusView(for: key)
             }
 
         case .terminal:
@@ -219,7 +226,7 @@ class TabViewStore {
             // restarted). An initial-directory change affects only new sessions, so it
             // re-arms the spec when the terminal is still idle (a manual command's run
             // card, not yet started) and otherwise leaves a running shell untouched.
-            if let container = views[tab.id] as? TerminalContainer {
+            if let container = views[key] as? TerminalContainer {
                 let relaunch = oldSurface.command != surface.command
                     || oldSurface.autorun != surface.autorun
                 let rearmIdle = oldSurface.initialWorkingDirectory != surface.initialWorkingDirectory
@@ -245,16 +252,16 @@ class TabViewStore {
                 ))
                 // Only steal focus for a real relaunch; re-arming an idle run card
                 // shouldn't pull focus to the card.
-                if relaunch { focusView(for: tab.id) }
+                if relaunch { focusView(for: key) }
             }
 
         case .plugin(let name):
-            guard let coordinator = coordinators[tab.id],
+            guard let coordinator = coordinators[key],
                   let webView = coordinator.wkWebView,
                   let baseURL = PluginManager.shared.resolveBaseURL(
                       appName: name, projectDir: projectDir, appOverrides: appOverrides
                   ) else { return }
-            let newURL = PluginManager.constructTabURL(base: baseURL, tabID: tab.id, args: surface.args)
+            let newURL = PluginManager.constructTabURL(base: baseURL, surfaceID: key, args: surface.args)
             if coordinator.currentURL != newURL {
                 debugLog("TabViewStore: updating plugin URL for \(tab.title): \(newURL.absoluteString)")
                 coordinator.currentURL = newURL
@@ -262,7 +269,7 @@ class TabViewStore {
             }
         }
 
-        cachedSurfaces[tab.id] = surface
+        cachedSurfaces[key] = surface
     }
 
     /// The directory a terminal should start in. A restored session prefers its live
@@ -310,11 +317,11 @@ class TabViewStore {
         case .new:
             break
         case .browser, .plugin:
-            guard let coordinator = coordinators[tab.id],
+            guard let coordinator = coordinators[surface.id],
                   let webView = coordinator.wkWebView else { return }
             webView.pageZoom = min(webView.pageZoom + 0.1, 5.0)
         case .terminal:
-            guard let container = views[tab.id] as? TerminalContainer else { return }
+            guard let container = views[surface.id] as? TerminalContainer else { return }
             container.sendBindingAction("increase_font_size:1")
         }
     }
@@ -325,11 +332,11 @@ class TabViewStore {
         case .new:
             break
         case .browser, .plugin:
-            guard let coordinator = coordinators[tab.id],
+            guard let coordinator = coordinators[surface.id],
                   let webView = coordinator.wkWebView else { return }
             webView.pageZoom = max(webView.pageZoom - 0.1, 0.3)
         case .terminal:
-            guard let container = views[tab.id] as? TerminalContainer else { return }
+            guard let container = views[surface.id] as? TerminalContainer else { return }
             container.sendBindingAction("decrease_font_size:1")
         }
     }
@@ -340,11 +347,11 @@ class TabViewStore {
         case .new:
             break
         case .browser, .plugin:
-            guard let coordinator = coordinators[tab.id],
+            guard let coordinator = coordinators[surface.id],
                   let webView = coordinator.wkWebView else { return }
             webView.pageZoom = 1.0
         case .terminal:
-            guard let container = views[tab.id] as? TerminalContainer else { return }
+            guard let container = views[surface.id] as? TerminalContainer else { return }
             container.sendBindingAction("reset_font_size")
         }
     }
@@ -357,12 +364,13 @@ class TabViewStore {
     }
     private var searchStates: [UUID: SearchState] = [:]
 
-    /// Called whenever match info changes for a tab. Set by ContentView.
-    var onSearchMatchInfo: ((_ tabID: UUID, _ matchInfo: String?) -> Void)?
+    /// Called whenever match info changes for a surface. Set by ContentView, which maps
+    /// the surface id back to the owning tab for the (tab-keyed) find bar.
+    var onSearchMatchInfo: ((_ surfaceID: UUID, _ matchInfo: String?) -> Void)?
 
     func startSearch(for tab: Tab) {
         guard case .surface(let surface) = tab.pane else { return }
-        let tabID = tab.id
+        let tabID = surface.id  // the store keys everything by surface id
         searchStates[tabID] = SearchState()
 
         if surface.app == .terminal {
@@ -383,7 +391,7 @@ class TabViewStore {
 
     func updateSearchQuery(for tab: Tab, query: String) {
         guard case .surface(let surface) = tab.pane else { return }
-        let tabID = tab.id
+        let tabID = surface.id  // the store keys everything by surface id
         searchStates[tabID] = SearchState()
 
         guard !query.isEmpty else {
@@ -417,7 +425,7 @@ class TabViewStore {
 
     func findNext(for tab: Tab, query: String) {
         guard case .surface(let surface) = tab.pane, !query.isEmpty else { return }
-        let tabID = tab.id
+        let tabID = surface.id  // the store keys everything by surface id
         switch surface.app {
         case .new:
             break
@@ -440,7 +448,7 @@ class TabViewStore {
 
     func findPrevious(for tab: Tab, query: String) {
         guard case .surface(let surface) = tab.pane, !query.isEmpty else { return }
-        let tabID = tab.id
+        let tabID = surface.id  // the store keys everything by surface id
         switch surface.app {
         case .new:
             break
@@ -463,7 +471,7 @@ class TabViewStore {
 
     func endSearch(for tab: Tab) {
         guard case .surface(let surface) = tab.pane else { return }
-        let tabID = tab.id
+        let tabID = surface.id  // the store keys everything by surface id
         searchStates.removeValue(forKey: tabID)
 
         switch surface.app {
@@ -490,7 +498,7 @@ class TabViewStore {
         case .new:
             completion(nil)
         case .browser, .plugin:
-            guard let coordinator = coordinators[tab.id],
+            guard let coordinator = coordinators[surface.id],
                   let webView = coordinator.wkWebView else {
                 completion(nil)
                 return
@@ -499,7 +507,7 @@ class TabViewStore {
                 completion(result as? String)
             }
         case .terminal:
-            guard let container = views[tab.id] as? TerminalContainer else {
+            guard let container = views[surface.id] as? TerminalContainer else {
                 completion(nil)
                 return
             }
@@ -512,27 +520,27 @@ class TabViewStore {
         }
     }
 
-    private func emitMatchInfo(for tabID: UUID) {
-        guard let state = searchStates[tabID] else {
-            onSearchMatchInfo?(tabID, nil)
+    private func emitMatchInfo(for surfaceID: UUID) {
+        guard let state = searchStates[surfaceID] else {
+            onSearchMatchInfo?(surfaceID, nil)
             return
         }
         guard let total = state.total else {
-            onSearchMatchInfo?(tabID, nil)
+            onSearchMatchInfo?(surfaceID, nil)
             return
         }
         if total == 0 {
-            onSearchMatchInfo?(tabID, "Not found")
+            onSearchMatchInfo?(surfaceID, "Not found")
         } else if let selected = state.selected {
-            let isTerminal = cachedSurfaces[tabID]?.app == .terminal
+            let isTerminal = cachedSurfaces[surfaceID]?.app == .terminal
             let display = isTerminal ? total - selected : selected + 1
-            onSearchMatchInfo?(tabID, "\(display) of \(total)")
+            onSearchMatchInfo?(surfaceID, "\(display) of \(total)")
         } else {
-            onSearchMatchInfo?(tabID, "\(total) found")
+            onSearchMatchInfo?(surfaceID, "\(total) found")
         }
     }
 
-    private func createView(tabID: UUID, title: String, surface: Surface, projectDir: String?) -> NSView {
+    private func createView(surfaceID: UUID, title: String, surface: Surface, projectDir: String?) -> NSView {
         switch surface.app {
         case .new:
             return NSView()
@@ -548,7 +556,7 @@ class TabViewStore {
             let (container, _, coordinator) = WebView.createWebView(
                 url: url, injectScripts: surface.injectScripts, schemeHandler: schemeHandler
             )
-            coordinators[tabID] = coordinator
+            coordinators[surfaceID] = coordinator
             debugLog("TabViewStore: created webview for \(title)")
             return container
 
@@ -574,7 +582,7 @@ class TabViewStore {
                 container.launch(spec)
             }
             container.onNotification = { [weak self] notifTitle, body in
-                self?.onTabNotification?(tabID, notifTitle, body, true)
+                self?.onTabNotification?(surfaceID, notifTitle, body, true)
             }
             debugLog("TabViewStore: created terminal for \(title)")
             return container
@@ -586,8 +594,8 @@ class TabViewStore {
             schemeHandler.appOverrides = appOverrides
 
             let (container, _, coordinator) = WebView.createWebView(schemeHandler: schemeHandler)
-            coordinators[tabID] = coordinator
-            Self.pluginCoordinators[tabID] = coordinator
+            coordinators[surfaceID] = coordinator
+            Self.pluginCoordinators[surfaceID] = coordinator
 
             // Launch plugin asynchronously and navigate once ready
             let args = surface.args
@@ -598,7 +606,7 @@ class TabViewStore {
                         projectDir: self.projectDir,
                         appOverrides: self.appOverrides
                     )
-                    let tabURL = PluginManager.constructTabURL(base: baseURL, tabID: tabID, args: args)
+                    let tabURL = PluginManager.constructTabURL(base: baseURL, surfaceID: surfaceID, args: args)
                     if let webView = coordinator.wkWebView {
                         coordinator.currentURL = tabURL
                         WebView.load(tabURL, in: webView)

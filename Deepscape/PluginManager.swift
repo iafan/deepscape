@@ -173,10 +173,13 @@ class PluginManager {
     // MARK: - URL Construction
 
     /// Construct the full tab URL from a base URL, tab ID, and args.
-    static func constructTabURL(base: URL, tabID: UUID, args: [String: String]) -> URL {
+    /// Build the per-view plugin URL. The path carries the **surface id** — the stable
+    /// identity the plugin echoes back in messages (see `postPluginMessage`) — so it
+    /// survives the surface moving between tabs/windows.
+    static func constructTabURL(base: URL, surfaceID: UUID, args: [String: String]) -> URL {
         var urlString = base.absoluteString
         if !urlString.hasSuffix("/") { urlString += "/" }
-        urlString += tabID.uuidString.lowercased() + "/"
+        urlString += surfaceID.uuidString.lowercased() + "/"
 
         if !args.isEmpty {
             guard var components = URLComponents(string: urlString) else { return URL(string: urlString)! }
@@ -301,12 +304,13 @@ class PluginManager {
             return
         }
 
-        // Tab-targeted message: forward payload to the WebView via postMessage
+        // Surface-targeted message: forward payload to the WebView via postMessage. The
+        // "tab" field is the surface id we baked into the plugin URL (constructTabURL).
         if let message = json["message"], let tab = json["tab"] as? String,
-           let tabUUID = UUID(uuidString: tab) {
+           let surfaceUUID = UUID(uuidString: tab) {
             if let payload = try? JSONSerialization.data(withJSONObject: message),
                let jsonStr = String(data: payload, encoding: .utf8) {
-                TabViewStore.postPluginMessage(tabID: tabUUID, json: jsonStr)
+                TabViewStore.postPluginMessage(surfaceID: surfaceUUID, json: jsonStr)
             }
             return
         }
@@ -485,9 +489,11 @@ class PluginManager {
 
     // MARK: - Tab Close
 
-    /// Notify all running plugin instances that a tab was closed.
-    func closeTab(tabID: UUID) {
-        let uuidStr = tabID.uuidString.lowercased()
+    /// Notify all running plugin instances that a surface (the plugin's "tab") was closed.
+    /// The surface id is the identity baked into the plugin's tab URL (see
+    /// `constructTabURL`), so it is what the plugin knows the view by.
+    func closeTab(surfaceID: UUID) {
+        let uuidStr = surfaceID.uuidString.lowercased()
         for (_, key) in resolvedKeys {
             if instances[key] != nil {
                 writeStdin(["event": "close", "tab": uuidStr], key: key)

@@ -96,6 +96,21 @@ These are settled unless this doc says otherwise.
    and moves — as long as URL construction, the `pluginCoordinators` key, and
    `postPluginMessage` lookup all switch together.
 
+6. **GC is deferred, not immediate — a grace window for undo/redo.** When a surface
+   becomes unreferenced (last tab closed, window closed), it is **not** destroyed at
+   once. Instead the registry stamps it with an **end-of-life timestamp** (`eol = now`)
+   and a periodic sweep destroys only entries where `now >= eol + grace` (grace ≈ 60s).
+   While an entry is within its grace window it stays fully live (browser page,
+   running shell, plugin instance), so an **undo** that restores the closed tab/window
+   re-references the surface, clears its `eol`, and the user gets their surface back
+   *with all state intact* — no reload. Re-referencing must clear `eol`; a fresh
+   reference to an expiring surface revives it. Immediate teardown is reserved for the
+   cases that must not linger (app-type change recreating a view, explicit "close for
+   good"); everything driven by structural edits goes through the timed path. This
+   replaces Phase 0's tombstone-on-close model, whose `closedSurfaceIDs` set exists
+   precisely to prevent resurrection — under deferred GC, *controlled* resurrection
+   within the grace window is the feature, so that set is reworked into the eol scheme.
+
 ## Architecture (target)
 
 ```
@@ -114,7 +129,7 @@ PaneView / TabContentContainerView: reparents the registry's NSView into *this* 
 Each phase is independently shippable; nothing before Phase 3 changes user-visible
 behavior, so the risky cross-window work lands on already-proven decoupling.
 
-### Phase 0 — re-key the store by surface id  *(current)*
+### Phase 0 — re-key the store by surface id  *(done)*
 
 Still one `TabViewStore` per window, but keyed on `Surface.id` instead of tab id.
 
@@ -133,12 +148,37 @@ Still one `TabViewStore` per window, but keyed on `Surface.id` instead of tab id
 Payoff even before any move: kills the `transferView` hack and fixes the
 conceptual debt. Behavior-preserving.
 
-### Phase 1 — hoist to `SurfaceRegistry.shared`
+**Findings from Phase 0 (revisit after the feature is complete):**
+
+- **`syncStore` churn.** `ContentView.syncStore()` runs on essentially every SwiftUI
+  update — often several times a second, sometimes twice in the same millisecond —
+  and each call runs a **full GC (`removeAll`) plus `updateView` over every tab**.
+  Harmless today, but once the store is an app-wide registry (Phase 1) a global GC
+  on every render tick across all windows is wasteful. Make GC **event-driven** (run
+  on structural change / window open-close, not per-render). This also removes the
+  Phase-3 hazard where a transient render mid-move — a surface momentarily absent
+  from `allTabs` — would tear the surface down; the atomic-move + union-GC invariant
+  is what protects against that.
+- **A tab-id/surface-id mismatch nearly shipped.** The GC valid-set was still built
+  from tab ids after the store re-keyed to surface ids, so every surface was pruned
+  the instant a tab lost focus. Fixed by feeding `removeAll` `compactMap(\.surfaceID)`
+  and renaming its param `validSurfaceIDs`. Audit every remaining place that builds an
+  id set for the store (session save, layout serialization) for the same class of bug.
+- **Instrumentation.** Structural lifecycle logging is in place (surface CREATE /
+  removeView / GC / TOMBSTONE / container attach+reassert). The high-frequency
+  per-render logs (`view(for:) reuse`, `syncStore`) were trimmed after verification.
+
+### Phase 1 — hoist to `SurfaceRegistry.shared`  *(current)*
 
 Promote the store to an app-level singleton; remove the per-window `@State`; wire
-every window to it. GC becomes a global union across `WindowController.allControllers`.
+every window to it. GC becomes a global union across `WindowController.allControllers`
+and **event-driven** (run on structural change, not per-render — see Phase 0 findings).
 Plugin registry folds in naturally (it is already static). Rename `TabViewStore` →
-`SurfaceRegistry`, and bundle each surface's dictionaries into a `LiveSurface` value.
+`SurfaceRegistry`, and bundle each surface's dictionaries into a `LiveSurface` value
+that also carries its **`eol` timestamp** (decision 6): an unreferenced surface is
+stamped rather than destroyed, and a periodic sweep reaps only the expired ones. This
+is the lifecycle the future undo/redo of session changes (reopen a closed
+tab/window with its live surface) depends on.
 
 ### Phase 2 — reparenting render
 

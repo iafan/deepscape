@@ -42,7 +42,7 @@ struct TerminalPane: View {
         self.isActive = isActive
         self.bgColor = bgColor
         self.fgColor = fgColor
-        _isRunning = State(initialValue: store.terminalContainer(for: tab.id)?.hasSurface ?? false)
+        _isRunning = State(initialValue: store.terminalContainer(for: tab.surfaceID)?.hasSurface ?? false)
     }
 
     var body: some View {
@@ -80,18 +80,18 @@ struct TerminalPane: View {
     }
 
     private func run() {
-        store.startTerminal(for: tab.id)
-        isRunning = store.terminalContainer(for: tab.id)?.hasSurface ?? true
+        store.startTerminal(for: tab.surfaceID)
+        isRunning = store.terminalContainer(for: tab.surfaceID)?.hasSurface ?? true
         // Hand keyboard focus to the now-live terminal (focusView is a no-op while the
         // surface doesn't exist yet, so call it after starting).
-        if isRunning { store.focusView(for: tab.id) }
+        if isRunning { store.focusView(for: tab.surfaceID) }
     }
 
     /// Re-read the live run state and (re)install the running-changed hook. Deferred so the
     /// container exists (`TabContentContainerView` creates it during the same update pass).
     private func syncWithContainer() {
         DispatchQueue.main.async {
-            guard let container = store.terminalContainer(for: tab.id) else { return }
+            guard let container = store.terminalContainer(for: tab.surfaceID) else { return }
             isRunning = container.hasSurface
             container.onRunningChanged = { running in isRunning = running }
         }

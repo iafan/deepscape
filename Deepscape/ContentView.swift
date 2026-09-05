@@ -165,9 +165,11 @@ struct ContentView: View {
         windowController.tabViewStore = tabViewStore
         tabViewStore.projectDir = projectDir
         tabViewStore.appOverrides = windowController.apps
-        let ids = Set(windowController.allTabs.map(\.id))
-        find.prune(validIDs: ids)
-        tabViewStore.removeAll(except: ids)
+        // Find state is keyed by tab id; the store's live views are keyed by surface id.
+        let tabIDs = Set(windowController.allTabs.map(\.id))
+        let surfaceIDs = Set(windowController.allTabs.compactMap(\.surfaceID))
+        find.prune(validIDs: tabIDs)
+        tabViewStore.removeAll(except: surfaceIDs)
         for tab in windowController.allTabs {
             tabViewStore.updateView(for: tab, projectDir: projectDir)
         }
@@ -175,14 +177,16 @@ struct ContentView: View {
 
     /// Store callbacks (search match info, tab notifications). Set once per layout.
     private func configureStoreCallbacks() {
-        tabViewStore.onTabNotification = { [weak windowController] tabID, title, body, transient in
-            if transient, windowController?.selectedTabID == tabID, windowController?.isWindowFocused == true {
-                debugLog("ContentView: suppressed notification from tab \(tabID) — title: \(title), body: \(body) (tab is active and window is focused)")
+        tabViewStore.onTabNotification = { [weak windowController] surfaceID, title, body, transient in
+            // The store identifies the source by surface id; map it back to the owning tab.
+            let sourceTabID = windowController?.tabID(forSurface: surfaceID)
+            if transient, windowController?.selectedSurfaceID == surfaceID, windowController?.isWindowFocused == true {
+                debugLog("ContentView: suppressed notification from surface \(surfaceID) — title: \(title), body: \(body) (tab is active and window is focused)")
                 return
             }
             EventBus.shared.post(
                 type: "notification",
-                sourceTabID: tabID,
+                sourceTabID: sourceTabID,
                 configPath: windowController?.configPath,
                 payload: ["title": title, "body": body]
             )
