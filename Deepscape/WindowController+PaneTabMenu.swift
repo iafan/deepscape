@@ -108,6 +108,36 @@ extension WindowController {
         debugLog("WindowController: detached tab \(tab.title) into a new window")
     }
 
+    /// Move a tab into another existing window's active group, keeping its surface live.
+    /// Adds it to the destination first (so the shared registry sees it referenced there),
+    /// then removes it from this group — the surface is never unreferenced in between, so
+    /// it reparents into the destination window with no reload.
+    func attachTab(id tabID: UUID, in group: TabGroup, to destination: WindowController) {
+        guard destination !== self,
+              let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
+        let tab = group.tabs[index]
+        debugLog("attachTab: moving [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") to another window")
+
+        destination.receiveTab(tab)
+
+        let wasSelected = tabID == group.selectedTabID
+        group.tabs.remove(at: index)
+        if allTabs.isEmpty {
+            // Moved the window's last tab out — close the now-empty window rather than
+            // leaving a blank New Tab behind (the New-Tab fallback is for closing a tab,
+            // not for moving one away). Its surfaces are already referenced by the
+            // destination, so the close-time GC won't reap them.
+            window?.close()
+        } else if group.tabs.isEmpty {
+            // A pane emptied but the window still has other panes — keep it non-empty.
+            addTab(to: group)
+        } else if wasSelected {
+            group.selectedTabID = group.tabs[max(index - 1, 0)].id
+        }
+        destination.window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
     func closeTab(id tabID: UUID, in group: TabGroup) {
         guard let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
         // A lone New Tab can't be closed: doing so would only replace it with another
@@ -195,6 +225,25 @@ extension WindowController {
         // Nothing to detach if this tab is the window's only tab.
         detachItem.isEnabled = allTabs.count > 1
         menu.addItem(detachItem)
+
+        // Attach to another open window: move this tab into that window's active group.
+        let others = WindowController.allControllers.filter { $0 !== self }
+        if !others.isEmpty {
+            let attachItem = NSMenuItem(title: "Attach to", action: nil, keyEquivalent: "")
+            attachItem.image = NSImage(systemSymbolName: "arrow.right.to.line", accessibilityDescription: nil)
+            // Moving a lone New Tab is pointless (it would just leave another behind).
+            attachItem.isEnabled = !(group.tabs.count == 1 && tab.isNewTab)
+            let sub = NSMenu()
+            sub.autoenablesItems = false
+            for other in others {
+                let mi = NSMenuItem(title: other.attachMenuLabel, action: #selector(paneContextAttach(_:)), keyEquivalent: "")
+                mi.target = self
+                mi.representedObject = info(["dest": other])
+                sub.addItem(mi)
+            }
+            attachItem.submenu = sub
+            menu.addItem(attachItem)
+        }
 
         let closeItem = NSMenuItem(title: "Close Tab", action: #selector(paneContextClose(_:)), keyEquivalent: "")
         closeItem.target = self
@@ -437,6 +486,13 @@ extension WindowController {
     @objc private func paneContextDetach(_ sender: NSMenuItem) {
         guard let group = group(from: sender), let id = tabID(from: sender) else { return }
         detachTab(id: id, in: group)
+    }
+
+    @objc private func paneContextAttach(_ sender: NSMenuItem) {
+        guard let group = group(from: sender), let id = tabID(from: sender),
+              let info = sender.representedObject as? [String: Any],
+              let dest = info["dest"] as? WindowController else { return }
+        attachTab(id: id, in: group, to: dest)
     }
 
     @objc private func paneContextSplitTabHorizontal(_ sender: NSMenuItem) {

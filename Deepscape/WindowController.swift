@@ -150,6 +150,25 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// surface simply reparents into this window on the next render, with no reload. Runs
     /// synchronously (no async reconcile) so the new window references the surface before
     /// the source window drops it, keeping the global-union GC from reaping it in between.
+    /// A short label for this window in another window's "Attach to ▸" menu — the active
+    /// pane's selected tab title, with a count when the window holds more than one tab.
+    var attachMenuLabel: String {
+        let title = activeGroup.selectedTab?.title ?? "Window"
+        let extra = allTabs.count - 1
+        return extra > 0 ? "\(title) (+\(extra))" : title
+    }
+
+    /// Receive a live `tab` moved in from another window, appending it to this window's
+    /// active group and selecting it. The tab keeps its surface id, so the shared
+    /// `SurfaceRegistry` reuses its live view — it reparents into this window, no reload.
+    func receiveTab(_ tab: Tab) {
+        let group = activeGroup
+        debugLog("receiveTab: [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") into group \(ObjectIdentifier(group).hashValue & 0xffff)")
+        group.tabs.append(tab)
+        group.selectedTabID = tab.id
+        activeGroupID = group.id
+    }
+
     func adoptSingleTab(_ tab: Tab) {
         debugLog("adoptSingleTab: [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") into new window's rootGroup \(ObjectIdentifier(rootGroup).hashValue & 0xffff)")
         rootGroup.tabs = [tab]

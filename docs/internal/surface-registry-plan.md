@@ -256,13 +256,26 @@ Teach `TabContentContainerView` / `PaneView` to reparent the registry's view int
 the current window rather than assume it belongs to this window's store. Handle
 first-responder restore and terminal relayout on reparent.
 
-### Phase 3 — move operations
+### Phase 3 — move operations  *(current)*
 
-- `moveTab(surfaceID:toGroup:in:)` — atomic pane-tree edit.
-- `detachToNewWindow(surfaceID:)` — new `WindowController` whose root group holds
-  the moved `Tab`.
-- Drag-and-drop between tab bars and windows (keep the tab in its source until
-  drop, then one atomic move).
+Incremental, each testable/committable:
+
+1. **Detach → new window** — done in Phase 2 (`createWindow(liveTab:)` + `adoptSingleTab`).
+2. **Attach to an existing window** — done. An "Attach to ▸" tab context-menu submenu
+   lists the other open windows; picking one moves the live tab into that window's active
+   group (`WindowController.receiveTab` on the destination, then remove from the source).
+   Same GC-safety ordering as Detach: add to the destination first (so the surface is
+   referenced there), then remove from the source, so the global-union GC never sees it
+   unreferenced. Exercises reparenting into a window that *already has content*. Moving a
+   window's **last** tab out closes that (now-empty) window rather than leaving a blank New
+   Tab — the New-Tab fallback is for *closing* a tab, not moving one away; an emptied pane
+   in a still-populated split keeps the fallback.
+3. **Routing follows the host** — *(current)* — a moved surface's terminal notifications
+   (and later cwd tracking) currently stay wired to the window that *created* it. Make
+   routing resolve to the surface's current host window so a moved/attached surface reports
+   to the right place.
+4. **Drag-and-drop** between tab bars and windows (keep the tab in its source until drop,
+   then one atomic move). The big UI lift; last.
 
 ### Phase 4 — session & routing
 
