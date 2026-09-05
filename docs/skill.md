@@ -60,7 +60,7 @@ The window's content is a single `scene` node (the node tree); the other fields 
 }
 ```
 
-**Window vs. scene.** Top-level keys (`window`, `alwaysOnTop`, `focused`, `focusable`, `trafficLightsHidden`, `personalize`, `apps`) configure the window. Everything about content — including a tab bar's style, position, and visibility — lives on nodes in `scene`, since a tab bar belongs to a group, not the window.
+**Window vs. scene.** Top-level keys (`window`, `alwaysOnTop`, `focused`, `focusable`, `trafficLightsHidden`, `personalize`, `style`, `apps`) configure the window. Everything about content — including a tab bar's style, position, and visibility — lives on nodes in `scene`, since a tab bar belongs to a group, not the window.
 
 ## The Node Tree
 
@@ -89,7 +89,7 @@ The tree is recursive: a `group`'s tab or a `split`'s pane can be any node, so a
   - `{"keyup": "keyname"}` — send only the key-up event.
   - `{"pause": ms}` — wait the given number of milliseconds before the next step.
   Key values can be a name string or a raw macOS keycode number. Modifier prefixes: `ctrl`, `shift`, `alt`/`opt`, `cmd`/`super`, joined with `+`. Named keys: `enter`/`return`, `tab`, `space`, `backspace`, `delete`, `escape`/`esc`, arrow keys, `home`, `end`, `pageup`, `pagedown`, letters `a`-`z`, digits `0`-`9`, and `f1`-`f12`. Only applies to `"terminal"` surfaces.
-- `style` — `"light"`, `"dark"`, or omit to inherit from the tab's container (ultimately global settings). Themes the tab's content (including embedded terminals), not the tab bar around it.
+- `style` — `"light"`, `"dark"`, or omit to inherit from the tab's container, then the window `style`, then global settings. Themes the tab's content (including embedded terminals), not the tab bar around it. When nothing in the chain overrides, a terminal falls back to its own default terminal theme.
 - `injectScripts` — array of `.js` file paths (relative to `.deepscape/`) or URLs to inject at page load.
 
 ### `group` nodes
@@ -124,6 +124,7 @@ These live on a `group` node — set them on the scene root group for the window
 ### Window properties (top-level)
 
 - `trafficLightsHidden` — hides the close/minimize/zoom buttons. Independent of any group's `toolbarHidden`; for a fully chrome-less window set both.
+- `style` — `"light"`, `"dark"`, or omit to inherit from global settings. A window-level theme override sitting above tabs in the chain (config → window → tab → nested tab): a Light/Dark choice themes everything in the window (content and terminals included) unless a tab overrides its own style. When omitted, each content type follows its own default — notably a terminal uses the default terminal theme rather than the global one. Editable at runtime via the toolbar context menu's **Style** submenu.
 - `alwaysOnTop` — keeps the window floating above all others.
 - `focused` — when opening multiple windows at once, the focused window becomes the topmost (key) window.
 - `personalize` — personalizes the toolbar chrome, with two optional parts: `background` (a fill behind the toolbar) and `tabBar` (top-level tab bar color overrides). `background` is one of `{ "solid": "#RRGGBBAA" }`, `{ "gradient": { "start": "#RRGGBBAA", "end": "#RRGGBBAA" } }` (either color may be omitted — fades to transparent), or `{ "image": "path.png" }` (cover-fit; path absolute or relative to the config dir). `tabBar` holds any of `background`, `inactiveButtonBackground`, `inactiveButtonText`, `activeButtonBackground`, `activeButtonText` (each `#RRGGBBAA`; omit a key to keep the theme default). Example: `{ "background": { "image": "bg.png" }, "tabBar": { "activeButtonBackground": "#3b82f6ff" } }`. A bare `solid`/`gradient`/`image` under `personalize` is still read as the `background` (legacy). Omit for none. Editable at runtime via the toolbar context menu's **Personalize…** item.

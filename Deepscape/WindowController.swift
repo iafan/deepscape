@@ -434,6 +434,11 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     var alwaysOnTop = false
     var focusable = true
     var trafficLightsHidden = false
+    /// Per-window style override forced onto the whole pane tree: `"light"`/`"dark"` theme
+    /// everything inside (until a tab redefines its own style), `nil` (or `"inherit"`)
+    /// defers to the global style and each content type's own default. Sits above tabs in
+    /// the inheritance chain: config → window → tab → nested tab.
+    @Published var styleOverride: String?
     /// Per-window personalization (solid/gradient/image) behind top-level toolbars.
     /// `nil` = none (the default). Setting it refreshes the cached image.
     @Published var personalization: Personalization? {
@@ -1003,6 +1008,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         apps = config.apps
         focusable = config.focusable ?? true
         personalization = config.personalization?.normalized
+        styleOverride = config.style
         applyScene(config)
         if let value = config.alwaysOnTop, value != alwaysOnTop {
             alwaysOnTop = value

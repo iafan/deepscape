@@ -32,6 +32,7 @@ extension WindowController {
             focusable: focusable ? nil : false,
             trafficLightsHidden: trafficLightsHidden ? true : nil,
             personalization: personalization?.normalized,
+            style: styleOverride,
             apps: apps
         )
     }

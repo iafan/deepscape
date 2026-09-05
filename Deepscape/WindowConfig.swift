@@ -169,6 +169,10 @@ struct WindowConfig: Codable {
     var trafficLightsHidden: Bool?
     /// The fill drawn behind top-level toolbars (solid, gradient, or image). Absent by default.
     var personalization: Personalization?
+    /// Window-level style override (`"light"`/`"dark"`) forced onto the whole pane tree,
+    /// sitting above tabs in the inheritance chain. Absent (or `"inherit"`) defers to the
+    /// global style and each content type's own default.
+    var style: String?
     var apps: [String: AppOverride]?
 
     private enum CodingKeys: String, CodingKey {
@@ -176,6 +180,7 @@ struct WindowConfig: Codable {
         case personalize
         /// Legacy key (pre-"Personalize"); decoded as a gradient personalization.
         case accentColors
+        case style
         case apps
     }
 
@@ -187,6 +192,7 @@ struct WindowConfig: Codable {
         focusable: Bool? = nil,
         trafficLightsHidden: Bool? = nil,
         personalization: Personalization? = nil,
+        style: String? = nil,
         apps: [String: AppOverride]? = nil
     ) {
         self.scene = scene
@@ -196,6 +202,7 @@ struct WindowConfig: Codable {
         self.focusable = focusable
         self.trafficLightsHidden = trafficLightsHidden
         self.personalization = personalization
+        self.style = style
         self.apps = apps
     }
 
@@ -219,6 +226,7 @@ struct WindowConfig: Codable {
             // Legacy `accentColors` (pre-"Personalize") was always a gradient.
             personalization = Personalization(background: .gradient(legacy))
         }
+        style = try container.decodeIfPresent(String.self, forKey: .style)
         apps = try container.decodeIfPresent([String: AppOverride].self, forKey: .apps)
     }
 
@@ -231,6 +239,7 @@ struct WindowConfig: Codable {
         try container.encodeIfPresent(focusable, forKey: .focusable)
         try container.encodeIfPresent(trafficLightsHidden, forKey: .trafficLightsHidden)
         try container.encodeIfPresent(personalization, forKey: .personalize)
+        try container.encodeIfPresent(style, forKey: .style)
         try container.encodeIfPresent(apps, forKey: .apps)
     }
 

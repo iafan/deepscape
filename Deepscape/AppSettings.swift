@@ -46,14 +46,28 @@ class AppSettings {
         return Color(hex: hex) ?? .gray
     }
 
+    /// Maps a stored style-override string to an explicit color scheme, or `nil` when
+    /// it defers to inheritance. `"light"`/`"dark"` force that scheme; `"inherit"`, `nil`,
+    /// and anything else mean "no override — keep inheriting." Shared by the window- and
+    /// tab-level overrides that seed `inheritedScheme` down the pane tree.
+    func schemeOverride(_ value: String?) -> ColorScheme? {
+        switch value {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
+        }
+    }
+
     /// The color scheme for a tab bar / toolbar. The toolbar always follows the
     /// enclosing container's resolved theme, never the kind of content a tab holds:
     /// a terminal is rendered inside a container, so its own theme belongs to the
     /// tab's content, not to the chrome around it.
     ///
-    /// `inherited` is the scheme of the enclosing container (the parent tab's content
-    /// scheme, for a nested pane). It's nil at the top level, where the global style
-    /// is the base.
+    /// `inherited` is the explicit style override an ancestor forced onto this subtree
+    /// (the window override, or a parent tab's `styleOverride`), propagated unchanged
+    /// through nodes that don't override. It's nil when nothing in the chain — window or
+    /// any ancestor tab — has overridden, i.e. a pure "inherit" chain, where the global
+    /// style is the base.
     func toolbarColorScheme(forSelectedTab tab: Tab? = nil, inherited: ColorScheme? = nil) -> ColorScheme {
         // An inherited scheme means an ancestor explicitly themed this subtree ("everything
         // inside is <scheme>"). That intent wins over the global default for every
@@ -69,8 +83,10 @@ class AppSettings {
         if let override = tab?.styleOverride {
             return override == "light" ? .light : .dark
         }
-        // A terminal with no explicit override uses the default terminal theme — but
-        // only when no ancestor has already themed this subtree, which takes precedence.
+        // A terminal with no explicit override uses the default terminal theme — but only
+        // on a pure-inherit chain (no window or ancestor-tab override), which takes
+        // precedence. `inherited` carries only an actual override, so this now fires at
+        // any depth of an all-inherit chain, not just at the window root.
         if inherited == nil, tab?.surface?.app == .terminal {
             var variant = terminalStyle.stringValue
             if variant == "inherit" { variant = style.stringValue }

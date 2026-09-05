@@ -22,6 +22,31 @@ extension WindowController {
         return item
     }
 
+    private var styleItem: NSMenuItem {
+        if let item = toolbarMenuItems["style"] { return item }
+        let item = NSMenuItem(title: "Style", action: nil, keyEquivalent: "")
+        item.image = NSImage(systemSymbolName: "sun.righthalf.filled", accessibilityDescription: "Style")
+        toolbarMenuItems["style"] = item
+        return item
+    }
+
+    /// The window-level Style submenu (Inherit / Light / Dark), rebuilt each time the
+    /// menu opens so its checkmark tracks the current `styleOverride`.
+    private func buildWindowStyleMenu() -> NSMenu {
+        let sub = NSMenu()
+        for (title, value) in [("Inherit", "inherit"), ("Light", "light"), ("Dark", "dark")] {
+            let mi = NSMenuItem(title: title, action: #selector(setWindowStyle(_:)), keyEquivalent: "")
+            mi.target = self
+            mi.representedObject = value
+            mi.state = {
+                if value == "inherit" { return styleOverride == nil ? .on : .off }
+                return styleOverride == value ? .on : .off
+            }()
+            sub.addItem(mi)
+        }
+        return sub
+    }
+
     private var personalizeItem: NSMenuItem {
         if let item = toolbarMenuItems["personalize"] { return item }
         let item = NSMenuItem(title: "Personalize…", action: #selector(editPersonalization(_:)), keyEquivalent: "")
@@ -60,6 +85,7 @@ extension WindowController {
         let m = NSMenu()
         m.addItem(alwaysOnTopItem)
         m.addItem(trafficLightsItem)
+        m.addItem(styleItem)
         m.addItem(personalizeItem)
         m.addItem(NSMenuItem.separator())
         m.addItem(currentPaneItem)
@@ -79,6 +105,11 @@ extension WindowController {
         for buttonType: NSWindow.ButtonType in [.closeButton, .miniaturizeButton, .zoomButton] {
             window.standardWindowButton(buttonType)?.isHidden = trafficLightsHidden
         }
+    }
+
+    @objc func setWindowStyle(_ sender: NSMenuItem) {
+        guard let value = sender.representedObject as? String else { return }
+        styleOverride = value == "inherit" ? nil : value
     }
 
     @objc func editPersonalization(_ sender: NSMenuItem) {
@@ -120,6 +151,7 @@ extension WindowController {
         // Update static items
         alwaysOnTopItem.state = alwaysOnTop ? .on : .off
         trafficLightsItem.title = trafficLightsHidden ? "Show traffic lights" : "Hide traffic lights"
+        styleItem.submenu = buildWindowStyleMenu()
 
         // "Current pane" submenu — this pane's new-tab / toolbar / split-close actions,
         // rebuilt each time so its checkmarks and Close-Pane enablement are current.

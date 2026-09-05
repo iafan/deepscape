@@ -19,23 +19,34 @@ struct PaneTreeView: View {
     let store: TabViewStore
     let projectDir: String?
     @ObservedObject var windowController: WindowController
-    /// The color scheme of the enclosing container (the parent tab's content scheme),
-    /// inherited as the base by every pane in this subtree. Nil at the window root,
-    /// where the global style is the base.
+    /// The explicit style override an ancestor forced onto this subtree (the window
+    /// override, or a parent tab's `styleOverride`), propagated unchanged through nodes
+    /// that don't override. Nil on a pure-inherit chain, where the global style — and a
+    /// terminal's own default theme — apply. See `AppSettings.toolbarColorScheme`.
     var inheritedScheme: ColorScheme? = nil
+    /// Whether this node still belongs to the window's top-level layout (the window root
+    /// and any split panes directly under it), as opposed to a pane nested inside a tab's
+    /// own subdivision. Only top-level panes carry the window personalization. Tracked
+    /// separately from `inheritedScheme` because a window-level override makes the root's
+    /// inherited scheme non-nil while it is still top-level.
+    var isTopLevel: Bool = true
 
     var body: some View {
         switch node {
         case .group(let group):
             PaneView(group: group, store: store, projectDir: projectDir,
-                     windowController: windowController, inheritedScheme: inheritedScheme)
+                     windowController: windowController, inheritedScheme: inheritedScheme,
+                     isTopLevel: isTopLevel)
         case .split(let split):
             // The split's dividers follow the inherited theme (the global style at the
             // root), so a themed subtree's gaps match its panes.
             let scheme = AppSettings.shared.toolbarColorScheme(forSelectedTab: nil, inherited: inheritedScheme)
             RatioSplitView(node: split, colorScheme: scheme) { child in
+                // A split's children keep the parent's override chain and top-level status —
+                // a split doesn't itself override or nest.
                 PaneTreeView(node: child, store: store, projectDir: projectDir,
-                             windowController: windowController, inheritedScheme: inheritedScheme)
+                             windowController: windowController, inheritedScheme: inheritedScheme,
+                             isTopLevel: isTopLevel)
             }
         case .surface:
             // A bare surface as a tree node (not owned by a tab) isn't produced by the
@@ -213,9 +224,12 @@ struct PaneView: View {
     let store: TabViewStore
     let projectDir: String?
     @ObservedObject var windowController: WindowController
-    /// Scheme of the enclosing container, inherited as the base for this pane's own
-    /// theming (see `PaneTreeView.inheritedScheme`).
+    /// Explicit style override forced onto this pane by an ancestor (window or parent
+    /// tab), or nil on a pure-inherit chain (see `PaneTreeView.inheritedScheme`).
     var inheritedScheme: ColorScheme? = nil
+    /// Whether this pane belongs to the window's top-level layout (see
+    /// `PaneTreeView.isTopLevel`). Only top-level panes carry the window personalization.
+    var isTopLevel: Bool = true
 
     /// Width captured at the start of a sidebar-divider drag, so translation is applied
     /// against a stable base (mirrors RatioSplitView's `dragStartRatios`).
@@ -251,10 +265,6 @@ struct PaneView: View {
     /// Corner radius applied to a leaf surface when `roundedPaneCorners` is enabled.
     /// Shared with the full-screen window rounding so the two stay in sync.
     static let paneCornerRadius: CGFloat = 8
-
-    /// A top-level window pane (not a group nested inside a tab's in-content split).
-    /// Only these carry the toolbar personalization; nested panes stay flat.
-    private var isTopLevel: Bool { inheritedScheme == nil }
 
     /// How far the toolbar's fill bleeds past its content-facing edge — enough to cover
     /// the split bar between the strip and the content plus the content's rounded corner,
@@ -440,14 +450,19 @@ struct PaneView: View {
                 case .split, .group:
                     // The tab is subdivided — render its nested pane tree in place of a
                     // single surface. Recurses back through PaneTreeView → PaneView, whose
-                    // own leaves round themselves. Children inherit this tab's content
-                    // scheme as their base, so a light tab makes everything inside light
-                    // unless a child redefines its own style. Round the split's OUTER
-                    // boundary the same way a leaf surface is rounded, so a subdivided tab
-                    // gets the same rounded, parent-backed corners — the clip reveals the
-                    // pane's parent-colored background (below).
+                    // own leaves round themselves. Children inherit this tab's OWN style
+                    // override (if it set one) or otherwise the override this pane already
+                    // carries — never the resolved scheme — so a pure-inherit tab lets a
+                    // nested terminal fall through to its own default theme, while a
+                    // light/dark tab forces everything inside (terminals included) until a
+                    // child redefines its style. The nested tree is no longer top-level.
+                    // Round the split's OUTER boundary the same way a leaf surface is
+                    // rounded, so a subdivided tab gets the same rounded, parent-backed
+                    // corners — the clip reveals the pane's parent-colored background (below).
                     PaneTreeView(node: tab.pane, store: store, projectDir: projectDir,
-                                 windowController: windowController, inheritedScheme: contentColorScheme)
+                                 windowController: windowController,
+                                 inheritedScheme: AppSettings.shared.schemeOverride(tab.styleOverride) ?? inheritedScheme,
+                                 isTopLevel: false)
                         .modifier(RoundedPaneClip(
                             enabled: AppSettings.shared.roundedPaneCorners.boolValue,
                             cornerRadius: Self.paneCornerRadius

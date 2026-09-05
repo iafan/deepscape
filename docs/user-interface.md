@@ -53,6 +53,7 @@ Right-click the title-bar area to open the window's context menu:
 
 - **Always on top** — keep the window above all other windows.
 - **Hide traffic lights / Show traffic lights** — toggle the close, minimize, and zoom buttons.
+- **Style** — set the window's theme: **Inherit** (follow the global setting; terminals still use their own default terminal theme), **Light**, or **Dark**. A Light/Dark choice themes everything in the window — content and terminals included — unless a tab or nested tab overrides its own style.
 - **Current pane** — actions for the focused pane: New Tab, Toolbar size, Hide/Show toolbar, and Split Horizontally / Split Vertically / Close Pane. (These act on whichever pane is focused; each pane also has the same actions in its own tab-bar menu — see [Split Panes](#split-panes).)
 - **Current tab** — the focused pane's active tab actions: Reload, Edit, Style, Split Horizontally / Split Vertically (see [Splitting inside a tab](#splitting-inside-a-tab)), and Close.
 

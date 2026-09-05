@@ -18,12 +18,18 @@ struct ContentView: View {
         windowController.tabs.first { $0.id == windowController.selectedTabID }
     }
 
+    /// The window-level style override, seeded as the top of the inheritance chain
+    /// (config → window → tab → nested tab). Nil defers to the global style.
+    private var windowScheme: ColorScheme? {
+        AppSettings.shared.schemeOverride(windowController.styleOverride)
+    }
+
     private var toolbarColorScheme: ColorScheme {
-        AppSettings.shared.toolbarColorScheme(forSelectedTab: selectedTab)
+        AppSettings.shared.toolbarColorScheme(forSelectedTab: selectedTab, inherited: windowScheme)
     }
 
     private var contentColorScheme: ColorScheme {
-        AppSettings.shared.contentColorScheme(forSelectedTab: selectedTab)
+        AppSettings.shared.contentColorScheme(forSelectedTab: selectedTab, inherited: windowScheme)
     }
 
     private var projectDir: String? {
@@ -207,7 +213,8 @@ struct ContentView: View {
                     node: windowController.rootPane,
                     store: tabViewStore,
                     projectDir: projectDir,
-                    windowController: windowController
+                    windowController: windowController,
+                    inheritedScheme: windowScheme
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay(alignment: .top) {
