@@ -60,7 +60,7 @@ The window's content is a single `scene` node (the node tree); the other fields 
 }
 ```
 
-**Window vs. scene.** Top-level keys (`window`, `alwaysOnTop`, `focused`, `focusable`, `trafficLightsHidden`, `apps`) configure the window. Everything about content — including a tab bar's style, position, and visibility — lives on nodes in `scene`, since a tab bar belongs to a group, not the window.
+**Window vs. scene.** Top-level keys (`window`, `alwaysOnTop`, `focused`, `focusable`, `trafficLightsHidden`, `accentColors`, `apps`) configure the window. Everything about content — including a tab bar's style, position, and visibility — lives on nodes in `scene`, since a tab bar belongs to a group, not the window.
 
 ## The Node Tree
 
@@ -125,6 +125,7 @@ These live on a `group` node — set them on the scene root group for the window
 - `trafficLightsHidden` — hides the close/minimize/zoom buttons. Independent of any group's `toolbarHidden`; for a fully chrome-less window set both.
 - `alwaysOnTop` — keeps the window floating above all others.
 - `focused` — when opening multiple windows at once, the focused window becomes the topmost (key) window.
+- `accentColors` — two colors tinting the toolbar (rendered as a gradient): `{ "start": "#RRGGBBAA", "end": "#RRGGBBAA" }`. Either color may be omitted (fades to transparent); omit both for no accent. Editable at runtime via the toolbar context menu's **Accent colors…** item.
 
 ## Tiling Layouts
 

@@ -131,6 +131,9 @@ struct PaneDivider: View {
     var thickness: CGFloat = 4
     /// Theme this divider is drawn in, so it matches the panes it sits between.
     var colorScheme: ColorScheme = .dark
+    /// When true, the divider's fill is transparent so a gradient behind it (a
+    /// top-level group's gradient background) shows through continuously.
+    var transparentBackground: Bool = false
     let coordinateSpace: CoordinateSpace
     let onChanged: (_ translation: CGSize) -> Void
     let onEnded: () -> Void
@@ -164,7 +167,7 @@ struct PaneDivider: View {
     var body: some View {
         let highlighted = hovered || dragging
         Rectangle()
-            .fill(AppSettings.shared.themeColor("colors.bg", for: colorScheme))
+            .fill(transparentBackground ? Color.clear : AppSettings.shared.themeColor("colors.bg", for: colorScheme))
             .frame(
                 width: orientation == .vertical ? thickness : nil,
                 height: orientation == .vertical ? nil : thickness
@@ -249,6 +252,65 @@ struct PaneView: View {
     /// Shared with the full-screen window rounding so the two stay in sync.
     static let paneCornerRadius: CGFloat = 8
 
+    /// A top-level window pane (not a group nested inside a tab's in-content split).
+    /// Only these carry the toolbar gradient; nested panes stay flat.
+    private var isTopLevel: Bool { inheritedScheme == nil }
+
+    /// How far the toolbar's gradient bleeds past its content-facing edge — enough to
+    /// cover the split bar between the strip and the content plus the content's rounded
+    /// corner, so the gradient sits behind that seam rather than stopping at the strip.
+    private var gradientBleed: CGFloat { Self.paneCornerRadius + 4 }
+
+    /// Which edge the toolbar's gradient bleeds toward (the content-facing edge).
+    private var gradientBleedEdge: Edge.Set {
+        switch group.toolbarPosition {
+        case .top: return .bottom
+        case .bottom: return .top
+        case .left: return .trailing
+        case .right: return .leading
+        }
+    }
+
+    /// Start (opaque) and end (transparent) of the gradient, mirrored per toolbar edge
+    /// so it always runs toward the content: right → bottom-right to top-left;
+    /// bottom → top-left to bottom-right; top/left → bottom-left to top-right.
+    private var gradientDirection: (start: UnitPoint, end: UnitPoint) {
+        switch group.toolbarPosition {
+        case .right: return (.bottomTrailing, .topLeading)
+        case .bottom: return (.topLeading, .bottomTrailing)
+        case .top, .left: return (.bottomLeading, .topTrailing)
+        }
+    }
+
+    /// Whether this pane tints its toolbar with the window's accent colors. Only
+    /// top-level panes carry them, and only when the window defines non-empty colors.
+    private var hasAccentColors: Bool {
+        isTopLevel && windowController.accentColors?.isEffectivelyEmpty == false
+    }
+
+    /// The window's accent colors drawn as a gradient behind the toolbar area of
+    /// top-level panes, running toward the content and bleeding past the strip so it
+    /// also covers the split bar and the child pane's rounded corner. The color nearest
+    /// the toolbar edge is `start`; a missing color reads as the theme background at full
+    /// transparency (so a single color fades into nothing). Empty for nested panes and
+    /// undefined accent colors.
+    @ViewBuilder private var accentGradient: some View {
+        if hasAccentColors, let accentColors = windowController.accentColors {
+            let bg = AppSettings.shared.themeColor("colors.bg", for: toolbarColorScheme)
+            let start = accentColors.start?.color ?? bg.opacity(0)
+            let end = accentColors.end?.color ?? bg.opacity(0)
+            let direction = gradientDirection
+            LinearGradient(
+                gradient: Gradient(colors: [start, end]),
+                startPoint: direction.start,
+                endPoint: direction.end
+            )
+            // Negative padding grows the gradient past the strip's content-facing edge;
+            // a background is not clipped, so it overflows into the content region.
+            .padding(gradientBleedEdge, -gradientBleed)
+        }
+    }
+
     var body: some View {
         paneLayout
             .background(AppSettings.shared.themeColor("colors.bg", for: toolbarColorScheme))
@@ -293,6 +355,7 @@ struct PaneView: View {
         PaneDivider(
             orientation: .vertical,
             colorScheme: toolbarColorScheme,
+            transparentBackground: hasAccentColors,
             coordinateSpace: .named(paneSpaceName),
             onChanged: { translation in
                 let start = dragStartWidth ?? group.toolbarWidth
@@ -371,7 +434,6 @@ struct PaneView: View {
 
     private var tabStrip: some View {
         ZStack {
-            AppSettings.shared.themeColor("colors.bg", for: toolbarColorScheme)
             TabStripView(
                 tabs: group.tabs,
                 selectedTabID: group.selectedTabID,
@@ -403,6 +465,12 @@ struct PaneView: View {
         // it can't be trimmed, letting the content pane take the rest of the space.
         .frame(width: group.toolbarPosition.isVertical ? group.toolbarWidth : nil)
         .fixedSize(horizontal: false, vertical: !group.toolbarPosition.isVertical)
+        // Accent colors behind the toolbar, bleeding toward the content (top-level only).
+        .background(accentGradient)
+        // Draw the strip (and its bleeding gradient) behind its siblings, so the bleed
+        // sits under the content/divider regardless of the strip's position in the stack
+        // (otherwise a trailing strip — right/bottom toolbar — overlays them).
+        .zIndex(-1)
     }
 
     /// Start-pane choosers for blank tabs, mirroring ContentView.

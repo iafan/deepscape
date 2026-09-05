@@ -49,7 +49,7 @@ The configuration file is a JSON object. The window's content is a single `scene
 }
 ```
 
-**Window vs. scene.** The top-level keys (`window`, `alwaysOnTop`, `focused`, `focusable`, `trafficLightsHidden`, `apps`) configure the window itself. Everything about *content* — including a tab bar's style, position, and visibility — lives on the nodes in `scene`, because a tab bar belongs to a group, not the window.
+**Window vs. scene.** The top-level keys (`window`, `alwaysOnTop`, `focused`, `focusable`, `trafficLightsHidden`, `accentColors`, `apps`) configure the window itself. Everything about *content* — including a tab bar's style, position, and visibility — lives on the nodes in `scene`, because a tab bar belongs to a group, not the window.
 
 ## The `scene` node
 
@@ -289,6 +289,29 @@ When omitted, each falls back to the app-wide defaults (the **Toolbar Appearance
 Type: `boolean`. Default: `false`.
 
 Hide the window traffic light buttons (close, minimize, zoom). This is an independent window property — it is not coupled to any group's `toolbarHidden`. For a fully chrome-less window (e.g. a banner), set both `"trafficLightsHidden": true` and the scene group's `"toolbarHidden": true`.
+
+## `accentColors`
+
+Type: `object`. Default: absent (no accent).
+
+Two accent colors that tint the window's top-level toolbars. They are rendered as a
+gradient running from the toolbar edge toward the content, bleeding slightly past the
+strip. Both colors are optional, given as `#RRGGBB` (opaque) or `#RRGGBBAA` (with alpha):
+
+```json
+"accentColors": {
+    "start": "#3b82f680",
+    "end": "#8b5cf600"
+}
+```
+
+- **`start`** — the color nearest the toolbar edge.
+- **`end`** — the color nearest the content.
+
+A missing color reads as the theme background at full transparency, so a single accent
+color fades into nothing. When both are absent or fully transparent, no accent is drawn.
+Edit it at runtime from the toolbar context menu (**Accent colors…**), which offers a
+color well and an enable toggle for each color.
 
 ## Macro Expansion in URLs
 

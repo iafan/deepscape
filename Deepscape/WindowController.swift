@@ -391,6 +391,8 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     var alwaysOnTop = false
     var focusable = true
     var trafficLightsHidden = false
+    /// Per-window accent colors tinting top-level toolbars. `nil` = none (the default).
+    @Published var accentColors: AccentColors?
     var apps: [String: AppOverride]?
     var isZoomed = false
     private var preZoomFrame: NSRect?
@@ -412,6 +414,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     var toolbarMenuItems: [String: NSMenuItem] = [:]
     lazy var menu: NSMenu = buildToolbarMenu()
     lazy var tabEditDialog = TabEditDialog()
+    lazy var accentColorsDialog = AccentColorsDialog()
 
     override init() {
         rootPane = .group(rootGroup)
@@ -931,6 +934,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         }
         apps = config.apps
         focusable = config.focusable ?? true
+        accentColors = config.accentColors?.normalized
         applyScene(config)
         if let value = config.alwaysOnTop, value != alwaysOnTop {
             alwaysOnTop = value

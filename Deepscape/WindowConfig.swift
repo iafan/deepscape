@@ -167,10 +167,12 @@ struct WindowConfig: Codable {
     var focused: Bool?
     var focusable: Bool?
     var trafficLightsHidden: Bool?
+    /// Two accent colors tinting top-level toolbars (rendered as a gradient). Absent by default.
+    var accentColors: AccentColors?
     var apps: [String: AppOverride]?
 
     private enum CodingKeys: String, CodingKey {
-        case scene, window, alwaysOnTop, focused, focusable, trafficLightsHidden, apps
+        case scene, window, alwaysOnTop, focused, focusable, trafficLightsHidden, accentColors, apps
     }
 
     init(
@@ -180,6 +182,7 @@ struct WindowConfig: Codable {
         focused: Bool? = nil,
         focusable: Bool? = nil,
         trafficLightsHidden: Bool? = nil,
+        accentColors: AccentColors? = nil,
         apps: [String: AppOverride]? = nil
     ) {
         self.scene = scene
@@ -188,6 +191,7 @@ struct WindowConfig: Codable {
         self.focused = focused
         self.focusable = focusable
         self.trafficLightsHidden = trafficLightsHidden
+        self.accentColors = accentColors
         self.apps = apps
     }
 
@@ -205,6 +209,7 @@ struct WindowConfig: Codable {
         focused = try container.decodeIfPresent(Bool.self, forKey: .focused)
         focusable = try container.decodeIfPresent(Bool.self, forKey: .focusable)
         trafficLightsHidden = try container.decodeIfPresent(Bool.self, forKey: .trafficLightsHidden)
+        accentColors = try container.decodeIfPresent(AccentColors.self, forKey: .accentColors)
         apps = try container.decodeIfPresent([String: AppOverride].self, forKey: .apps)
     }
 
@@ -216,6 +221,7 @@ struct WindowConfig: Codable {
         try container.encodeIfPresent(focused, forKey: .focused)
         try container.encodeIfPresent(focusable, forKey: .focusable)
         try container.encodeIfPresent(trafficLightsHidden, forKey: .trafficLightsHidden)
+        try container.encodeIfPresent(accentColors, forKey: .accentColors)
         try container.encodeIfPresent(apps, forKey: .apps)
     }
 

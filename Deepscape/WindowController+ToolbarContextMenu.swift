@@ -22,6 +22,15 @@ extension WindowController {
         return item
     }
 
+    private var accentColorsItem: NSMenuItem {
+        if let item = toolbarMenuItems["accentColors"] { return item }
+        let item = NSMenuItem(title: "Accent colors…", action: #selector(editAccentColors(_:)), keyEquivalent: "")
+        item.target = self
+        item.image = NSImage(systemSymbolName: "swatchpalette.fill", accessibilityDescription: "Accent colors")
+        toolbarMenuItems["accentColors"] = item
+        return item
+    }
+
     private var currentPaneItem: NSMenuItem {
         if let item = toolbarMenuItems["currentPane"] { return item }
         let item = NSMenuItem(title: "Current pane", action: nil, keyEquivalent: "")
@@ -51,6 +60,7 @@ extension WindowController {
         let m = NSMenu()
         m.addItem(alwaysOnTopItem)
         m.addItem(trafficLightsItem)
+        m.addItem(accentColorsItem)
         m.addItem(NSMenuItem.separator())
         m.addItem(currentPaneItem)
         m.addItem(currentTabItem)
@@ -69,6 +79,14 @@ extension WindowController {
         for buttonType: NSWindow.ButtonType in [.closeButton, .miniaturizeButton, .zoomButton] {
             window.standardWindowButton(buttonType)?.isHidden = trafficLightsHidden
         }
+    }
+
+    @objc func editAccentColors(_ sender: NSMenuItem) {
+        guard let window else { return }
+        accentColorsDialog.onChange = { [weak self] colors in
+            self?.accentColors = colors
+        }
+        accentColorsDialog.present(relativeTo: window, accentColors: accentColors)
     }
 
     @objc func selectTab(_ sender: NSMenuItem) {
