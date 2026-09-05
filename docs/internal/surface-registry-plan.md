@@ -256,7 +256,7 @@ Teach `TabContentContainerView` / `PaneView` to reparent the registry's view int
 the current window rather than assume it belongs to this window's store. Handle
 first-responder restore and terminal relayout on reparent.
 
-### Phase 3 — move operations  *(current)*
+### Phase 3 — menu-driven move operations  *(done)*
 
 Incremental, each testable/committable:
 
@@ -277,14 +277,46 @@ Incremental, each testable/committable:
    EventBus post use the host's context). cwd tracking needed no change — it is pull-based
    (whichever window serializes the tab reads the live pwd from the shared registry), and
    search-result routing is already host-correct (initiated by the host's find bar).
-4. **Drag-and-drop** between tab bars and windows (keep the tab in its source until drop,
-   then one atomic move). The big UI lift; last.
 
-### Phase 4 — session & routing
+The menu-driven moves prove the whole mechanism. What remains is ordered below;
+**drag-and-drop is deliberately last** (see final phase).
 
-Update `SessionManager` (already app-level, one `session.json`) to walk
-windows → tabs → surface ids. Route per-surface notifications and cwd tracking to
-the current host window.
+### Phase 4 — deferred-`eol` GC + undo/redo foundation  *(next)*
+
+Implement decision 6: instead of destroying an unreferenced surface immediately, stamp it
+with an `eol` timestamp and let a periodic sweep reap only the expired ones (grace ≈ 60s);
+re-referencing clears the stamp. Rework Phase 0's `closedSurfaceIDs` tombstone set into
+this scheme (controlled resurrection within the grace window becomes a feature). This:
+
+- **Fixes the window-close GC oscillation** (see the note under decision 6): a closing
+  window's surfaces are stamped, not destroyed, so teardown renders reuse them and the
+  sweep reaps them after the window and its containers are gone.
+- **Lays the foundation for undo/redo of session changes** — reopening a just-closed
+  tab/window re-references its still-live surface, so it comes back with full state.
+
+### Phase 5 — cleanup / hardening
+
+- Trim the development diagnostic logs (`detachTab`/`adoptSingleTab`/`receiveTab`, the
+  per-attach lines) down to a sustainable structural set.
+- The self-healing reparent flicker on move (see the Phase 2 note) — decide ownership from
+  the live tab tree instead of racing deferred reasserts.
+- Make GC **event-driven** (run on structural change, not per-`syncStore`-render — the
+  Phase 0 finding).
+
+### Phase 6 — session persistence
+
+Verify/finish `SessionManager` (already app-level, one `session.json`) across the new
+moves: detached/attached windows are ad-hoc and serialize their live layout inline, so
+confirm a session with moved tabs restores correctly, and that closing a window via a move
+persists the right set. (Routing and cwd already follow the host, per Phase 3.)
+
+### Phase 7 — drag-and-drop  *(last — the big UI lift)*
+
+Drag a tab out of a tab strip into another window's tab strip (insert at a drop index), or
+to empty space to detach. All of it reuses the `receiveTab`/`attachTab`/`adoptSingleTab`
+machinery already in place; the work is the drag interaction: an AppKit/SwiftUI drag
+session on the tab strip, a drop target that inserts at an index, a live drag preview, and
+the "keep the tab in its source until drop, then one atomic move" hand-off.
 
 ## Open questions
 
