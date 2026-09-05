@@ -72,6 +72,13 @@ struct TabContentContainerView: NSViewRepresentable {
             child.autoresizingMask = [.width, .height]
             // Reset so focus logic re-triggers (e.g. app type changed from .new to .terminal)
             container.currentTabID = nil
+            // Re-assert ownership after the transaction settles. A move (esp. group→group in
+            // the *same* window, where no container newly enters a window to trigger the
+            // viewDidMoveToWindow reassert) can leave the surface in a container that is then
+            // torn down — orphaning it until an unrelated re-render re-homes it. The deferred
+            // reassert reads the *settled* hostedTab, so whichever container legitimately hosts
+            // the tab reclaims its surface, resolving the reparent tug-of-war deterministically.
+            container.scheduleReassert()
         }
 
         // Focus the child view on tab switch (not on every SwiftUI redraw), but only
@@ -138,8 +145,18 @@ class TabContentContainer: NSView {
         // for the transaction have run. The doomed container never reaches this (it moves
         // to window == nil), so ownership deterministically ends up here.
         if window != nil {
-            DispatchQueue.main.async { [weak self] in self?.reassertSurface() }
+            scheduleReassert()
         }
+    }
+
+    /// Re-claim ownership of the hosted tab's surface on the next runloop tick, after all
+    /// synchronous attaches/dismantles for the current transaction have run. Deferring means
+    /// it reads the *settled* `hostedTab`, so the tug-of-war over a moved surface resolves to
+    /// whichever container legitimately hosts the tab. Called both when this container enters
+    /// a window (split collapse) and right after it attaches a surface (a same-window move,
+    /// where no container newly enters a window).
+    func scheduleReassert() {
+        DispatchQueue.main.async { [weak self] in self?.reassertSurface() }
     }
 
     /// Ensure the surface for `hostedTab` is our subview (and only ours). No-op when it
