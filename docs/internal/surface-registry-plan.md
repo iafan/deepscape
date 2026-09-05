@@ -1,0 +1,170 @@
+# Surface Registry — Implementation Plan
+
+Status: **in progress**. This document is the source of truth for making surfaces
+(browser views, terminals, plugin views) movable between windows while staying
+alive. Update it as decisions change or phases complete.
+
+## Goal
+
+Let a surface (tab) be **moved between windows**, **detached into its own window**,
+and **dropped into another tab group** — everything you expect from a modern
+Chromium browser — **without the surface being torn down and recreated**. A moved
+browser keeps its page and scroll position; a moved terminal keeps its running
+shell; a moved plugin keeps its instance.
+
+## Why this is hard today
+
+A live surface's lifetime is currently bound to a **window** and keyed by a **tab
+id**:
+
+- `TabViewStore` is `@State` in `ContentView` → **one instance per window**. It owns
+  the `WKWebView` / `TerminalContainer` in `views[tabID]`.
+- The store keys by **tab id**, not the surface's own id. That's why splitting a tab
+  needs the `transferView(from:to:)` re-keying hack, and why garbage collection
+  (`removeAll(except:)`) is per-window.
+
+Moving a tab to another window would leave the destination window's store with no
+view for that tab id, so it would **recreate** the surface — reload the page,
+restart the shell. Exactly what we must avoid.
+
+Two seeds of the fix already exist: `Surface` has its **own stable `id`** (distinct
+from the tab id), and plugin instances are **already** app-level
+(`static pluginCoordinators`, `PluginManager.shared`).
+
+## Mental model
+
+Model it like Chromium's `WebContents`:
+
+> A **tab owns exactly one surface**. The surface is a heap object living in an
+> **app-level registry**, keyed by its **own stable id**, decoupled from any window.
+> **Windows are pure views** that borrow the surface's `NSView` and reparent it into
+> their own hierarchy.
+
+Moving a tab is then just **moving a value in the pane tree** — the live surface
+never notices.
+
+### The key invariant
+
+If the registry keys by **surface id**, and garbage collection runs over the
+**union of all windows' referenced surface ids**, then an atomic tab-move (remove
+`Tab` from group A, insert into group B in a single model edit) **never** lets the
+reference reach zero. The move is race-free by construction — no manual reference
+counting, no transfer-view dance. The "reference" is simply *"some tab in some
+window points at this surface id."*
+
+## Three concerns, separated
+
+| Concern | What it is | Where it lives |
+|---|---|---|
+| **Identity** | `SurfaceID` — stable for the surface's whole life | unify on the existing `Surface.id` |
+| **Descriptor** | the `Surface` value: app kind, url, cwd, args… | stays embedded in the pane tree (serializable) |
+| **Live instance** | `WKWebView` / `TerminalContainer` + coordinator + zoom + search state | new `LiveSurface`, owned by `SurfaceRegistry.shared` |
+
+`LiveSurface` bundles what is today scattered across `TabViewStore` as parallel
+dictionaries keyed by tab id (`views`, `coordinators`, `cachedSurfaces`,
+`searchStates`) into **one object keyed by `SurfaceID`**. Zoom, find/search, focus,
+and cwd tracking then travel *with* the surface automatically — they are its
+properties, not the window's.
+
+## Key decisions
+
+These are settled unless this doc says otherwise.
+
+1. **Registry keys by surface id, not tab id.** `Surface.id` becomes the single
+   stable identity for a live surface, for its whole life, across splits and moves.
+
+2. **The `Surface` value stays embedded in the pane tree.** Tabs are *not* reduced
+   to a bare `SurfaceID` handle. The value-typed tree is what makes SwiftUI diffing,
+   JSON config round-tripping, and the DeepscapePreview target work. Discipline:
+   `LiveSurface` is authoritative for *live* state (cwd, current URL, zoom, search);
+   the embedded `Surface` is the last-known **spec**, reconciled on save — which is
+   already how terminal cwd write-back works today.
+
+3. **Rendering reparents, it does not own.** The content view removes the surface's
+   `NSView` from its old superview and installs it in the current window's hierarchy
+   in `updateNSView`. `WKWebView` and the Ghostty surface both survive cross-window
+   reparenting; the gotchas are re-establishing first responder (we have
+   `focusView`) and giving terminals a relayout kick.
+
+4. **Ownership is logically 1:1** (a surface belongs to one tab), mediated by the
+   registry so windows are pure views. GC is global (union across
+   `WindowController.allControllers`), which makes the move invariant above hold.
+
+5. **The plugin-facing identity becomes the surface id.** The UUID baked into a
+   plugin's tab URL (`constructTabURL`) and echoed back in messages is currently the
+   tab id; it becomes the surface id. This is strictly better — stable across splits
+   and moves — as long as URL construction, the `pluginCoordinators` key, and
+   `postPluginMessage` lookup all switch together.
+
+## Architecture (target)
+
+```
+SurfaceRegistry.shared              (app-level; replaces the per-window TabViewStore)
+   live: [SurfaceID: LiveSurface]
+   ├─ view(for:) / createIfNeeded   → hands the NSView to whoever renders it now
+   ├─ gc(referenced: Set<SurfaceID>)→ destroy any surface no window's tabs reference
+   └─ routing: notifications / cwd  → resolved to the current host window
+
+Tab ──carries──▶ Surface (descriptor, stable id) ──id──▶ LiveSurface (live view)
+PaneView / TabContentContainerView: reparents the registry's NSView into *this* window
+```
+
+## Phased migration
+
+Each phase is independently shippable; nothing before Phase 3 changes user-visible
+behavior, so the risky cross-window work lands on already-proven decoupling.
+
+### Phase 0 — re-key the store by surface id  *(current)*
+
+Still one `TabViewStore` per window, but keyed on `Surface.id` instead of tab id.
+
+- Add `Tab.surfaceID` (`surface?.id`).
+- Re-key `views`, `coordinators`, `cachedSurfaces`, `searchStates`,
+  `closedTabIDs`, and the static `pluginCoordinators` by surface id.
+- Store methods that took a bare `tabID: UUID` now take a `surfaceID: UUID`;
+  callers pass `tab.surfaceID`. Methods taking a whole `Tab` derive it internally.
+- `onTabNotification` / `onSearchMatchInfo` emit the surface id; the find-bar state
+  (`FindCoordinator.states`) and notification suppression re-key by surface id.
+- Bake the surface id into the plugin URL / messaging (decision 5).
+- **Delete `transferView(from:to:)`** — splitting no longer re-keys anything,
+  because the surface id is stable as `.surface(surface)` moves into the new leaf
+  tab. Its two call sites (`WindowController` split paths) simply drop the call.
+
+Payoff even before any move: kills the `transferView` hack and fixes the
+conceptual debt. Behavior-preserving.
+
+### Phase 1 — hoist to `SurfaceRegistry.shared`
+
+Promote the store to an app-level singleton; remove the per-window `@State`; wire
+every window to it. GC becomes a global union across `WindowController.allControllers`.
+Plugin registry folds in naturally (it is already static). Rename `TabViewStore` →
+`SurfaceRegistry`, and bundle each surface's dictionaries into a `LiveSurface` value.
+
+### Phase 2 — reparenting render
+
+Teach `TabContentContainerView` / `PaneView` to reparent the registry's view into
+the current window rather than assume it belongs to this window's store. Handle
+first-responder restore and terminal relayout on reparent.
+
+### Phase 3 — move operations
+
+- `moveTab(surfaceID:toGroup:in:)` — atomic pane-tree edit.
+- `detachToNewWindow(surfaceID:)` — new `WindowController` whose root group holds
+  the moved `Tab`.
+- Drag-and-drop between tab bars and windows (keep the tab in its source until
+  drop, then one atomic move).
+
+### Phase 4 — session & routing
+
+Update `SessionManager` (already app-level, one `session.json`) to walk
+windows → tabs → surface ids. Route per-surface notifications and cwd tracking to
+the current host window.
+
+## Open questions
+
+- **Detach animation / drag hand-off:** keep the source tab live until drop (simple)
+  vs. a "parked" holder in the registry (Chromium-style). Start with keep-until-drop.
+- **Focus after reparent:** confirm the exact sequence that restores first responder
+  for both `WKWebView` and `TerminalContainer` across windows.
+- **Per-window appearance:** a surface may move between windows with different theme
+  overrides; decide whether the surface re-styles on move or keeps its origin theme.
