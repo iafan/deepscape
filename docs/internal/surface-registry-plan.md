@@ -371,12 +371,25 @@ is now bounded (cleared on sweep and on revival). This:
   enumerate every mutation site (a missed one would leak a live surface). Window close stays
   a synchronous `gcUnreferenced(excluding:)` so a closing window's orphans are stamped at once.
 
-### Phase 6 — session persistence
+### Phase 6 — session persistence  *(done)*
 
-Verify/finish `SessionManager` (already app-level, one `session.json`) across the new
-moves: detached/attached windows are ad-hoc and serialize their live layout inline, so
-confirm a session with moved tabs restores correctly, and that closing a window via a move
-persists the right set. (Routing and cwd already follow the host, per Phase 3.)
+Verified `SessionManager` (already app-level, one `session.json`) across the new moves —
+exit and relaunch restores the moved layout. No code changes were needed; the two window
+kinds already behave correctly by design:
+
+- **Ad-hoc windows** (created by Detach / by moving a tab into a new window) have no
+  `configPath`, so they serialize their **full live layout inline** (`currentWindowConfig()`)
+  and restore exactly as left — a tab moved out into its own window comes back.
+- **Config-backed windows** store only their **path** and restore fresh from the project's
+  `.deepscape/*.json`. So live edits to such a window — including a tab **moved into** it —
+  are intentionally **not** persisted: the window resets to its declared config on restore.
+  This is the expected contract (a project config is the source of truth for its window), and
+  the moved tab isn't lost overall — it lives in the session as part of whichever ad-hoc
+  window now holds it, or is dropped along with the config-backed window's declared state.
+
+Closing a window via a move persists the right set (`currentEntries()` walks the live
+`orderedWindows`, so the emptied+closed window drops out). Routing and cwd already follow the
+host (Phase 3), so those needed nothing here.
 
 ### Phase 7 — drag-and-drop  *(last — the big UI lift)*
 
