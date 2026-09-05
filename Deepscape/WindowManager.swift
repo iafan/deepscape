@@ -31,7 +31,10 @@ class WindowManager {
     /// live tab becomes its whole content (its surface, already in the shared registry,
     /// is reused — not recreated), installed synchronously so the surface is referenced
     /// here before the caller removes it from its source window.
-    func createWindow(config: WindowConfig? = nil, configPath: String? = nil, liveTab: Tab? = nil) -> NSWindow {
+    /// `frame` (screen coords), when given, places the window there instead of the
+    /// config-derived default — used by drag-to-detach to open the new window exactly where
+    /// its detach preview sat.
+    func createWindow(config: WindowConfig? = nil, configPath: String? = nil, liveTab: Tab? = nil, frame: NSRect? = nil) -> NSWindow {
         let windowController = WindowController()
         windowController.configPath = configPath
 
@@ -111,7 +114,13 @@ class WindowManager {
         }
 
         DispatchQueue.main.async {
-            windowController.applyWindowFrame(resolvedConfig)
+            if let frame {
+                // Explicit detach frame: place the window exactly where the drag preview sat,
+                // bypassing the config-derived default.
+                window.setFrame(frame, display: true)
+            } else {
+                windowController.applyWindowFrame(resolvedConfig)
+            }
             debugLog("WindowManager: deferred frame=\(NSStringFromRect(window.frame))")
             window.alphaValue = 1
         }

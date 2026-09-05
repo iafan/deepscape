@@ -435,9 +435,33 @@ interaction and an index-aware move.
   pasteboard type + in-flight `draggedTabID` live in `TabDragPasteboard` inside `TabBar.swift`,
   keeping the bar previewable.
 
+**Detach preview (the new-window affordance).** A drag that would detach now shows a **focus
+frame** the size of the source pane, following the cursor, so the user sees the window that will
+be created before dropping — and the new window materializes exactly there.
+
+- **Overlay (`TabDetachPreviewWindow` in `TabBar.swift`).** A borderless, `ignoresMouseEvents`,
+  `.floating` window drawing a rounded accent border + faint fill. Ignoring mouse events is the
+  crux: it sits under the cursor over a large area but is transparent to the drag session, so
+  destination strips beneath it still receive `draggingEntered`/`Updated` — which is what keeps
+  the show/hide decision accurate.
+- **Sizing & tracking.** The source pane's screen frame is resolved lazily at drag start
+  (`paneScreenFrame`, `group.frameInWindow` → `window.convertToScreen`, threaded
+  `PaneTreeView → TabStripView → TabBar → TabDragArea`). A `grabOffset` from the pane origin to
+  the mouse holds the tab under the cursor; `draggingSession(_:movedTo:)` repositions the overlay
+  each move via `NSEvent.mouseLocation`.
+- **Show/hide.** Destination strips set `TabDragPasteboard.activeDropTarget` (true in
+  `draggingUpdated` for any non-`.none` decision, false in `draggingExited`); the source reads it
+  in `movedTo` and orders the overlay out while over an accepting strip, in otherwise. It starts
+  hidden (the drag begins over the source strip).
+- **Placement on drop.** `endedAt` captures the overlay's frame and passes it through
+  `onDetachTab(tabID, frame)` → `TabDragSession.detach(frame:)` → `detachTab(frame:)` →
+  `createWindow(liveTab:frame:)`, which `setFrame`s the window there instead of the config default.
+  A `nil` frame (no preview / degenerate pane) falls back to the old default placement; the
+  context-menu detach still passes `nil`.
+
 Known gaps (candidates for Phase 8 polish): no drop animation / gap-opening in the destination
-strip (the insertion line is the only affordance), and the drag image is a static pill snapshot
-rather than a live-following preview.
+strip (the insertion line is the only affordance), and the *in-strip* drag image is still a static
+pill snapshot rather than a live-following preview.
 
 ### Phase 8 — cleanups  *(last)*
 

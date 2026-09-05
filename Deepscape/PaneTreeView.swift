@@ -500,8 +500,17 @@ struct PaneView: View {
                 onDropTab: { tabID, index in
                     TabDragSession.drop(tabID: tabID, into: group, at: index, in: windowController)
                 },
-                onDetachTab: { tabID in
-                    TabDragSession.detach(tabID: tabID)
+                onDetachTab: { tabID, frame in
+                    TabDragSession.detach(tabID: tabID, frame: frame)
+                },
+                // Resolve the source pane's screen frame lazily at drag start (window base
+                // coords → screen), so the detach preview matches this pane's live size.
+                // `nil` when a drop wouldn't detach — the window's only tab has nowhere to
+                // detach to (see `detachTab`'s `allTabs.count > 1` guard) — so no frame shows.
+                paneScreenFrame: {
+                    guard windowController.allTabs.count > 1,
+                          let window = windowController.window else { return nil }
+                    return window.convertToScreen(group.frameInWindow)
                 }
             )
             // Inset the strip on all sides so it doesn't touch the pane edges.

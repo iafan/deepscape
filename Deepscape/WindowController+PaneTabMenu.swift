@@ -89,13 +89,16 @@ extension WindowController {
     /// window hosting the live tab first (so the shared registry sees it referenced there),
     /// then removes it from this group — the surface is never unreferenced in between, so
     /// it reparents into the new window with no reload. No-op if it's the window's only tab.
-    func detachTab(id tabID: UUID, in group: TabGroup) {
+    /// `frame` (screen coords, optional) places the new window exactly there — used by the
+    /// drag-to-detach preview so the window materializes where the frame was shown; `nil`
+    /// (the context-menu detach) falls back to the default placement.
+    func detachTab(id tabID: UUID, in group: TabGroup, frame: NSRect? = nil) {
         guard allTabs.count > 1,
               let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
         let tab = group.tabs[index]
         debugLog("detachTab: moving [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") app=\(String(describing: tab.surface?.app))")
 
-        _ = WindowManager.shared.createWindow(liveTab: tab)
+        _ = WindowManager.shared.createWindow(liveTab: tab, frame: frame)
 
         let wasSelected = tabID == group.selectedTabID
         group.tabs.remove(at: index)

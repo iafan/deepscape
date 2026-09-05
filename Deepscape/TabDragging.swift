@@ -36,9 +36,11 @@ enum TabDragSession {
     }
 
     /// Detach `tabID` into its own new window — the "dragged out into empty space" gesture.
+    /// `frame` (screen coords) is the detach-preview frame the drag was showing, so the new
+    /// window opens exactly where the preview sat; `nil` falls back to the default placement.
     /// A no-op when the tab is already its window's only tab (nothing to detach into).
-    static func detach(tabID: UUID) {
+    static func detach(tabID: UUID, frame: CGRect? = nil) {
         guard let (source, sourceGroup) = locate(tabID) else { return }
-        source.detachTab(id: tabID, in: sourceGroup)
+        source.detachTab(id: tabID, in: sourceGroup, frame: frame)
     }
 }

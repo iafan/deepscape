@@ -38,8 +38,11 @@ struct TabStripView: View {
     var onBackgroundRightClick: (NSView, NSEvent) -> Void
     /// A tab was dropped onto this strip at the given insertion index (drag-and-drop).
     var onDropTab: ((UUID, Int) -> Void)? = nil
-    /// A tab dragged out of this strip was dropped in empty space — detach it.
-    var onDetachTab: ((UUID) -> Void)? = nil
+    /// A tab dragged out of this strip was dropped in empty space — detach it into a new
+    /// window at the given screen frame (the detach-preview frame the drag was showing).
+    var onDetachTab: ((UUID, CGRect?) -> Void)? = nil
+    /// The source pane's frame in screen coordinates, evaluated lazily at drag start.
+    var paneScreenFrame: (() -> CGRect?)? = nil
 
     @ObservedObject private var eventBus = EventBus.shared
 
@@ -90,7 +93,8 @@ struct TabStripView: View {
             accentedIndex: accentedIndex,
             tabIDs: tabs.map(\.id),
             onDropTab: onDropTab,
-            onDetachTab: onDetachTab
+            onDetachTab: onDetachTab,
+            paneScreenFrame: paneScreenFrame
         )
     }
 }
