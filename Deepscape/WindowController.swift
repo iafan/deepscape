@@ -391,8 +391,16 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     var alwaysOnTop = false
     var focusable = true
     var trafficLightsHidden = false
-    /// Per-window accent colors tinting top-level toolbars. `nil` = none (the default).
-    @Published var accentColors: AccentColors?
+    /// Per-window personalization (solid/gradient/image) behind top-level toolbars.
+    /// `nil` = none (the default). Setting it refreshes the cached image.
+    @Published var personalization: Personalization? {
+        didSet { reloadPersonalizationImage() }
+    }
+    /// The decoded image for an `.image` personalization, cached so panes don't reload it
+    /// from disk on every render. `nil` for other kinds or when the file can't be read.
+    @Published private(set) var personalizationImage: NSImage?
+    /// The path the cached image was loaded from, to avoid redundant disk reads.
+    private var personalizationImagePath: String?
     var apps: [String: AppOverride]?
     var isZoomed = false
     private var preZoomFrame: NSRect?
@@ -414,7 +422,20 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     var toolbarMenuItems: [String: NSMenuItem] = [:]
     lazy var menu: NSMenu = buildToolbarMenu()
     lazy var tabEditDialog = TabEditDialog()
-    lazy var accentColorsDialog = AccentColorsDialog()
+    lazy var personalizationDialog = PersonalizationDialog()
+
+    /// Load (or clear) the cached personalization image to match the current value,
+    /// skipping the disk read when the path hasn't changed.
+    private func reloadPersonalizationImage() {
+        if case .image(let path)? = personalization {
+            guard path != personalizationImagePath else { return }
+            personalizationImagePath = path
+            personalizationImage = NSImage(contentsOfFile: path)
+        } else {
+            personalizationImagePath = nil
+            personalizationImage = nil
+        }
+    }
 
     override init() {
         rootPane = .group(rootGroup)
@@ -934,7 +955,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         }
         apps = config.apps
         focusable = config.focusable ?? true
-        accentColors = config.accentColors?.normalized
+        personalization = config.personalization?.normalized
         applyScene(config)
         if let value = config.alwaysOnTop, value != alwaysOnTop {
             alwaysOnTop = value

@@ -253,15 +253,15 @@ struct PaneView: View {
     static let paneCornerRadius: CGFloat = 8
 
     /// A top-level window pane (not a group nested inside a tab's in-content split).
-    /// Only these carry the toolbar gradient; nested panes stay flat.
+    /// Only these carry the toolbar personalization; nested panes stay flat.
     private var isTopLevel: Bool { inheritedScheme == nil }
 
-    /// How far the toolbar's gradient bleeds past its content-facing edge — enough to
-    /// cover the split bar between the strip and the content plus the content's rounded
-    /// corner, so the gradient sits behind that seam rather than stopping at the strip.
+    /// How far the toolbar's fill bleeds past its content-facing edge — enough to cover
+    /// the split bar between the strip and the content plus the content's rounded corner,
+    /// so the fill sits behind that seam rather than stopping at the strip.
     private var gradientBleed: CGFloat { Self.paneCornerRadius + 4 }
 
-    /// Which edge the toolbar's gradient bleeds toward (the content-facing edge).
+    /// Which edge the toolbar's fill bleeds toward (the content-facing edge).
     private var gradientBleedEdge: Edge.Set {
         switch group.toolbarPosition {
         case .top: return .bottom
@@ -282,32 +282,51 @@ struct PaneView: View {
         }
     }
 
-    /// Whether this pane tints its toolbar with the window's accent colors. Only
-    /// top-level panes carry them, and only when the window defines non-empty colors.
-    private var hasAccentColors: Bool {
-        isTopLevel && windowController.accentColors?.isEffectivelyEmpty == false
+    /// Whether this pane draws the window's personalization behind its toolbar. Only
+    /// top-level panes carry it, and only when the window defines a non-empty fill.
+    private var hasPersonalization: Bool {
+        isTopLevel && windowController.personalization?.isEffectivelyEmpty == false
     }
 
-    /// The window's accent colors drawn as a gradient behind the toolbar area of
-    /// top-level panes, running toward the content and bleeding past the strip so it
-    /// also covers the split bar and the child pane's rounded corner. The color nearest
-    /// the toolbar edge is `start`; a missing color reads as the theme background at full
-    /// transparency (so a single color fades into nothing). Empty for nested panes and
-    /// undefined accent colors.
-    @ViewBuilder private var accentGradient: some View {
-        if hasAccentColors, let accentColors = windowController.accentColors {
-            let bg = AppSettings.shared.themeColor("colors.bg", for: toolbarColorScheme)
-            let start = accentColors.start?.color ?? bg.opacity(0)
-            let end = accentColors.end?.color ?? bg.opacity(0)
-            let direction = gradientDirection
-            LinearGradient(
-                gradient: Gradient(colors: [start, end]),
-                startPoint: direction.start,
-                endPoint: direction.end
-            )
-            // Negative padding grows the gradient past the strip's content-facing edge;
-            // a background is not clipped, so it overflows into the content region.
-            .padding(gradientBleedEdge, -gradientBleed)
+    /// The window's personalization drawn behind the toolbar area of top-level panes,
+    /// bleeding past the strip so it also covers the split bar and the child pane's
+    /// rounded corner. A solid color fills flatly; a gradient runs toward the content
+    /// (a missing color reads as the theme background at full transparency, so a single
+    /// color fades into nothing); an image is cover-fit (stretched to fill, cropped).
+    /// Empty for nested panes and undefined personalization.
+    @ViewBuilder private var personalizationBackground: some View {
+        if hasPersonalization, let personalization = windowController.personalization {
+            switch personalization {
+            case .solid(let color):
+                // A background is not clipped, so the negative padding overflows the
+                // color past the strip's content-facing edge into the content region.
+                color.color
+                    .padding(gradientBleedEdge, -gradientBleed)
+            case .gradient(let gradient):
+                let bg = AppSettings.shared.themeColor("colors.bg", for: toolbarColorScheme)
+                let start = gradient.start?.color ?? bg.opacity(0)
+                let end = gradient.end?.color ?? bg.opacity(0)
+                let direction = gradientDirection
+                LinearGradient(
+                    gradient: Gradient(colors: [start, end]),
+                    startPoint: direction.start,
+                    endPoint: direction.end
+                )
+                .padding(gradientBleedEdge, -gradientBleed)
+            case .image:
+                if let image = windowController.personalizationImage {
+                    // Cover-fit: fill the strip (extended by the bleed on the content
+                    // edge) and clip the overflow so it doesn't spill over other chrome.
+                    Color.clear
+                        .overlay(
+                            Image(nsImage: image)
+                                .resizable()
+                                .aspectRatio(contentMode: .fill)
+                        )
+                        .padding(gradientBleedEdge, -gradientBleed)
+                        .clipped()
+                }
+            }
         }
     }
 
@@ -355,7 +374,7 @@ struct PaneView: View {
         PaneDivider(
             orientation: .vertical,
             colorScheme: toolbarColorScheme,
-            transparentBackground: hasAccentColors,
+            transparentBackground: hasPersonalization,
             coordinateSpace: .named(paneSpaceName),
             onChanged: { translation in
                 let start = dragStartWidth ?? group.toolbarWidth
@@ -465,8 +484,8 @@ struct PaneView: View {
         // it can't be trimmed, letting the content pane take the rest of the space.
         .frame(width: group.toolbarPosition.isVertical ? group.toolbarWidth : nil)
         .fixedSize(horizontal: false, vertical: !group.toolbarPosition.isVertical)
-        // Accent colors behind the toolbar, bleeding toward the content (top-level only).
-        .background(accentGradient)
+        // Personalization behind the toolbar, bleeding toward the content (top-level only).
+        .background(personalizationBackground)
         // Draw the strip (and its bleeding gradient) behind its siblings, so the bleed
         // sits under the content/divider regardless of the strip's position in the stack
         // (otherwise a trailing strip — right/bottom toolbar — overlays them).

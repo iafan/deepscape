@@ -22,12 +22,12 @@ extension WindowController {
         return item
     }
 
-    private var accentColorsItem: NSMenuItem {
-        if let item = toolbarMenuItems["accentColors"] { return item }
-        let item = NSMenuItem(title: "Accent colors…", action: #selector(editAccentColors(_:)), keyEquivalent: "")
+    private var personalizeItem: NSMenuItem {
+        if let item = toolbarMenuItems["personalize"] { return item }
+        let item = NSMenuItem(title: "Personalize…", action: #selector(editPersonalization(_:)), keyEquivalent: "")
         item.target = self
-        item.image = NSImage(systemSymbolName: "swatchpalette.fill", accessibilityDescription: "Accent colors")
-        toolbarMenuItems["accentColors"] = item
+        item.image = NSImage(systemSymbolName: "paintbrush.fill", accessibilityDescription: "Personalize")
+        toolbarMenuItems["personalize"] = item
         return item
     }
 
@@ -60,7 +60,7 @@ extension WindowController {
         let m = NSMenu()
         m.addItem(alwaysOnTopItem)
         m.addItem(trafficLightsItem)
-        m.addItem(accentColorsItem)
+        m.addItem(personalizeItem)
         m.addItem(NSMenuItem.separator())
         m.addItem(currentPaneItem)
         m.addItem(currentTabItem)
@@ -81,12 +81,12 @@ extension WindowController {
         }
     }
 
-    @objc func editAccentColors(_ sender: NSMenuItem) {
+    @objc func editPersonalization(_ sender: NSMenuItem) {
         guard let window else { return }
-        accentColorsDialog.onChange = { [weak self] colors in
-            self?.accentColors = colors
+        personalizationDialog.onChange = { [weak self] personalization in
+            self?.personalization = personalization
         }
-        accentColorsDialog.present(relativeTo: window, accentColors: accentColors)
+        personalizationDialog.present(relativeTo: window, personalization: personalization)
     }
 
     @objc func selectTab(_ sender: NSMenuItem) {

@@ -167,12 +167,16 @@ struct WindowConfig: Codable {
     var focused: Bool?
     var focusable: Bool?
     var trafficLightsHidden: Bool?
-    /// Two accent colors tinting top-level toolbars (rendered as a gradient). Absent by default.
-    var accentColors: AccentColors?
+    /// The fill drawn behind top-level toolbars (solid, gradient, or image). Absent by default.
+    var personalization: Personalization?
     var apps: [String: AppOverride]?
 
     private enum CodingKeys: String, CodingKey {
-        case scene, window, alwaysOnTop, focused, focusable, trafficLightsHidden, accentColors, apps
+        case scene, window, alwaysOnTop, focused, focusable, trafficLightsHidden
+        case personalize
+        /// Legacy key (pre-"Personalize"); decoded as a gradient personalization.
+        case accentColors
+        case apps
     }
 
     init(
@@ -182,7 +186,7 @@ struct WindowConfig: Codable {
         focused: Bool? = nil,
         focusable: Bool? = nil,
         trafficLightsHidden: Bool? = nil,
-        accentColors: AccentColors? = nil,
+        personalization: Personalization? = nil,
         apps: [String: AppOverride]? = nil
     ) {
         self.scene = scene
@@ -191,7 +195,7 @@ struct WindowConfig: Codable {
         self.focused = focused
         self.focusable = focusable
         self.trafficLightsHidden = trafficLightsHidden
-        self.accentColors = accentColors
+        self.personalization = personalization
         self.apps = apps
     }
 
@@ -209,7 +213,12 @@ struct WindowConfig: Codable {
         focused = try container.decodeIfPresent(Bool.self, forKey: .focused)
         focusable = try container.decodeIfPresent(Bool.self, forKey: .focusable)
         trafficLightsHidden = try container.decodeIfPresent(Bool.self, forKey: .trafficLightsHidden)
-        accentColors = try container.decodeIfPresent(AccentColors.self, forKey: .accentColors)
+        if let personalize = try container.decodeIfPresent(Personalization.self, forKey: .personalize) {
+            personalization = personalize
+        } else if let legacy = try container.decodeIfPresent(GradientColors.self, forKey: .accentColors) {
+            // Legacy `accentColors` (pre-"Personalize") was always a gradient.
+            personalization = .gradient(legacy)
+        }
         apps = try container.decodeIfPresent([String: AppOverride].self, forKey: .apps)
     }
 
@@ -221,7 +230,7 @@ struct WindowConfig: Codable {
         try container.encodeIfPresent(focused, forKey: .focused)
         try container.encodeIfPresent(focusable, forKey: .focusable)
         try container.encodeIfPresent(trafficLightsHidden, forKey: .trafficLightsHidden)
-        try container.encodeIfPresent(accentColors, forKey: .accentColors)
+        try container.encodeIfPresent(personalization, forKey: .personalize)
         try container.encodeIfPresent(apps, forKey: .apps)
     }
 
@@ -241,9 +250,10 @@ struct WindowConfig: Codable {
         return URL(fileURLWithPath: absolutePath)
     }
 
-    /// Expands {{DS_FOLDER_ID}} and {{DS_PORT_BASE}} macros, resolves relative tab URLs,
-    /// script paths, and args values against the config file's directory.
-    mutating func resolveTabURLs(
+    /// Expands {{DS_FOLDER_ID}} and {{DS_PORT_BASE}} macros and resolves paths that may be
+    /// given relative to the config file's directory: tab URLs, inject-script paths, path
+    /// args, and the personalization image.
+    mutating func resolveRelativePaths(
         configPath: String,
         resolvePathsForApp: (_ appName: String, _ projectDir: String?) -> [String] = { _, _ in [] }
     ) {
@@ -256,6 +266,20 @@ struct WindowConfig: Codable {
         if let scene {
             self.scene = scene.mappingSurfaces(resolve)
         }
+        if case .image(let path)? = personalization {
+            personalization = .image(Self.resolvePath(path, configDir: configDir))
+        }
+    }
+
+    /// Resolves a filesystem path that may be relative to the config directory. Absolute
+    /// paths (and `~`-rooted paths) are returned as-is (tilde expanded); anything else is
+    /// taken relative to `configDir`.
+    private static func resolvePath(_ path: String, configDir: String) -> String {
+        let ns = path as NSString
+        if ns.isAbsolutePath { return ns.standardizingPath }
+        if path.hasPrefix("~") { return ns.expandingTildeInPath }
+        let joined = (configDir as NSString).appendingPathComponent(path)
+        return (joined as NSString).standardizingPath
     }
 
     /// Expands macros and resolves relative URLs, script paths, and path-typed args

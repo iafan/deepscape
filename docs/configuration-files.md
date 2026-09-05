@@ -49,7 +49,7 @@ The configuration file is a JSON object. The window's content is a single `scene
 }
 ```
 
-**Window vs. scene.** The top-level keys (`window`, `alwaysOnTop`, `focused`, `focusable`, `trafficLightsHidden`, `accentColors`, `apps`) configure the window itself. Everything about *content* — including a tab bar's style, position, and visibility — lives on the nodes in `scene`, because a tab bar belongs to a group, not the window.
+**Window vs. scene.** The top-level keys (`window`, `alwaysOnTop`, `focused`, `focusable`, `trafficLightsHidden`, `personalize`, `apps`) configure the window itself. Everything about *content* — including a tab bar's style, position, and visibility — lives on the nodes in `scene`, because a tab bar belongs to a group, not the window.
 
 ## The `scene` node
 
@@ -291,28 +291,50 @@ Type: `boolean`. Default: `false`.
 
 Hide the window traffic light buttons (close, minimize, zoom). This is an independent window property — it is not coupled to any group's `toolbarHidden`. For a fully chrome-less window (e.g. a banner), set both `"trafficLightsHidden": true` and the scene group's `"toolbarHidden": true`.
 
-## `accentColors`
+## `personalize`
 
-Type: `object`. Default: absent (no accent).
+Type: `object`. Default: absent (no personalization).
 
-Two accent colors that tint the window's top-level toolbars. They are rendered as a
-gradient running from the toolbar edge toward the content, bleeding slightly past the
-strip. Both colors are optional, given as `#RRGGBB` (opaque) or `#RRGGBBAA` (with alpha):
+Fills the area behind the window's top-level toolbars — running from the toolbar edge and
+bleeding slightly past the strip toward the content. The object holds exactly one of
+`solid`, `gradient`, or `image`; the key that is present selects the kind.
+
+**Solid** — a single flat color, given as `#RRGGBB` (opaque) or `#RRGGBBAA` (with alpha):
 
 ```json
-"accentColors": {
-    "start": "#3b82f680",
-    "end": "#8b5cf600"
+"personalize": { "solid": "#3b82f6cc" }
+```
+
+**Gradient** — two colors rendered as a gradient. Both are optional:
+
+```json
+"personalize": {
+    "gradient": { "start": "#3b82f680", "end": "#8b5cf600" }
 }
 ```
 
 - **`start`** — the color nearest the toolbar edge.
 - **`end`** — the color nearest the content.
 
-A missing color reads as the theme background at full transparency, so a single accent
-color fades into nothing. When both are absent or fully transparent, no accent is drawn.
-Edit it at runtime from the toolbar context menu (**Accent colors…**), which offers a
-color well and an enable toggle for each color.
+A missing color reads as the theme background at full transparency, so a single gradient
+color fades into nothing.
+
+**Image** — an external image, stretched to fill the area (cover-fit: scaled to cover,
+cropped to fit):
+
+```json
+"personalize": { "image": "media/toolbar-bg.png" }
+```
+
+The path may be absolute (a leading `/` or `~`) or relative to the config file's
+directory. Relative paths only resolve when the config is loaded from a file — for a
+project config that is the `.deepscape/` directory; for the restored session it is
+`~/.deepscape/`.
+
+When the value resolves to nothing (a transparent solid, an empty gradient, or a missing
+image), no personalization is drawn. Edit it at runtime from the toolbar context menu
+(**Personalize…**), which offers a None / Solid / Gradient / Image picker with a live
+preview; **None** clears it.
 
 ## Macro Expansion in URLs
 

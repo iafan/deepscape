@@ -31,7 +31,7 @@ extension WindowController {
             alwaysOnTop: alwaysOnTop ? true : nil,
             focusable: focusable ? nil : false,
             trafficLightsHidden: trafficLightsHidden ? true : nil,
-            accentColors: accentColors?.normalized,
+            personalization: personalization?.normalized,
             apps: apps
         )
     }
