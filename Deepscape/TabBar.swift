@@ -182,7 +182,9 @@ struct TabBar: View {
             }
         }
         .padding(panelPadding)
-        .background(panelShape.fill(fgColor.opacity(0.06)))
+        // Always darken the area behind the tabs (never lighten it), so in dark mode —
+        // where the foreground is light — the panel doesn't read as a lighter patch.
+        .background(panelShape.fill(Color.black.opacity(0.06)))
         // Dim the tabs themselves when inactive; the attention outlines below are
         // layered after this so they stay fully opaque.
         .opacity(dimmed ? 0.5 : 1)
