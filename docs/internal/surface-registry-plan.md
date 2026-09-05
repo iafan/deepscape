@@ -278,15 +278,18 @@ first-responder restore and terminal relayout on reparent.
 Incremental, each testable/committable:
 
 1. **Detach → new window** — done in Phase 2 (`createWindow(liveTab:)` + `adoptSingleTab`).
-2. **Attach to an existing window** — done. An "Attach to ▸" tab context-menu submenu
-   lists the other open windows; picking one moves the live tab into that window's active
-   group (`WindowController.receiveTab` on the destination, then remove from the source).
-   Same GC-safety ordering as Detach: add to the destination first (so the surface is
-   referenced there), then remove from the source, so the global-union GC never sees it
-   unreferenced. Exercises reparenting into a window that *already has content*. Moving a
-   window's **last** tab out closes that (now-empty) window rather than leaving a blank New
-   Tab — the New-Tab fallback is for *closing* a tab, not moving one away; an emptied pane
-   in a still-populated split keeps the fallback.
+2. **Move to another tab group** — done. A "Move to ▸" tab context-menu submenu lists
+   every window as a section (`windowMenuLabel`) and, under each, its visible panes (tab
+   groups) labeled `{N} tabs (name, name, …)` (`groupMoveLabel` — first two titles, each
+   trimmed to 30 chars). Picking a group moves the live tab into it — same window (group to
+   group across a split) or another window — via `WindowController.moveTab(id:in:toGroup:in:)`
+   → `receiveTab(_:into:)` on the destination, then remove from the source. The tab's own
+   group is excluded (a no-op target). Same GC-safety ordering as Detach: add to the
+   destination first (so the surface is referenced there), then remove from the source, so
+   the global-union GC never sees it unreferenced. Exercises reparenting into a group that
+   *already has content*. Moving a window's **last** tab out closes that (now-empty) window
+   rather than leaving a blank New Tab — the New-Tab fallback is for *closing* a tab, not
+   moving one away; an emptied pane in a still-populated split keeps the fallback.
 3. **Routing follows the host** — done. The terminal notification closure no longer
    captures the creating window's facade; it calls `SurfaceRegistry.deliverNotification`,
    which resolves the surface's *current* host window (the controller whose tab tree
