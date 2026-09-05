@@ -497,37 +497,36 @@ class LeaderKeyManager {
         guard let cursor = navigationCursor else { return }
         let dotSize: CGFloat = 8
 
-        if cursorDotPanel == nil {
-            let panel = NSPanel(
-                contentRect: NSRect(x: 0, y: 0, width: dotSize, height: dotSize),
-                styleMask: [.borderless, .nonactivatingPanel],
-                backing: .buffered,
-                defer: false
-            )
-            panel.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 2)
-            panel.isOpaque = false
-            panel.backgroundColor = .clear
-            panel.ignoresMouseEvents = true
-            panel.collectionBehavior = [.canJoinAllSpaces, .transient]
-            panel.hasShadow = false
-
-            let hostingView = NSHostingView(rootView: CursorDotView(
-                size: dotSize,
-                outlineColor: AppSettings.shared.themeColor("colors.bg"),
-                accentColor: AppSettings.shared.themeColor("colors.selectionBg")))
-            panel.contentView = hostingView
-
-            cursorDotPanel = panel
-        }
+        // Build a fresh panel each time so the dot always picks up the current theme
+        // colors (they're resolved here, at show time, not cached in a reused view).
+        cursorDotPanel?.orderOut(nil)
+        let panel = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: dotSize, height: dotSize),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        panel.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 2)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.ignoresMouseEvents = true
+        panel.collectionBehavior = [.canJoinAllSpaces, .transient]
+        panel.hasShadow = false
+        panel.contentView = NSHostingView(rootView: CursorDotView(
+            size: dotSize,
+            outlineColor: AppSettings.shared.themeColor("colors.bg"),
+            accentColor: AppSettings.shared.themeColor("colors.selectionBg")))
+        cursorDotPanel = panel
 
         let origin = NSPoint(x: cursor.x - dotSize / 2, y: cursor.y - dotSize / 2)
-        cursorDotPanel?.setFrameOrigin(origin)
-        cursorDotPanel?.alphaValue = 1
-        cursorDotPanel?.orderFront(nil)
+        panel.setFrameOrigin(origin)
+        panel.alphaValue = 1
+        panel.orderFront(nil)
     }
 
     private func hideCursorDot() {
         guard let panel = cursorDotPanel else { return }
+        cursorDotPanel = nil
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.1
             panel.animator().alphaValue = 0
