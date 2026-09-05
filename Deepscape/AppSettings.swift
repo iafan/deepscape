@@ -20,7 +20,6 @@ class AppSettings {
     let dimInactiveWindowTabs = Setting(key: "dimInactiveWindowTabs")
     let highlightActiveTab = Setting(key: "highlightActiveTab")
     let animateTabButtons = Setting(key: "animateTabButtons")
-    let showShadow = Setting(key: "showShadow")
     let windowInset = Setting(key: "windowInset")
     let leaderKeyModifier = Setting(key: "leaderKeyModifier")
     let zoomSize = Setting(key: "zoomSize")

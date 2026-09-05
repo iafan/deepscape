@@ -67,13 +67,6 @@
         ]
       },
       {
-        "key": "showShadow",
-        "name": "Show shadow",
-        "description": "Draws a subtle shadow below the toolbar to add depth.",
-        "control": "toggle",
-        "default": true
-      },
-      {
         "key": "dimInactiveWindowTabs",
         "name": "Dim tabs on inactive windows",
         "description": "When enabled, the tab bar on unfocused windows is rendered at reduced opacity.",
