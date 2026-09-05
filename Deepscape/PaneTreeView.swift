@@ -315,16 +315,19 @@ struct PaneView: View {
                 .padding(gradientBleedEdge, -gradientBleed)
             case .image:
                 if let image = windowController.personalizationImage {
-                    // Cover-fit: fill the strip (extended by the bleed on the content
-                    // edge) and clip the overflow so it doesn't spill over other chrome.
+                    // Cover-fit: fill the strip extended by the bleed on the content edge,
+                    // so the image reaches under the split bar and the child's rounded
+                    // corner exactly like the solid/gradient fills. The negative padding
+                    // must sit outside the clip so the clip region includes the bleed;
+                    // clipping outside it would crop the image back to the bare strip.
                     Color.clear
                         .overlay(
                             Image(nsImage: image)
                                 .resizable()
                                 .aspectRatio(contentMode: .fill)
                         )
-                        .padding(gradientBleedEdge, -gradientBleed)
                         .clipped()
+                        .padding(gradientBleedEdge, -gradientBleed)
                 }
             }
         }
