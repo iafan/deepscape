@@ -496,6 +496,12 @@ struct PaneView: View {
                 },
                 onBackgroundRightClick: { view, event in
                     windowController.showPaneBackgroundMenu(group: group, from: view, event: event)
+                },
+                onDropTab: { tabID, index in
+                    TabDragSession.drop(tabID: tabID, into: group, at: index, in: windowController)
+                },
+                onDetachTab: { tabID in
+                    TabDragSession.detach(tabID: tabID)
                 }
             )
             // Inset the strip on all sides so it doesn't touch the pane edges.

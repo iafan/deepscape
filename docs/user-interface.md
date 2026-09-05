@@ -47,6 +47,16 @@ Right-click the toolbar area and select **Edit current tab...** to change the ac
 
 Right-click the toolbar area and select **Close current tab** to close the active tab. Closing the last remaining tab replaces it with a fresh New Tab (a group is never left empty). **Close Tab** is disabled when the group holds a single New Tab, since closing it would only recreate it.
 
+### Moving a tab
+
+**Drag a tab** by its segment to move it, keeping its live content intact — a browser keeps its page and scroll position, a terminal keeps its running shell, a plugin keeps its instance:
+
+- **Reorder** within the same strip by dropping it at a new spot (an insertion line shows where it will land).
+- **Move to another pane or window** by dropping it onto that strip's tabs.
+- **Detach into a new window** by dropping it in empty space (anywhere off a tab strip). Moving a window's last tab away closes the now-empty window.
+
+The same moves are available without dragging from a tab's right-click menu: **Detach** (new window) and **Move to ▸** (pick any pane in any window).
+
 ## Context Menu
 
 Right-click the title-bar area to open the window's context menu:

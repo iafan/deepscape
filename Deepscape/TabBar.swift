@@ -55,6 +55,14 @@ struct TabBar: View {
     var onBackgroundRightClick: ((NSView, NSEvent) -> Void)? = nil
     var accentedIndex: Int? = nil
 
+    /// Stable tab ids, parallel to `items`. Supplied by real tab strips to enable
+    /// drag-and-drop; empty in previews (which then get no drag overlay).
+    var tabIDs: [UUID] = []
+    /// A tab was dropped onto this strip at the given insertion index — perform the move.
+    var onDropTab: ((UUID, Int) -> Void)? = nil
+    /// A tab dragged from this strip was dropped in empty space — detach it into a new window.
+    var onDetachTab: ((UUID) -> Void)? = nil
+
     @State private var tabFrames: [Int: CGRect] = [:]
     /// A leading-edge probe's frame in the scroll viewport's coordinate space; its
     /// negative origin is the scroll offset. Drives the edge fade gradients.
@@ -265,6 +273,22 @@ struct TabBar: View {
                             }
                         }
                     }
+                    // Drag source + drop target for the tabs. Layered above RightClickArea
+                    // (which it lets right-clicks fall through to) so it owns left-drag and
+                    // click. Only real strips (with tab ids and a drop handler) get it.
+                    .overlay {
+                        if let onDropTab, !tabIDs.isEmpty {
+                            TabDragArea(
+                                tabFrames: tabFrames,
+                                tabIDs: tabIDs,
+                                axis: axis,
+                                indicatorColor: NSColor(selectionColor),
+                                onSelect: onSelect,
+                                onDropTab: onDropTab,
+                                onDetachTab: onDetachTab
+                            )
+                        }
+                    }
                     .onPreferenceChange(TabFramePreference.self) { tabFrames = $0 }
                     // A 1pt probe pinned to the content's leading edge; its position in
                     // the ScrollView's coordinate space is the scroll offset.
@@ -395,6 +419,284 @@ private class RightClickAreaView: NSView {
     override func rightMouseDown(with event: NSEvent) {
         window?.makeKeyAndOrderFront(nil)
         action?(self, event)
+    }
+}
+
+// MARK: - Drag & drop
+
+/// The WindowController-free half of tab drag-and-drop, so this file (which is also a
+/// member of the DeepscapePreview target) doesn't pull the whole window stack in. The
+/// model-level hand-off lives in `TabDragSession` (`TabDragging.swift`, main target only).
+enum TabDragPasteboard {
+    /// Custom pasteboard type carrying the dragged tab's `id`. Private to this process.
+    static let type = NSPasteboard.PasteboardType("com.deepscape.tab")
+    /// The tab currently being dragged; drives the "dropped in empty space → detach" path.
+    static var draggedTabID: UUID?
+}
+
+/// Transparent AppKit overlay covering the tab strip that turns a left-drag on a tab
+/// into an `NSDraggingSession` (the source) and accepts drops of tabs (the destination).
+/// It also owns plain left-clicks (forwarding them to `onSelect`), since it sits above the
+/// SwiftUI tab buttons and consumes their left mouse events. Right-clicks and scroll fall
+/// through to the layers below.
+private struct TabDragArea: NSViewRepresentable {
+    var tabFrames: [Int: CGRect]
+    var tabIDs: [UUID]
+    var axis: Axis
+    /// Color of the drop insertion line — the theme's selection color, passed in (rather
+    /// than read from AppSettings) so this file stays previewable.
+    var indicatorColor: NSColor
+    var onSelect: (Int) -> Void
+    var onDropTab: (UUID, Int) -> Void
+    var onDetachTab: ((UUID) -> Void)?
+
+    func makeNSView(context: Context) -> TabDragAreaView {
+        let view = TabDragAreaView()
+        view.registerForDraggedTypes([TabDragPasteboard.type])
+        view.apply(self)
+        return view
+    }
+
+    func updateNSView(_ nsView: TabDragAreaView, context: Context) {
+        nsView.apply(self)
+    }
+}
+
+private final class TabDragAreaView: NSView, NSDraggingSource {
+    private var tabFrames: [Int: CGRect] = [:]
+    private var tabIDs: [UUID] = []
+    private var axis: Axis = .horizontal
+    private var onSelect: ((Int) -> Void)?
+    private var onDropTab: ((UUID, Int) -> Void)?
+    private var onDetachTab: ((UUID) -> Void)?
+    private var indicatorColor: NSColor = .controlAccentColor
+
+    private let indicator = CALayer()
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        indicator.isHidden = true
+        indicator.cornerRadius = 1
+        layer?.addSublayer(indicator)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func apply(_ config: TabDragArea) {
+        tabFrames = config.tabFrames
+        tabIDs = config.tabIDs
+        axis = config.axis
+        indicatorColor = config.indicatorColor
+        onSelect = config.onSelect
+        onDropTab = config.onDropTab
+        onDetachTab = config.onDetachTab
+    }
+
+    // Claim a left-click/drag only when it starts *on a tab*, leaving the strip's empty
+    // background to the layers below; accept drops anywhere on the strip. Right-clicks and
+    // scroll also fall through (to RightClickArea, the ScrollView).
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard let type = NSApp.currentEvent?.type else { return nil }
+        let local = convert(point, from: superview)
+        guard bounds.contains(local) else { return nil }
+        switch type {
+        case .leftMouseDown:
+            let sp = CGPoint(x: local.x, y: bounds.height - local.y)
+            return tabFrames.values.contains { $0.contains(sp) } ? self : nil
+        case .leftMouseDragged, .leftMouseUp:
+            // Drop-target hit-testing during an active drag session — accept the whole strip.
+            return self
+        default:
+            return nil
+        }
+    }
+
+    // MARK: Geometry (tab frames are SwiftUI y-down; this view is AppKit y-up)
+
+    private func swiftUIPoint(fromWindow location: NSPoint) -> CGPoint {
+        let p = convert(location, from: nil)
+        return CGPoint(x: p.x, y: bounds.height - p.y)
+    }
+
+    private func tabIndex(atWindow location: NSPoint) -> Int? {
+        let sp = swiftUIPoint(fromWindow: location)
+        return tabFrames.first { $0.value.contains(sp) }?.key
+    }
+
+    /// Insertion index for a drop at `location`: the first tab whose midpoint the pointer
+    /// is before, else past the end.
+    private func insertionIndex(atWindow location: NSPoint) -> Int {
+        let sp = swiftUIPoint(fromWindow: location)
+        for (i, frame) in tabFrames.sorted(by: { $0.key < $1.key }) {
+            let mid = axis == .vertical ? frame.midY : frame.midX
+            let coord = axis == .vertical ? sp.y : sp.x
+            if coord < mid { return i }
+        }
+        return tabIDs.count
+    }
+
+    // MARK: Left click vs. drag
+
+    override func mouseDown(with event: NSEvent) {
+        guard let index = tabIndex(atWindow: event.locationInWindow) else { return }
+        let start = event.locationInWindow
+        let threshold: CGFloat = 4
+        while let next = window?.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+            if next.type == .leftMouseUp {
+                onSelect?(index)   // released without moving → a plain click
+                return
+            }
+            let p = next.locationInWindow
+            if abs(p.x - start.x) > threshold || abs(p.y - start.y) > threshold {
+                beginDrag(tabIndex: index, event: next)
+                return
+            }
+        }
+    }
+
+    private func beginDrag(tabIndex index: Int, event: NSEvent) {
+        guard tabIDs.indices.contains(index), let frame = tabFrames[index] else { return }
+        let tabID = tabIDs[index]
+        let item = NSPasteboardItem()
+        item.setString(tabID.uuidString, forType: TabDragPasteboard.type)
+        let dragItem = NSDraggingItem(pasteboardWriter: item)
+        // Convert the tab's SwiftUI (y-down) frame to this view's AppKit (y-up) coords.
+        let dragFrame = CGRect(x: frame.minX, y: bounds.height - frame.maxY,
+                               width: frame.width, height: frame.height)
+        dragItem.setDraggingFrame(dragFrame, contents: dragImage(ofTabRect: dragFrame))
+        TabDragPasteboard.draggedTabID = tabID
+        beginDraggingSession(with: [dragItem], event: event, source: self)
+    }
+
+    /// A snapshot of the strip's rendered content under the tab (its pill + label), clipped
+    /// to a capsule so the drag image reads as just the pill — the rectangular strip
+    /// background around it is masked away to transparency.
+    private func dragImage(ofTabRect rect: CGRect) -> NSImage? {
+        guard let content = window?.contentView else { return nil }
+        let rectInContent = content.convert(rect, from: self)
+        guard let rep = content.bitmapImageRepForCachingDisplay(in: rectInContent) else { return nil }
+        content.cacheDisplay(in: rectInContent, to: rep)
+
+        let image = NSImage(size: rect.size)
+        image.lockFocus()
+        let bounds = CGRect(origin: .zero, size: rect.size)
+        let radius = min(bounds.width, bounds.height) / 2   // a pill: corner radius = half height
+        NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius).addClip()
+        rep.draw(in: bounds)
+        image.unlockFocus()
+        return image
+    }
+
+    // MARK: Drag source
+
+    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+        .move
+    }
+
+    func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        let tabID = TabDragPasteboard.draggedTabID
+        TabDragPasteboard.draggedTabID = nil
+        // No destination accepted the drop (empty space, this window's content, the desktop)
+        // → detach the tab into its own new window.
+        if operation == [], let tabID {
+            onDetachTab?(tabID)
+        }
+    }
+
+    // MARK: Drop destination
+
+    /// What dropping at the current pointer location would do on this strip.
+    private enum DropDecision {
+        /// A real reorder / cross-strip move landing at `index` — show the line, perform it.
+        case move(index: Int)
+        /// Recognized as our tab but the drop wouldn't change anything (dropping it right
+        /// before or after itself in its own strip) — cancel it quietly: no line, no reorder,
+        /// and crucially no detach.
+        case suppress
+        /// Nothing this strip handles (no tab payload).
+        case none
+    }
+
+    private func dropDecision(for sender: NSDraggingInfo) -> DropDecision {
+        guard let dragged = TabDragPasteboard.draggedTabID else { return .none }
+        let index = insertionIndex(atWindow: sender.draggingLocation)
+        // Same strip and the slot is the tab's own or the one just past it → no change.
+        if let d = tabIDs.firstIndex(of: dragged), index == d || index == d + 1 {
+            return .suppress
+        }
+        return .move(index: index)
+    }
+
+    /// Map a decision to the operation reported to AppKit. `.suppress` reports `.move` even
+    /// though nothing happens: the source detaches only when the session ends *unaccepted*
+    /// (`operation == []`), so a suppressed no-op must still read as accepted — otherwise
+    /// dropping a tab back on itself would detach it into a new window.
+    private func operation(for decision: DropDecision) -> NSDragOperation {
+        switch decision {
+        case .move, .suppress: return .move
+        case .none: return []
+        }
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        draggingUpdated(sender)
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        let decision = dropDecision(for: sender)
+        if case .move(let index) = decision { showIndicator(at: index) } else { indicator.isHidden = true }
+        return operation(for: decision)
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        indicator.isHidden = true
+    }
+
+    override func draggingEnded(_ sender: NSDraggingInfo) {
+        indicator.isHidden = true
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        indicator.isHidden = true
+        switch dropDecision(for: sender) {
+        case .move(let index):
+            guard let string = sender.draggingPasteboard.string(forType: TabDragPasteboard.type),
+                  let tabID = UUID(uuidString: string) else { return false }
+            onDropTab?(tabID, index)
+            return true
+        case .suppress:
+            return true   // accepted, but intentionally does nothing (and so won't detach)
+        case .none:
+            return false
+        }
+    }
+
+    /// Draw the insertion line at the boundary before `index`.
+    private func showIndicator(at index: Int) {
+        guard !tabFrames.isEmpty else { indicator.isHidden = true; return }
+        let ordered = tabFrames.sorted { $0.key < $1.key }
+        let thickness: CGFloat = 2
+        // A representative frame to size the line's cross-axis span.
+        let ref = tabFrames[min(index, tabIDs.count - 1)] ?? ordered.first!.value
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if axis == .vertical {
+            let y: CGFloat = index <= 0 ? ordered.first!.value.minY
+                : index >= tabIDs.count ? ordered.last!.value.maxY
+                : (tabFrames[index]?.minY ?? ordered.last!.value.maxY)
+            indicator.frame = CGRect(x: ref.minX, y: bounds.height - y - thickness / 2,
+                                     width: ref.width, height: thickness)
+        } else {
+            let x: CGFloat = index <= 0 ? ordered.first!.value.minX
+                : index >= tabIDs.count ? ordered.last!.value.maxX
+                : (tabFrames[index]?.minX ?? ordered.last!.value.maxX)
+            indicator.frame = CGRect(x: x - thickness / 2, y: bounds.height - ref.maxY,
+                                     width: thickness, height: ref.height)
+        }
+        indicator.backgroundColor = indicatorColor.cgColor
+        indicator.isHidden = false
+        CATransaction.commit()
     }
 }
 

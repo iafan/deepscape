@@ -160,9 +160,12 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// Receive a live `tab` moved in from another (or the same) window, appending it to
     /// `group` and selecting it. The tab keeps its surface id, so the shared
     /// `SurfaceRegistry` reuses its live view — it reparents into this window, no reload.
-    func receiveTab(_ tab: Tab, into group: TabGroup) {
-        debugLog("receiveTab: [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") into group \(ObjectIdentifier(group).hashValue & 0xffff)")
-        group.tabs.append(tab)
+    /// `index` inserts at that slot (clamped); `nil` appends. Drag-and-drop passes a drop
+    /// index; the menu-driven move appends.
+    func receiveTab(_ tab: Tab, into group: TabGroup, at index: Int? = nil) {
+        let i = min(max(0, index ?? group.tabs.count), group.tabs.count)
+        debugLog("receiveTab: [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") into group \(ObjectIdentifier(group).hashValue & 0xffff) at \(i)")
+        group.tabs.insert(tab, at: i)
         group.selectedTabID = tab.id
         activeGroupID = group.id
     }

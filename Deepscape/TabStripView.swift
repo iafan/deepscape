@@ -36,6 +36,10 @@ struct TabStripView: View {
     var onRightClick: (Int, NSView, NSEvent) -> Void
     /// Right-clicking the tab bar background (not on a tab).
     var onBackgroundRightClick: (NSView, NSEvent) -> Void
+    /// A tab was dropped onto this strip at the given insertion index (drag-and-drop).
+    var onDropTab: ((UUID, Int) -> Void)? = nil
+    /// A tab dragged out of this strip was dropped in empty space — detach it.
+    var onDetachTab: ((UUID) -> Void)? = nil
 
     @ObservedObject private var eventBus = EventBus.shared
 
@@ -83,7 +87,10 @@ struct TabStripView: View {
             },
             onRightClick: onRightClick,
             onBackgroundRightClick: onBackgroundRightClick,
-            accentedIndex: accentedIndex
+            accentedIndex: accentedIndex,
+            tabIDs: tabs.map(\.id),
+            onDropTab: onDropTab,
+            onDetachTab: onDetachTab
         )
     }
 }

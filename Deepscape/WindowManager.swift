@@ -45,6 +45,13 @@ class WindowManager {
             defer: true
         )
         window.isReleasedWhenClosed = false
+        // Disable native titlebar/background window dragging entirely. The tab strip lives
+        // in the titlebar region, and the window server would otherwise drag the *window*
+        // when a tab is press-dragged (it builds its draggable-region map from the view
+        // hierarchy and ignores a transparent overlay's `mouseDownCanMoveWindow`, and the
+        // move latches at physical mouse-down before our handler can veto it). Instead the
+        // explicit `WindowDragStripBar` drives moves via `performDrag(with:)`.
+        window.isMovable = false
         window.titleVisibility = .hidden
         window.contentViewController = hostingController
         window.setFrameAutosaveName("")

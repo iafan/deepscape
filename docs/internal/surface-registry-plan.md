@@ -391,13 +391,53 @@ Closing a window via a move persists the right set (`currentEntries()` walks the
 `orderedWindows`, so the emptied+closed window drops out). Routing and cwd already follow the
 host (Phase 3), so those needed nothing here.
 
-### Phase 7 — drag-and-drop  *(last — the big UI lift)*
+### Phase 7 — drag-and-drop  *(done)*
 
-Drag a tab out of a tab strip into another window's tab strip (insert at a drop index), or
-to empty space to detach. All of it reuses the `receiveTab`/`moveTab`/`adoptSingleTab`
-machinery already in place; the work is the drag interaction: an AppKit/SwiftUI drag
-session on the tab strip, a drop target that inserts at an index, a live drag preview, and
-the "keep the tab in its source until drop, then one atomic move" hand-off.
+Drag a tab out of a tab strip into another window's tab strip (insert at a drop index),
+reorder within its own strip, or drop it in empty space to detach into a new window. It
+reuses the `receiveTab`/`moveTab`/`detachTab` machinery unchanged; the new work is the drag
+interaction and an index-aware move.
+
+- **AppKit drag overlay (`TabDragArea` in `TabBar.swift`).** A transparent layer-backed
+  `NSView` sits above the SwiftUI tab buttons, reusing the `tabFrames` the bar already
+  measures. It owns left mouse: a `mouseDown` tracking loop (`window.nextEvent(matching:)`)
+  distinguishes a **click** (→ `onSelect`, preserving the old button behavior) from a **drag**
+  past a 4pt threshold (→ `beginDraggingSession`). Its `hitTest` claims a left press only when
+  it lands *on a tab* — the strip's empty background still drags the window — but accepts drops
+  anywhere on the strip; right-clicks and scroll fall through to `RightClickArea` / the
+  `ScrollView` below. The drag image is a `cacheDisplay` snapshot of the tab's rendered pill.
+- **It is both `NSDraggingSource` and destination.** The pasteboard carries only the dragged
+  `Tab.id` (a process-private UTI). `draggingUpdated` computes the insertion index from the
+  pointer vs. each tab's midpoint (axis-aware for vertical strips) and draws an accent
+  insertion line; `performDragOperation` hands `(tabID, index)` to the strip. If the session
+  ends with `operation == []` (dropped on empty space / this window's content / the desktop —
+  no strip accepted it), the source detaches the tab into its own window.
+- **Model hand-off (`TabDragSession` in `TabDragging.swift`).** `drop` locates the source
+  window/group by scanning `allControllers`' `rootPane.allGroups` for the tab id, then calls
+  `moveTab(…, at: index)`; `detach` calls `detachTab`. Both go through the existing
+  referenced-before-removed ordering, so the global-union GC never sees the surface
+  unreferenced — a dragged browser/terminal/plugin keeps its live surface, no reload.
+- **Index-aware move.** `receiveTab(_:into:at:)` and `moveTab(…, at:)` gained an optional drop
+  index (the menu-driven move still appends with `nil`). A drop onto the tab's **own** group is
+  a pure in-array **reorder** (no surface re-reference); a cross-group drop inserts at the
+  index. Moving a window's last tab out still closes the emptied window (unchanged).
+- **Native window drag had to be disabled (`WindowManager.createWindow`).** The tab strip
+  lives in the window's titlebar region, which the window server marks draggable; a tab
+  press-drag therefore also moved the *window*, in parallel with our drag session (the server
+  builds its draggable-region map from the view hierarchy and skips a transparent overlay's
+  `mouseDownCanMoveWindow`, and the move latches at physical mouse-down before any AppKit
+  handler can veto it — a per-gesture `isMovable` toggle was too late). Fix: the window is
+  created with `isMovable = false`, and the existing top **drag strip** (`WindowDragView`)
+  re-enables movement only around its `performDrag(with:)`. So the strip is now the *sole*
+  window-move handle — which it already visually advertises (the hover highlight).
+- **Decoupling for the preview target.** `TabBar.swift` is a member of DeepscapePreview, so the
+  `WindowController`-touching logic stays in `TabDragging.swift` (main target only); only the
+  pasteboard type + in-flight `draggedTabID` live in `TabDragPasteboard` inside `TabBar.swift`,
+  keeping the bar previewable.
+
+Known gaps (candidates for Phase 8 polish): no drop animation / gap-opening in the destination
+strip (the insertion line is the only affordance), and the drag image is a static pill snapshot
+rather than a live-following preview.
 
 ### Phase 8 — cleanups  *(last)*
 

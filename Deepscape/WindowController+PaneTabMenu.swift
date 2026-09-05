@@ -112,13 +112,33 @@ extension WindowController {
     /// surface live. Adds it to the destination group first (so the shared registry sees it
     /// referenced there), then removes it from the source group — the surface is never
     /// unreferenced in between, so it reparents into the destination with no reload.
-    func moveTab(id tabID: UUID, in group: TabGroup, toGroup destGroup: TabGroup, in destination: WindowController) {
-        guard destGroup !== group,   // moving into its own group is a no-op
-              let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
-        let tab = group.tabs[index]
-        debugLog("moveTab: [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") into \(destination === self ? "same" : "another") window's group")
+    /// `destIndex` inserts at that slot in the destination (drag-and-drop supplies a drop
+    /// index; the menu-driven move passes `nil` to append). Moving into the tab's own group
+    /// with a `destIndex` reorders it within that group (no surface re-reference); the
+    /// menu never offers the same group, so its append-nil path stays a no-op there.
+    func moveTab(id tabID: UUID, in group: TabGroup, toGroup destGroup: TabGroup,
+                 in destination: WindowController, at destIndex: Int? = nil) {
+        guard let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
 
-        destination.receiveTab(tab, into: destGroup)
+        // Same-group reorder: move the value within the array — the surface stays
+        // referenced by the same group throughout, so no GC hazard and no reload.
+        if destGroup === group {
+            guard let destIndex else { return }
+            let tab = group.tabs.remove(at: index)
+            // Removing the source shifts everything after it down one; adjust a target
+            // that sat past the source so the tab lands where the user aimed.
+            var target = destIndex > index ? destIndex - 1 : destIndex
+            target = min(max(0, target), group.tabs.count)
+            group.tabs.insert(tab, at: target)
+            group.selectedTabID = tab.id
+            activeGroupID = group.id
+            return
+        }
+
+        let tab = group.tabs[index]
+        debugLog("moveTab: [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") into \(destination === self ? "same" : "another") window's group at \(destIndex.map(String.init) ?? "end")")
+
+        destination.receiveTab(tab, into: destGroup, at: destIndex)
 
         let wasSelected = tabID == group.selectedTabID
         group.tabs.remove(at: index)

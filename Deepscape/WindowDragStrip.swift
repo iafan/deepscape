@@ -29,7 +29,14 @@ class WindowDragView: NSView {
             toggleExpansion()
             return
         }
+        // The window is kept non-movable so a tab press can't drag it (see
+        // WindowManager.createWindow). This strip *is* the sanctioned move handle, so
+        // re-enable movement just for the duration of this drag. `performDrag` runs a
+        // nested loop until mouse-up, so restoring afterward is safe.
+        let wasMovable = window?.isMovable ?? true
+        window?.isMovable = true
         window?.performDrag(with: event)
+        window?.isMovable = wasMovable
     }
 
     private func toggleExpansion() {
