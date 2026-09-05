@@ -35,6 +35,17 @@ struct TabContentContainerView: NSViewRepresentable {
         }
         let child = store.view(for: tab, projectDir: projectDir)
 
+        // Don't (re)claim the shared surface for a tab this window no longer owns. During a
+        // cross-window move the *source* window's container gets one last teardown render
+        // (its tab already removed, its window closing) and would otherwise grab the surface
+        // back — orphaning it in the dying window until a later render re-homes it (blank
+        // terminal until nudged). Ownership is decided from the live tab tree, not by racing
+        // deferred reasserts.
+        guard container.isLegitimateHost(for: tab) else {
+            debugLog("TabContentContainer: refusing surface \(tab.surfaceID?.uuidString.prefix(4) ?? "nil") [\(tab.title)] — tab not in this window; container \(ObjectIdentifier(container).hashValue & 0xffff)")
+            return
+        }
+
         // Ensure the appearance matches the current theme before the view
         // becomes visible, to avoid a flash of the previous theme color.
         // Set on the container (for NSHostingView error overlays) and
@@ -94,6 +105,23 @@ class TabContentContainer: NSView {
     var hostedTab: Tab?
     var projectDir: String?
 
+    /// The `WindowController` whose per-window store this container belongs to, if any.
+    private var owningController: WindowController? {
+        guard let store else { return nil }
+        return WindowController.allControllers.first { $0.tabViewStore === store }
+    }
+
+    /// Whether this container is still a legitimate host for `tab`: its owning window's
+    /// tab tree still references the tab. False for a source window's container after the
+    /// tab has been moved out (or the window is closing), which is what prevents it from
+    /// re-grabbing the shared surface on a teardown render. Fails open when the owning
+    /// controller isn't resolvable yet (e.g. a brand-new window still wiring up its store),
+    /// so initial rendering isn't blocked.
+    func isLegitimateHost(for tab: Tab) -> Bool {
+        guard let controller = owningController else { return true }
+        return controller.allTabs.contains { $0.id == tab.id }
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if window != nil, let focus = pendingFocus {
@@ -118,6 +146,9 @@ class TabContentContainer: NSView {
     /// already is, so ordinary tab switches and redraws pay nothing.
     private func reassertSurface() {
         guard window != nil, let store, let tab = hostedTab else { return }
+        // Same ownership rule as updateNSView: never reassert a surface for a tab this
+        // window no longer owns (e.g. a closing source window after a cross-window move).
+        guard isLegitimateHost(for: tab) else { return }
         let surface = store.view(for: tab, projectDir: projectDir)
         guard surface.superview !== self else { return }
         debugLog("TabContentContainer: reassertSurface \(tab.surfaceID?.uuidString.prefix(4) ?? "nil") [\(tab.title)] → container \(ObjectIdentifier(self).hashValue & 0xffff)")

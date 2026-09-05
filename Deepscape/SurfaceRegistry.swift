@@ -34,22 +34,32 @@ final class SurfaceRegistry {
     /// Plugin webview coordinators. A plugin's backing instance is shared app-wide, so
     /// its coordinator must be reachable regardless of which window hosts the surface.
     var pluginCoordinators: [UUID: WebView.Coordinator] = [:]
-    /// Surfaces closed for good (via `closeView`). `TabViewStore.view(for:)` refuses to
-    /// recreate their view, so a pane that renders one last time while being torn down
-    /// (e.g. a split collapse) can't resurrect the terminal/webview we just destroyed.
+    /// Surfaces closed for good (via `closeView`) whose render is blanked so a pane that
+    /// renders one last time while being torn down (e.g. a split collapse) doesn't flash
+    /// the closed content. The underlying view is NOT destroyed immediately — it lives out
+    /// its grace window (`eol`) so an undo can revive it; the sweep destroys it. Cleared on
+    /// revival (the surface being referenced again).
     var closedSurfaceIDs: Set<UUID> = []
     /// Live match-info state for an in-progress find, keyed by surface id.
     var searchStates: [UUID: SearchState] = [:]
-    /// End-of-life stamp for a surface that has become unreferenced. Reserved for the
-    /// deferred-GC / undo-redo work (plan decision 6): closing a tab/window will stamp
-    /// its surfaces and a sweep will reap only expired ones, so an undo within the grace
-    /// window revives a fully-live surface. Not yet swept — GC below is still immediate.
+    /// End-of-life stamp: when a surface became unreferenced (last tab/window closed or
+    /// moved away). Deferred GC (plan decision 6): a stamped surface stays fully live until
+    /// a sweep reaps it `graceInterval` later, so an undo within the window revives it with
+    /// full state by re-referencing it (which clears the stamp). Being referenced again
+    /// clears the stamp; a fresh stamp is only set when it becomes unreferenced.
     var eol: [UUID: Date] = [:]
 
     struct SearchState {
         var total: Int?
         var selected: Int?
     }
+
+    /// How long an unreferenced surface stays live before the sweep destroys it. Wide
+    /// enough for an undo of a tab/window close to bring it back with full state.
+    private let graceInterval: TimeInterval = 60
+    /// Periodic sweep so idle (render-less) surfaces still expire; runs only while
+    /// something is stamped.
+    private var sweepTimer: Timer?
 
     // MARK: - Plugin messaging
 
@@ -105,36 +115,75 @@ final class SurfaceRegistry {
         eol.removeValue(forKey: surfaceID)
     }
 
-    /// Permanently close a surface: destroy it and remember the id so a stale render
-    /// can't recreate it. Use this (not `removeView`) when a surface is closed for good.
+    /// Close a surface for good (a tab/pane closed by the user). It is NOT destroyed now:
+    /// its render is blanked (so a collapsing pane doesn't flash it) and it is stamped for
+    /// deferred reaping, so an undo within the grace window can revive it with full state.
+    /// The sweep destroys it once the grace window elapses without a new reference.
     func closeView(for surfaceID: UUID?) {
         guard let surfaceID else { return }
-        debugLog("SurfaceRegistry: closeView TOMBSTONE \(surfaceID.uuidString.prefix(4))")
+        debugLog("SurfaceRegistry: closeView (deferred) \(surfaceID.uuidString.prefix(4))")
         closedSurfaceIDs.insert(surfaceID)
-        removeView(for: surfaceID)
-    }
-
-    /// Destroy every surface whose id is not in `validSurfaceIDs`. `validSurfaceIDs` MUST
-    /// be surface ids (never tab ids) — passing tab ids would tear down every live view.
-    func removeAll(except validSurfaceIDs: Set<UUID>) {
-        let doomed = views.keys.filter { !validSurfaceIDs.contains($0) }
-        if !doomed.isEmpty {
-            debugLog("SurfaceRegistry: GC removing \(doomed.count) surface(s): \(doomed.map { $0.uuidString.prefix(4) }) — kept \(views.count - doomed.count)")
-        }
-        for id in doomed {
-            removeView(for: id)
-        }
+        stamp(surfaceID, now: Date())
+        sweepExpired()
     }
 
     /// Garbage-collect surfaces no longer referenced by any window's tabs — the global
     /// union across `WindowController.allControllers`, so one window's GC never reaps a
-    /// surface another window still shows. `excluding` drops a window that is closing but
-    /// has not yet left the controller registry, so its surfaces are reaped promptly.
+    /// surface another window still shows. Unreferenced surfaces are **stamped**, not
+    /// destroyed (deferred GC): they stay live through the grace window and a sweep reaps
+    /// them, unless re-referenced first (which revives them). `excluding` drops a window
+    /// that is closing but has not yet left the controller registry, so its surfaces are
+    /// stamped promptly. Being referenced clears any pending stamp/blank (revival).
     func gcUnreferenced(excluding excluded: WindowController? = nil) {
         var referenced = Set<UUID>()
         for controller in WindowController.allControllers where controller !== excluded {
             referenced.formUnion(controller.allTabs.compactMap(\.surfaceID))
         }
-        removeAll(except: referenced)
+        let now = Date()
+        for id in views.keys {
+            if referenced.contains(id) {
+                if eol.removeValue(forKey: id) != nil {
+                    debugLog("SurfaceRegistry: revived \(id.uuidString.prefix(4)) (referenced again)")
+                }
+                closedSurfaceIDs.remove(id)
+            } else {
+                stamp(id, now: now)
+            }
+        }
+        sweepExpired(now: now)
+    }
+
+    /// Stamp a surface's end-of-life if it isn't already pending, and ensure the sweep
+    /// timer is running so it will eventually be reaped even with no further activity.
+    private func stamp(_ surfaceID: UUID, now: Date) {
+        guard eol[surfaceID] == nil else { return }
+        eol[surfaceID] = now
+        debugLog("SurfaceRegistry: stamped \(surfaceID.uuidString.prefix(4)) for eol (+\(Int(graceInterval))s)")
+        scheduleSweepIfNeeded()
+    }
+
+    /// Destroy surfaces whose grace window has elapsed. Called after every GC/close and by
+    /// the periodic timer.
+    func sweepExpired(now: Date = Date()) {
+        let expired = eol.compactMap { now.timeIntervalSince($0.value) >= graceInterval ? $0.key : nil }
+        if !expired.isEmpty {
+            debugLog("SurfaceRegistry: sweeping \(expired.count) expired surface(s): \(expired.map { $0.uuidString.prefix(4) })")
+        }
+        for id in expired {
+            closedSurfaceIDs.remove(id)
+            removeView(for: id)   // clears eol[id]
+        }
+        scheduleSweepIfNeeded()
+    }
+
+    private func scheduleSweepIfNeeded() {
+        if eol.isEmpty {
+            sweepTimer?.invalidate()
+            sweepTimer = nil
+        } else if sweepTimer == nil {
+            sweepTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
+                self?.sweepExpired()
+            }
+        }
     }
 }

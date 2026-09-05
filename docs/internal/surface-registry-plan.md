@@ -241,15 +241,32 @@ move. It creates a new window hosting the *live* `Tab` and removes it from the s
   window that *created* the surface, since routing is captured at creation. Fine for
   validating reparenting; to be fixed when routing follows the surface's host.
 
-> **Known issue to fix here — a self-healing reparent flicker on detach.** Verified from
-> the logs: right after the move, the *source's* about-to-be-dismantled container grabs
-> the shared `NSView` back (`attach surface … → <source container>; was in window=false`)
-> before the new window's deferred `reassertSurface` reclaims it. The surface lands in the
-> right window (the deferred reassert wins the tug-of-war, exactly as it does for
-> split-collapse), so it self-heals — but it's a wasted reparent and a possible one-frame
-> flicker. The clean fix belongs to this phase: a container should not (re)claim a surface
-> for a tab that is no longer in its group / is being torn down — decide ownership from the
-> live tab tree rather than racing deferred reasserts. Low priority (cosmetic).
+> **Reparent tug-of-war on move — FIXED (ownership guard).** The *source's*
+> about-to-be-dismantled container was grabbing the shared `NSView` back
+> (`attach surface … → <source container>`) after the destination already took it. On
+> **detach** this self-healed (the deferred `reassertSurface` won the tug-of-war), but on
+> **attach-into-another-window** it did **not**: the source window *closes* as its last tab
+> leaves, so its teardown render grabbed the surface and then the window died with the
+> surface still inside it (`viewDidMoveToWindow window=false`), orphaning it outside any
+> window. The destination container, already in-window and stable, never re-asserted (its
+> own `viewDidMoveToWindow` doesn't fire on merely gaining a child), so the terminal stayed
+> **blank until a resize nudge** forced a fresh render that re-homed it.
+>
+> Fix (`TabContentContainerView`): ownership is decided from the live tab tree, not by
+> racing deferred reasserts. `TabContentContainer.isLegitimateHost(for:)` resolves the
+> container's owning `WindowController` (via `tabViewStore` identity) and checks the tab is
+> still in that window's `allTabs`; `updateNSView` and `reassertSurface` both refuse to
+> (re)claim a surface for a tab this window no longer owns. The source's steal is rejected
+> (`refusing surface … — tab not in this window`), the surface stays in the destination, and
+> the deferred reparent redraw (below) draws it in place — no nudge. Split-collapse is
+> unaffected (the tab stays in the same window, so the survivor still reasserts).
+>
+> **Cross-window renderer rebind (`TerminalView`).** A terminal moved to another window
+> keeps Ghostty's renderer bound to the *old* window's display, so the new drawable is never
+> refreshed. On reparent, `viewDidMoveToWindow` now calls `updateDisplayID`
+> (`ghostty_surface_set_display_id` for the current screen) and schedules a deferred
+> redraw (re-push display id + content scale, then `ghostty_surface_draw`) on the next tick,
+> once `bounds` have settled — otherwise the renderer shows a stale frame.
 
 
 Teach `TabContentContainerView` / `PaneView` to reparent the registry's view into
@@ -281,12 +298,15 @@ Incremental, each testable/committable:
 The menu-driven moves prove the whole mechanism. What remains is ordered below;
 **drag-and-drop is deliberately last** (see final phase).
 
-### Phase 4 — deferred-`eol` GC + undo/redo foundation  *(next)*
+### Phase 4 — deferred-`eol` GC + undo/redo foundation  *(done)*
 
-Implement decision 6: instead of destroying an unreferenced surface immediately, stamp it
-with an `eol` timestamp and let a periodic sweep reap only the expired ones (grace ≈ 60s);
-re-referencing clears the stamp. Rework Phase 0's `closedSurfaceIDs` tombstone set into
-this scheme (controlled resurrection within the grace window becomes a feature). This:
+Implemented decision 6: instead of destroying an unreferenced surface immediately,
+`gcUnreferenced` **stamps** it with an `eol` time and `sweepExpired` reaps only entries
+past the grace window (60s); being referenced again clears the stamp (revival).
+`closeView` blanks the render (`closedSurfaceIDs`, so a collapsing pane doesn't flash the
+closed content) and stamps rather than destroying. A 20s timer sweeps while anything is
+pending; `removeView` stays immediate for app-type-change recreation. `closedSurfaceIDs`
+is now bounded (cleared on sweep and on revival). This:
 
 - **Fixes the window-close GC oscillation** (see the note under decision 6): a closing
   window's surfaces are stamped, not destroyed, so teardown renders reuse them and the
@@ -294,12 +314,30 @@ this scheme (controlled resurrection within the grace window becomes a feature).
 - **Lays the foundation for undo/redo of session changes** — reopening a just-closed
   tab/window re-references its still-live surface, so it comes back with full state.
 
+> **Follow-up this introduces — suspend stamped surfaces (MUST fix; tracked in Phase 5).**
+> A stamped surface stays *fully live* through its grace window, so a closed browser tab
+> keeps loading and **playing audio for up to ~60s**, and a closed terminal keeps its shell
+> and any running command alive. Keeping the shell/process is desirable (undo should bring
+> the running command back), but a closed surface must not remain *audible/active* to the
+> user. The fix: when a surface is stamped, **suspend** it — mute audio and pause/throttle
+> media and timers for a `WKWebView` (and stop foreground work), and unsuspend on revival.
+> Terminals keep running (that is the point), just detached from view. See Phase 5.
+
 ### Phase 5 — cleanup / hardening
 
+- **Suspend stamped (grace-window) surfaces** *(must fix — introduced by Phase 4).* A
+  surface awaiting reaping stays fully live, so a closed browser tab keeps loading and
+  **playing audio for ~60s**. When a surface is stamped, suspend it — mute audio and
+  pause/throttle media and timers on the `WKWebView`, stop foreground work — and unsuspend
+  on revival. Terminals intentionally keep running (undo should restore the live shell),
+  just detached from any view. This makes the deferred-GC grace window invisible/inaudible
+  to the user while preserving revivability.
 - Trim the development diagnostic logs (`detachTab`/`adoptSingleTab`/`receiveTab`, the
-  per-attach lines) down to a sustainable structural set.
-- The self-healing reparent flicker on move (see the Phase 2 note) — decide ownership from
-  the live tab tree instead of racing deferred reasserts.
+  per-attach lines, `stamped`/`sweeping`) down to a sustainable structural set.
+- ~~The self-healing reparent flicker on move~~ — **done** (Phase 2 note): the ownership
+  guard (`isLegitimateHost`) decides ownership from the live tab tree, so the source no
+  longer grabs a moved surface back. This also fixed the attach-into-another-window
+  blank-terminal bug (source window closing orphaned the surface until a nudge).
 - Make GC **event-driven** (run on structural change, not per-`syncStore`-render — the
   Phase 0 finding).
 

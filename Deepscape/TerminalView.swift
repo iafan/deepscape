@@ -350,16 +350,39 @@ final class TerminalContainer: NSView {
         ghostty_surface_set_size(surface, w, h)
     }
 
+    /// Re-target Ghostty's renderer at this view's current display. Ghostty drives its
+    /// Metal rendering (and its vsync) off the window/display the view lives on; when the
+    /// view moves to another window it stays bound to the old one, so the new window's
+    /// drawable is never refreshed. Push the current screen's display id (matching Ghostty's
+    /// own macOS embedding, which does this on window/screen changes) to rebind the renderer.
+    private func updateDisplayID() {
+        guard let surface, let screen = window?.screen,
+              let displayID = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+        else { return }
+        ghostty_surface_set_display_id(surface, displayID)
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         removeWindowFocusObservers()
         if let surface, let window {
+            updateDisplayID()   // rebind the renderer to this window's display after a reparent
             applyContentScale()
             // Only claim focus if we're actually the first responder — otherwise a
             // reparent (e.g. this surface being moved into the inactive pane of a
             // freshly-created split) would relight the cursor even though another pane
             // holds focus. Mirrors the didBecomeKey observer's firstResponder check.
             ghostty_surface_set_focus(surface, window.isKeyWindow && window.firstResponder === self)
+            // A cross-window reparent leaves the renderer showing a stale frame until
+            // something forces a draw. viewDidMoveToWindow can run before layout gives us
+            // real `bounds`, so re-push scale/size and force a frame on the next tick, once
+            // bounds are settled.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let surface = self.surface, self.window != nil else { return }
+                self.updateDisplayID()
+                self.applyContentScale()
+                ghostty_surface_draw(surface)
+            }
         }
         if let window {
             let nc = NotificationCenter.default
