@@ -511,7 +511,10 @@ class LeaderKeyManager {
             panel.collectionBehavior = [.canJoinAllSpaces, .transient]
             panel.hasShadow = false
 
-            let hostingView = NSHostingView(rootView: CursorDotView(size: dotSize))
+            let hostingView = NSHostingView(rootView: CursorDotView(
+                size: dotSize,
+                outlineColor: AppSettings.shared.themeColor("colors.bg"),
+                accentColor: AppSettings.shared.themeColor("colors.selectionBg")))
             panel.contentView = hostingView
 
             cursorDotPanel = panel
@@ -622,14 +625,16 @@ private struct WindowHighlightView: View {
 
 private struct CursorDotView: View {
     let size: CGFloat
+    let outlineColor: Color
+    let accentColor: Color
 
     var body: some View {
         ZStack {
             Circle()
-                .fill(Color.black)
+                .fill(outlineColor)
                 .frame(width: size * 2, height: size * 2)
             Circle()
-                .fill(AppSettings.shared.themeColor("colors.selectionBg"))
+                .fill(accentColor)
                 .frame(width: size, height: size)
         }
     }

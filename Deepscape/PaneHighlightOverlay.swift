@@ -43,19 +43,22 @@ enum PaneHighlightGeometry {
     }
 }
 
-/// The highlight border itself: a dark halo under the accent stroke, with independent
-/// per-corner radii so it can match the window's rounded corners where they coincide
-/// and stay square (or pane-rounded) at interior corners.
+/// The highlight border itself: an `outlineColor` halo under an `accentColor` stroke,
+/// with independent per-corner radii so it can match the window's rounded corners where
+/// they coincide and stay square (or pane-rounded) at interior corners. A dumb,
+/// previewable view — both colors are passed in, nothing is read from settings here.
 struct PaneBorderView: View {
     let radii: RectangleCornerRadii
+    let outlineColor: Color
+    let accentColor: Color
     var borderWidth: CGFloat = 3
 
     var body: some View {
         ZStack {
             UnevenRoundedRectangle(cornerRadii: radii)
-                .strokeBorder(Color.black, lineWidth: borderWidth * 2)
+                .strokeBorder(outlineColor, lineWidth: borderWidth * 2)
             UnevenRoundedRectangle(cornerRadii: radii)
-                .strokeBorder(AppSettings.shared.themeColor("colors.selectionBg"), lineWidth: borderWidth)
+                .strokeBorder(accentColor, lineWidth: borderWidth)
         }
     }
 }
@@ -69,36 +72,41 @@ enum PaneHighlightMode: String {
     case splitHorizontal   // horizontal split → a vertical divider down the middle
     case splitVertical     // vertical split → a horizontal divider across the middle
 
-    /// The decoration this mode draws over the highlighted pane.
-    @ViewBuilder var overlay: some View {
+    /// The decoration this mode draws over the highlighted pane, in the same colors as
+    /// the border it sits inside.
+    @ViewBuilder func overlay(outlineColor: Color, accentColor: Color) -> some View {
         switch self {
-        case .splitHorizontal: DividerBar(orientation: .vertical)
-        case .splitVertical:   DividerBar(orientation: .horizontal)
+        case .splitHorizontal:
+            DividerBar(orientation: .vertical, outlineColor: outlineColor, accentColor: accentColor)
+        case .splitVertical:
+            DividerBar(orientation: .horizontal, outlineColor: outlineColor, accentColor: accentColor)
         }
     }
 }
 
-/// A center divider bar in the same style as `PaneBorderView` — accent fill under a
-/// black outline — spanning the pane edge to edge along its long axis. A rendering
-/// primitive for the split modes; not part of the public highlight vocabulary.
+/// A center divider bar in the same style as `PaneBorderView` — an `accentColor` fill
+/// under an `outlineColor` outline — spanning the pane edge to edge along its long axis.
+/// A dumb rendering primitive for the split modes; both colors are passed in.
 private struct DividerBar: View {
     enum Orientation { case vertical, horizontal }
     let orientation: Orientation
+    let outlineColor: Color
+    let accentColor: Color
     var accentWidth: CGFloat = 3
     var outlineWidth: CGFloat = 1.5
-    /// Clear space between each end of the bar's black outline and the frame border,
-    /// sized to the frame border's black band so the two outlines read as separate.
+    /// Clear space between each end of the bar's outline and the frame border, sized to
+    /// the frame border's outline band so the two outlines read as separate.
     var endGap: CGFloat = 6
 
     var body: some View {
         let isVertical = orientation == .vertical
-        // Square-capped: the black layer runs to `endGap` from the frame; the accent
-        // is inset a further `outlineWidth` so the black wraps the ends too, matching
-        // the outline along the sides.
+        // Square-capped: the outline layer runs to `endGap` from the frame; the accent
+        // is inset a further `outlineWidth` so the outline wraps the ends too, matching
+        // it along the sides.
         ZStack {
-            bar(thickness: accentWidth + outlineWidth * 2, color: .black,
+            bar(thickness: accentWidth + outlineWidth * 2, color: outlineColor,
                 isVertical: isVertical, endInset: endGap)
-            bar(thickness: accentWidth, color: AppSettings.shared.themeColor("colors.selectionBg"),
+            bar(thickness: accentWidth, color: accentColor,
                 isVertical: isVertical, endInset: endGap + outlineWidth)
         }
     }
@@ -151,9 +159,12 @@ final class PaneHighlightOverlay {
     /// already resolved the frame (e.g. navigation's `PaneTarget`) reuse the overlay.
     func show(screenFrame: CGRect, windowFrame: CGRect, mode: PaneHighlightMode? = nil) {
         let radii = PaneHighlightGeometry.cornerRadii(paneFrame: screenFrame, windowFrame: windowFrame)
+        // Resolve the theme colors once, here, and pass them into the dumb views below.
+        let outlineColor = AppSettings.shared.themeColor("colors.bg")
+        let accentColor = AppSettings.shared.themeColor("colors.selectionBg")
         let content = ZStack {
-            PaneBorderView(radii: radii)
-            if let mode { mode.overlay }
+            PaneBorderView(radii: radii, outlineColor: outlineColor, accentColor: accentColor)
+            if let mode { mode.overlay(outlineColor: outlineColor, accentColor: accentColor) }
         }
         generation += 1
         let panel = ensurePanel()
