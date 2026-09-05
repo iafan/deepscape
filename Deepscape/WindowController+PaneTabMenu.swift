@@ -280,7 +280,9 @@ extension WindowController {
         let item = NSMenuItem(title: "Toolbar position", action: nil, keyEquivalent: "")
         let sub = NSMenu()
         let current = paneToolbarPosition(group)
-        for position in ToolbarPosition.allCases {
+        // Ordered to mirror the edges going around the pane: left, top, right, bottom.
+        let orderedPositions: [ToolbarPosition] = [.left, .top, .right, .bottom]
+        for position in orderedPositions {
             let mi = NSMenuItem(title: position.rawValue.capitalized, action: #selector(paneContextSetToolbarPosition(_:)), keyEquivalent: "")
             mi.target = self
             mi.representedObject = ["group": group, "value": position.rawValue]
