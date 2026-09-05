@@ -267,6 +267,28 @@ move. It creates a new window hosting the *live* `Tab` and removes it from the s
 > (`ghostty_surface_set_display_id` for the current screen) and schedules a deferred
 > redraw (re-push display id + content scale, then `ghostty_surface_draw`) on the next tick,
 > once `bounds` have settled — otherwise the renderer shows a stale frame.
+>
+> **Same-window move orphaning (`TabContentContainerView`) — FIXED.** The ownership guard
+> above is *window*-scoped, so it doesn't cover a group→group move within one window (the tab
+> stays in the same window's `allTabs`). Such a move enters no new window, so the destination
+> container's `viewDidMoveToWindow` never fires and the `viewDidMoveToWindow`-only reassert
+> never ran — the moved surface could end up in the source group's container, which is then
+> torn down, orphaning it (`window=false`) until an unrelated re-render (e.g. the window
+> losing focus) re-homed it. A browser tab stayed **blank** in the meantime. Fix: the deferred
+> reassert is extracted into `scheduleReassert()` and also called right after a container
+> *attaches* a surface (not only when it enters a window). Deferred to the next tick, it reads
+> the *settled* `hostedTab`, so whichever container legitimately hosts the tab reclaims its
+> surface and the tug-of-war resolves deterministically.
+>
+> **WKWebView repaint on reparent (`WebViewContainer`).** A `WKWebView` composites its content
+> from a separate process whose layer isn't re-attached when the view is moved between
+> superviews/windows, so after any reparent (including the reassert re-home above) it shows a
+> blank/stale frame until the window's occlusion state next changes. `WebViewContainer` forces
+> a frame nudge (inset 1pt, restore next tick) — the same trigger as a manual resize — from
+> **both** `viewDidMoveToSuperview` (catches the same-window move, where `addSubview`
+> reparents directly with no window transition) and `viewDidMoveToWindow` (catches the
+> new-window case where an ancestor enters a window without this view's own superview
+> changing). The terminal's analogous rebind is the `updateDisplayID`/redraw above.
 
 
 Teach `TabContentContainerView` / `PaneView` to reparent the registry's view into
