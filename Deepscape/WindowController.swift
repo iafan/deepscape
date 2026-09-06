@@ -162,12 +162,18 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// `SurfaceRegistry` reuses its live view — it reparents into this window, no reload.
     /// `index` inserts at that slot (clamped); `nil` appends. Drag-and-drop passes a drop
     /// index; the menu-driven move appends.
-    func receiveTab(_ tab: Tab, into group: TabGroup, at index: Int? = nil) {
+    /// `select` carries the dragged tab's source active-state: an active tab keeps focus
+    /// (selects it here and activates this group), an inactive tab lands quietly, leaving the
+    /// destination's current selection and active pane untouched. Still selects if the
+    /// destination had no selection, so a group is never left without one.
+    func receiveTab(_ tab: Tab, into group: TabGroup, at index: Int? = nil, select: Bool = true) {
         let i = min(max(0, index ?? group.tabs.count), group.tabs.count)
-        debugLog("receiveTab: [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") into group \(ObjectIdentifier(group).hashValue & 0xffff) at \(i)")
+        debugLog("receiveTab: [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") into group \(ObjectIdentifier(group).hashValue & 0xffff) at \(i) select=\(select)")
         group.tabs.insert(tab, at: i)
-        group.selectedTabID = tab.id
-        activeGroupID = group.id
+        if select || group.selectedTabID == nil {
+            group.selectedTabID = tab.id
+            activeGroupID = group.id
+        }
     }
 
     func adoptSingleTab(_ tab: Tab) {

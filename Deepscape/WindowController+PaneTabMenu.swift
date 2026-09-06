@@ -132,17 +132,19 @@ extension WindowController {
             var target = destIndex > index ? destIndex - 1 : destIndex
             target = min(max(0, target), group.tabs.count)
             group.tabs.insert(tab, at: target)
-            group.selectedTabID = tab.id
-            activeGroupID = group.id
+            // Don't change what's selected: `selectedTabID` tracks the tab by id, so
+            // reordering leaves an active tab active and an inactive tab inactive.
             return
         }
 
         let tab = group.tabs[index]
-        debugLog("moveTab: [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") into \(destination === self ? "same" : "another") window's group at \(destIndex.map(String.init) ?? "end")")
-
-        destination.receiveTab(tab, into: destGroup, at: destIndex)
-
+        // Carry the tab's active-state to the destination: an inactive tab lands quietly
+        // (destination keeps its selection and focus); an active one keeps focus there.
         let wasSelected = tabID == group.selectedTabID
+        debugLog("moveTab: [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") into \(destination === self ? "same" : "another") window's group at \(destIndex.map(String.init) ?? "end") wasSelected=\(wasSelected)")
+
+        destination.receiveTab(tab, into: destGroup, at: destIndex, select: wasSelected)
+
         group.tabs.remove(at: index)
         if allTabs.isEmpty {
             // Moved the window's last tab out — close the now-empty window rather than
@@ -156,8 +158,12 @@ extension WindowController {
         } else if wasSelected {
             group.selectedTabID = group.tabs[max(index - 1, 0)].id
         }
-        destination.window?.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        // Only pull focus to the destination when the moved tab was active; dragging an
+        // inactive tab across leaves the source window key.
+        if wasSelected {
+            destination.window?.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        }
     }
 
     func closeTab(id tabID: UUID, in group: TabGroup) {
