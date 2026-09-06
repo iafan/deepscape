@@ -292,6 +292,16 @@ class LeaderKeyManager {
         bindings[7] = LeaderAction(name: "closePane") { controller in
             controller.closeActivePane()
         }
+
+        // z → undo the last layout change (Shift+z → redo). Structural only: restructures
+        // the pane tree without navigating or reloading any surface.
+        bindings[6] = LeaderAction(name: "undoLayout") { controller in
+            if NSEvent.modifierFlags.contains(.shift) {
+                controller.redoLayout()
+            } else {
+                controller.undoLayout()
+            }
+        }
     }
 
     // MARK: - Lifecycle

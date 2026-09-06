@@ -41,6 +41,12 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// observers of the computed `tabs` / `selectedTabID` proxies still fire.
     private var groupObservers: [AnyCancellable] = []
 
+    /// Stable logical identity for app-wide layout undo/redo. Unlike the NSWindow or this
+    /// controller (both destroyed on close), this id lets a snapshot match — and, when the
+    /// window was closed, recreate — the same logical window across undo/redo. Assigned once;
+    /// `WindowManager` overrides it when recreating a window from a snapshot.
+    var windowID = UUID()
+
     /// Delegate that highlights the area a context-menu item refers to while the item
     /// is hovered. Retained here because `NSMenu.delegate` is weak.
     /// See `WindowController+MenuHoverHighlight`.
@@ -501,6 +507,13 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         rootGroup.toolbarStyle = ToolbarStyle(rawValue: AppSettings.shared.toolbarStyle.stringValue) ?? .large
         Self.registry.add(self)
         observeGroups()
+    }
+
+    /// Clear `appliedRoot` so an interactive layout change (split/close/move/undo/redo)
+    /// isn't mistaken for the last config-built scene. Exposed for the layout-history
+    /// extension, which can't touch the private stored property directly.
+    func markInteractiveLayoutChange() {
+        appliedRoot = nil
     }
 
     /// Forward every live group's changes to this controller so SwiftUI observers

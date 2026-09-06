@@ -34,8 +34,14 @@ class WindowManager {
     /// `frame` (screen coords), when given, places the window there instead of the
     /// config-derived default — used by drag-to-detach to open the new window exactly where
     /// its detach preview sat.
-    func createWindow(config: WindowConfig? = nil, configPath: String? = nil, liveTab: Tab? = nil, frame: NSRect? = nil) -> NSWindow {
+    /// `windowID`/`install` support layout undo/redo: recreating a closed window keeps its
+    /// stable id and installs a captured snapshot synchronously (like `liveTab`) instead of
+    /// applying a config, so its live surfaces are reused rather than rebuilt.
+    func createWindow(config: WindowConfig? = nil, configPath: String? = nil, liveTab: Tab? = nil,
+                      frame: NSRect? = nil, windowID: UUID? = nil,
+                      install: ((WindowController) -> Void)? = nil) -> NSWindow {
         let windowController = WindowController()
+        if let windowID { windowController.windowID = windowID }
         windowController.configPath = configPath
 
         let contentView = ContentView(windowController: windowController)
@@ -64,7 +70,11 @@ class WindowManager {
             .surface(.init(title: "New Tab", kind: .new))
         ])))
         ConfigSyncManager.shared.applyDefaultWindowFrame(to: &resolvedConfig)
-        if let liveTab {
+        if let install {
+            // Restore from a layout snapshot: install synchronously (no `apply`, whose async
+            // scene reconcile would clobber it); the deferred block below applies the frame.
+            install(windowController)
+        } else if let liveTab {
             // Detached window: install the live tab synchronously (no `apply`, whose scene
             // path reconciles a placeholder New Tab in asynchronously and would clobber it).
             // The window frame is still applied by the deferred applyWindowFrame below.
@@ -115,10 +125,10 @@ class WindowManager {
 
         DispatchQueue.main.async {
             if let frame {
-                // Explicit detach frame: place the window exactly where the drag preview sat,
-                // bypassing the config-derived default.
+                // Explicit detach/restore frame: place the window exactly where the drag
+                // preview sat (or where the snapshot recorded), bypassing the config default.
                 window.setFrame(frame, display: true)
-            } else {
+            } else if install == nil {
                 windowController.applyWindowFrame(resolvedConfig)
             }
             debugLog("WindowManager: deferred frame=\(NSStringFromRect(window.frame))")
@@ -142,6 +152,18 @@ class WindowManager {
         ])))
         createWindow(config: config)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// Recreate a window closed (or detached-away) since a layout snapshot, restoring its
+    /// stable id, frame, and captured tree. Used by app-wide layout undo/redo.
+    @discardableResult
+    func createWindowForRestore(_ snapshot: WindowLayoutSnapshot) -> NSWindow {
+        createWindow(
+            configPath: snapshot.configPath,
+            frame: snapshot.frame,
+            windowID: snapshot.windowID,
+            install: { $0.installWindowSnapshot(snapshot, applyFrame: false) }
+        )
     }
 }
 

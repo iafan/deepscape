@@ -31,6 +31,8 @@ Press **Esc** twice in quick succession (within 200ms) to enter sticky mode. The
 | 􀪗 \ | Split the active tab's content side by side (left/right) |
 | 􀪗 - | Split the active tab's content stacked (top/bottom) |
 | 􀪗 x | Close the active pane |
+| 􀪗 Z | Undo the last layout change (tab move/reorder, split/close, rename) |
+| 􀪗 ⇧Z | Redo the last undone layout change |
 
 Panes tile a window's content (see [Split Views](configuration-files.md)). For
 spatial navigation (the arrow keys), every pane behaves like an independent
@@ -38,3 +40,15 @@ window — you move across panes and windows as one grid. Helper windows such as
 the Layout Tree and About windows join the same grid, so the arrow keys move
 into and out of them too. The `[` and `]` keys stay within the focused pane's
 tab bar, switching between its tabs.
+
+Undo/redo (􀪗 Z / 􀪗 ⇧Z), also at the top of the **Layout** menu, cover layout
+*structure* across the whole app on a single shared stack (not per-window). Undoable
+changes include tab moves and reorders, splits and pane closes, tab renames, changing a
+blank chooser tab into a browser or terminal, opening or closing a tab, and whole-window
+changes: **opening or closing a window, and detaching a tab into its own window** — undo
+restores the window (or moves the tab back). Undo/redo never navigate a browser or reset
+a terminal's directory: a surface keeps its live view and current content across an undo
+(changing a tab's *type* is the exception, since that replaces the view). Undoing a
+*close* (a pane, tab, or window) restores the closed surfaces' full live content only if
+done within ~60 seconds; after that they come back as fresh views. Changes made while
+restoring the previous session at launch aren't recorded.

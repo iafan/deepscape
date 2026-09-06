@@ -45,6 +45,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             // SwiftUI appends CommandMenu menus after the View menu; move Layout up so
             // it sits directly after Edit, as designed.
             self.moveLayoutMenuAfterEdit()
+            // Begin app-wide layout undo/redo once the initial windows exist.
+            AppLayoutHistory.shared.start()
         }
     }
 
@@ -149,6 +151,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 @main
 struct DeepscapeApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    /// Observed so the Layout menu's Undo/Redo enable/disable track the app-wide history.
+    @StateObject private var layoutHistory = AppLayoutHistory.shared
 
     /// The window controller for the current key window, used by menu commands.
     static func keyController() -> WindowController? {
@@ -263,6 +267,11 @@ struct DeepscapeApp: App {
                 .keyboardShortcut("e")
             }
             CommandMenu("Layout") {
+                Button("Undo (􀪗 Z)") { layoutHistory.undo() }
+                    .disabled(!layoutHistory.canUndo)
+                Button("Redo (􀪗 ⇧Z)") { layoutHistory.redo() }
+                    .disabled(!layoutHistory.canRedo)
+                Divider()
                 Menu("Session") {
                     Button("Export\u{2026}") { SessionManager.shared.exportSession() }
                     Button("Import\u{2026}") { SessionManager.shared.importSession() }
