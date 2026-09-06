@@ -246,7 +246,14 @@ struct PaneView: View {
 
     /// Breathing room between the tab strip and the pane edges, on all sides, so the
     /// strip doesn't touch the edges (applies to both horizontal and vertical strips).
-    private let stripInset: CGFloat = 8
+    /// Shrinks with the toolbar size so Compact and Tiny read as progressively tighter.
+    private var stripInset: CGFloat {
+        switch group.toolbarStyle {
+        case .large: 8
+        case .compact: 5
+        case .tiny: 3
+        }
+    }
 
     private var toolbarColorScheme: ColorScheme {
         AppSettings.shared.toolbarColorScheme(forSelectedTab: group.selectedTab, inherited: inheritedScheme)
