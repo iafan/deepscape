@@ -25,15 +25,16 @@ Press **Esc** twice in quick succession (within 200ms) to enter sticky mode. The
 | 􀪗 → | Focus the nearest window to the right |
 | 􀪗 ↑ | Focus the nearest window above |
 | 􀪗 ↓ | Focus the nearest window below |
-| 􀪗 [ | Cycle to the previous window in order |
-| 􀪗 ] | Cycle to the next window in order |
+| 􀪗 [ | Switch to the previous tab in the active tab bar |
+| 􀪗 ] | Switch to the next tab in the active tab bar |
 | 􀪗 ⌫ | Toggle between the two most recently focused panes |
 | 􀪗 \ | Split the active tab's content side by side (left/right) |
 | 􀪗 - | Split the active tab's content stacked (top/bottom) |
 | 􀪗 x | Close the active pane |
 
 Panes tile a window's content (see [Split Views](configuration-files.md)). For
-navigation (arrows, `[`, `]`, `\`), every pane behaves like an independent
+spatial navigation (the arrow keys), every pane behaves like an independent
 window — you move across panes and windows as one grid. Helper windows such as
 the Layout Tree and About windows join the same grid, so the arrow keys move
-into and out of them too.
+into and out of them too. The `[` and `]` keys stay within the focused pane's
+tab bar, switching between its tabs.

@@ -275,7 +275,7 @@ class LeaderKeyManager {
         }
 
         // Tab / Shift+Tab → cycle tabs
-        bindings[48] = LeaderAction(name: "cycleTab") { controller in
+        bindings[48] = LeaderAction(name: "cycleTab", isNavigation: true) { controller in
             if NSEvent.modifierFlags.contains(.shift) {
                 controller.selectPreviousTab()
             } else {
