@@ -30,7 +30,7 @@ Press **Esc** twice in quick succession (within 200ms) to enter sticky mode. The
 | 􀪗 ⌫ | Toggle between the two most recently focused panes |
 | 􀪗 \ | Split the active tab's content side by side (left/right) |
 | 􀪗 - | Split the active tab's content stacked (top/bottom) |
-| 􀪗 x | Close the active pane |
+| 􀪗 x | Close the active group |
 | 􀪗 Z | Undo the last layout change (tab move/reorder, split/close, rename) |
 | 􀪗 ⇧Z | Redo the last undone layout change |
 

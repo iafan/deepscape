@@ -263,6 +263,28 @@ extension WindowController {
             splitV.image = NSImage(systemSymbolName: "rectangle.split.1x2", accessibilityDescription: nil)
             menu.addItem(splitV)
 
+            // Wrap this tab's content into a nested group with one tab, giving the tab its
+            // own inner tab bar (so it can hold several tabs of its own).
+            let convert = NSMenuItem(title: "Wrap in Group", action: #selector(paneContextWrapTab(_:)), keyEquivalent: "")
+            convert.target = self
+            convert.representedObject = info(["previewArea": "content"])
+            convert.image = NSImage(systemSymbolName: "square.on.square", accessibilityDescription: nil)
+            menu.addItem(convert)
+
+            menu.addItem(.separator())
+        } else if group.tabs.count == 1 {
+            // Inverse of the group menu's Wrap in Group: a lone container tab replaces its
+            // parent group with its own content, removing the enclosing group level. Only
+            // offered here — a surface tab has no container to promote, and a multi-tab
+            // group has no single content to take the group's place.
+            menu.addItem(.separator())
+
+            let unwrap = NSMenuItem(title: "Unwrap Group", action: #selector(paneContextUnwrapGroup(_:)), keyEquivalent: "")
+            unwrap.target = self
+            unwrap.representedObject = info(["previewArea": "pane"])
+            unwrap.image = NSImage(systemSymbolName: "arrow.up.forward.square", accessibilityDescription: nil)
+            menu.addItem(unwrap)
+
             menu.addItem(.separator())
         }
 
@@ -337,12 +359,12 @@ extension WindowController {
     /// scoped to this pane's `TabGroup`, so each pane behaves like its own window.
     func showPaneBackgroundMenu(group: TabGroup, from view: NSView, event: NSEvent) {
         let menu = NSMenu()
-        // Honor each item's own `isEnabled` (e.g. Close Pane disabled at one pane);
+        // Honor each item's own `isEnabled` (e.g. Close Group disabled at one group);
         // otherwise NSMenu auto-enables any item whose action resolves.
         menu.autoenablesItems = false
 
         // Panes have no name, so a plain identity header.
-        menu.addIdentityHeader(MenuIdentity.pane)
+        menu.addIdentityHeader(MenuIdentity.group)
 
         // Tab list, shown only when this pane's tab bar is hidden (mirrors the window
         // drag-strip menu, which surfaces tabs the hidden bar can't).
@@ -382,10 +404,10 @@ extension WindowController {
     /// tab-bar menu by sharing the same item builders.
     func buildCurrentPaneMenu(for group: TabGroup) -> NSMenu {
         let menu = NSMenu()
-        // Keep Close Pane's own disabled state (one pane left) instead of auto-enabling.
+        // Keep Close Group's own disabled state (one group left) instead of auto-enabling.
         menu.autoenablesItems = false
         // Panes have no name, so a plain identity header (matches showPaneBackgroundMenu).
-        menu.addIdentityHeader(MenuIdentity.pane)
+        menu.addIdentityHeader(MenuIdentity.group)
         menu.addItem(paneAddTabItem(for: group))
         menu.addItem(.separator())
         menu.addItem(paneToolbarStyleItem(for: group))
@@ -473,7 +495,7 @@ extension WindowController {
         return item
     }
 
-    /// Split Horizontally / Split Vertically / Close Pane, targeting `group`.
+    /// Split Horizontally / Split Vertically / Wrap in Group / Close Group, targeting `group`.
     func paneLayoutMenuItems(for group: TabGroup) -> [NSMenuItem] {
         let splitH = NSMenuItem(title: "Split Horizontally", action: #selector(paneContextSplitHorizontal(_:)), keyEquivalent: "")
         splitH.target = self
@@ -485,28 +507,40 @@ extension WindowController {
         splitV.representedObject = ["group": group, "previewArea": "pane", "highlightMode": "splitVertical"]
         splitV.image = NSImage(systemSymbolName: "rectangle.split.1x2", accessibilityDescription: nil)
 
-        let close = NSMenuItem(title: "Close Pane", action: #selector(paneContextClosePane(_:)), keyEquivalent: "")
+        // Wrap this whole group inside a new outer group holding it as a single tab, so
+        // sibling tabs can be added at the enclosing level.
+        let wrap = NSMenuItem(title: "Wrap in Group", action: #selector(paneContextWrapGroup(_:)), keyEquivalent: "")
+        wrap.target = self
+        wrap.representedObject = ["group": group, "previewArea": "pane"]
+        wrap.image = NSImage(systemSymbolName: "square.on.square", accessibilityDescription: nil)
+
+        let close = NSMenuItem(title: "Close Group", action: #selector(paneContextClosePane(_:)), keyEquivalent: "")
         close.target = self
         close.representedObject = ["group": group, "previewArea": "pane"]
         close.image = NSImage(systemSymbolName: "xmark.square", accessibilityDescription: nil)
         close.isEnabled = rootPane.allGroups.count > 1
 
-        return [splitH, splitV, .separator(), close]
+        return [splitH, splitV, wrap, .separator(), close]
     }
 
     @objc private func paneContextSplitHorizontal(_ sender: NSMenuItem) {
         guard let group = group(from: sender) else { return }
-        splitPane(group, orientation: .horizontal)
+        splitGroup(group, orientation: .horizontal)
     }
 
     @objc private func paneContextSplitVertical(_ sender: NSMenuItem) {
         guard let group = group(from: sender) else { return }
-        splitPane(group, orientation: .vertical)
+        splitGroup(group, orientation: .vertical)
     }
 
     @objc private func paneContextClosePane(_ sender: NSMenuItem) {
         guard let group = group(from: sender) else { return }
-        closePane(group)
+        closeGroup(group)
+    }
+
+    @objc private func paneContextWrapGroup(_ sender: NSMenuItem) {
+        guard let group = group(from: sender) else { return }
+        wrapGroup(group)
     }
 
     // MARK: - Handlers
@@ -580,6 +614,16 @@ extension WindowController {
     @objc private func paneContextSplitTabVertical(_ sender: NSMenuItem) {
         guard let group = group(from: sender), let id = tabID(from: sender) else { return }
         splitTab(id: id, in: group, orientation: .vertical)
+    }
+
+    @objc private func paneContextWrapTab(_ sender: NSMenuItem) {
+        guard let group = group(from: sender), let id = tabID(from: sender) else { return }
+        wrapTab(id: id, in: group)
+    }
+
+    @objc private func paneContextUnwrapGroup(_ sender: NSMenuItem) {
+        guard let group = group(from: sender) else { return }
+        unwrapGroup(group)
     }
 
     @objc private func paneContextAddTab(_ sender: NSMenuItem) {

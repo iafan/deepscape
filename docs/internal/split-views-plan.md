@@ -282,8 +282,8 @@ Each phase compiles and ships. Recompile after every change (project rule).
 - **Phase 4 — Interactive split/close + per-pane tab management, `\` toggle.** ✅ done
   - Runtime tree mutation: `SplitNode.children` is now a `@Published var` with
     ratio-aware `insertChild(after:)` / `removeChild(at:)`.
-  - `WindowController.splitPane(_:orientation:)` / `closePane(_:)` (with
-    `splitActivePane` / `closeActivePane` forwarders): splitting adds a sibling when
+  - `WindowController.splitGroup(_:orientation:)` / `closeGroup(_:)` (with
+    `splitActiveGroup` / `closeActiveGroup` forwarders): splitting adds a sibling when
     the parent split shares the orientation (natural tiling), else nests; the new
     pane is a `.new` tab group that shows the Browser/Terminal StartPane chooser.
     Closing gives space back to neighbors, collapses a one-child split, focuses a

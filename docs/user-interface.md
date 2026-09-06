@@ -52,10 +52,10 @@ Right-click the toolbar area and select **Close current tab** to close the activ
 **Drag a tab** by its segment to move it, keeping its live content intact — a browser keeps its page and scroll position, a terminal keeps its running shell, a plugin keeps its instance:
 
 - **Reorder** within the same strip by dropping it at a new spot (an insertion line shows where it will land).
-- **Move to another pane or window** by dropping it onto that strip's tabs.
+- **Move to another group or window** by dropping it onto that strip's tabs.
 - **Detach into a new window** by dropping it in empty space (anywhere off a tab strip). Moving a window's last tab away closes the now-empty window.
 
-The same moves are available without dragging from a tab's right-click menu: **Detach** (new window) and **Move to ▸** (pick any pane in any window).
+The same moves are available without dragging from a tab's right-click menu: **Detach** (new window) and **Move to ▸** (pick any group in any window).
 
 ## Context Menu
 
@@ -64,59 +64,71 @@ Right-click the title-bar area to open the window's context menu:
 - **Always on top** — keep the window above all other windows.
 - **Hide traffic lights / Show traffic lights** — toggle the close, minimize, and zoom buttons.
 - **Style** — set the window's theme: **Inherit** (follow the global setting; terminals still use their own default terminal theme), **Light**, or **Dark**. A Light/Dark choice themes everything in the window — content and terminals included — unless a tab or nested tab overrides its own style.
-- **Current pane** — actions for the focused pane: New Tab, Toolbar size, Hide/Show toolbar, and Split Horizontally / Split Vertically / Close Pane. (These act on whichever pane is focused; each pane also has the same actions in its own tab-bar menu — see [Split Panes](#split-panes).)
-- **Current tab** — the focused pane's active tab actions: Reload, Edit, Style, Split Horizontally / Split Vertically (see [Splitting inside a tab](#splitting-inside-a-tab)), and Close.
+- **Current group** — actions for the focused group: New Tab, Toolbar size, Hide/Show toolbar, and Split Horizontally / Split Vertically / Wrap in Group / Close Group. (These act on whichever group is focused; each group also has the same actions in its own tab-bar menu — see [Split Panes](#split-panes).)
+- **Current tab** — the focused group's active tab actions: Reload, Edit, Style, Split Horizontally / Split Vertically / Wrap in Group / Unwrap Group (see [Splitting inside a tab](#splitting-inside-a-tab)), and Close.
 
 When the toolbar is hidden, the context menu also lists the focused pane's tabs at the top so you can switch between them.
 
 ## Split Panes
 
 A window's content can be tiled into multiple **panes**, split horizontally (side
-by side) or vertically (stacked), nested to any depth. Each pane is a
-self-contained mini-window: it has its own tab bar and its own set of tabs, and any
-content — browser, terminal, or plugin app — can go in any pane. Think of it as
-laying out several independent Deepscape windows inside one window.
+by side) or vertically (stacked), nested to any depth. Each leaf pane is a
+**group** — a self-contained mini-window with its own tab bar and its own set of
+tabs, and any content — browser, terminal, or plugin app — can go in any group.
+Think of it as laying out several independent Deepscape windows inside one window.
 
 Splits can be defined up front in a config file (see the
 [`split`](configuration-files.md#split) field) or created interactively.
 
-### The pane menu
+### The group menu
 
-Right-click a pane's tab bar to open that pane's own context menu. Every entry acts
-on that pane alone, so a pane behaves like an independent window:
+Right-click a group's tab bar to open that group's own context menu. Every entry acts
+on that group alone, so a group behaves like an independent window:
 
-- **New Tab** — add a tab to this pane.
-- **Toolbar size** — set this pane's tab-bar height.
-- **Hide toolbar / Show toolbar** — toggle this pane's tab bar. Disabled while the pane holds two or more tabs, since hiding the bar would leave no way to see or switch between them.
-- **Current tab** — the active tab's actions (Reload, Edit, Style, Split Horizontally / Split Vertically, Close).
-- **Split Horizontally** — divide this pane into two side-by-side panes.
-- **Split Vertically** — divide it into two stacked panes.
-- **Close Pane** — close this pane; its space flows to its neighbors.
+- **New Tab** — add a tab to this group.
+- **Toolbar size** — set this group's tab-bar height.
+- **Hide toolbar / Show toolbar** — toggle this group's tab bar. Disabled while the group holds two or more tabs, since hiding the bar would leave no way to see or switch between them.
+- **Current tab** — the active tab's actions (Reload, Edit, Style, Split Horizontally / Split Vertically, Wrap in Group, Unwrap Group, Close).
+- **Split Horizontally** — divide this group into two side-by-side groups.
+- **Split Vertically** — divide it into two stacked groups.
+- **Wrap in Group** — enclose this whole group inside a new outer group that holds it as a single tab, so you can add sibling tabs at the enclosing level.
+- **Close Group** — close this group; its space flows to its neighbors.
 
-When a pane's tab bar is hidden, its menu also lists that pane's tabs at the top so
+When a group's tab bar is hidden, its menu also lists that group's tabs at the top so
 you can switch between them. (In a window with no splits, these same controls live
 in the window's title-bar context menu.)
 
-A newly created pane starts with a single New Tab showing a Browser / Terminal chooser. There are
+A newly created group starts with a single New Tab showing a Browser / Terminal chooser. There are
 also leader-key shortcuts for splitting and closing — see
 [Keyboard Shortcuts](keyboard-shortcuts.md).
 
 ### Splitting inside a tab
 
-The pane menu's **Split Horizontally / Split Vertically** subdivide the whole pane,
-adding a new pane *beside* the current one — the new pane gets its own tab bar, and
-you end up with two side-by-side tab groups.
+The group menu's **Split Horizontally / Split Vertically** subdivide the whole group,
+adding a new group *beside* the current one — the new group gets its own tab bar, and
+you end up with two side-by-side groups.
 
 Sometimes you instead want the split to live *inside a single tab*, so each tab
 holds its own layout and switching tabs switches the whole arrangement. For that,
 use **Split Horizontally / Split Vertically** on the **tab's** context menu
 (right-click the tab itself, or the **Current tab** submenu). The tab's current
-content moves — live, without reloading — into the first sub-pane, and a new blank
-sub-pane opens beside it. Each sub-pane is a full pane with its own tab bar, so you
-can keep splitting, add tabs, or split a sub-pane's tab again, nesting to any depth.
+content moves — live, without reloading — into the first sub-group, and a new blank
+sub-group opens beside it. Each sub-group is a full group with its own tab bar, so you
+can keep splitting, add tabs, or split a sub-group's tab again, nesting to any depth.
 
-Closing sub-panes (via **Close Pane**) collapses the layout back; when a split tab
-is reduced to a single sub-pane holding one tab, it folds back into an ordinary
+The tab menu's **Wrap in Group** does the same wrapping without a split: the tab's
+content moves — live — into a nested group holding just that one tab (titled *Group*),
+giving the tab its own inner tab bar so you can add more tabs inside it. It's the
+tab-level twin of the group menu's **Wrap in Group**, which wraps a whole group instead.
+
+**Unwrap Group** is the reverse of the group menu's **Wrap in Group**: when a group
+holds a single tab whose content is itself a split or group, unwrapping replaces the
+enclosing group with that content, removing the redundant level. It appears on the
+tab's menu only in that case — a lone plain-content tab has nothing to promote, and a
+group with several tabs has no single content to take its place.
+
+Closing sub-groups (via **Close Group**) collapses the layout back; when a split tab
+is reduced to a single sub-group holding one tab, it folds back into an ordinary
 single-content tab. In-tab splits are a runtime arrangement and are not written back
 to the config file.
 

@@ -14,7 +14,7 @@ import AppKit
 /// The identity header text for each level of context menu.
 enum MenuIdentity {
     static func tab(_ tab: Tab) -> String { "Tab: \(tab.title)" }
-    static let pane = "Pane"
+    static let group = "Group"
     static func window(_ label: String) -> String { "Window: \(label)" }
 }
 

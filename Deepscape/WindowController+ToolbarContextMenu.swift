@@ -58,7 +58,7 @@ extension WindowController {
 
     private var currentPaneItem: NSMenuItem {
         if let item = toolbarMenuItems["currentPane"] { return item }
-        let item = NSMenuItem(title: "Current pane", action: nil, keyEquivalent: "")
+        let item = NSMenuItem(title: "Current group", action: nil, keyEquivalent: "")
         item.image = NSImage(systemSymbolName: "rectangle.split.2x1", accessibilityDescription: nil)
         toolbarMenuItems["currentPane"] = item
         return item
@@ -162,8 +162,8 @@ extension WindowController {
         trafficLightsItem.title = trafficLightsHidden ? "Show traffic lights" : "Hide traffic lights"
         styleItem.submenu = buildWindowStyleMenu()
 
-        // "Current pane" submenu — this pane's new-tab / toolbar / split-close actions,
-        // rebuilt each time so its checkmarks and Close-Pane enablement are current.
+        // "Current group" submenu — this group's new-tab / toolbar / split-close actions,
+        // rebuilt each time so its checkmarks and Close-Group enablement are current.
         currentPaneItem.submenu = buildCurrentPaneMenu(for: activeGroup)
 
         // Rebuild "Current tab" submenu from the shared tab menu builder

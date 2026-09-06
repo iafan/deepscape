@@ -288,9 +288,9 @@ class LeaderKeyManager {
             controller.splitActiveTab(.vertical)
         }
 
-        // x → close the active pane
-        bindings[7] = LeaderAction(name: "closePane") { controller in
-            controller.closeActivePane()
+        // x → close the active group
+        bindings[7] = LeaderAction(name: "closeGroup") { controller in
+            controller.closeActiveGroup()
         }
 
         // z → undo the last layout change (Shift+z → redo). Structural only: restructures
