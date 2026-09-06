@@ -22,6 +22,24 @@ class WindowDragView: NSView {
     // double-click. We perform the drag manually via performDrag(with:).
     override var mouseDownCanMoveWindow: Bool { false }
 
+    // The strip is overlaid on top of the pane content, so it covers the tab bar that sits
+    // in the window's top edge. Without this, a left-click on a tab button would be swallowed
+    // by the strip. On a left mouse-down, probe what's underneath us at this point (by hiding
+    // ourselves momentarily); if a tab button (TabDragAreaView, which itself only claims
+    // points that fall on a tab) would take the click, yield it by returning nil. Empty parts
+    // of the strip still return self and stay draggable. Other event types are unaffected.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let normal = super.hitTest(point)
+        guard normal === self, NSApp.currentEvent?.type == .leftMouseDown else { return normal }
+        guard let contentView = window?.contentView,
+              let windowPoint = superview?.convert(point, to: nil) else { return normal }
+        let wasHidden = isHidden
+        isHidden = true
+        let below = contentView.hitTest(windowPoint)
+        isHidden = wasHidden
+        return below is TabDragAreaView ? nil : normal
+    }
+
     override func mouseDown(with event: NSEvent) {
         // Double-click expands the window to fill the screen and collapses it
         // back to the remembered frame, matching macOS title-bar behavior.
@@ -99,7 +117,7 @@ struct WindowDragStripBar: View {
                     .frame(height: 4)
                     .allowsHitTesting(false)
             }
-            .frame(height: 10)
+            .frame(height: 30)
             .onHover { hovered = $0 }
     }
 }

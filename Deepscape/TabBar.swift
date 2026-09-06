@@ -473,7 +473,9 @@ private struct TabDragArea: NSViewRepresentable {
     }
 }
 
-private final class TabDragAreaView: NSView, NSDraggingSource {
+/// Internal (not `private`) so the window drag strip can detect when a click lands on
+/// a tab button beneath it and yield the click — see `WindowDragView.hitTest`.
+final class TabDragAreaView: NSView, NSDraggingSource {
     private var tabFrames: [Int: CGRect] = [:]
     private var tabIDs: [UUID] = []
     private var axis: Axis = .horizontal
@@ -501,7 +503,7 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func apply(_ config: TabDragArea) {
+    fileprivate func apply(_ config: TabDragArea) {
         tabFrames = config.tabFrames
         tabIDs = config.tabIDs
         axis = config.axis
