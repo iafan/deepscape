@@ -126,7 +126,7 @@ struct WindowDragStripBar: View {
                     .frame(height: 4)
                     .allowsHitTesting(false)
             }
-            .frame(height: 30)
+            .frame(height: 20)
             .onHover { hovered = $0 }
     }
 }
