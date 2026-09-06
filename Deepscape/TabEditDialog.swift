@@ -24,19 +24,27 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
     private let okButton = NSButton()
     private let cancelButton = NSButton()
 
-    /// Called on OK for a browser tab (both URL and title editable).
-    var onSubmit: ((URL, String) -> Void)?
+    /// Called on OK for a browser tab (both URL and title editable). `autoTitle` reports
+    /// whether the resulting title is auto-managed (see `resolveTitle`).
+    var onSubmit: ((URL, String, Bool) -> Void)?
     /// Called on OK for a title-only tab.
-    var onSubmitTitle: ((String) -> Void)?
+    var onSubmitTitle: ((_ title: String, _ autoTitle: Bool) -> Void)?
     /// Called on OK for a terminal tab: title, initial working directory (nil when blank),
-    /// command (nil when blank), and autorun.
+    /// command (nil when blank), autorun, and whether the title is auto-managed.
     var onSubmitTerminal: ((_ title: String, _ initialDirectory: String?,
-                            _ command: String?, _ autorun: Bool) -> Void)?
+                            _ command: String?, _ autorun: Bool, _ autoTitle: Bool) -> Void)?
 
     private var mode: Mode = .browser
     private var modeConstraints: [NSLayoutConstraint] = []
     /// The terminal's live current directory, inserted by the "Use current" link.
     private var currentDirectory: String = ""
+    /// The title the sheet opened with, and its auto-managed flag, so submit can tell an
+    /// unchanged title (keep the flag) from an edit (make it sticky) or a clear (auto).
+    private var originalTitle: String = ""
+    private var originalAutoTitle: Bool = false
+    /// The title to fall back to when the field is cleared (non-browser modes); browser
+    /// mode derives it from the URL instead.
+    private var fallbackTitle: String = ""
 
     init() {
         super.init(
@@ -203,9 +211,12 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
         setPlaceholder(title, on: titleField)
     }
 
-    /// Present the browser-tab editor (Title + URL).
-    func present(relativeTo parentWindow: NSWindow, url: String = "", title: String = "") {
+    /// Present the browser-tab editor (Title + URL). `autoTitle` is the tab's current
+    /// auto-managed flag, echoed back unchanged when the title isn't edited.
+    func present(relativeTo parentWindow: NSWindow, url: String = "", title: String = "",
+                 autoTitle: Bool = false) {
         mode = .browser
+        rememberOriginal(title: title, autoTitle: autoTitle)
         applyLayout()
         urlField.stringValue = url
         titleField.stringValue = title
@@ -214,9 +225,13 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
         makeFirstResponder(titleField)
     }
 
-    /// Present the title-only editor (no URL field).
-    func presentTitleOnly(relativeTo parentWindow: NSWindow, title: String = "") {
+    /// Present the title-only editor (no URL field). `defaultTitle` labels the tab when the
+    /// field is cleared (which makes the title auto-managed again).
+    func presentTitleOnly(relativeTo parentWindow: NSWindow, title: String = "",
+                          autoTitle: Bool = false, defaultTitle: String = "") {
         mode = .titleOnly
+        rememberOriginal(title: title, autoTitle: autoTitle)
+        fallbackTitle = defaultTitle
         applyLayout()
         titleField.stringValue = title
         parentWindow.beginSheet(self)
@@ -229,10 +244,13 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
     /// `currentDirectory` is the terminal's live cwd; when non-empty, a "Use current" link
     /// appears that fills the field with it.
     func presentTerminal(relativeTo parentWindow: NSWindow, title: String = "",
+                         autoTitle: Bool = false, defaultTitle: String = "",
                          initialDirectory: String = "", defaultDirectory: String = "",
                          currentDirectory: String = "", command: String = "",
                          autorun: Bool = false) {
         mode = .terminal
+        rememberOriginal(title: title, autoTitle: autoTitle)
+        fallbackTitle = defaultTitle
         applyLayout()
         titleField.stringValue = title
         setPlaceholder(defaultDirectory, on: initialDirField)
@@ -249,19 +267,37 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
         sheetParent?.endSheet(self)
     }
 
+    private func rememberOriginal(title: String, autoTitle: Bool) {
+        originalTitle = title
+        originalAutoTitle = autoTitle
+    }
+
+    /// Resolve the title field into a final title and its auto-managed flag:
+    /// - cleared     → `defaultWhenEmpty`, auto-managed (the tab reverts to auto-labeling)
+    /// - edited      → the typed title, sticky (user-chosen)
+    /// - unchanged   → the original title, keeping whatever flag it had (opening + OK
+    ///                 without touching the field must not make an auto title sticky)
+    private func resolveTitle(defaultWhenEmpty: String) -> (title: String, autoTitle: Bool) {
+        let typed = titleField.stringValue.trimmingCharacters(in: .whitespaces)
+        if typed.isEmpty {
+            return (defaultWhenEmpty, true)
+        } else if typed != originalTitle {
+            return (typed, false)
+        } else {
+            return (typed, originalAutoTitle)
+        }
+    }
+
     private func submit() {
         switch mode {
         case .browser:
             let input = urlField.stringValue.trimmingCharacters(in: .whitespaces)
             guard !input.isEmpty, let resolved = resolveInput(input) else { return }
-            let title = titleField.stringValue.isEmpty
-                ? resolved.defaultTitle
-                : titleField.stringValue
-            onSubmit?(resolved.url, title)
+            let (title, autoTitle) = resolveTitle(defaultWhenEmpty: resolved.defaultTitle)
+            onSubmit?(resolved.url, title, autoTitle)
             dismiss()
         case .terminal:
-            let title = titleField.stringValue.trimmingCharacters(in: .whitespaces)
-            guard !title.isEmpty else { return }
+            let (title, autoTitle) = resolveTitle(defaultWhenEmpty: fallbackTitle)
             let trimmedDir = initialDirField.stringValue.trimmingCharacters(in: .whitespaces)
             // Store an absolute path so it round-trips regardless of the app's cwd; expand
             // a leading ~ the way the shell would.
@@ -269,12 +305,11 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
                 ? nil : (trimmedDir as NSString).expandingTildeInPath
             let trimmedCommand = commandField.stringValue.trimmingCharacters(in: .whitespaces)
             let command = trimmedCommand.isEmpty ? nil : trimmedCommand
-            onSubmitTerminal?(title, initialDirectory, command, autorunCheckbox.state == .on)
+            onSubmitTerminal?(title, initialDirectory, command, autorunCheckbox.state == .on, autoTitle)
             dismiss()
         case .titleOnly:
-            let title = titleField.stringValue.trimmingCharacters(in: .whitespaces)
-            guard !title.isEmpty else { return }
-            onSubmitTitle?(title)
+            let (title, autoTitle) = resolveTitle(defaultWhenEmpty: fallbackTitle)
+            onSubmitTitle?(title, autoTitle)
             dismiss()
         }
     }

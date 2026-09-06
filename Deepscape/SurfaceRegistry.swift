@@ -107,6 +107,16 @@ final class SurfaceRegistry {
         host.tabViewStore?.onOpenNewTab?(surfaceID, url, background)
     }
 
+    /// Relay a browser surface's new auto-title to the window that currently hosts it, which
+    /// applies it to the owning tab (only if that tab's title is still auto-managed). Dropped
+    /// if no window references the surface.
+    func deliverAutoTitle(surfaceID: UUID, title: String) {
+        guard let host = WindowController.allControllers.first(where: { controller in
+            controller.allTabs.contains { $0.surfaceID == surfaceID }
+        }) else { return }
+        host.tabViewStore?.onAutoTitle?(surfaceID, title)
+    }
+
     // MARK: - Lifecycle (context-free)
 
     /// Destroy a surface's live view and drop all its bookkeeping. Transient teardown

@@ -41,6 +41,18 @@ extension WindowController {
         activeGroupID = group.id
     }
 
+    /// Apply an auto-title reported by a browser surface to the tab that owns it — but only
+    /// while that tab's title is still auto-managed (a user rename makes it sticky). No-op if
+    /// the title is unchanged, so navigation churn doesn't thrash the tab list.
+    func applyAutoTitle(_ title: String, forSurface surfaceID: UUID) {
+        for group in rootPane.allGroups {
+            guard let i = group.tabs.firstIndex(where: { $0.surfaceID == surfaceID }) else { continue }
+            guard group.tabs[i].autoTitle, group.tabs[i].title != title else { return }
+            group.tabs[i].title = title
+            return
+        }
+    }
+
     func reloadTab(id tabID: UUID, in group: TabGroup) {
         guard let tab = group.tabs.first(where: { $0.id == tabID }) else { return }
         group.selectedTabID = tabID
@@ -65,10 +77,13 @@ extension WindowController {
             let currentURL = coordinator?.navigationError?.failingURL
                 ?? coordinator?.wkWebView?.url
                 ?? tabURL
-            tabEditDialog.onSubmit = { [weak group] (url: URL, title: String) in
+            tabEditDialog.onSubmit = { [weak self, weak group] (url: URL, title: String, autoTitle: Bool) in
                 guard let group,
                       let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
+                let surfaceID = group.tabs[i].surfaceID
+                debugLog("WindowController: edit browser tab [\(title)] autoTitle=\(autoTitle)")
                 group.tabs[i].title = title
+                group.tabs[i].autoTitle = autoTitle
                 // Only touch the surface URL when it actually changed, so editing
                 // just the title doesn't reload the page. The presented URL may be
                 // the live web-view URL, which differs from the stored surface URL;
@@ -76,13 +91,20 @@ extension WindowController {
                 if url != currentURL {
                     group.tabs[i].updateSurface { $0.url = url }
                 }
+                // The tab is now auto-managed but the page is already loaded, so no KVO
+                // change will fire — pull the current page title in immediately.
+                if autoTitle {
+                    self?.tabViewStore?.coordinator(for: surfaceID)?.emitAutoTitle()
+                }
             }
-            tabEditDialog.present(relativeTo: window, url: currentURL.absoluteString, title: tab.title)
+            tabEditDialog.present(relativeTo: window, url: currentURL.absoluteString,
+                                  title: tab.title, autoTitle: tab.autoTitle)
         } else if tab.surface?.app == .terminal {
-            tabEditDialog.onSubmitTerminal = { [weak group] title, initialDirectory, command, autorun in
+            tabEditDialog.onSubmitTerminal = { [weak group] title, initialDirectory, command, autorun, autoTitle in
                 guard let group,
                       let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
                 group.tabs[i].title = title
+                group.tabs[i].autoTitle = autoTitle
                 group.tabs[i].updateSurface {
                     $0.initialWorkingDirectory = initialDirectory
                     $0.command = command
@@ -90,18 +112,25 @@ extension WindowController {
                 }
             }
             tabEditDialog.presentTerminal(relativeTo: window, title: tab.title,
+                                          autoTitle: tab.autoTitle,
+                                          defaultTitle: PaneBuilder.defaultTitle(forKind: .terminal),
                                           initialDirectory: tab.surface?.initialWorkingDirectory ?? "",
                                           defaultDirectory: projectDir ?? "",
                                           currentDirectory: tabViewStore?.terminalContainer(for: tab.surfaceID)?.currentPwd ?? "",
                                           command: tab.surface?.command ?? "",
                                           autorun: tab.surface?.autorun ?? false)
         } else {
-            tabEditDialog.onSubmitTitle = { [weak group] newTitle in
+            tabEditDialog.onSubmitTitle = { [weak group] newTitle, autoTitle in
                 guard let group,
                       let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
                 group.tabs[i].title = newTitle
+                group.tabs[i].autoTitle = autoTitle
             }
-            tabEditDialog.presentTitleOnly(relativeTo: window, title: tab.title)
+            // The label a cleared field reverts to: the surface kind's default name, or
+            // "Group" for a container (split/group) tab.
+            let fallbackTitle = tab.surface.map { PaneBuilder.defaultTitle(forKind: $0.app) } ?? "Group"
+            tabEditDialog.presentTitleOnly(relativeTo: window, title: tab.title,
+                                           autoTitle: tab.autoTitle, defaultTitle: fallbackTitle)
         }
     }
 
@@ -596,14 +625,9 @@ extension WindowController {
     static func groupMoveLabel(_ group: TabGroup) -> String {
         let n = group.tabs.count
         let countPhrase = String(localized: "\(n) tabs")
-        var names = group.tabs.prefix(2).map { trimmedTitle($0.title) }.joined(separator: ", ")
+        var names = group.tabs.prefix(2).map { Tab.truncatedTitle($0.title) }.joined(separator: ", ")
         if n > 2 { names += ", …" }
         return names.isEmpty ? countPhrase : "\(countPhrase) (\(names))"
-    }
-
-    /// Trim a tab title to at most 30 characters, appending an ellipsis when truncated.
-    private static func trimmedTitle(_ title: String) -> String {
-        title.count <= 30 ? title : String(title.prefix(29)) + "…"
     }
 
     @objc private func paneContextSplitTabHorizontal(_ sender: NSMenuItem) {

@@ -38,6 +38,11 @@ indirect enum PaneConfig: Codable, Equatable {
     struct SurfaceConfig: Codable, Equatable {
         /// Tab label when this surface is a group child.
         var title: String?
+        /// Whether `title` is auto-managed (see `Tab.autoTitle`). Written only when true;
+        /// a missing flag on a config that has an explicit title means the title is
+        /// user-chosen (sticky). A browser tab auto-relabels itself from its page title
+        /// only while this is true.
+        var autoTitle: Bool?
         /// Which app fills the surface. Defaults to `.browser` when omitted.
         var kind: TabApp?
         var url: URL?
@@ -61,15 +66,16 @@ indirect enum PaneConfig: Codable, Equatable {
         var rawURLString: String?
 
         private enum CodingKeys: String, CodingKey {
-            case title, kind, url, command, workingDirectory, initialWorkingDirectory, autorun, sendSequence, injectScripts, id, args, style
+            case title, autoTitle, kind, url, command, workingDirectory, initialWorkingDirectory, autorun, sendSequence, injectScripts, id, args, style
         }
 
-        init(title: String? = nil, kind: TabApp? = nil, url: URL? = nil, command: String? = nil,
+        init(title: String? = nil, autoTitle: Bool? = nil, kind: TabApp? = nil, url: URL? = nil, command: String? = nil,
              workingDirectory: String? = nil, initialWorkingDirectory: String? = nil,
              autorun: Bool? = nil,
              sendSequence: [SendStep]? = nil, injectScripts: [URL]? = nil, id: String? = nil,
              args: [String: String]? = nil, style: String? = nil, rawURLString: String? = nil) {
             self.title = title
+            self.autoTitle = autoTitle
             self.kind = kind
             self.url = url
             self.command = command
@@ -87,6 +93,7 @@ indirect enum PaneConfig: Codable, Equatable {
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             title = try container.decodeIfPresent(String.self, forKey: .title)
+            autoTitle = try container.decodeIfPresent(Bool.self, forKey: .autoTitle)
             kind = try container.decodeIfPresent(TabApp.self, forKey: .kind)
             id = try container.decodeIfPresent(String.self, forKey: .id)
             command = try container.decodeIfPresent(String.self, forKey: .command)
@@ -108,6 +115,7 @@ indirect enum PaneConfig: Codable, Equatable {
         func encode(to encoder: Encoder) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encodeIfPresent(title, forKey: .title)
+            try container.encodeIfPresent(autoTitle, forKey: .autoTitle)
             try container.encodeIfPresent(kind, forKey: .kind)
             try container.encodeIfPresent(rawURLString ?? url?.absoluteString, forKey: .url)
             try container.encodeIfPresent(command, forKey: .command)
@@ -135,6 +143,9 @@ indirect enum PaneConfig: Codable, Equatable {
     /// A split container dividing space between `children`.
     struct SplitConfig: Codable, Equatable {
         var title: String?
+        /// Whether `title` is auto-managed (see `Tab.autoTitle`); used when this split is a
+        /// tab's content. Written only when true.
+        var autoTitle: Bool?
         var id: String?
         var orientation: PaneOrientation
         /// Initial size fractions per child. Optional — equal split when omitted or
@@ -145,13 +156,16 @@ indirect enum PaneConfig: Codable, Equatable {
         var style: String?
 
         private enum CodingKeys: String, CodingKey {
-            case title, id, orientation, ratios, children, style
+            case title, autoTitle, id, orientation, ratios, children, style
         }
     }
 
     /// A tab group: `children` are its tabs (each child's `title` is the tab label).
     struct GroupConfig: Codable, Equatable {
         var title: String?
+        /// Whether `title` is auto-managed (see `Tab.autoTitle`); used when this group is a
+        /// tab's content. Written only when true.
+        var autoTitle: Bool?
         var id: String?
         /// Per-tab theme override when this group is a tab's content ("light"/"dark"/nil).
         var style: String?
@@ -169,7 +183,7 @@ indirect enum PaneConfig: Codable, Equatable {
         var children: [PaneConfig]
 
         private enum CodingKeys: String, CodingKey {
-            case title, id, selected, active, toolbarHidden, toolbarStyle, toolbarPosition, toolbarWidth, children, style
+            case title, autoTitle, id, selected, active, toolbarHidden, toolbarStyle, toolbarPosition, toolbarWidth, children, style
         }
     }
 
@@ -219,6 +233,15 @@ extension PaneConfig {
         case .surface(let cfg): return cfg.title
         case .split(let cfg): return cfg.title
         case .group(let cfg): return cfg.title
+        }
+    }
+
+    /// Whether the node's tab label is auto-managed (used when it is a group child).
+    var autoTitle: Bool? {
+        switch self {
+        case .surface(let cfg): return cfg.autoTitle
+        case .split(let cfg): return cfg.autoTitle
+        case .group(let cfg): return cfg.autoTitle
         }
     }
 

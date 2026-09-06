@@ -67,7 +67,8 @@ If `scene` is omitted, the window opens empty.
 
 | Field           | Type     | Description            |
 |-----------------|----------|------------------------|
-| `title`         | string   | Tab label (used when the surface is a `group` child). Defaults to a name derived from `kind`. |
+| `title`         | string   | Tab label (used when the surface is a `group` child). Defaults to a name derived from `kind`. A `title` set here is treated as user-chosen and stays fixed unless `autoTitle` is also `true`. |
+| `autoTitle`     | bool     | Whether `title` is auto-managed. When `true`, a browser tab relabels itself from its page title (falling back to the URL without its scheme). Defaults to `true` when no `title` is given, `false` when one is. |
 | `kind`          | string   | `"browser"` (default), `"terminal"` (embedded terminal), `"new"` (blank chooser), or a plugin app name |
 | `url`           | string   | URL or file path to load (browser surfaces) |
 | `command`       | string   | Command to run in the terminal (optional, defaults to user's shell) |

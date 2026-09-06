@@ -492,7 +492,10 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         case .split, .group:
             if let oldTab, Self.structureMatches(oldTab.pane, child) {
                 reconcilePane(oldTab.pane, child, defaults: defaults)
+                // An explicit config title is user-chosen (sticky); with none, keep the
+                // live tab's title and its auto-managed flag.
                 return Tab(id: id, title: child.title ?? oldTab.title,
+                           autoTitle: child.autoTitle ?? (child.title == nil ? oldTab.autoTitle : false),
                            configKey: configKey, styleOverride: child.style, pane: oldTab.pane)
             }
             let pane = PaneBuilder.build(
@@ -502,8 +505,9 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
                 defaultToolbarPosition: defaults.toolbarPosition,
                 defaultToolbarWidth: defaults.toolbarWidth
             )
-            return Tab(id: id, title: child.title ?? "Group", configKey: configKey,
-                       styleOverride: child.style, pane: pane)
+            return Tab(id: id, title: child.title ?? "Group",
+                       autoTitle: child.autoTitle ?? (child.title == nil),
+                       configKey: configKey, styleOverride: child.style, pane: pane)
         }
     }
 

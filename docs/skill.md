@@ -74,7 +74,8 @@ The tree is recursive: a `group`'s tab or a `split`'s pane can be any node, so a
 
 ### `surface` nodes
 
-- `title` — tab label (used when the surface is a `group` child). Defaults to a name derived from `kind`.
+- `title` — tab label (used when the surface is a `group` child). Defaults to a name derived from `kind`. A `title` you set here is treated as user-chosen: it stays fixed. Omit it (or set `autoTitle`) to let a browser tab label itself from the page.
+- `autoTitle` — whether `title` is auto-managed. When `true`, a browser tab relabels itself as its page title changes (falling back to the URL without its scheme). Defaults to `true` when no `title` is given and `false` when one is — so an explicit `title` is sticky unless you also set `autoTitle: true`. Clearing a tab's title in the Edit dialog turns this back on.
 - `kind` — `"browser"` (default), `"terminal"`, `"new"` (blank chooser), or a plugin app name (e.g. `"preview"`).
 - `id` — optional stable identifier; surfaces with the same `id` preserve their session across config changes.
 - `url` — a web URL, a file path (relative to the project root), or a `data:text/html` URI for inline HTML.

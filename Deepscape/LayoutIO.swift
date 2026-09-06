@@ -160,13 +160,14 @@ extension WindowController {
     /// sits as a group child (i.e. becomes a tab's label).
     /// `title` and `style` label the node when it sits as a group child (i.e. carries a
     /// tab's own metadata); both are nil for interior (non-tab) nodes.
-    private func paneConfig(from node: PaneNode, title: String?, style: String? = nil) -> PaneConfig {
+    private func paneConfig(from node: PaneNode, title: String?, autoTitle: Bool = false, style: String? = nil) -> PaneConfig {
         switch node {
         case .surface(let surface):
-            return .surface(surfaceConfig(from: surface, title: title, tabID: nil, style: style))
+            return .surface(surfaceConfig(from: surface, title: title, autoTitle: autoTitle, tabID: nil, style: style))
         case .split(let split):
             return .split(PaneConfig.SplitConfig(
                 title: title,
+                autoTitle: autoTitle ? true : nil,
                 id: nil,
                 orientation: split.orientation,
                 ratios: split.ratios,
@@ -174,13 +175,14 @@ extension WindowController {
                 style: style
             ))
         case .group(let group):
-            return .group(groupConfig(from: group, title: title, style: style))
+            return .group(groupConfig(from: group, title: title, autoTitle: autoTitle, style: style))
         }
     }
 
-    private func groupConfig(from group: TabGroup, title: String?, style: String? = nil) -> PaneConfig.GroupConfig {
+    private func groupConfig(from group: TabGroup, title: String?, autoTitle: Bool = false, style: String? = nil) -> PaneConfig.GroupConfig {
         PaneConfig.GroupConfig(
             title: title,
+            autoTitle: autoTitle ? true : nil,
             id: nil,
             style: style,
             selected: group.tabs.firstIndex { $0.id == group.selectedTabID },
@@ -198,15 +200,17 @@ extension WindowController {
     private func tabConfig(from tab: Tab) -> PaneConfig {
         switch tab.pane {
         case .surface(let surface):
-            return .surface(surfaceConfig(from: surface, title: tab.title, tabID: tab.id, style: tab.styleOverride))
+            return .surface(surfaceConfig(from: surface, title: tab.title, autoTitle: tab.autoTitle, tabID: tab.id, style: tab.styleOverride))
         case .split, .group:
-            return paneConfig(from: tab.pane, title: tab.title, style: tab.styleOverride)
+            return paneConfig(from: tab.pane, title: tab.title, autoTitle: tab.autoTitle, style: tab.styleOverride)
         }
     }
 
-    private func surfaceConfig(from surface: Surface, title: String?, tabID: UUID?, style: String?) -> PaneConfig.SurfaceConfig {
+    private func surfaceConfig(from surface: Surface, title: String?, autoTitle: Bool = false, tabID: UUID?, style: String?) -> PaneConfig.SurfaceConfig {
         PaneConfig.SurfaceConfig(
             title: title,
+            // Written only when true; a missing flag on a titled config means sticky.
+            autoTitle: autoTitle ? true : nil,
             kind: surface.app,
             url: tabID.map { liveURL(forTab: $0, surface: surface) } ?? surface.url,
             command: surface.command,

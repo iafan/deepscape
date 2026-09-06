@@ -40,7 +40,9 @@ struct WindowLayoutSnapshot {
 
     /// A structural fingerprint of the tree: node types, split orientations + child counts,
     /// a surface's id + kind (so changing a blank chooser into a browser/terminal counts),
-    /// and each group's ordered tab (id + title) list and tab-bar chrome. Excludes selection,
+    /// and each group's ordered tab (id + user-chosen title) list and tab-bar chrome — an
+    /// auto-managed title is excluded so browser navigation doesn't record undo states.
+    /// Excludes selection,
     /// split ratios, toolbar width, window frame, and every surface *content* field (url/cwd) —
     /// so only genuinely undoable edits (moves, reorders, split/close, rename, type change)
     /// change it.
@@ -53,7 +55,9 @@ struct WindowLayoutSnapshot {
             return "sp:\(split.orientation.rawValue)[\(kids)]"
         case .group(let group):
             let tabs = group.tabs
-                .map { "\($0.id.uuidString)=\($0.title)~\(treeSignature(of: $0.pane))" }
+                // Include the title only when user-chosen: an auto-managed title (a browser
+                // tab relabeling itself as its page title changes) must not push undo states.
+                .map { "\($0.id.uuidString)=\($0.autoTitle ? "" : $0.title)~\(treeSignature(of: $0.pane))" }
                 .joined(separator: ",")
             return "g:\(group.toolbarHidden ? 1 : 0):\(group.toolbarStyle.rawValue):\(group.toolbarPosition.rawValue){\(tabs)}"
         }

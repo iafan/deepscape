@@ -41,7 +41,7 @@ Press **Enter** to confirm or **Escape** to cancel. Pressing Escape on an empty 
 
 ### Editing a tab
 
-Right-click the toolbar area and select **Edit current tab...** to change the active tab. Browser tabs let you edit both the URL and the title; terminal and split-layout tabs edit the title only.
+Right-click the toolbar area and select **Edit current tab...** to change the active tab. Browser tabs let you edit both the URL and the title; terminal and split-layout tabs edit the title only. Typing a title makes it stick; clearing it hands the label back to the browser, which then tracks the page title (long titles are trimmed to 30 characters in the tab, with the full title on hover).
 
 ### Removing a tab
 

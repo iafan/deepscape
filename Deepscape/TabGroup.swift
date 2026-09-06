@@ -244,7 +244,11 @@ enum PaneBuilder {
                              defaultToolbarStyle: defaultToolbarStyle,
                              defaultToolbarPosition: defaultToolbarPosition,
                              defaultToolbarWidth: defaultToolbarWidth)
-            return Tab(title: config.title ?? "Group", styleOverride: config.style, pane: pane)
+            // A config with an explicit title but no flag is user-chosen (sticky); a
+            // defaulted "Group" label is auto-managed.
+            return Tab(title: config.title ?? "Group",
+                       autoTitle: config.autoTitle ?? (config.title == nil),
+                       styleOverride: config.style, pane: pane)
         }
     }
 }

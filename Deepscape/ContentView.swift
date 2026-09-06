@@ -202,6 +202,9 @@ struct ContentView: View {
         tabViewStore.onOpenNewTab = { [weak windowController] sourceSurfaceID, url, background in
             windowController?.openURLInNewTab(url, fromSurface: sourceSurfaceID, background: background)
         }
+        tabViewStore.onAutoTitle = { [weak windowController] surfaceID, title in
+            windowController?.applyAutoTitle(title, forSurface: surfaceID)
+        }
     }
 
     // MARK: - Window content

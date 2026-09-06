@@ -17,6 +17,9 @@ struct TabBar: View {
 
     struct Item {
         var content: ItemContent
+        /// Full text shown as a hover tooltip when the displayed label is truncated (the
+        /// pill trims long titles). `nil` for items that need no tooltip (e.g. icons).
+        var tooltip: String? = nil
     }
 
     var style: Style
@@ -178,6 +181,7 @@ struct TabBar: View {
                     .frame(maxWidth: axis == .vertical ? .infinity : nil, alignment: .leading)
                     .contentShape(Rectangle())
                     .matchedGeometryEffect(id: index, in: highlight, isSource: true)
+                    .help(item.tooltip ?? "")
                 }
                 .buttonStyle(.plain)
                 .background(

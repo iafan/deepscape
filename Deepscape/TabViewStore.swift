@@ -35,6 +35,11 @@ class TabViewStore {
     /// `background` leaves the tab unselected (middle-/command-click).
     var onOpenNewTab: ((_ sourceSurfaceID: UUID, _ url: URL, _ background: Bool) -> Void)?
 
+    /// A browser surface reported a new auto-title (page title, or URL sans scheme). Routed
+    /// through `SurfaceRegistry` to the window currently hosting the surface, which relabels
+    /// the owning tab — but only if that tab's title is still auto-managed.
+    var onAutoTitle: ((_ surfaceID: UUID, _ title: String) -> Void)?
+
     func view(for tab: Tab, projectDir: String?) -> NSView {
         // Only surface tabs have a view; a subdivided tab renders its sub-panes.
         guard case .surface(let surface) = tab.pane else { return NSView() }
@@ -496,6 +501,11 @@ class TabViewStore {
             coordinator.onOpenNewTab = { url, background in
                 SurfaceRegistry.shared.openNewTab(fromSurface: surfaceID, url: url, background: background)
             }
+            // Relay page title/URL changes so an auto-titled browser tab re-labels itself.
+            coordinator.onAutoTitle = { title in
+                SurfaceRegistry.shared.deliverAutoTitle(surfaceID: surfaceID, title: title)
+            }
+            coordinator.observeAutoTitle()
             reg.coordinators[surfaceID] = coordinator
             return container
 

@@ -288,6 +288,53 @@ enum WebView {
         /// `background` opens the tab without selecting it (middle-/command-clicks).
         var onOpenNewTab: ((_ url: URL, _ background: Bool) -> Void)?
 
+        /// Fired (browser surfaces only) whenever the page title or URL changes, with an
+        /// auto-title suitable for the tab: the page title, or the URL sans scheme when the
+        /// page has no title. The host applies it only to tabs whose title is auto-managed.
+        var onAutoTitle: ((_ title: String) -> Void)?
+        private var titleObservation: NSKeyValueObservation?
+        private var urlObservation: NSKeyValueObservation?
+
+        /// Start relaying page title/URL changes through `onAutoTitle`. Called once, after
+        /// `wkWebView` is set, for browser surfaces only.
+        func observeAutoTitle() {
+            guard let webView = wkWebView else { return }
+            let fire: (WKWebView, Any) -> Void = { [weak self] _, _ in self?.fireAutoTitle() }
+            titleObservation = webView.observe(\.title, options: [.new], changeHandler: fire)
+            urlObservation = webView.observe(\.url, options: [.new], changeHandler: fire)
+            // KVO only fires on *changes*; seed the current value once so a page that's
+            // already loaded (or one that never sets a title) still gets a label. Deferred
+            // so it can't mutate tab state during the render pass that created this view.
+            DispatchQueue.main.async { [weak self] in self?.fireAutoTitle() }
+        }
+
+        /// Re-emit the current page title on demand — e.g. when the user clears a tab's
+        /// title in the Edit dialog, flipping it back to auto-managed while the page is
+        /// already loaded (so no KVO change would otherwise fire).
+        func emitAutoTitle() { fireAutoTitle() }
+
+        private func fireAutoTitle() {
+            guard let webView = wkWebView else { return }
+            let title: String
+            if let pageTitle = webView.title, !pageTitle.isEmpty {
+                title = pageTitle
+            } else if let url = webView.url {
+                title = Coordinator.titleSansScheme(url)
+            } else {
+                return
+            }
+            onAutoTitle?(title)
+        }
+
+        /// A URL rendered without its scheme (e.g. `https://example.com/x` → `example.com/x`),
+        /// dropping a lone trailing slash — the fallback tab label when a page has no title.
+        static func titleSansScheme(_ url: URL) -> String {
+            var s = url.absoluteString
+            if let sep = s.range(of: "://") { s = String(s[sep.upperBound...]) }
+            if s.hasSuffix("/") { s.removeLast() }
+            return s
+        }
+
         func userContentController(_ userContentController: WKUserContentController,
                                    didReceive message: WKScriptMessage) {
             NSLog("[WebView JS] %@", String(describing: message.body))

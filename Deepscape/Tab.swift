@@ -14,6 +14,14 @@ import Foundation
 struct Tab: Identifiable, Hashable {
     let id: UUID
     var title: String
+    /// Whether `title` is auto-managed rather than user-chosen. `true` for programmatic
+    /// and default titles (a new tab, a browser tab labeled from its page/URL): these may
+    /// be overwritten automatically — e.g. a browser tab re-labels itself as the page
+    /// title changes — and are excluded from the undo signature so navigation doesn't spam
+    /// the undo stack. `false` once the user renames the tab: the title becomes sticky
+    /// (never auto-changed) and counts as an undoable edit. A config/session carrying an
+    /// explicit title but omitting the flag is treated as user-chosen (sticky).
+    var autoTitle: Bool
     var configKey: String
     /// This tab's content. `.surface` renders one app; `.split` renders sub-panes.
     var pane: PaneNode
@@ -22,26 +30,30 @@ struct Tab: Identifiable, Hashable {
     /// it too, setting the base theme for everything inside it.
     var styleOverride: String?
 
-    init(id: UUID = UUID(), title: String, configKey: String = "",
+    init(id: UUID = UUID(), title: String, autoTitle: Bool = true, configKey: String = "",
          styleOverride: String? = nil, pane: PaneNode) {
         self.id = id
         self.title = title
+        self.autoTitle = autoTitle
         self.configKey = configKey
         self.styleOverride = styleOverride
         self.pane = pane
     }
 
     /// Convenience for the common leaf case: a tab showing a single surface.
-    init(id: UUID = UUID(), title: String, surface: Surface, configKey: String = "",
-         styleOverride: String? = nil) {
-        self.init(id: id, title: title, configKey: configKey,
+    init(id: UUID = UUID(), title: String, autoTitle: Bool = true, surface: Surface,
+         configKey: String = "", styleOverride: String? = nil) {
+        self.init(id: id, title: title, autoTitle: autoTitle, configKey: configKey,
                   styleOverride: styleOverride, pane: .surface(surface))
     }
 
     /// Build a leaf tab from a surface config, labeling it from the config's title
-    /// (falling back to a name derived from the surface kind).
+    /// (falling back to a name derived from the surface kind). A config that carries an
+    /// explicit title but omits `autoTitle` is treated as user-chosen (sticky); a config
+    /// with no title at all gets an auto-derived, auto-managed one.
     init(id: UUID = UUID(), from config: PaneConfig.SurfaceConfig, configKey: String) {
         self.init(id: id, title: config.title ?? PaneBuilder.defaultTitle(forKind: config.kind),
+                  autoTitle: config.autoTitle ?? (config.title == nil),
                   configKey: configKey, styleOverride: config.style,
                   pane: .surface(Surface(from: config)))
     }
@@ -50,6 +62,12 @@ struct Tab: Identifiable, Hashable {
     /// group is never left without tabs (new window, closed last tab, empty config).
     static func newTab() -> Tab {
         Tab(title: "New Tab", surface: Surface(app: .new))
+    }
+
+    /// A tab title trimmed for display in the tab bar and menus: at most 30 characters,
+    /// with an ellipsis when truncated. The full title is shown as a hover tooltip.
+    static func truncatedTitle(_ title: String) -> String {
+        title.count <= 30 ? title : String(title.prefix(29)) + "…"
     }
 
     /// The surface this tab shows, or nil when the tab is subdivided (`.split`).
@@ -83,6 +101,7 @@ struct Tab: Identifiable, Hashable {
     static func == (lhs: Tab, rhs: Tab) -> Bool {
         lhs.id == rhs.id
             && lhs.title == rhs.title
+            && lhs.autoTitle == rhs.autoTitle
             && lhs.configKey == rhs.configKey
             && lhs.styleOverride == rhs.styleOverride
             && lhs.pane == rhs.pane

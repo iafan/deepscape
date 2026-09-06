@@ -70,7 +70,13 @@ struct TabStripView: View {
         TabBar(
             style: toolbarStyle.tabBarStyle,
             axis: toolbarPosition.isVertical ? .vertical : .horizontal,
-            items: tabs.map { .init(content: .text($0.title)) },
+            // Pills show a title trimmed to 30 chars; the full title is a hover tooltip
+            // (only when actually truncated, so short tabs get no redundant tooltip).
+            items: tabs.map { tab in
+                let display = Tab.truncatedTitle(tab.title)
+                return .init(content: .text(display),
+                             tooltip: display == tab.title ? nil : tab.title)
+            },
             selectedIndex: tabs.firstIndex { $0.id == selectedTabID },
             highlightBgColor: highlightActive
                 ? settings.themeColor("colors.selectionBg", for: colorScheme) : nil,
