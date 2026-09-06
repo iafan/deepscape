@@ -494,7 +494,8 @@ class TabViewStore {
             schemeHandler.projectDir = projectDir
             schemeHandler.appOverrides = appOverrides
             let (container, _, coordinator) = WebView.createWebView(
-                url: url, injectScripts: surface.injectScripts, schemeHandler: schemeHandler
+                url: url, injectScripts: surface.injectScripts, schemeHandler: schemeHandler,
+                enableAdBlock: true
             )
             // Route through the registry so it reaches whichever window currently hosts this
             // surface (it may have moved), mirroring notification delivery.

@@ -75,3 +75,4 @@ Xcode auto-registers new Swift files — do not manually edit `project.pbxproj` 
 - Always check if changed functionality needs to be reflected in user-facing docs (`docs/` folder).
 - When renaming a file, use `git mv old new` first, then edit the renamed file. This preserves git history and produces a clean diff.
 - Never commit immediately — always give the user a chance to test first.
+- Never launch or quit the Deepscape app yourself — ask the user to run tests in the app and report back.

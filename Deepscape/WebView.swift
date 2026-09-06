@@ -184,7 +184,8 @@ enum WebView {
     static func createWebView(
         url: URL? = nil,
         injectScripts: [URL] = [],
-        schemeHandler: WKURLSchemeHandler? = nil
+        schemeHandler: WKURLSchemeHandler? = nil,
+        enableAdBlock: Bool = false
     ) -> (WebViewContainer, WKWebView, Coordinator) {
         let coordinator = Coordinator()
 
@@ -195,6 +196,12 @@ enum WebView {
         config.userContentController.addScriptMessageHandler(coordinator.bridge, contentWorld: .page, name: "deepscape")
         config.userContentController.addScriptMessageHandler(coordinator.fileSystemBridge, contentWorld: .page, name: "fileSystemAPI")
         addAllScripts(to: config.userContentController, injectScripts: injectScripts)
+
+        // Ad blocking (browser tabs only): add the compiled content rule lists and register
+        // the controller so a change to ~/.deepscape/adblock-rules refreshes this tab live.
+        if enableAdBlock {
+            AdBlockManager.shared.register(controller: config.userContentController)
+        }
 
         if let schemeHandler {
             config.setURLSchemeHandler(schemeHandler, forURLScheme: "deepscape")
