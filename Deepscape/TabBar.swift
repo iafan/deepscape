@@ -503,6 +503,16 @@ final class TabDragAreaView: NSView, NSDraggingSource {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
+    /// Whether `windowPoint` (window base coords) falls on one of this strip's tab buttons.
+    /// The window drag strip calls this to yield left- and right-clicks that land on a tab,
+    /// so a tab selection / context menu wins over the strip's own drag / menu.
+    func containsTab(atWindowPoint windowPoint: NSPoint) -> Bool {
+        let local = convert(windowPoint, from: nil)
+        guard bounds.contains(local) else { return false }
+        let sp = CGPoint(x: local.x, y: bounds.height - local.y)
+        return tabFrames.values.contains { $0.contains(sp) }
+    }
+
     fileprivate func apply(_ config: TabDragArea) {
         tabFrames = config.tabFrames
         tabIDs = config.tabIDs

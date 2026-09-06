@@ -23,21 +23,30 @@ class WindowDragView: NSView {
     override var mouseDownCanMoveWindow: Bool { false }
 
     // The strip is overlaid on top of the pane content, so it covers the tab bar that sits
-    // in the window's top edge. Without this, a left-click on a tab button would be swallowed
-    // by the strip. On a left mouse-down, probe what's underneath us at this point (by hiding
-    // ourselves momentarily); if a tab button (TabDragAreaView, which itself only claims
-    // points that fall on a tab) would take the click, yield it by returning nil. Empty parts
-    // of the strip still return self and stay draggable. Other event types are unaffected.
+    // in the window's top edge. Without this, a click on a tab button would be swallowed by
+    // the strip. On a left- or right-mouse-down, if a tab button sits beneath us at this
+    // point, yield the event by returning nil so the tab handles it (selection on left, its
+    // context menu on right) instead of the strip (drag on left, window menu on right). Empty
+    // parts of the strip still return self, so dragging and the window menu keep working.
     override func hitTest(_ point: NSPoint) -> NSView? {
         let normal = super.hitTest(point)
-        guard normal === self, NSApp.currentEvent?.type == .leftMouseDown else { return normal }
+        guard normal === self, let type = NSApp.currentEvent?.type,
+              type == .leftMouseDown || type == .rightMouseDown else { return normal }
         guard let contentView = window?.contentView,
               let windowPoint = superview?.convert(point, to: nil) else { return normal }
-        let wasHidden = isHidden
-        isHidden = true
-        let below = contentView.hitTest(windowPoint)
-        isHidden = wasHidden
-        return below is TabDragAreaView ? nil : normal
+        return Self.tabView(in: contentView, atWindowPoint: windowPoint) != nil ? nil : normal
+    }
+
+    /// The first tab-strip view (in `view`'s subtree) that has a tab button under
+    /// `windowPoint`, or nil if none — used to decide whether to yield a click to a tab.
+    private static func tabView(in view: NSView, atWindowPoint windowPoint: NSPoint) -> NSView? {
+        if let strip = view as? TabDragAreaView, strip.containsTab(atWindowPoint: windowPoint) {
+            return strip
+        }
+        for sub in view.subviews {
+            if let found = tabView(in: sub, atWindowPoint: windowPoint) { return found }
+        }
+        return nil
     }
 
     override func mouseDown(with event: NSEvent) {
