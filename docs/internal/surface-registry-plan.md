@@ -1,8 +1,9 @@
 # Surface Registry — Implementation Plan
 
-Status: **in progress**. This document is the source of truth for making surfaces
-(browser views, terminals, plugin views) movable between windows while staying
-alive. Update it as decisions change or phases complete.
+Status: **complete** (all phases done). This document is the source of truth for making
+surfaces (browser views, terminals, plugin views) movable between windows while staying
+alive. Kept as the reference for how the shipped system works; the *Open questions* below
+are future polish, not blockers.
 
 ## Goal
 
@@ -471,11 +472,29 @@ Known gaps (candidates for Phase 8 polish): no drop animation / gap-opening in t
 strip (the insertion line is the only affordance), and the *in-strip* drag image is still a static
 pill snapshot rather than a live-following preview.
 
-### Phase 8 — cleanups  *(last)*
+### Phase 8 — cleanups  *(done)*
 
-- Trim the development diagnostic logs (`detachTab`/`adoptSingleTab`/`receiveTab`, the
-  per-attach lines, `stamped`/`sweeping`, the `refusing surface` ownership-guard line) down
-  to a sustainable structural set, once the feature has proven stable in daily use.
+Trimmed the development diagnostics down to a sustainable structural set, and made the
+logger itself cheaper, now that the surface machinery has proven stable in daily use.
+
+- **Logger off the main thread.** `debugLog` now dispatches the file write onto a serial
+  queue holding one long-lived, end-seeked `FileHandle`, instead of an open/seek/write/close
+  per call on the caller's (usually main) thread. The message is an `@autoclosure` built on
+  the caller — kept non-escaping, so no `self.` churn at the call sites.
+- **Cut the per-interaction noise.** Removed the lines that fired on ordinary rendering:
+  the per-render/per-switch surface lines in `TabContentContainerView` (`attach surface`,
+  `refusing surface`, `reassertSurface`), and the low-signal lifecycle chatter in
+  `SurfaceRegistry` (`closeView`, `stamped`, `suspended`/`unsuspended`, `revived`).
+- **Collapsed the double-logs.** One line each where two had described the same event:
+  `removeView` (dropped its per-kind "destroyed …" sub-lines), `detachTab` (was
+  `moving` + `detached into new window`), and surface creation in `TabViewStore` (dropped
+  `created webview/terminal/plugin …`; the `view(for:) CREATE …` line already carries id,
+  app, container type, and registry total).
+- **Kept the genuine one-per-transition markers:** `view(for:) CREATE`, `removeView`,
+  `sweeping`, the move operations (`detachTab`/`moveTab`/`receiveTab`/`adoptSingleTab`),
+  and plugin lifecycle (`ready, navigated` / `launch failed`).
+- **Doc-comment fix.** The `gcUnreferenced` description had drifted above `setNeedsGC` in
+  `SurfaceRegistry`; moved it back onto `gcUnreferenced`.
 
 ## Open questions
 
