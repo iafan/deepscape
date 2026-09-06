@@ -148,6 +148,15 @@ extension WindowController {
             menu.insertItem(sep, at: tabs.count)
         }
 
+        // Window identity header at the very top (above any tab list). Rebuilt each open
+        // via the dynamic-item tag so it tracks the live window title.
+        let headerSep = NSMenuItem.separator()
+        headerSep.tag = Self.tabMenuItemTag
+        menu.insertItem(headerSep, at: 0)
+        let windowHeader = NSMenuItem.sectionHeader(title: MenuIdentity.window(windowMenuLabel))
+        windowHeader.tag = Self.tabMenuItemTag
+        menu.insertItem(windowHeader, at: 0)
+
         // Update static items
         alwaysOnTopItem.state = alwaysOnTop ? .on : .off
         trafficLightsItem.title = trafficLightsHidden ? "Show traffic lights" : "Hide traffic lights"
@@ -161,8 +170,7 @@ extension WindowController {
         if let tab = tabs.first(where: { $0.id == selectedTabID }) {
             currentTabItem.isEnabled = true
             let sub = NSMenu()
-            sub.addItem(.sectionHeader(title: tab.title))
-            sub.addItem(.separator())
+            sub.addIdentityHeader(MenuIdentity.tab(tab))
             for item in buildTabMenu(for: tab).items {
                 sub.addItem(item.copy() as! NSMenuItem)
             }

@@ -294,8 +294,7 @@ extension WindowController {
 
         let menu = NSMenu()
         menu.autoenablesItems = false
-        menu.addItem(.sectionHeader(title: tab.title))
-        menu.addItem(.separator())
+        menu.addIdentityHeader(MenuIdentity.tab(tab))
         for item in buildPaneTabMenu(for: tab, in: group).items {
             menu.addItem(item.copy() as! NSMenuItem)
         }
@@ -315,6 +314,9 @@ extension WindowController {
         // Honor each item's own `isEnabled` (e.g. Close Pane disabled at one pane);
         // otherwise NSMenu auto-enables any item whose action resolves.
         menu.autoenablesItems = false
+
+        // Panes have no name, so a plain identity header.
+        menu.addIdentityHeader(MenuIdentity.pane)
 
         // Tab list, shown only when this pane's tab bar is hidden (mirrors the window
         // drag-strip menu, which surfaces tabs the hidden bar can't).
@@ -356,6 +358,8 @@ extension WindowController {
         let menu = NSMenu()
         // Keep Close Pane's own disabled state (one pane left) instead of auto-enabling.
         menu.autoenablesItems = false
+        // Panes have no name, so a plain identity header (matches showPaneBackgroundMenu).
+        menu.addIdentityHeader(MenuIdentity.pane)
         menu.addItem(paneAddTabItem(for: group))
         menu.addItem(.separator())
         menu.addItem(paneToolbarStyleItem(for: group))
@@ -435,8 +439,7 @@ extension WindowController {
         item.image = NSImage(systemSymbolName: "capsule", accessibilityDescription: nil)
         let sub = NSMenu()
         sub.autoenablesItems = false
-        sub.addItem(.sectionHeader(title: tab.title))
-        sub.addItem(.separator())
+        sub.addIdentityHeader(MenuIdentity.tab(tab))
         for menuItem in buildPaneTabMenu(for: tab, in: group).items {
             sub.addItem(menuItem.copy() as! NSMenuItem)
         }
