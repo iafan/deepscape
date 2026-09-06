@@ -66,6 +66,12 @@ struct TabBar: View {
     /// The source pane's frame in screen coordinates, evaluated lazily at drag start. Drives
     /// the detach-preview overlay's size and position. `nil` in previews (no overlay).
     var paneScreenFrame: (() -> CGRect?)? = nil
+    /// Breathing room between the visible tabs and the strip's outer edges, on all sides.
+    /// Applied *inside* the strip (around the tab content only), so the reactive area — the
+    /// right-click / drag / drop overlays, which fill the full frame — still extends to the
+    /// edges. Hosts pass their edge inset here rather than padding the strip from outside,
+    /// which would leave that band unreactive.
+    var contentInset: CGFloat = 0
 
     @State private var tabFrames: [Int: CGRect] = [:]
     /// A leading-edge probe's frame in the scroll viewport's coordinate space; its
@@ -248,6 +254,9 @@ struct TabBar: View {
 
             ScrollView(axisIsVertical ? .vertical : .horizontal, showsIndicators: false) {
                 strip
+                    // Inset the visible tabs from the edges here (not on the host), so the
+                    // overlays below — which fill this frame — stay reactive edge to edge.
+                    .padding(contentInset)
                     .frame(
                         minWidth: geo.size.width,
                         minHeight: geo.size.height,
@@ -330,7 +339,7 @@ struct TabBar: View {
         // forcing a height) gets exactly the content height. The tabs inside fill
         // whatever height the strip is given. Vertical strips size to their width
         // and fill the available height, so they impose no minimum here.
-        .frame(minHeight: axisIsVertical ? nil : Self.intrinsicHeight(for: style))
+        .frame(minHeight: axisIsVertical ? nil : Self.intrinsicHeight(for: style) + contentInset * 2)
         .onAppear { DispatchQueue.main.async { animationsEnabled = true } }
     }
 

@@ -487,6 +487,9 @@ struct PaneView: View {
                 isWindowFocused: windowController.isWindowFocused && isActivePane,
                 accentedIndex: group.accentedIndex,
                 tabBarColors: tabBarColors,
+                // Inset the tabs from the pane edges *inside* the strip, so the strip's
+                // right-click / drag area still reaches the edges (no dead border band).
+                contentInset: stripInset,
                 onSelect: { index in
                     windowController.activeGroupID = group.id
                     group.select(group.tabs[index].id)
@@ -513,8 +516,6 @@ struct PaneView: View {
                     return window.convertToScreen(group.frameInWindow)
                 }
             )
-            // Inset the strip on all sides so it doesn't touch the pane edges.
-            .padding(stripInset)
             // Keep a left sidebar's tabs clear of the window traffic lights.
             .padding(.top, leftStripTopInset)
         }

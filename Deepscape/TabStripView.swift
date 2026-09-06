@@ -28,6 +28,9 @@ struct TabStripView: View {
     /// Per-window color overrides for this tab bar; `nil` for each color keeps the theme
     /// default. Only the top-level toolbar receives these (nested panes pass `nil`).
     var tabBarColors: TabBarColors? = nil
+    /// Breathing room between the visible tabs and the strip's outer edges. Applied inside
+    /// the strip so the reactive area still reaches the edges — see `TabBar.contentInset`.
+    var contentInset: CGFloat = 0
 
     /// Selecting an existing tab at the given index. Fires on every click, including a
     /// click on the already-selected tab (so a container tab can re-activate its pane).
@@ -94,7 +97,8 @@ struct TabStripView: View {
             tabIDs: tabs.map(\.id),
             onDropTab: onDropTab,
             onDetachTab: onDetachTab,
-            paneScreenFrame: paneScreenFrame
+            paneScreenFrame: paneScreenFrame,
+            contentInset: contentInset
         )
     }
 }
