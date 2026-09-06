@@ -96,7 +96,7 @@ extension WindowController {
         guard allTabs.count > 1,
               let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
         let tab = group.tabs[index]
-        debugLog("detachTab: moving [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") app=\(String(describing: tab.surface?.app))")
+        debugLog("detachTab: [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") into a new window")
 
         _ = WindowManager.shared.createWindow(liveTab: tab, frame: frame)
 
@@ -108,7 +108,6 @@ extension WindowController {
             group.selectedTabID = group.tabs[max(index - 1, 0)].id
         }
         NSApp.activate(ignoringOtherApps: true)
-        debugLog("WindowController: detached tab \(tab.title) into a new window")
     }
 
     /// Move a tab into another tab group — in this or any other window — keeping its

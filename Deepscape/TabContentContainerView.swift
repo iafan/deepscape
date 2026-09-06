@@ -42,7 +42,6 @@ struct TabContentContainerView: NSViewRepresentable {
         // terminal until nudged). Ownership is decided from the live tab tree, not by racing
         // deferred reasserts.
         guard container.isLegitimateHost(for: tab) else {
-            debugLog("TabContentContainer: refusing surface \(tab.surfaceID?.uuidString.prefix(4) ?? "nil") [\(tab.title)] — tab not in this window; container \(ObjectIdentifier(container).hashValue & 0xffff)")
             return
         }
 
@@ -65,7 +64,6 @@ struct TabContentContainerView: NSViewRepresentable {
         }
 
         if container.subviews.first !== child {
-            debugLog("TabContentContainer: attach surface \(tab.surfaceID?.uuidString.prefix(4) ?? "nil") [\(tab.title)] \(type(of: child)) → container \(ObjectIdentifier(container).hashValue & 0xffff); was in window=\(child.window != nil)")
             container.subviews.forEach { $0.removeFromSuperview() }
             container.addSubview(child)
             child.frame = container.bounds
@@ -168,7 +166,6 @@ class TabContentContainer: NSView {
         guard isLegitimateHost(for: tab) else { return }
         let surface = store.view(for: tab, projectDir: projectDir)
         guard surface.superview !== self else { return }
-        debugLog("TabContentContainer: reassertSurface \(tab.surfaceID?.uuidString.prefix(4) ?? "nil") [\(tab.title)] → container \(ObjectIdentifier(self).hashValue & 0xffff)")
         surface.removeFromSuperview()
         addSubview(surface)
         surface.frame = bounds

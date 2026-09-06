@@ -486,7 +486,6 @@ class TabViewStore {
                 url: url, injectScripts: surface.injectScripts, schemeHandler: schemeHandler
             )
             reg.coordinators[surfaceID] = coordinator
-            debugLog("TabViewStore: created webview for \(title)")
             return container
 
         case .terminal:
@@ -516,7 +515,6 @@ class TabViewStore {
             container.onNotification = { notifTitle, body in
                 SurfaceRegistry.shared.deliverNotification(surfaceID: surfaceID, title: notifTitle, body: body, transient: true)
             }
-            debugLog("TabViewStore: created terminal for \(title)")
             return container
 
         case .plugin(let name):
@@ -550,7 +548,6 @@ class TabViewStore {
                 }
             }
 
-            debugLog("TabViewStore: created plugin webview for \(title) (app: \(name))")
             return container
         }
     }

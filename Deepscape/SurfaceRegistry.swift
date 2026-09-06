@@ -100,17 +100,15 @@ final class SurfaceRegistry {
     /// that may recreate (e.g. an app-type change); does NOT tombstone.
     func removeView(for surfaceID: UUID) {
         if let view = views[surfaceID] {
-            debugLog("SurfaceRegistry: removeView \(surfaceID.uuidString.prefix(4)) \(type(of: view)) superview=\(view.superview != nil) window=\(view.window != nil)")
+            debugLog("SurfaceRegistry: removeView \(surfaceID.uuidString.prefix(4)) \(type(of: view))")
             if let container = view as? TerminalContainer {
                 container.destroySurface()
-                debugLog("SurfaceRegistry: destroyed terminal surface for \(surfaceID.uuidString.prefix(4))")
             } else if let coordinator = coordinators[surfaceID],
                       let webView = coordinator.wkWebView {
                 webView.stopLoading()
                 webView.loadHTMLString("", baseURL: nil)
                 webView.removeFromSuperview()
                 coordinator.wkWebView = nil
-                debugLog("SurfaceRegistry: destroyed webview for \(surfaceID.uuidString.prefix(4))")
             }
         }
         views.removeValue(forKey: surfaceID)
@@ -129,19 +127,11 @@ final class SurfaceRegistry {
     /// The sweep destroys it once the grace window elapses without a new reference.
     func closeView(for surfaceID: UUID?) {
         guard let surfaceID else { return }
-        debugLog("SurfaceRegistry: closeView (deferred) \(surfaceID.uuidString.prefix(4))")
         closedSurfaceIDs.insert(surfaceID)
         stamp(surfaceID, now: Date())
         sweepExpired()
     }
 
-    /// Garbage-collect surfaces no longer referenced by any window's tabs — the global
-    /// union across `WindowController.allControllers`, so one window's GC never reaps a
-    /// surface another window still shows. Unreferenced surfaces are **stamped**, not
-    /// destroyed (deferred GC): they stay live through the grace window and a sweep reaps
-    /// them, unless re-referenced first (which revives them). `excluding` drops a window
-    /// that is closing but has not yet left the controller registry, so its surfaces are
-    /// stamped promptly. Being referenced clears any pending stamp/blank (revival).
     /// Request a garbage-collection pass, coalesced to the end of the current runloop turn.
     /// Callers that fire on any tab-tree change (`syncStore`) use this so redundant signals
     /// collapse into one sweep; the `gcUnreferenced` union guard then skips it entirely when
@@ -156,6 +146,13 @@ final class SurfaceRegistry {
         }
     }
 
+    /// Garbage-collect surfaces no longer referenced by any window's tabs — the global
+    /// union across `WindowController.allControllers`, so one window's GC never reaps a
+    /// surface another window still shows. Unreferenced surfaces are **stamped**, not
+    /// destroyed (deferred GC): they stay live through the grace window and a sweep reaps
+    /// them, unless re-referenced first (which revives them). `excluding` drops a window
+    /// that is closing but has not yet left the controller registry, so its surfaces are
+    /// stamped promptly. Being referenced clears any pending stamp/blank (revival).
     func gcUnreferenced(excluding excluded: WindowController? = nil) {
         var referenced = Set<UUID>()
         for controller in WindowController.allControllers where controller !== excluded {
@@ -171,7 +168,6 @@ final class SurfaceRegistry {
         for id in views.keys {
             if referenced.contains(id) {
                 if eol.removeValue(forKey: id) != nil {
-                    debugLog("SurfaceRegistry: revived \(id.uuidString.prefix(4)) (referenced again)")
                     unsuspend(id)
                 }
                 closedSurfaceIDs.remove(id)
@@ -187,7 +183,6 @@ final class SurfaceRegistry {
     private func stamp(_ surfaceID: UUID, now: Date) {
         guard eol[surfaceID] == nil else { return }
         eol[surfaceID] = now
-        debugLog("SurfaceRegistry: stamped \(surfaceID.uuidString.prefix(4)) for eol (+\(Int(graceInterval))s)")
         suspend(surfaceID)
         scheduleSweepIfNeeded()
     }
@@ -203,14 +198,12 @@ final class SurfaceRegistry {
     private func suspend(_ surfaceID: UUID) {
         guard let webView = webView(for: surfaceID) else { return }
         webView.setAllMediaPlaybackSuspended(true)
-        debugLog("SurfaceRegistry: suspended web surface \(surfaceID.uuidString.prefix(4))")
     }
 
     /// Resume a surface revived within its grace window (referenced again), undoing `suspend`.
     private func unsuspend(_ surfaceID: UUID) {
         guard let webView = webView(for: surfaceID) else { return }
         webView.setAllMediaPlaybackSuspended(false)
-        debugLog("SurfaceRegistry: unsuspended web surface \(surfaceID.uuidString.prefix(4))")
     }
 
     /// The `WKWebView` backing a surface, whether it's a browser tab or a plugin.
