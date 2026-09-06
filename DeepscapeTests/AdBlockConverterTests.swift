@@ -101,6 +101,41 @@ final class AdBlockConverterTests: XCTestCase {
         XCTAssertEqual(rule.resourceTypes, ["raw", "style-sheet"])
     }
 
+    func testPingMapsToPingNotRaw() {
+        // ABP $ping = hyperlink auditing / sendBeacon only. WebKit `raw` means ALL
+        // XHR/fetch, so mapping $ping to raw over-blocks (broke YouTube's videoplayback
+        // XHRs via EasyPrivacy's `*$ping,third-party`). It must map to WebKit `ping`.
+        guard case .network(let rule) = FilterRuleParser.parse("*$ping,third-party") else {
+            return XCTFail("expected network rule")
+        }
+        XCTAssertEqual(rule.resourceTypes, ["ping"])
+        XCTAssertEqual(rule.loadType, ["third-party"])
+    }
+
+    func testWebsocketAndOtherMapToOwnTypes() {
+        guard case .network(let ws) = FilterRuleParser.parse("||x.com^$websocket") else {
+            return XCTFail("expected network rule")
+        }
+        XCTAssertEqual(ws.resourceTypes, ["websocket"])
+        guard case .network(let other) = FilterRuleParser.parse("||x.com^$other") else {
+            return XCTFail("expected network rule")
+        }
+        XCTAssertEqual(other.resourceTypes, ["other"])
+        guard case .network(let beacon) = FilterRuleParser.parse("||x.com^$beacon") else {
+            return XCTFail("expected network rule")
+        }
+        XCTAssertEqual(beacon.resourceTypes, ["ping"])
+    }
+
+    func testXhrStaysRaw() {
+        // XHR/fetch must remain `raw` so a googlevideo.com/videoplayback XHR is governed by
+        // raw rules, not swept up by a broad $ping block.
+        guard case .network(let rule) = FilterRuleParser.parse("||x.com^$xhr") else {
+            return XCTFail("expected network rule")
+        }
+        XCTAssertEqual(rule.resourceTypes, ["raw"])
+    }
+
     func testNegatedTypesExpandToComplement() {
         guard case .network(let rule) = FilterRuleParser.parse("||x.com^$~script") else {
             return XCTFail("expected network rule")

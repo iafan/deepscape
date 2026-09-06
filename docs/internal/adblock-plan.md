@@ -41,15 +41,18 @@ errors, all chunks compile in WebKit.
 
 ### 🐛 Known bugs to fix next
 
-**1. YouTube video does not load — over-blocking (HIGH PRIORITY, tier 1).**
-Root cause: `$ping` is mapped to WebKit's `raw` resource type. In ABP `$ping` means only
+**1. YouTube video does not load — over-blocking (HIGH PRIORITY, tier 1). ✅ FIXED.**
+Root cause: `$ping` was mapped to WebKit's `raw` resource type. In ABP `$ping` means only
 hyperlink-auditing / `sendBeacon` pings, but WebKit `raw` means **all XHR/fetch**. So
-EasyPrivacy's `*$ping,third-party` (easyprivacy.txt) becomes "block ALL third-party
-XHR/fetch", which kills `googlevideo.com/videoplayback` and `youtubei.googleapis.com` API
-calls. `$other`/`$websocket` mapped to `raw` are wrong the same way.
+EasyPrivacy's `*$ping,third-party` (easyprivacy.txt) became "block ALL third-party
+XHR/fetch", which killed `googlevideo.com/videoplayback` and `youtubei.googleapis.com` API
+calls. `$other`/`$websocket` mapped to `raw` were wrong the same way.
 
-Fix — WebKit actually supports narrow types natively (probed against `WKContentRuleListStore`
-on macOS 26). Update `resourceTypeMap` in `FilterRuleParser.swift`:
+Fix (applied) — WebKit supports narrow types natively (probed against `WKContentRuleListStore`
+on macOS 26). `resourceTypeMap` in `FilterRuleParser.swift` now maps `ping`/`beacon`→`ping`,
+`other`→`other`, `websocket`→`websocket`; `xhr`/`xmlhttprequest` stay `raw`. The three new
+types were added to `CBResourceType` (and its `all` set, so `~type` complements include them).
+Tests: `testPingMapsToPingNotRaw`, `testWebsocketAndOtherMapToOwnTypes`, `testXhrStaysRaw`.
 
 | ABP option | current (wrong) | correct WebKit type |
 |---|---|---|

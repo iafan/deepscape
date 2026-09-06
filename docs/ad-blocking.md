@@ -50,8 +50,9 @@ Blocking uses two tiers, mirroring how uBlock Origin / AdGuard work on Safari:
 
 - Address patterns: `||domain.com^`, `|https://…`, `…|`, `*` wildcards, `/regex/` literals.
 - Options: `$script`, `$image`, `$stylesheet`, `$font`, `$media`, `$xmlhttprequest`,
-  `$subdocument`, `$document`, `$popup`, and their `~negated` forms; `$third-party` /
-  `$first-party`; `$domain=a.com|~b.com`; `$match-case`; `$important`.
+  `$ping`, `$other`, `$websocket`, `$subdocument`, `$document`, `$popup`, and their
+  `~negated` forms; `$third-party` / `$first-party`; `$domain=a.com|~b.com`; `$match-case`;
+  `$important`.
 - Exceptions: `@@||domain.com^` (whitelisting).
 
 **Element hiding** — fully supported for plain CSS selectors:

@@ -84,9 +84,13 @@ enum CBResourceType: Sendable {
     static let svgDocument = "svg-document"
     static let media = "media"
     static let popup = "popup"
+    static let ping = "ping"           // hyperlink auditing / sendBeacon pings
+    static let websocket = "websocket" // ws:// and wss://
+    static let other = "other"
 
     /// The full set, used to expand negated type options (`~script`) into their complement.
     static let all: [String] = [
         document, image, styleSheet, script, font, raw, svgDocument, media, popup,
+        ping, websocket, other,
     ]
 }

@@ -302,12 +302,12 @@ enum FilterRuleParser: Sendable {
         "css": CBResourceType.styleSheet,
         "font": CBResourceType.font,
         "media": CBResourceType.media,
-        "xmlhttprequest": CBResourceType.raw,
+        "xmlhttprequest": CBResourceType.raw, // raw = XHR/fetch
         "xhr": CBResourceType.raw,
-        "ping": CBResourceType.raw,      // beacons — approximated as raw
-        "beacon": CBResourceType.raw,
-        "other": CBResourceType.raw,
-        "websocket": CBResourceType.raw, // ws:// — approximated as raw
+        "ping": CBResourceType.ping,          // hyperlink auditing / sendBeacon only
+        "beacon": CBResourceType.ping,
+        "other": CBResourceType.other,
+        "websocket": CBResourceType.websocket,
         "subdocument": CBResourceType.document,
         "frame": CBResourceType.document,
         "document": CBResourceType.document,

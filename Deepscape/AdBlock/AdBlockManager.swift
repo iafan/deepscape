@@ -31,7 +31,8 @@ final class AdBlockManager {
     private let maxEntriesPerList = 50_000
 
     /// Bump when the converter's output format changes, so cached compilations are rebuilt.
-    private let converterVersion = "1"
+    /// (v2: $ping/$beacon→ping, $other→other, $websocket→websocket, instead of raw.)
+    private let converterVersion = "2"
 
     private let rulesDir: URL = FileManager.default
         .homeDirectoryForCurrentUser
