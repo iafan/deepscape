@@ -94,6 +94,19 @@ final class SurfaceRegistry {
         host.tabViewStore?.onTabNotification?(surfaceID, title, body, transient)
     }
 
+    /// Open `url` in a new tab next to the source surface, in whichever window currently
+    /// hosts it (surfaces can move between windows). Dropped if no window references it.
+    /// `background` opens the tab without selecting it (middle-/command-click).
+    func openNewTab(fromSurface surfaceID: UUID, url: URL, background: Bool) {
+        guard let host = WindowController.allControllers.first(where: { controller in
+            controller.allTabs.contains { $0.surfaceID == surfaceID }
+        }) else {
+            debugLog("SurfaceRegistry: new-tab request for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
+            return
+        }
+        host.tabViewStore?.onOpenNewTab?(surfaceID, url, background)
+    }
+
     // MARK: - Lifecycle (context-free)
 
     /// Destroy a surface's live view and drop all its bookkeeping. Transient teardown

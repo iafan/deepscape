@@ -21,6 +21,26 @@ extension WindowController {
         group.selectedTabID = tab.id
     }
 
+    /// Open `url` in a new browser tab next to the tab that currently owns `sourceSurfaceID`,
+    /// inheriting its inject scripts and theme override. When `background` is true the tab is
+    /// inserted but left unselected; otherwise it's selected and its group made active.
+    func openURLInNewTab(_ url: URL, fromSurface sourceSurfaceID: UUID, background: Bool) {
+        guard let group = rootPane.allGroups.first(where: { group in
+                  group.tabs.contains { $0.surfaceID == sourceSurfaceID }
+              }),
+              let sourceIndex = group.tabs.firstIndex(where: { $0.surfaceID == sourceSurfaceID })
+        else { return }
+
+        let source = group.tabs[sourceIndex]
+        let title = url.port.map { "\(url.host ?? "New Tab"):\($0)" } ?? url.host ?? "New Tab"
+        let surface = Surface(app: .browser, url: url, injectScripts: source.surface?.injectScripts ?? [])
+        let tab = Tab(title: title, surface: surface, styleOverride: source.styleOverride)
+        group.tabs.insert(tab, at: sourceIndex + 1)
+        guard !background else { return }
+        group.selectedTabID = tab.id
+        activeGroupID = group.id
+    }
+
     func reloadTab(id tabID: UUID, in group: TabGroup) {
         guard let tab = group.tabs.first(where: { $0.id == tabID }) else { return }
         group.selectedTabID = tabID

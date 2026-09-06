@@ -29,6 +29,12 @@ class TabViewStore {
 
     var onTabNotification: ((_ surfaceID: UUID, _ title: String, _ body: String, _ transient: Bool) -> Void)?
 
+    /// A browser surface asked to open `url` in a new tab (new-window link, middle-/command-
+    /// click). Routed through `SurfaceRegistry` so it reaches the window that currently hosts
+    /// the source surface; the host installs this to insert the tab next to the source.
+    /// `background` leaves the tab unselected (middle-/command-click).
+    var onOpenNewTab: ((_ sourceSurfaceID: UUID, _ url: URL, _ background: Bool) -> Void)?
+
     func view(for tab: Tab, projectDir: String?) -> NSView {
         // Only surface tabs have a view; a subdivided tab renders its sub-panes.
         guard case .surface(let surface) = tab.pane else { return NSView() }
@@ -485,6 +491,11 @@ class TabViewStore {
             let (container, _, coordinator) = WebView.createWebView(
                 url: url, injectScripts: surface.injectScripts, schemeHandler: schemeHandler
             )
+            // Route through the registry so it reaches whichever window currently hosts this
+            // surface (it may have moved), mirroring notification delivery.
+            coordinator.onOpenNewTab = { url, background in
+                SurfaceRegistry.shared.openNewTab(fromSurface: surfaceID, url: url, background: background)
+            }
             reg.coordinators[surfaceID] = coordinator
             return container
 

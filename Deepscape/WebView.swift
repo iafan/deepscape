@@ -281,6 +281,13 @@ enum WebView {
         /// container can reveal a web view it was keeping hidden during a retry.
         var onNavigationCommitted: (() -> Void)?
 
+        /// Open `url` in a new tab instead of the current web view. Installed for
+        /// browser surfaces (see `TabViewStore.createView`); when set, it handles
+        /// `window.open`/`target="_blank"` and middle-/command-clicks on links. Left
+        /// nil for surfaces that should keep loading such links in place (e.g. plugins).
+        /// `background` opens the tab without selecting it (middle-/command-clicks).
+        var onOpenNewTab: ((_ url: URL, _ background: Bool) -> Void)?
+
         func userContentController(_ userContentController: WKUserContentController,
                                    didReceive message: WKScriptMessage) {
             NSLog("[WebView JS] %@", String(describing: message.body))
@@ -346,6 +353,23 @@ enum WebView {
                 decisionHandler(.cancel, preferences)
                 return
             }
+            // Middle-click or command-click on a link opens it in a new tab instead of
+            // navigating the current one; window.open / target="_blank" is handled in
+            // `createWebViewWith`. Only when a new-tab handler is installed (browser
+            // surfaces); plugins keep loading in place.
+            //
+            // buttonNumber is a bitmask, not a DOM button index: Left = 1, Right = 2,
+            // Middle = 4, Back = 8, Forward = 16. Match the middle bit exactly — a plain
+            // left-click is 1, which must not open a new tab.
+            let middleButton = 1 << 2
+            if let onOpenNewTab,
+               navigationAction.navigationType == .linkActivated,
+               navigationAction.buttonNumber == middleButton || navigationAction.modifierFlags.contains(.command),
+               let url = navigationAction.request.url {
+                onOpenNewTab(url, /*background:*/ true)
+                decisionHandler(.cancel, preferences)
+                return
+            }
             downloadManager.handleNavigationAction(navigationAction, preferences: preferences, decisionHandler: decisionHandler)
         }
 
@@ -374,7 +398,13 @@ enum WebView {
                       for navigationAction: WKNavigationAction,
                       windowFeatures: WKWindowFeatures) -> WKWebView? {
             if let url = navigationAction.request.url {
-                webView.load(URLRequest(url: url))
+                // A new-window request opens a new tab when a handler is installed;
+                // plugin surfaces have none, so load in place instead.
+                if let onOpenNewTab {
+                    onOpenNewTab(url, /*background:*/ false)
+                } else {
+                    webView.load(URLRequest(url: url))
+                }
             }
             return nil
         }

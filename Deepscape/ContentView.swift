@@ -199,6 +199,9 @@ struct ContentView: View {
                 payload: ["title": title, "body": body]
             )
         }
+        tabViewStore.onOpenNewTab = { [weak windowController] sourceSurfaceID, url, background in
+            windowController?.openURLInNewTab(url, fromSurface: sourceSurfaceID, background: background)
+        }
     }
 
     // MARK: - Window content
