@@ -263,7 +263,7 @@ extension WindowController {
             for target in targets {
                 let mi = NSMenuItem(title: Self.groupMoveLabel(target), action: #selector(paneContextMove(_:)), keyEquivalent: "")
                 mi.target = self
-                mi.representedObject = info(["destGroup": target, "destController": controller])
+                mi.representedObject = info(["destGroup": target, "destController": controller, "previewArea": "pane"])
                 sub.addItem(mi)
             }
         }
@@ -300,7 +300,7 @@ extension WindowController {
             menu.addItem(item.copy() as! NSMenuItem)
         }
 
-        installSplitPreviewDelegate(on: menu)
+        installMenuHoverHighlight(on: menu)
         group.accentedIndex = tabIndex
         NSMenu.popUpContextMenu(menu, with: event, for: view)
         group.accentedIndex = nil
@@ -344,7 +344,7 @@ extension WindowController {
         menu.addItem(.separator())
         for item in paneLayoutMenuItems(for: group) { menu.addItem(item) }
 
-        installSplitPreviewDelegate(on: menu)
+        installMenuHoverHighlight(on: menu)
         NSMenu.popUpContextMenu(menu, with: event, for: view)
     }
 

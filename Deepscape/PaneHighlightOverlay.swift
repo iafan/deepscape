@@ -3,8 +3,8 @@
 //  Deepscape
 //
 //  The single source of truth for pane-border highlights — the accent outline drawn
-//  around a pane by keyboard navigation (LeaderKeyManager) and by the split/close
-//  context-menu preview (WindowController+SplitPreview). Both drive the same
+//  around a pane by keyboard navigation (LeaderKeyManager) and by the context-menu
+//  hover highlight (WindowController+MenuHoverHighlight). Both drive the same
 //  `PaneHighlightOverlay`, so the geometry, the border view, and the panel lifecycle
 //  live in one place with no drift between the two call sites.
 //

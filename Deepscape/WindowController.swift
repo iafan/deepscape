@@ -41,10 +41,10 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// observers of the computed `tabs` / `selectedTabID` proxies still fire.
     private var groupObservers: [AnyCancellable] = []
 
-    /// Delegate that previews the area a split/close menu item will affect, by
-    /// highlighting it while the item is hovered. Retained here because `NSMenu.delegate`
-    /// is weak. See `WindowController+SplitPreview`.
-    lazy var splitPreviewDelegate = SplitPreviewMenuDelegate(controller: self)
+    /// Delegate that highlights the area a context-menu item refers to while the item
+    /// is hovered. Retained here because `NSMenu.delegate` is weak.
+    /// See `WindowController+MenuHoverHighlight`.
+    lazy var menuHoverHighlightDelegate = MenuHoverHighlightDelegate(controller: self)
 
     /// The currently active pane group (falls back to the first group, then rootGroup).
     var activeGroup: TabGroup {

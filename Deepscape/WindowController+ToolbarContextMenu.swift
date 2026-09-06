@@ -175,6 +175,6 @@ extension WindowController {
         // Preview split/close areas on hover in the freshly rebuilt submenus. The top
         // menu keeps this controller as its delegate (for this very update); recursion
         // only claims the submenus, whose delegate is otherwise nil.
-        installSplitPreviewDelegate(on: menu)
+        installMenuHoverHighlight(on: menu)
     }
 }
