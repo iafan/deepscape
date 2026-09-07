@@ -34,8 +34,10 @@ extension WindowController {
         let source = group.tabs[sourceIndex]
         let title = url.port.map { "\(url.host ?? "New Tab"):\($0)" } ?? url.host ?? "New Tab"
         // Opening a link in a new tab is navigation, not an explicit seed — record it as the
-        // live location so `initialUrl` stays unset (matches the start-pane behavior).
-        let surface = Surface(app: .browser, currentUrl: url, injectScripts: source.surface?.injectScripts ?? [])
+        // live location so `initialUrl` stays unset (matches the start-pane behavior). With no
+        // seed, auto-open doesn't apply, so the tab loads immediately (no open card).
+        let surface = Surface(app: .browser, currentUrl: url,
+                              injectScripts: source.surface?.injectScripts ?? [])
         let tab = Tab(title: title, surface: surface, styleOverride: source.styleOverride)
         group.tabs.insert(tab, at: sourceIndex + 1)
         guard !background else { return }
@@ -95,13 +97,14 @@ extension WindowController {
             let initialURL = tab.surface?.initialUrl
             let coordinator = tabViewStore?.coordinator(for: tab.surfaceID)
             let liveURL = coordinator?.navigationError?.failingURL ?? coordinator?.wkWebView?.url
-            tabEditDialog.onSubmit = { [weak self, weak group] (url: URL?, title: String, autoTitle: Bool) in
+            tabEditDialog.onSubmit = { [weak self, weak group] (url: URL?, title: String, autoTitle: Bool, autoOpen: Bool) in
                 guard let group,
                       let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
                 let surfaceID = group.tabs[i].surfaceID
-                debugLog("WindowController: edit browser tab [\(title)] autoTitle=\(autoTitle)")
+                debugLog("WindowController: edit browser tab [\(title)] autoTitle=\(autoTitle) autoOpen=\(autoOpen)")
                 group.tabs[i].title = title
                 group.tabs[i].autoTitle = autoTitle
+                group.tabs[i].updateSurface { $0.autoOpen = autoOpen }
                 // Re-seed only when the initial URL actually changed, so editing just the
                 // title doesn't reload. Setting a new seed also clears the saved live
                 // location so the tab resets to it (TabViewStore.updateView reloads to the
@@ -121,7 +124,8 @@ extension WindowController {
             tabEditDialog.present(relativeTo: window, initialURL: initialURL?.absoluteString ?? "",
                                   currentURL: liveURL?.absoluteString ?? "",
                                   title: tab.title, autoTitle: tab.autoTitle,
-                                  currentTitle: coordinator?.currentAutoTitle ?? "")
+                                  currentTitle: coordinator?.currentAutoTitle ?? "",
+                                  autoOpen: tab.surface?.autoOpen ?? false)
         } else if tab.surface?.app == .terminal {
             tabEditDialog.onSubmitTerminal = { [weak group] title, initialDirectory, command, autorun, autoTitle in
                 guard let group,

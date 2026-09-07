@@ -24,13 +24,17 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
     private let useCurrentTitleButton = LinkButton()
     private let commandLabel = NSTextField(labelWithString: "Command:")
     private let autorunCheckbox = NSButton(checkboxWithTitle: "Auto-run on open", target: nil, action: nil)
+    /// Browser analogue of the terminal's auto-run: when off, an Initial URL tab shows a
+    /// "click to open" card instead of loading the page immediately.
+    private let autoOpenCheckbox = NSButton(checkboxWithTitle: "Auto-open", target: nil, action: nil)
     private let okButton = NSButton()
     private let cancelButton = NSButton()
 
     /// Called on OK for a browser tab (both initial URL and title editable). The URL is nil
     /// when the field is left blank (no explicit seed). `autoTitle` reports whether the
-    /// resulting title is auto-managed (see `resolveTitle`).
-    var onSubmit: ((URL?, String, Bool) -> Void)?
+    /// resulting title is auto-managed (see `resolveTitle`); `autoOpen` whether the tab
+    /// loads its URL immediately (vs. showing a "click to open" card).
+    var onSubmit: ((_ url: URL?, _ title: String, _ autoTitle: Bool, _ autoOpen: Bool) -> Void)?
     /// Called on OK for a title-only tab.
     var onSubmitTitle: ((_ title: String, _ autoTitle: Bool) -> Void)?
     /// Called on OK for a terminal tab: title, initial working directory (nil when blank),
@@ -118,7 +122,7 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
 
         for view in [urlLabel, titleLabel, initialDirLabel, commandLabel, urlField, titleField,
                      initialDirField, commandField, useCurrentButton, useCurrentTitleButton,
-                     autorunCheckbox, okButton, cancelButton] {
+                     autorunCheckbox, autoOpenCheckbox, okButton, cancelButton] {
             view.translatesAutoresizingMaskIntoConstraints = false
             container.addSubview(view)
         }
@@ -140,6 +144,7 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
         commandLabel.isHidden = mode != .terminal
         commandField.isHidden = mode != .terminal
         autorunCheckbox.isHidden = mode != .terminal
+        autoOpenCheckbox.isHidden = mode != .browser
 
         let container = contentView!
         let p: CGFloat = 24
@@ -175,7 +180,10 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
                 urlField.topAnchor.constraint(equalTo: urlLabel.bottomAnchor, constant: 4),
                 urlField.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: p),
                 urlField.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -p),
-                okButton.topAnchor.constraint(equalTo: urlField.bottomAnchor, constant: 20),
+
+                autoOpenCheckbox.topAnchor.constraint(equalTo: urlField.bottomAnchor, constant: 12),
+                autoOpenCheckbox.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: p),
+                okButton.topAnchor.constraint(equalTo: autoOpenCheckbox.bottomAnchor, constant: 20),
             ]
         case .terminal:
             c += [
@@ -255,10 +263,12 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
     /// `autoTitle` is the tab's current auto-managed flag, echoed back unchanged when the
     /// title isn't edited.
     func present(relativeTo parentWindow: NSWindow, initialURL: String = "", currentURL: String = "",
-                 title: String = "", autoTitle: Bool = false, currentTitle: String = "") {
+                 title: String = "", autoTitle: Bool = false, currentTitle: String = "",
+                 autoOpen: Bool = false) {
         mode = .browser
         rememberOriginal(title: title, autoTitle: autoTitle)
         applyLayout()
+        autoOpenCheckbox.state = autoOpen ? .on : .off
         urlField.stringValue = initialURL
         // Prefer the tab's live URL as the placeholder hint; fall back to a generic example.
         setPlaceholder(currentURL.isEmpty ? "https://example.com" : currentURL, on: urlField)
@@ -351,7 +361,7 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
             let resolved = input.isEmpty ? nil : resolveInput(input)
             if !input.isEmpty, resolved == nil { return }
             let (title, autoTitle) = resolveTitle(defaultWhenEmpty: resolved?.defaultTitle ?? "")
-            onSubmit?(resolved?.url, title, autoTitle)
+            onSubmit?(resolved?.url, title, autoTitle, autoOpenCheckbox.state == .on)
             dismiss()
         case .terminal:
             let (title, autoTitle) = resolveTitle(defaultWhenEmpty: fallbackTitle)

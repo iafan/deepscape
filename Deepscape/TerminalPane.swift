@@ -111,87 +111,18 @@ struct RunCard: View {
     var isActive: Bool
     var onRun: () -> Void
 
-    @FocusState private var isFocused: Bool
-
     var body: some View {
-        PlaceholderPanel(bgColor: bgColor) {
-            // The whole command + Enter accelerator is one click target that runs it.
+        LaunchCard(bgColor: bgColor, isActive: isActive, onActivate: onRun) {
             HStack(spacing: 14) {
                 Text("$ \(command)")
-                    .font(Self.terminalFont())
+                    .font(ThemeFont.terminal())
                     .foregroundStyle(fgColor)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                Text("Enter")
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundStyle(fgColor.opacity(0.4))
-                    .padding(.horizontal, 6)
-                    .frame(height: 18)
-                    .background(
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(fgColor.opacity(0.06))
-                    )
+                EnterBadge(fgColor: fgColor)
             }
             .padding(.horizontal, 40)
             .padding(.vertical, 8)
-            .contentShape(Rectangle())
-            .onTapGesture { onRun() }
-            .focusable()
-            .focusEffectDisabled()
-            .focused($isFocused)
-            .onKeyPress(.return) { onRun(); return .handled }
-            .background(FocusGrabber(isFocused: $isFocused, isEnabled: isActive))
-            // Re-grab focus when this pane becomes active (mirrors TabTypeSelectorPane).
-            .onChange(of: isActive) { _, active in
-                if active { isFocused = true }
-            }
-            .onChange(of: isFocused) { _, focused in
-                // A background pane's WKWebView can grab first responder shortly after a
-                // session restore (when its page finishes loading), stealing focus from
-                // this card even though our pane is the active one. Reclaim it while the
-                // pane stays active, so Enter still runs the command. The webview only
-                // auto-focuses once, so this settles rather than ping-pongs.
-                if !focused && isActive {
-                    DispatchQueue.main.async {
-                        if isActive { isFocused = true }
-                    }
-                }
-            }
-        }
-    }
-
-    /// A SwiftUI font matching the terminal's own typography from the theme: the monospace
-    /// family (`typography.fontMono`) at the terminal font size and weight
-    /// (`typography.terminalFontSize` / `typography.terminalFontWeight`), so `$ <command>`
-    /// reads at the same size as text in the running terminal. Falls back to the system
-    /// monospaced font when the configured family is a generic / unavailable.
-    private static func terminalFont() -> Font {
-        let size = CGFloat(max(SettingsStore.shared.integer(forKey: "typography.terminalFontSize"), 8))
-        let weight = fontWeight(SettingsStore.shared.string(forKey: "typography.terminalFontWeight"))
-        let stack = SettingsStore.shared.string(forKey: "typography.fontMono")
-        let first = stack
-            .split(separator: ",").first
-            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " '\"")) } ?? ""
-        let generics: Set<String> = ["", "monospace", "monospaced", "ui-monospace", "system-ui"]
-        if generics.contains(first.lowercased()) {
-            return .system(size: size, weight: weight, design: .monospaced)
-        }
-        return .custom(first, fixedSize: size).weight(weight)
-    }
-
-    /// Map a CSS numeric font-weight string ("100"…"900") to a SwiftUI `Font.Weight`.
-    private static func fontWeight(_ value: String) -> Font.Weight {
-        switch value {
-        case "100": return .ultraLight
-        case "200": return .thin
-        case "300": return .light
-        case "400": return .regular
-        case "500": return .medium
-        case "600": return .semibold
-        case "700": return .bold
-        case "800": return .heavy
-        case "900": return .black
-        default: return .regular
         }
     }
 }

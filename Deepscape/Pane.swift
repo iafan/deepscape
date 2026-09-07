@@ -64,6 +64,11 @@ indirect enum PaneConfig: Codable, Equatable {
         /// Defaults to false (omitted): the terminal shows a "click to run" card and
         /// only starts the command when the user clicks. Ignored without a `command`.
         var autorun: Bool?
+        /// For a browser surface with a URL, whether the web view loads immediately.
+        /// Defaults to false (omitted): the tab shows a "click to open" card that loads the
+        /// URL only on click. Set true to load it right away. The browser analogue of
+        /// `autorun`; ignored when the tab has no URL.
+        var autoOpen: Bool?
         var sendSequence: [SendStep]?
         var injectScripts: [URL]?
         var id: String?
@@ -74,13 +79,13 @@ indirect enum PaneConfig: Codable, Equatable {
 
         private enum CodingKeys: String, CodingKey {
             case title, autoTitle, kind, initialUrl, currentUrl, command, workingDirectory,
-                 initialWorkingDirectory, autorun, sendSequence, injectScripts, id, args, style
+                 initialWorkingDirectory, autorun, autoOpen, sendSequence, injectScripts, id, args, style
         }
 
         init(title: String? = nil, autoTitle: Bool? = nil, kind: TabApp? = nil, initialUrl: URL? = nil,
              currentUrl: URL? = nil, command: String? = nil,
              workingDirectory: String? = nil, initialWorkingDirectory: String? = nil,
-             autorun: Bool? = nil,
+             autorun: Bool? = nil, autoOpen: Bool? = nil,
              sendSequence: [SendStep]? = nil, injectScripts: [URL]? = nil, id: String? = nil,
              args: [String: String]? = nil, style: String? = nil, rawURLString: String? = nil) {
             self.title = title
@@ -92,6 +97,7 @@ indirect enum PaneConfig: Codable, Equatable {
             self.workingDirectory = workingDirectory
             self.initialWorkingDirectory = initialWorkingDirectory
             self.autorun = autorun
+            self.autoOpen = autoOpen
             self.sendSequence = sendSequence
             self.injectScripts = injectScripts
             self.id = id
@@ -110,6 +116,7 @@ indirect enum PaneConfig: Codable, Equatable {
             workingDirectory = try container.decodeIfPresent(String.self, forKey: .workingDirectory)
             initialWorkingDirectory = try container.decodeIfPresent(String.self, forKey: .initialWorkingDirectory)
             autorun = try container.decodeIfPresent(Bool.self, forKey: .autorun)
+            autoOpen = try container.decodeIfPresent(Bool.self, forKey: .autoOpen)
             sendSequence = try container.decodeIfPresent([SendStep].self, forKey: .sendSequence)
             args = try container.decodeIfPresent([String: String].self, forKey: .args)
             style = try container.decodeIfPresent(String.self, forKey: .style)
@@ -136,6 +143,7 @@ indirect enum PaneConfig: Codable, Equatable {
             try container.encodeIfPresent(workingDirectory, forKey: .workingDirectory)
             try container.encodeIfPresent(initialWorkingDirectory, forKey: .initialWorkingDirectory)
             try container.encodeIfPresent(autorun, forKey: .autorun)
+            try container.encodeIfPresent(autoOpen, forKey: .autoOpen)
             try container.encodeIfPresent(sendSequence, forKey: .sendSequence)
             try container.encodeIfPresent(injectScripts?.map(\.absoluteString), forKey: .injectScripts)
             try container.encodeIfPresent(id, forKey: .id)

@@ -38,6 +38,11 @@ struct Surface: Equatable, Identifiable {
     /// When a `command` is set, whether it runs immediately. False shows a "click to run"
     /// card instead. No effect without a `command`.
     var autorun: Bool
+    /// For a browser surface with a URL, whether the web view loads immediately. When false
+    /// (the default), the tab shows a "click to open" card with the URL and only loads it on
+    /// click/Enter — the browser analogue of a terminal's `autorun`. No effect without a URL
+    /// (`browserURL == nil` shows the address chooser regardless).
+    var autoOpen: Bool
     var sendSequence: [SendStep]?
     var injectScripts: [URL]
     var args: [String: String]
@@ -50,6 +55,7 @@ struct Surface: Equatable, Identifiable {
          currentUrl: URL? = nil,
          command: String? = nil, workingDirectory: String? = nil,
          initialWorkingDirectory: String? = nil, autorun: Bool = false,
+         autoOpen: Bool = false,
          sendSequence: [SendStep]? = nil,
          injectScripts: [URL] = [], args: [String: String] = [:]) {
         self.id = id
@@ -60,6 +66,7 @@ struct Surface: Equatable, Identifiable {
         self.workingDirectory = workingDirectory
         self.initialWorkingDirectory = initialWorkingDirectory
         self.autorun = autorun
+        self.autoOpen = autoOpen
         self.sendSequence = sendSequence
         self.injectScripts = injectScripts
         self.args = args
@@ -74,6 +81,7 @@ struct Surface: Equatable, Identifiable {
         self.workingDirectory = config.workingDirectory
         self.initialWorkingDirectory = config.initialWorkingDirectory
         self.autorun = config.autorun ?? false
+        self.autoOpen = config.autoOpen ?? false
         self.sendSequence = config.sendSequence
         self.injectScripts = config.injectScripts ?? []
         self.args = config.args ?? [:]

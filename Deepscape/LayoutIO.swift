@@ -220,6 +220,8 @@ extension WindowController {
             workingDirectory: tabID.map { livePwd(forTab: $0, surface: surface) } ?? surface.workingDirectory,
             initialWorkingDirectory: surface.initialWorkingDirectory,
             autorun: surface.autorun ? true : nil,
+            // Written only when true (non-default); a missing flag means show the open card.
+            autoOpen: surface.autoOpen ? true : nil,
             sendSequence: surface.sendSequence,
             injectScripts: surface.injectScripts.isEmpty ? nil : surface.injectScripts,
             id: nil,

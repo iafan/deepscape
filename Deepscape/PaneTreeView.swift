@@ -439,29 +439,63 @@ struct PaneView: View {
                                 bgColor: AppSettings.shared.themeColor("colors.bg", for: contentColorScheme),
                                 fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme)
                             )
-                        } else if tab.surface?.app == .browser, tab.showURLBar {
-                            // Browser tab with the URL bar toggled on: stack the address
-                            // bar above the web view (and the start-pane overlay).
-                            VStack(spacing: 0) {
-                                BrowserURLBar(
-                                    store: store,
-                                    surfaceID: tab.surfaceID,
-                                    surfaceURL: tab.surface?.browserURL,
-                                    initialURL: tab.surface?.initialUrl,
-                                    bgColor: AppSettings.shared.themeColor("colors.bg", for: contentColorScheme),
-                                    fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme)
-                                )
-                                ZStack {
-                                    TabContentContainerView(
-                                        store: store,
-                                        selectedTab: tab,
-                                        projectDir: projectDir,
-                                        style: contentColorScheme == .light ? "light" : "dark",
-                                        isActive: isActivePane && windowController.isWindowFocused
-                                    )
-                                    paneStartOverlays
+                        } else if tab.surface?.app == .browser {
+                            // Browser tabs route through BrowserPane, which shows either the
+                            // web view (with the URL bar, when toggled on, and the address
+                            // chooser overlay) or a "click to open" card for a URL-bearing
+                            // tab whose auto-open is off.
+                            BrowserPane(
+                                store: store,
+                                surfaceID: tab.surfaceID,
+                                initialUrl: tab.surface?.initialUrl,
+                                browserURL: tab.surface?.browserURL,
+                                autoOpen: tab.surface?.autoOpen ?? false,
+                                bgColor: AppSettings.shared.themeColor("colors.bg", for: contentColorScheme),
+                                fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme),
+                                urlFont: ThemeFont.regular(),
+                                isActive: isActivePane && windowController.isWindowFocused
+                            ) {
+                                if tab.showURLBar {
+                                    // URL bar toggled on: stack the address bar above the
+                                    // web view (and the start-pane overlay).
+                                    VStack(spacing: 0) {
+                                        BrowserURLBar(
+                                            store: store,
+                                            surfaceID: tab.surfaceID,
+                                            surfaceURL: tab.surface?.browserURL,
+                                            initialURL: tab.surface?.initialUrl,
+                                            bgColor: AppSettings.shared.themeColor("colors.bg", for: contentColorScheme),
+                                            fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme)
+                                        )
+                                        ZStack {
+                                            TabContentContainerView(
+                                                store: store,
+                                                selectedTab: tab,
+                                                projectDir: projectDir,
+                                                style: contentColorScheme == .light ? "light" : "dark",
+                                                isActive: isActivePane && windowController.isWindowFocused
+                                            )
+                                            paneStartOverlays
+                                        }
+                                    }
+                                } else {
+                                    ZStack {
+                                        TabContentContainerView(
+                                            store: store,
+                                            selectedTab: tab,
+                                            projectDir: projectDir,
+                                            style: contentColorScheme == .light ? "light" : "dark",
+                                            isActive: isActivePane && windowController.isWindowFocused
+                                        )
+                                        paneStartOverlays
+                                    }
                                 }
                             }
+                            // Distinct identity per surface so BrowserPane's `didOpen`
+                            // @State doesn't carry over when this single selected-tab slot
+                            // switches from one browser tab to another (which would let an
+                            // opened tab's state auto-open the next one).
+                            .id(tab.surfaceID)
                         } else {
                             TabContentContainerView(
                                 store: store,

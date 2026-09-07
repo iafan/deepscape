@@ -84,6 +84,14 @@ class TabViewStore {
         return reg.views[surfaceID] as? TerminalContainer
     }
 
+    /// Whether a browser surface's web view has already been created (its coordinator
+    /// exists). Used to seed the "open card" gate so a tab that was already opened — or
+    /// auto-opens — shows the live web view rather than the card.
+    func hasBrowserView(for surfaceID: UUID?) -> Bool {
+        guard let surfaceID else { return false }
+        return reg.coordinators[surfaceID] != nil
+    }
+
     /// Start a manual terminal's command on demand (from the run card). No-op if the
     /// surface isn't a terminal or is already running.
     func startTerminal(for surfaceID: UUID?) {
