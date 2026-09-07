@@ -58,7 +58,7 @@ class TabViewStore {
                 debugLog("TabViewStore: app changed for \(tab.title) from \(cached.app) to \(surface.app), recreating view")
                 reg.removeView(for: key)
             }
-            // Browser gained a URL (BrowserStartPane submitted) — replace the bare NSView with a WKWebView.
+            // Browser gained a URL (address typed into a fresh tab's URL bar) — replace the bare NSView with a WKWebView.
             else if surface.app == .browser, cached.browserURL == nil, surface.browserURL != nil {
                 debugLog("TabViewStore: browser tab \(tab.title) gained URL, recreating view")
                 reg.removeView(for: key)

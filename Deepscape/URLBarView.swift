@@ -18,8 +18,8 @@ import SwiftUI
 import WebKit
 
 /// Presentational URL bar. All colors and navigation state are passed in; user actions
-/// are reported through the callbacks. Styling mirrors `BrowserStartPane` (the "Where do
-/// we go today?" pane) so the address field reads the same in both places.
+/// are reported through the callbacks. On a fresh, URL-less tab this is the only chrome
+/// shown (the address field, focused for typing) — there is no separate chooser pane.
 struct URLBarView: View {
     /// The page's current URL, shown in the field when it isn't being edited.
     var urlString: String
@@ -34,6 +34,9 @@ struct URLBarView: View {
     var canGoHome: Bool
     /// Whether the Home button is enabled — false when the page is already at the initial URL.
     var homeEnabled: Bool
+    /// When true, the address field claims keyboard focus (a freshly opened browser tab
+    /// with no URL yet — the field is where the user types the first address).
+    var autofocus: Bool
     var onBack: () -> Void
     var onForward: () -> Void
     var onReload: () -> Void
@@ -66,8 +69,12 @@ struct URLBarView: View {
                         .fill(fgColor.opacity(0.06))
                 )
                 .focused($isFocused)
-                // Collapse a pasted multi-line value to its first non-empty line, matching
-                // BrowserStartPane so a URL wrapped in whitespace/newlines lands clean.
+                // Reliably claim focus on a freshly opened, URL-less tab (more robust than
+                // onAppear in the mixed SwiftUI/AppKit host). Disabled otherwise so toggling
+                // the bar on a loaded page doesn't steal focus from the web view.
+                .background(FocusGrabber(isFocused: $isFocused, isEnabled: autofocus))
+                // Collapse a pasted multi-line value to its first non-empty line so a URL
+                // wrapped in whitespace/newlines lands clean.
                 .onChange(of: editText) { _, newValue in
                     guard newValue.contains(where: \.isNewline) else { return }
                     editText = newValue
@@ -121,6 +128,13 @@ struct BrowserURLBar: View {
     let initialURL: URL?
     var bgColor: Color
     var fgColor: Color
+    /// Whether this bar's pane is the window's active pane — drives auto-focus of the field
+    /// on a fresh, URL-less tab.
+    var isActive: Bool
+    /// Called when the user submits an address while the tab has no live web view yet (a
+    /// fresh browser tab): resolves to a URL + default title and seeds the surface, which
+    /// creates and loads the web view. In-place navigation is used once a web view exists.
+    var onCreateSurface: (URL, String) -> Void
 
     @StateObject private var nav = BrowserNavState()
 
@@ -140,15 +154,28 @@ struct BrowserURLBar: View {
             fgColor: fgColor,
             canGoHome: initialURL != nil,
             homeEnabled: homeEnabled,
+            // A tab with no URL yet is a fresh browser tab: focus the field for typing.
+            autofocus: isActive && surfaceURL == nil,
             onBack: { nav.goBack() },
             onForward: { nav.goForward() },
             onReload: { nav.reload() },
             onHome: { if let initialURL { nav.loadURL(initialURL) } },
-            onSubmit: { nav.load($0) }
+            onSubmit: { submit($0) }
         )
         .onAppear { nav.attach(store: store, surfaceID: surfaceID) }
         .onChange(of: surfaceID) { _, _ in nav.attach(store: store, surfaceID: surfaceID) }
         .onChange(of: surfaceURL) { _, _ in nav.attach(store: store, surfaceID: surfaceID) }
+    }
+
+    /// Resolve the typed address and either navigate the live web view in place, or — for a
+    /// fresh tab with no web view yet — seed the surface so one is created and loaded.
+    private func submit(_ text: String) {
+        guard let resolution = InputResolver.resolve(text) else { return }
+        if nav.hasWebView {
+            nav.loadURL(resolution.url)
+        } else {
+            onCreateSurface(resolution.url, resolution.defaultTitle)
+        }
     }
 }
 
@@ -206,18 +233,15 @@ final class BrowserNavState: ObservableObject {
         ]
     }
 
+    /// Whether a live web view is currently bound (so navigation can happen in place).
+    var hasWebView: Bool { webView != nil }
+
     func goBack() { webView?.goBack() }
     func goForward() { webView?.goForward() }
     func reload() { coordinator?.reload() }
 
-    /// Resolve the typed text (URL or search) and load it in place.
-    func load(_ text: String) {
-        guard let resolution = InputResolver.resolve(text), let webView else { return }
-        coordinator?.currentURL = resolution.url
-        WebView.load(resolution.url, in: webView)
-    }
-
-    /// Load a known URL in place (e.g. the Home button's initial URL) — no input resolution.
+    /// Load a known URL in place (e.g. the Home button's initial URL, or a resolved
+    /// address) — no input resolution.
     func loadURL(_ url: URL) {
         guard let webView else { return }
         coordinator?.currentURL = url

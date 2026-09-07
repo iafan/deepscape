@@ -4,8 +4,8 @@
 //
 //  SwiftUI wrapper around a terminal surface. It renders the hosted terminal
 //  (`TabContentContainerView`) and, for a manual command that hasn't started yet,
-//  overlays a themed "click to run" card — mirroring how `StartPane` / `BrowserStartPane`
-//  sit on top of a pane in `PaneTreeView`. The card-vs-terminal decision and its runtime
+//  overlays a themed "click to run" card — mirroring how `StartPane` sits on top of a
+//  pane in `PaneTreeView`. The card-vs-terminal decision and its runtime
 //  state live here, so the terminal logic is self-contained and themes like every other
 //  in-pane view (via `bgColor` / `fgColor`).
 //

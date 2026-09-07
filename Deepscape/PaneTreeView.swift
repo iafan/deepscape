@@ -441,9 +441,10 @@ struct PaneView: View {
                             )
                         } else if tab.surface?.app == .browser {
                             // Browser tabs route through BrowserPane, which shows either the
-                            // web view (with the URL bar, when toggled on, and the address
-                            // chooser overlay) or a "click to open" card for a URL-bearing
-                            // tab whose auto-open is off.
+                            // web view or a "click to open" card for a URL-bearing tab whose
+                            // auto-open is off. The URL bar sits above the web view when
+                            // toggled on, or whenever the tab has no URL yet — a fresh tab
+                            // shows the (focused) address field in place of a chooser.
                             BrowserPane(
                                 store: store,
                                 surfaceID: tab.surfaceID,
@@ -455,30 +456,30 @@ struct PaneView: View {
                                 urlFont: ThemeFont.regular(),
                                 isActive: isActivePane && windowController.isWindowFocused
                             ) {
-                                if tab.showURLBar {
-                                    // URL bar toggled on: stack the address bar above the
-                                    // web view (and the start-pane overlay).
-                                    VStack(spacing: 0) {
+                                VStack(spacing: 0) {
+                                    if tab.showURLBar || tab.surface?.browserURL == nil {
                                         BrowserURLBar(
                                             store: store,
                                             surfaceID: tab.surfaceID,
                                             surfaceURL: tab.surface?.browserURL,
                                             initialURL: tab.surface?.initialUrl,
                                             bgColor: AppSettings.shared.themeColor("colors.bg", for: contentColorScheme),
-                                            fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme)
+                                            fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme),
+                                            isActive: isActivePane && windowController.isWindowFocused,
+                                            onCreateSurface: { url, title in
+                                                // Typing an address into a fresh tab is navigation, not an
+                                                // explicit seed — record it as the live location so
+                                                // `initialUrl` stays unset (the Edit dialog shows it blank).
+                                                // Keep the bar shown so it doesn't blink out when the web
+                                                // view appears (matching the navigated-away auto-reveal).
+                                                setSelected {
+                                                    $0.title = title
+                                                    $0.showURLBar = true
+                                                    $0.updateSurface { $0.currentUrl = url }
+                                                }
+                                            }
                                         )
-                                        ZStack {
-                                            TabContentContainerView(
-                                                store: store,
-                                                selectedTab: tab,
-                                                projectDir: projectDir,
-                                                style: contentColorScheme == .light ? "light" : "dark",
-                                                isActive: isActivePane && windowController.isWindowFocused
-                                            )
-                                            paneStartOverlays
-                                        }
                                     }
-                                } else {
                                     ZStack {
                                         TabContentContainerView(
                                             store: store,
@@ -596,7 +597,8 @@ struct PaneView: View {
         .zIndex(-1)
     }
 
-    /// Start-pane choosers for blank tabs, mirroring ContentView.
+    /// Start-pane chooser for blank (`.new`) tabs. Browser tabs with no URL show a focused
+    /// URL bar instead of a chooser (see the browser branch above).
     @ViewBuilder private var paneStartOverlays: some View {
         if let tab = group.selectedTab, tab.surface?.app == .new {
             StartPane(
@@ -608,16 +610,6 @@ struct PaneView: View {
                 onLoadLayout: { windowController.loadLayoutIntoTab(in: group) },
                 onPasteLayout: { windowController.pasteLayoutIntoTab(in: group) }
             )
-        } else if let tab = group.selectedTab, tab.surface?.app == .browser, tab.surface?.browserURL == nil {
-            BrowserStartPane(
-                bgColor: AppSettings.shared.themeColor("colors.bg", for: contentColorScheme),
-                fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme),
-                isActive: isActivePane && windowController.isWindowFocused
-            ) { url, title in
-                // The start pane is navigation, not an explicit seed — record it as the live
-                // location so `initialUrl` stays unset (the Edit dialog shows it blank).
-                setSelected { $0.title = title; $0.updateSurface { $0.currentUrl = url } }
-            }
         }
     }
 
