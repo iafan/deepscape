@@ -2,8 +2,9 @@
 //  PaneConfigTests.swift
 //  DeepscapeTests
 //
-//  Phase 0 of split views — verifies the pane/split config schema parses and
-//  that legacy `tabs` configs still resolve to a single root tab group.
+//  Verifies the uniform pane-tree schema (`scene`) parses: surfaces, splits, and
+//  groups decode by their `type` discriminator, nest, carry chrome overrides, and
+//  round-trip through the encoder.
 //
 
 import XCTest
@@ -15,27 +16,38 @@ final class PaneConfigTests: XCTestCase {
         try JSONDecoder().decode(WindowConfig.self, from: Data(json.utf8))
     }
 
-    // MARK: - Backward compatibility
+    // MARK: - Defaults
 
-    func testLegacyTabsBecomesRootTabGroup() throws {
-        let config = try decodeConfig("""
-        { "tabs": [ { "title": "A", "url": "https://example.com" }, { "title": "S", "app": "terminal" } ] }
-        """)
-        XCTAssertNil(config.split)
-        guard case .tabGroup(let group) = config.rootPane else {
-            return XCTFail("expected root tab group")
+    func testEmptyConfigIsEmptyGroup() throws {
+        let config = try decodeConfig("{}")
+        XCTAssertNil(config.scene)
+        guard case .group(let group) = config.sceneNode else {
+            return XCTFail("expected default empty group")
         }
-        XCTAssertEqual(group.tabs.count, 2)
-        XCTAssertEqual(group.tabs[0].title, "A")
-        XCTAssertEqual(group.tabs[1].app, .terminal)
+        XCTAssertTrue(group.children.isEmpty)
     }
 
-    func testEmptyConfigIsEmptyTabGroup() throws {
-        let config = try decodeConfig("{}")
-        guard case .tabGroup(let group) = config.rootPane else {
-            return XCTFail("expected root tab group")
+    func testGroupOfSurfacesParses() throws {
+        let config = try decodeConfig("""
+        {
+          "scene": {
+            "type": "group",
+            "children": [
+              { "type": "surface", "title": "A", "url": "https://example.com" },
+              { "type": "surface", "title": "S", "kind": "terminal" }
+            ]
+          }
         }
-        XCTAssertTrue(group.tabs.isEmpty)
+        """)
+        guard case .group(let group) = config.sceneNode else {
+            return XCTFail("expected root group")
+        }
+        XCTAssertEqual(group.children.count, 2)
+        XCTAssertEqual(group.children[0].title, "A")
+        guard case .surface(let second) = group.children[1] else {
+            return XCTFail("expected surface")
+        }
+        XCTAssertEqual(second.kind, .terminal)
     }
 
     // MARK: - Split schema
@@ -43,67 +55,71 @@ final class PaneConfigTests: XCTestCase {
     func testTopLevelSplitParses() throws {
         let config = try decodeConfig("""
         {
-          "split": {
+          "scene": {
+            "type": "split",
             "orientation": "horizontal",
             "ratios": [0.6, 0.4],
-            "panes": [
-              { "tabs": [ { "title": "T", "app": "terminal" } ] },
-              { "tabs": [ { "title": "Web", "url": "http://localhost:3000" } ] }
+            "children": [
+              { "type": "surface", "title": "T", "kind": "terminal" },
+              { "type": "surface", "title": "Web", "url": "http://localhost:3000" }
             ]
           }
         }
         """)
-        guard case .split(let split) = config.rootPane else {
+        guard case .split(let split) = config.sceneNode else {
             return XCTFail("expected root split")
         }
         XCTAssertEqual(split.orientation, .horizontal)
         XCTAssertEqual(split.ratios, [0.6, 0.4])
-        XCTAssertEqual(split.panes.count, 2)
-        XCTAssertEqual(config.rootPane.allTabs.count, 2)
+        XCTAssertEqual(split.children.count, 2)
+        XCTAssertEqual(config.sceneNode.allSurfaces.count, 2)
     }
 
     func testNestedSplitParses() throws {
         let config = try decodeConfig("""
         {
-          "split": {
+          "scene": {
+            "type": "split",
             "orientation": "horizontal",
-            "panes": [
-              { "tabs": [ { "title": "T", "app": "terminal" } ] },
-              { "split": {
-                  "orientation": "vertical",
-                  "panes": [
-                    { "tabs": [ { "title": "A", "url": "http://localhost:3000" } ] },
-                    { "tabs": [ { "title": "B", "app": "terminal" } ] }
-                  ]
-              } }
+            "children": [
+              { "type": "surface", "title": "T", "kind": "terminal" },
+              { "type": "split",
+                "orientation": "vertical",
+                "children": [
+                  { "type": "surface", "title": "A", "url": "http://localhost:3000" },
+                  { "type": "surface", "title": "B", "kind": "terminal" }
+                ]
+              }
             ]
           }
         }
         """)
-        XCTAssertEqual(config.rootPane.allTabs.count, 3)
-        guard case .split(let outer) = config.rootPane,
-              case .split(let inner) = outer.panes[1] else {
+        XCTAssertEqual(config.sceneNode.allSurfaces.count, 3)
+        guard case .split(let outer) = config.sceneNode,
+              case .split(let inner) = outer.children[1] else {
             return XCTFail("expected nested split")
         }
         XCTAssertNil(outer.ratios) // omitted → equal split
         XCTAssertEqual(inner.orientation, .vertical)
-        XCTAssertEqual(inner.panes.count, 2)
+        XCTAssertEqual(inner.children.count, 2)
     }
 
-    func testTabGroupChromeOverrides() throws {
+    func testGroupChromeOverrides() throws {
         let config = try decodeConfig("""
         {
-          "split": {
+          "scene": {
+            "type": "split",
             "orientation": "vertical",
-            "panes": [
-              { "tabs": [ { "title": "T", "app": "terminal" } ], "selected": 0, "toolbarHidden": true, "toolbarStyle": "tiny" }
+            "children": [
+              { "type": "group", "selected": 0, "toolbarHidden": true, "toolbarStyle": "tiny",
+                "children": [ { "type": "surface", "title": "T", "kind": "terminal" } ] }
             ]
           }
         }
         """)
-        guard case .split(let split) = config.rootPane,
-              case .tabGroup(let group) = split.panes[0] else {
-            return XCTFail("expected tab group")
+        guard case .split(let split) = config.sceneNode,
+              case .group(let group) = split.children[0] else {
+            return XCTFail("expected group")
         }
         XCTAssertEqual(group.toolbarHidden, true)
         XCTAssertEqual(group.toolbarStyle, .tiny)
@@ -114,12 +130,18 @@ final class PaneConfigTests: XCTestCase {
 
     func testSplitRoundTrips() throws {
         let config = try decodeConfig("""
-        { "split": { "orientation": "vertical", "ratios": [0.3, 0.7],
-          "panes": [ { "tabs": [ { "title": "A", "app": "terminal" } ] },
-                     { "tabs": [ { "title": "B", "app": "terminal" } ] } ] } }
+        {
+          "scene": {
+            "type": "split", "orientation": "vertical", "ratios": [0.3, 0.7],
+            "children": [
+              { "type": "surface", "title": "A", "kind": "terminal" },
+              { "type": "surface", "title": "B", "kind": "terminal" }
+            ]
+          }
+        }
         """)
         let data = try JSONEncoder().encode(config)
         let reDecoded = try JSONDecoder().decode(WindowConfig.self, from: data)
-        XCTAssertEqual(config.rootPane, reDecoded.rootPane)
+        XCTAssertEqual(config.sceneNode, reDecoded.sceneNode)
     }
 }
