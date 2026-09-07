@@ -446,7 +446,7 @@ struct PaneView: View {
                                 BrowserURLBar(
                                     store: store,
                                     surfaceID: tab.surfaceID,
-                                    surfaceURL: tab.surface?.url,
+                                    surfaceURL: tab.surface?.browserURL,
                                     bgColor: AppSettings.shared.themeColor("colors.bg", for: contentColorScheme),
                                     fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme)
                                 )
@@ -573,13 +573,15 @@ struct PaneView: View {
                 onLoadLayout: { windowController.loadLayoutIntoTab(in: group) },
                 onPasteLayout: { windowController.pasteLayoutIntoTab(in: group) }
             )
-        } else if let tab = group.selectedTab, tab.surface?.app == .browser, tab.surface?.url == nil {
+        } else if let tab = group.selectedTab, tab.surface?.app == .browser, tab.surface?.browserURL == nil {
             BrowserStartPane(
                 bgColor: AppSettings.shared.themeColor("colors.bg", for: contentColorScheme),
                 fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme),
                 isActive: isActivePane && windowController.isWindowFocused
             ) { url, title in
-                setSelected { $0.title = title; $0.updateSurface { $0.url = url } }
+                // The start pane is navigation, not an explicit seed — record it as the live
+                // location so `initialUrl` stays unset (the Edit dialog shows it blank).
+                setSelected { $0.title = title; $0.updateSurface { $0.currentUrl = url } }
             }
         }
     }

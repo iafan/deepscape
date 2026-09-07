@@ -166,7 +166,7 @@ struct DeepscapeApp: App {
             CommandGroup(replacing: .appSettings) {
                 Button {
                     let config = WindowConfig(scene: .group(.init(children: [
-                        .surface(.init(title: "Settings", kind: .browser, url: URL(string: "deepscape://settings")))
+                        .surface(.init(title: "Settings", kind: .browser, initialUrl: URL(string: "deepscape://settings")))
                     ])))
                     WindowManager.shared.createWindow(config: config)
                     NSApp.activate(ignoringOtherApps: true)
@@ -305,7 +305,7 @@ struct DeepscapeApp: App {
             CommandGroup(replacing: .help) {
                 Button("Preview Theme") {
                     let config = WindowConfig(scene: .group(.init(children: [
-                        .surface(.init(title: "Theme Preview", kind: .browser, url: URL(string: "deepscape://theme-preview")))
+                        .surface(.init(title: "Theme Preview", kind: .browser, initialUrl: URL(string: "deepscape://theme-preview")))
                     ])))
                     WindowManager.shared.createWindow(config: config)
                     NSApp.activate(ignoringOtherApps: true)

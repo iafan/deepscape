@@ -110,7 +110,7 @@ final class LayoutTreeModel: ObservableObject {
                 id: surface.id.uuidString,
                 label: appName(surface.app),
                 systemImage: icon(surface.app),
-                detail: surface.url?.absoluteString,
+                detail: surface.browserURL?.absoluteString,
                 accented: false,
                 children: []
             )

@@ -33,7 +33,9 @@ extension WindowController {
 
         let source = group.tabs[sourceIndex]
         let title = url.port.map { "\(url.host ?? "New Tab"):\($0)" } ?? url.host ?? "New Tab"
-        let surface = Surface(app: .browser, url: url, injectScripts: source.surface?.injectScripts ?? [])
+        // Opening a link in a new tab is navigation, not an explicit seed — record it as the
+        // live location so `initialUrl` stays unset (matches the start-pane behavior).
+        let surface = Surface(app: .browser, currentUrl: url, injectScripts: source.surface?.injectScripts ?? [])
         let tab = Tab(title: title, surface: surface, styleOverride: source.styleOverride)
         group.tabs.insert(tab, at: sourceIndex + 1)
         guard !background else { return }
@@ -53,6 +55,40 @@ extension WindowController {
         }
     }
 
+    /// Auto-reveal a browser tab's URL bar when its live page has navigated away from the
+    /// tab's initial (seed) URL — e.g. a login/redirect landed somewhere other than the
+    /// configured URL — so the user can see and correct where they are. One-directional:
+    /// it only shows the bar; the user hides it manually from the tab menu.
+    func revealURLBarIfNavigatedAway(forSurface surfaceID: UUID, liveURL: URL?) {
+        guard let liveURL else { return }
+        for group in rootPane.allGroups {
+            guard let i = group.tabs.firstIndex(where: { $0.surfaceID == surfaceID }) else { continue }
+            guard !group.tabs[i].showURLBar else { return }
+            // No explicit seed → the tab has no "home" to match, so any live URL counts as
+            // navigated-away. Otherwise show only on a meaningful difference from the seed.
+            let initialUrl = group.tabs[i].surface?.initialUrl
+            guard initialUrl == nil || Self.urlsMeaningfullyDiffer(liveURL, initialUrl!) else { return }
+            group.tabs[i].showURLBar = true
+            return
+        }
+    }
+
+    /// Whether two URLs differ in a way worth surfacing, ignoring benign normalizations a
+    /// server often applies on load: a trailing "/" on the path and an empty fragment. Host
+    /// is compared case-insensitively; scheme, port, path, and query must otherwise match.
+    private static func urlsMeaningfullyDiffer(_ a: URL, _ b: URL) -> Bool {
+        func normalized(_ url: URL) -> String {
+            guard var c = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+                return url.absoluteString
+            }
+            c.fragment = nil
+            c.host = c.host?.lowercased()
+            if c.path.count > 1, c.path.hasSuffix("/") { c.path.removeLast() }
+            return c.string ?? url.absoluteString
+        }
+        return normalized(a) != normalized(b)
+    }
+
     func reloadTab(id tabID: UUID, in group: TabGroup) {
         guard let tab = group.tabs.first(where: { $0.id == tabID }) else { return }
         group.selectedTabID = tabID
@@ -67,29 +103,30 @@ extension WindowController {
 
         // Browser tabs (which have a URL) edit both URL and title. Terminal tabs edit
         // title + command + auto-run. Split-container tabs only edit the title.
-        if let tabURL = tab.surface?.url {
-            // Show what the tab is actually trying to load. On a failed navigation
-            // WebKit reverts `webView.url` to the last committed page, so prefer the
-            // failing URL — otherwise the dialog shows the old URL and re-submitting
-            // the intended one looks unchanged, so no reload fires. Fall back to the
-            // live URL (after in-page navigation), then the stored surface URL.
+        if tab.surface?.app == .browser {
+            // The dialog edits the tab's *initial* (seed) URL — the field shows that (blank
+            // when the user never set one), not the live page. The live URL (or a failing
+            // one) is offered separately via the "Use current URL" link so the user can adopt
+            // where they've navigated as the new initial URL.
+            let initialURL = tab.surface?.initialUrl
             let coordinator = tabViewStore?.coordinator(for: tab.surfaceID)
-            let currentURL = coordinator?.navigationError?.failingURL
-                ?? coordinator?.wkWebView?.url
-                ?? tabURL
-            tabEditDialog.onSubmit = { [weak self, weak group] (url: URL, title: String, autoTitle: Bool) in
+            let liveURL = coordinator?.navigationError?.failingURL ?? coordinator?.wkWebView?.url
+            tabEditDialog.onSubmit = { [weak self, weak group] (url: URL?, title: String, autoTitle: Bool) in
                 guard let group,
                       let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
                 let surfaceID = group.tabs[i].surfaceID
                 debugLog("WindowController: edit browser tab [\(title)] autoTitle=\(autoTitle)")
                 group.tabs[i].title = title
                 group.tabs[i].autoTitle = autoTitle
-                // Only touch the surface URL when it actually changed, so editing
-                // just the title doesn't reload the page. The presented URL may be
-                // the live web-view URL, which differs from the stored surface URL;
-                // reassigning it unconditionally would look like a change.
-                if url != currentURL {
-                    group.tabs[i].updateSurface { $0.url = url }
+                // Re-seed only when the initial URL actually changed, so editing just the
+                // title doesn't reload. Setting a new seed also clears the saved live
+                // location so the tab resets to it (TabViewStore.updateView reloads to the
+                // seed); clearing the seed leaves the live page where it is.
+                if url != initialURL {
+                    group.tabs[i].updateSurface {
+                        $0.initialUrl = url
+                        if url != nil { $0.currentUrl = nil }
+                    }
                 }
                 // The tab is now auto-managed but the page is already loaded, so no KVO
                 // change will fire — pull the current page title in immediately.
@@ -97,7 +134,8 @@ extension WindowController {
                     self?.tabViewStore?.coordinator(for: surfaceID)?.emitAutoTitle()
                 }
             }
-            tabEditDialog.present(relativeTo: window, url: currentURL.absoluteString,
+            tabEditDialog.present(relativeTo: window, initialURL: initialURL?.absoluteString ?? "",
+                                  currentURL: liveURL?.absoluteString ?? "",
                                   title: tab.title, autoTitle: tab.autoTitle)
         } else if tab.surface?.app == .terminal {
             tabEditDialog.onSubmitTerminal = { [weak group] title, initialDirectory, command, autorun, autoTitle in
@@ -116,7 +154,11 @@ extension WindowController {
                                           defaultTitle: PaneBuilder.defaultTitle(forKind: .terminal),
                                           initialDirectory: tab.surface?.initialWorkingDirectory ?? "",
                                           defaultDirectory: projectDir ?? "",
-                                          currentDirectory: tabViewStore?.terminalContainer(for: tab.surfaceID)?.currentPwd ?? "",
+                                          // Live cwd when the terminal is running, else the
+                                          // directory persisted from the last session (an
+                                          // inactive tab has no live surface yet).
+                                          currentDirectory: tabViewStore?.terminalContainer(for: tab.surfaceID)?.currentPwd
+                                              ?? tab.surface?.workingDirectory ?? "",
                                           command: tab.surface?.command ?? "",
                                           autorun: tab.surface?.autorun ?? false)
         } else {

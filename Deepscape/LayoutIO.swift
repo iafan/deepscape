@@ -212,7 +212,10 @@ extension WindowController {
             // Written only when true; a missing flag on a titled config means sticky.
             autoTitle: autoTitle ? true : nil,
             kind: surface.app,
-            url: tabID.map { liveURL(forTab: $0, surface: surface) } ?? surface.url,
+            // The seed is the user's, never touched by navigation; the live location is
+            // snapshotted separately into `currentUrl` so a restore reopens where the tab was.
+            initialUrl: surface.initialUrl,
+            currentUrl: tabID.map { liveURL(forTab: $0, surface: surface) } ?? surface.currentUrl,
             command: surface.command,
             workingDirectory: tabID.map { livePwd(forTab: $0, surface: surface) } ?? surface.workingDirectory,
             initialWorkingDirectory: surface.initialWorkingDirectory,
@@ -225,12 +228,13 @@ extension WindowController {
         )
     }
 
-    /// The URL to persist for a surface. For browser tabs this is the live web view's
-    /// current URL (after in-page navigation), falling back to the surface's stored URL.
-    /// Plugin URLs carry a runtime port/token, so their static config is kept instead.
+    /// The live location to persist as a browser tab's `currentUrl`: the web view's current
+    /// URL (after redirects / in-page navigation), falling back to the last-known
+    /// `currentUrl`, then the seed. Non-browser surfaces have no live URL.
     private func liveURL(forTab tabID: UUID, surface: Surface) -> URL? {
-        guard case .browser = surface.app else { return surface.url }
-        return tabViewStore?.coordinator(for: surface.id)?.wkWebView?.url ?? surface.url
+        guard case .browser = surface.app else { return nil }
+        return tabViewStore?.coordinator(for: surface.id)?.wkWebView?.url
+            ?? surface.currentUrl ?? surface.initialUrl
     }
 
     /// The working directory to persist for a surface. For terminal tabs this is the

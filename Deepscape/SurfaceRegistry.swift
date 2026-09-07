@@ -117,6 +117,16 @@ final class SurfaceRegistry {
         host.tabViewStore?.onAutoTitle?(surfaceID, title)
     }
 
+    /// Relay a browser surface's live URL change to the window that currently hosts it, so it
+    /// can reveal the URL bar when the page has navigated away from its initial URL. Dropped
+    /// if no window references the surface.
+    func deliverLiveURL(surfaceID: UUID, url: URL?) {
+        guard let host = WindowController.allControllers.first(where: { controller in
+            controller.allTabs.contains { $0.surfaceID == surfaceID }
+        }) else { return }
+        host.tabViewStore?.onLiveURL?(surfaceID, url)
+    }
+
     // MARK: - Lifecycle (context-free)
 
     /// Destroy a surface's live view and drop all its bookkeeping. Transient teardown

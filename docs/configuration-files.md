@@ -34,8 +34,8 @@ The configuration file is a JSON object. The window's content is a single `scene
         "toolbarStyle": "large",
         "toolbarPosition": "top",
         "children": [
-            { "type": "surface", "title": "Dashboard", "kind": "browser", "url": "https://example.com" },
-            { "type": "surface", "title": "Docs", "kind": "browser", "url": "https://docs.example.com" }
+            { "type": "surface", "title": "Dashboard", "kind": "browser", "initialUrl": "https://example.com" },
+            { "type": "surface", "title": "Docs", "kind": "browser", "initialUrl": "https://docs.example.com" }
         ]
     },
     "window": {
@@ -70,7 +70,8 @@ If `scene` is omitted, the window opens empty.
 | `title`         | string   | Tab label (used when the surface is a `group` child). Defaults to a name derived from `kind`. A `title` set here is treated as user-chosen and stays fixed unless `autoTitle` is also `true`. |
 | `autoTitle`     | bool     | Whether `title` is auto-managed. When `true`, a browser tab relabels itself from its page title (falling back to the URL without its scheme). Defaults to `true` when no `title` is given, `false` when one is. |
 | `kind`          | string   | `"browser"` (default), `"terminal"` (embedded terminal), `"new"` (blank chooser), or a plugin app name |
-| `url`           | string   | URL or file path to load (browser surfaces) |
+| `initialUrl`    | string   | URL or file path a browser surface loads (the seed). Set explicitly by the user; unlike `currentUrl` it is never overwritten on save. A restored tab reopens at its auto-saved `currentUrl` instead when present |
+| `currentUrl`    | string   | The browser tab's **live** location (browser surfaces). Written automatically when a layout/session is saved, capturing the web view's current URL (after redirects / navigation), so a session reopens where it was left. Falls back to `initialUrl`. Machine-managed — not authored by hand |
 | `command`       | string   | Command to run in the terminal (optional, defaults to user's shell) |
 | `autorun`       | bool     | For a terminal surface with a `command`, whether it runs immediately on open. Defaults to `false` — the terminal shows a "click to run" card and starts the command on click (and re-shows the card after it exits). Set `true` to run right away. Ignored without a `command` |
 | `initialWorkingDirectory` | string | Absolute directory a **new** terminal session starts in (terminal surfaces), including the directory a manual command's "click to run" card launches into. Set explicitly by the user; unlike `workingDirectory` it is never overwritten on save. Falls back to the project directory if omitted or if the path no longer exists |
@@ -80,15 +81,15 @@ If `scene` is omitted, the window opens empty.
 | `style`         | string   | `"light"`, `"dark"`, or omit to inherit from the tab's container (ultimately global settings). Themes the tab's content (including embedded terminals), not the tab bar around it |
 | `injectScripts` | string[] | JavaScript files to inject into the page (optional, browser surfaces only) |
 
-The `kind` field selects which renderer to use. The default is `"browser"` (WKWebView). Set it to `"terminal"` to embed a native terminal powered by [Ghostty](https://ghostty.org). Terminal surfaces don't need a `url` — they start the user's default shell in the project directory; use `command` to run a specific command instead. Any other value is treated as a **plugin app name** — see [Plugin Apps](plugin-apps.md).
+The `kind` field selects which renderer to use. The default is `"browser"` (WKWebView). Set it to `"terminal"` to embed a native terminal powered by [Ghostty](https://ghostty.org). Terminal surfaces don't need an `initialUrl` — they start the user's default shell in the project directory; use `command` to run a specific command instead. Any other value is treated as a **plugin app name** — see [Plugin Apps](plugin-apps.md).
 
 The `id` field helps Deepscape track tabs across config changes. When you reorder, add, or remove tabs, surfaces with the same `id` preserve their session (scroll position, terminal history, etc.). When omitted, tabs are matched by content (URL or command). If you have multiple similar tabs, use explicit unique `id` values to ensure correct matching.
 
 The `args` field passes key-value pairs to plugin apps as URL query parameters. Relative file paths in args values (starting with `./` or `../`) are resolved to absolute paths relative to the `.deepscape/` directory. Macros like `{{DS_PATH}}` are expanded in args values just like in URLs.
 
-The `url` field accepts fully qualified URLs (`https://example.com`) or file paths. File paths are resolved relative to the config file's directory, not the working directory. Absolute paths (starting with `/`) are used as-is.
+The `initialUrl` field accepts fully qualified URLs (`https://example.com`) or file paths. File paths are resolved relative to the config file's directory, not the working directory. Absolute paths (starting with `/`) are used as-is.
 
-The `injectScripts` field lists JavaScript files to inject into the page at document start. Paths follow the same resolution rules as `url` — relative paths resolve against the config file's directory, absolute paths are used as-is, and URLs with a scheme (e.g. `https://`) are loaded as external `<script>` tags. Local files are read from disk and injected inline. Scripts run in the global scope; wrap your code in an IIFE to avoid variable collisions:
+The `injectScripts` field lists JavaScript files to inject into the page at document start. Paths follow the same resolution rules as `initialUrl` — relative paths resolve against the config file's directory, absolute paths are used as-is, and URLs with a scheme (e.g. `https://`) are loaded as external `<script>` tags. Local files are read from disk and injected inline. Scripts run in the global scope; wrap your code in an IIFE to avoid variable collisions:
 
 ```js
 (function() {
@@ -119,8 +120,8 @@ A group whose `children` are all surfaces is an ordinary tab strip:
     "scene": {
         "type": "group",
         "children": [
-            { "type": "surface", "title": "Docs", "url": "../docs/guide.md" },
-            { "type": "surface", "title": "App", "url": "https://localhost:3000" },
+            { "type": "surface", "title": "Docs", "initialUrl": "../docs/guide.md" },
+            { "type": "surface", "title": "App", "initialUrl": "https://localhost:3000" },
             { "type": "surface", "title": "Shell", "kind": "terminal" }
         ]
     }
@@ -143,7 +144,7 @@ A tab can itself contain sub-tabs — make that tab a nested `group`:
                     { "type": "surface", "title": "Logs", "kind": "terminal" }
                 ]
             },
-            { "type": "surface", "title": "Reference", "url": "https://example.com" }
+            { "type": "surface", "title": "Reference", "initialUrl": "https://example.com" }
         ]
     }
 }
@@ -190,7 +191,7 @@ Example — a terminal group beside a nested split (a web view above another ter
                 "type": "split",
                 "orientation": "vertical",
                 "children": [
-                    { "type": "group", "children": [ { "type": "surface", "title": "App", "url": "http://localhost:3000" } ] },
+                    { "type": "group", "children": [ { "type": "surface", "title": "App", "initialUrl": "http://localhost:3000" } ] },
                     { "type": "group", "children": [ { "type": "surface", "title": "Term", "kind": "terminal" } ] }
                 ]
             }
@@ -403,7 +404,7 @@ Embedded terminal surfaces (`"kind": "terminal"`) receive the same values as env
     "scene": {
         "type": "group",
         "children": [
-            { "type": "surface", "title": "App", "url": "http://{{DS_FOLDER_ID}}.localhost:{{DS_PORT_BASE}}" }
+            { "type": "surface", "title": "App", "initialUrl": "http://{{DS_FOLDER_ID}}.localhost:{{DS_PORT_BASE}}" }
         ]
     }
 }
@@ -456,8 +457,8 @@ A monitoring dashboard that stays on top with a compact toolbar:
         "type": "group",
         "toolbarStyle": "compact",
         "children": [
-            { "type": "surface", "title": "Grafana", "url": "https://grafana.internal:3000" },
-            { "type": "surface", "title": "Logs", "url": "https://kibana.internal:5601" }
+            { "type": "surface", "title": "Grafana", "initialUrl": "https://grafana.internal:3000" },
+            { "type": "surface", "title": "Logs", "initialUrl": "https://kibana.internal:5601" }
         ]
     },
     "window": {

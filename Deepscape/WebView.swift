@@ -299,6 +299,10 @@ enum WebView {
         /// auto-title suitable for the tab: the page title, or the URL sans scheme when the
         /// page has no title. The host applies it only to tabs whose title is auto-managed.
         var onAutoTitle: ((_ title: String) -> Void)?
+        /// Fired (browser surfaces only) whenever the live page URL changes, with the web
+        /// view's current URL. The host uses it to auto-reveal the URL bar once the page has
+        /// navigated away from the tab's initial (seed) URL.
+        var onLiveURLChanged: ((URL?) -> Void)?
         private var titleObservation: NSKeyValueObservation?
         private var urlObservation: NSKeyValueObservation?
 
@@ -306,13 +310,20 @@ enum WebView {
         /// `wkWebView` is set, for browser surfaces only.
         func observeAutoTitle() {
             guard let webView = wkWebView else { return }
-            let fire: (WKWebView, Any) -> Void = { [weak self] _, _ in self?.fireAutoTitle() }
-            titleObservation = webView.observe(\.title, options: [.new], changeHandler: fire)
-            urlObservation = webView.observe(\.url, options: [.new], changeHandler: fire)
+            titleObservation = webView.observe(\.title, options: [.new]) { [weak self] _, _ in
+                self?.fireAutoTitle()
+            }
+            urlObservation = webView.observe(\.url, options: [.new]) { [weak self] wv, _ in
+                self?.fireAutoTitle()
+                self?.onLiveURLChanged?(wv.url)
+            }
             // KVO only fires on *changes*; seed the current value once so a page that's
             // already loaded (or one that never sets a title) still gets a label. Deferred
             // so it can't mutate tab state during the render pass that created this view.
-            DispatchQueue.main.async { [weak self] in self?.fireAutoTitle() }
+            DispatchQueue.main.async { [weak self] in
+                self?.fireAutoTitle()
+                self?.onLiveURLChanged?(self?.wkWebView?.url)
+            }
         }
 
         /// Re-emit the current page title on demand — e.g. when the user clears a tab's
@@ -347,13 +358,36 @@ enum WebView {
             NSLog("[WebView JS] %@", String(describing: message.body))
         }
 
+        /// URL without query/fragment, so the chatty navigation traces don't leak
+        /// tokens (OAuth codes, session state) into debug.log.
+        private static func redactedURL(_ url: URL?) -> String {
+            guard let url else { return "?" }
+            guard var comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+                return url.absoluteString
+            }
+            comps.query = nil
+            comps.fragment = nil
+            return comps.string ?? url.absoluteString
+        }
+
+        func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+            debugLog("WebView: provisional start – \(Coordinator.redactedURL(webView.url))")
+        }
+
+        func webView(_ webView: WKWebView,
+                      didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
+            debugLog("WebView: server redirect → \(Coordinator.redactedURL(webView.url))")
+        }
+
         func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+            debugLog("WebView: committed – \(Coordinator.redactedURL(webView.url))")
             let isInternal = Coordinator.isInternalURL(webView.url)
             webView.setValue(!isInternal, forKey: "drawsBackground")
             onNavigationCommitted?()
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            debugLog("WebView: finished – \(Coordinator.redactedURL(webView.url))")
             navigationError = nil
         }
 
@@ -399,11 +433,15 @@ enum WebView {
                       decidePolicyFor navigationAction: WKNavigationAction,
                       preferences: WKWebpagePreferences,
                       decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
+            if navigationAction.targetFrame?.isMainFrame ?? true {
+                debugLog("WebView: nav action (type=\(navigationAction.navigationType.rawValue)) → \(Coordinator.redactedURL(navigationAction.request.url))")
+            }
             // Prevent deepscape:// pages from navigating to external URLs.
             // Allow blob:/data: for client-side downloads.
             if let currentURL = webView.url, currentURL.scheme == "deepscape",
                let targetScheme = navigationAction.request.url?.scheme,
                !["deepscape", "blob", "data"].contains(targetScheme) {
+                debugLog("WebView: cancelling cross-scheme nav from deepscape:// → \(targetScheme)")
                 decisionHandler(.cancel, preferences)
                 return
             }
@@ -430,6 +468,10 @@ enum WebView {
         func webView(_ webView: WKWebView,
                       decidePolicyFor navigationResponse: WKNavigationResponse,
                       decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+            if navigationResponse.isForMainFrame {
+                let status = (navigationResponse.response as? HTTPURLResponse)?.statusCode
+                debugLog("WebView: response (status=\(status.map(String.init) ?? "?"), canShowMIME=\(navigationResponse.canShowMIMEType)) – \(Coordinator.redactedURL(navigationResponse.response.url))")
+            }
             downloadManager.handleNavigationResponse(navigationResponse, decisionHandler: decisionHandler)
         }
 
@@ -442,6 +484,7 @@ enum WebView {
         func webView(_ webView: WKWebView,
                       navigationResponse: WKNavigationResponse,
                       didBecome download: WKDownload) {
+            debugLog("WebView: response became download – \(Coordinator.redactedURL(navigationResponse.response.url))")
             downloadManager.attachToDownload(download)
         }
 
@@ -484,9 +527,17 @@ enum WebView {
         private func reportNavigationError(_ error: Error, webView: WKWebView, isProvisional: Bool) {
             let nsError = error as NSError
             // -999 (NSURLErrorCancelled) fires whenever one navigation supersedes another
-            // (e.g. clicking a link while a page is still loading, or going back/forward).
-            // It is benign and should never surface as a user-visible error.
-            if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled { return }
+            // (e.g. clicking a link while a page is still loading, or going back/forward),
+            // which is benign — so it never surfaces as a user-visible error banner. But it
+            // ALSO fires when a load is cancelled and never replaced (a redirect that fails,
+            // an aborted auth challenge, or a content-rule block), which looks identical to
+            // "the URL silently didn't load." Log it either way so the cause is diagnosable.
+            if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled {
+                let cancelledURL = (nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.absoluteString
+                    ?? webView.url?.absoluteString ?? "unknown"
+                debugLog("WebView: navigation cancelled (-999, no error shown) – \(cancelledURL)")
+                return
+            }
 
             let failingURL = nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL
                 ?? webView.url

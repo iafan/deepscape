@@ -17,7 +17,14 @@ struct Surface: Equatable, Identifiable {
     /// a pane-tree node in its own right.
     let id: UUID
     var app: TabApp
-    var url: URL?
+    /// The URL a browser tab loads when it has no restored `currentUrl` — the seed set
+    /// explicitly by the user (config, or the Edit dialog). Never overwritten by live
+    /// navigation. Analogous to a terminal's `initialWorkingDirectory`.
+    var initialUrl: URL?
+    /// A browser tab's live location, snapshotted on save so a restored tab reopens where
+    /// it was left (redirects and link clicks included). Preferred over `initialUrl` when
+    /// present. Analogous to a terminal's `workingDirectory`; nil for a fresh tab.
+    var currentUrl: URL?
     var command: String?
     /// Terminal current directory (absolute). Tracked live and persisted so a restored
     /// terminal reopens where it was left; nil falls back to the project directory /
@@ -35,14 +42,20 @@ struct Surface: Equatable, Identifiable {
     var injectScripts: [URL]
     var args: [String: String]
 
-    init(id: UUID = UUID(), app: TabApp = .browser, url: URL? = nil,
+    /// The URL a browser surface actually loads: its restored live location if any, else
+    /// the user's seed. nil means the tab has no URL yet (shows the start-pane chooser).
+    var browserURL: URL? { currentUrl ?? initialUrl }
+
+    init(id: UUID = UUID(), app: TabApp = .browser, initialUrl: URL? = nil,
+         currentUrl: URL? = nil,
          command: String? = nil, workingDirectory: String? = nil,
          initialWorkingDirectory: String? = nil, autorun: Bool = false,
          sendSequence: [SendStep]? = nil,
          injectScripts: [URL] = [], args: [String: String] = [:]) {
         self.id = id
         self.app = app
-        self.url = url
+        self.initialUrl = initialUrl
+        self.currentUrl = currentUrl
         self.command = command
         self.workingDirectory = workingDirectory
         self.initialWorkingDirectory = initialWorkingDirectory
@@ -55,7 +68,8 @@ struct Surface: Equatable, Identifiable {
     init(from config: PaneConfig.SurfaceConfig) {
         self.id = UUID()
         self.app = config.kind ?? .browser
-        self.url = config.url
+        self.initialUrl = config.initialUrl
+        self.currentUrl = config.currentUrl
         self.command = config.command
         self.workingDirectory = config.workingDirectory
         self.initialWorkingDirectory = config.initialWorkingDirectory

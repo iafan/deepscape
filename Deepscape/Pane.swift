@@ -45,7 +45,14 @@ indirect enum PaneConfig: Codable, Equatable {
         var autoTitle: Bool?
         /// Which app fills the surface. Defaults to `.browser` when omitted.
         var kind: TabApp?
-        var url: URL?
+        /// The URL a browser tab loads when it has no restored `currentUrl` — the seed set
+        /// explicitly by the user. Live navigation (redirects, link clicks) never changes
+        /// this. Analogous to `initialWorkingDirectory` for terminals.
+        var initialUrl: URL?
+        /// A browser tab's live location, written automatically on save so a restored tab
+        /// reopens where it was left. Preferred over `initialUrl` on load. Machine-managed
+        /// (not authored by hand); analogous to `workingDirectory` for terminals.
+        var currentUrl: URL?
         var command: String?
         /// Terminal current directory (absolute path). Written automatically on save,
         /// capturing the shell's live directory; restores a session where it was left.
@@ -66,10 +73,12 @@ indirect enum PaneConfig: Codable, Equatable {
         var rawURLString: String?
 
         private enum CodingKeys: String, CodingKey {
-            case title, autoTitle, kind, url, command, workingDirectory, initialWorkingDirectory, autorun, sendSequence, injectScripts, id, args, style
+            case title, autoTitle, kind, initialUrl, currentUrl, command, workingDirectory,
+                 initialWorkingDirectory, autorun, sendSequence, injectScripts, id, args, style
         }
 
-        init(title: String? = nil, autoTitle: Bool? = nil, kind: TabApp? = nil, url: URL? = nil, command: String? = nil,
+        init(title: String? = nil, autoTitle: Bool? = nil, kind: TabApp? = nil, initialUrl: URL? = nil,
+             currentUrl: URL? = nil, command: String? = nil,
              workingDirectory: String? = nil, initialWorkingDirectory: String? = nil,
              autorun: Bool? = nil,
              sendSequence: [SendStep]? = nil, injectScripts: [URL]? = nil, id: String? = nil,
@@ -77,7 +86,8 @@ indirect enum PaneConfig: Codable, Equatable {
             self.title = title
             self.autoTitle = autoTitle
             self.kind = kind
-            self.url = url
+            self.initialUrl = initialUrl
+            self.currentUrl = currentUrl
             self.command = command
             self.workingDirectory = workingDirectory
             self.initialWorkingDirectory = initialWorkingDirectory
@@ -103,9 +113,12 @@ indirect enum PaneConfig: Codable, Equatable {
             sendSequence = try container.decodeIfPresent([SendStep].self, forKey: .sendSequence)
             args = try container.decodeIfPresent([String: String].self, forKey: .args)
             style = try container.decodeIfPresent(String.self, forKey: .style)
-            if let urlString = try container.decodeIfPresent(String.self, forKey: .url) {
+            if let urlString = try container.decodeIfPresent(String.self, forKey: .initialUrl) {
                 rawURLString = urlString
-                url = Self.parseURL(urlString)
+                initialUrl = Self.parseURL(urlString)
+            }
+            if let currentUrlString = try container.decodeIfPresent(String.self, forKey: .currentUrl) {
+                currentUrl = Self.parseURL(currentUrlString)
             }
             if let scriptStrings = try container.decodeIfPresent([String].self, forKey: .injectScripts) {
                 injectScripts = scriptStrings.map { Self.parseURL($0) }
@@ -117,7 +130,8 @@ indirect enum PaneConfig: Codable, Equatable {
             try container.encodeIfPresent(title, forKey: .title)
             try container.encodeIfPresent(autoTitle, forKey: .autoTitle)
             try container.encodeIfPresent(kind, forKey: .kind)
-            try container.encodeIfPresent(rawURLString ?? url?.absoluteString, forKey: .url)
+            try container.encodeIfPresent(rawURLString ?? initialUrl?.absoluteString, forKey: .initialUrl)
+            try container.encodeIfPresent(currentUrl?.absoluteString, forKey: .currentUrl)
             try container.encodeIfPresent(command, forKey: .command)
             try container.encodeIfPresent(workingDirectory, forKey: .workingDirectory)
             try container.encodeIfPresent(initialWorkingDirectory, forKey: .initialWorkingDirectory)
@@ -268,7 +282,7 @@ extension PaneConfig {
     /// A content signature used to disambiguate reconciliation keys.
     var contentSignature: String {
         switch self {
-        case .surface(let cfg): return cfg.url?.absoluteString ?? cfg.command ?? ""
+        case .surface(let cfg): return cfg.initialUrl?.absoluteString ?? cfg.currentUrl?.absoluteString ?? cfg.command ?? ""
         case .split(let cfg): return "split:\(cfg.orientation.rawValue):\(cfg.children.count)"
         case .group(let cfg): return "group:\(cfg.children.count)"
         }

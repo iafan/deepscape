@@ -205,6 +205,9 @@ struct ContentView: View {
         tabViewStore.onAutoTitle = { [weak windowController] surfaceID, title in
             windowController?.applyAutoTitle(title, forSurface: surfaceID)
         }
+        tabViewStore.onLiveURL = { [weak windowController] surfaceID, url in
+            windowController?.revealURLBarIfNavigatedAway(forSurface: surfaceID, liveURL: url)
+        }
     }
 
     // MARK: - Window content

@@ -42,7 +42,7 @@ The window's content is a single `scene` node (the node tree); the other fields 
                 "type": "surface",
                 "title": "Tab Name",
                 "id": "my-tab",
-                "url": "https://example.com",
+                "initialUrl": "https://example.com",
                 "style": "dark",
                 "injectScripts": ["script.js"]
             }
@@ -78,7 +78,8 @@ The tree is recursive: a `group`'s tab or a `split`'s pane can be any node, so a
 - `autoTitle` — whether `title` is auto-managed. When `true`, a browser tab relabels itself as its page title changes (falling back to the URL without its scheme). Defaults to `true` when no `title` is given and `false` when one is — so an explicit `title` is sticky unless you also set `autoTitle: true`. Clearing a tab's title in the Edit dialog turns this back on.
 - `kind` — `"browser"` (default), `"terminal"`, `"new"` (blank chooser), or a plugin app name (e.g. `"preview"`).
 - `id` — optional stable identifier; surfaces with the same `id` preserve their session across config changes.
-- `url` — a web URL, a file path (relative to the project root), or a `data:text/html` URI for inline HTML.
+- `initialUrl` — a web URL, a file path (relative to the project root), or a `data:text/html` URI for inline HTML (browser surfaces). The seed set by the user; never overwritten on save. A restored tab reopens at its auto-saved `currentUrl` when present.
+- `currentUrl` — a browser tab's live location, written automatically on save so a session reopens where it was left (after redirects / navigation). Falls back to `initialUrl`. Machine-managed — you don't author this.
 - `command` — command to run in a terminal surface (defaults to the user's shell).
 - `initialWorkingDirectory` — absolute directory a new terminal session starts in (terminal surfaces), including where a manual command's "click to run" card launches. Set by the user and never overwritten on save; falls back to the project directory. A restored terminal instead reopens in its auto-saved `workingDirectory`.
 - `autorun` — for a terminal surface with a `command`, whether it runs immediately on open. Defaults to `false`: the terminal shows a "click to run" card with the command; clicking it (or pressing Enter while the pane is focused) starts the command (and the card reappears after it exits). Set to `true` to run right away. No effect without a `command`.
@@ -180,7 +181,7 @@ Besides tiling separate windows, a **single** window can be split into panes. Ma
                 "type": "split",
                 "orientation": "vertical",
                 "children": [
-                    { "type": "group", "children": [ { "type": "surface", "title": "App", "url": "http://localhost:3000" } ] },
+                    { "type": "group", "children": [ { "type": "surface", "title": "App", "initialUrl": "http://localhost:3000" } ] },
                     { "type": "group", "children": [ { "type": "surface", "title": "Term", "kind": "terminal" } ] }
                 ]
             }
@@ -205,7 +206,7 @@ A tab can also contain sub-tabs — make that tab a nested `group`:
                     { "type": "surface", "title": "Logs", "kind": "terminal" }
                 ]
             },
-            { "type": "surface", "title": "Reference", "url": "https://example.com" }
+            { "type": "surface", "title": "Reference", "initialUrl": "https://example.com" }
         ]
     }
 }
@@ -231,7 +232,7 @@ Sometimes it makes sense to have a small floating window on top of everything el
             {
                 "type": "surface",
                 "title": "Must Watch",
-                "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+                "initialUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
             }
         ]
     },
@@ -248,16 +249,16 @@ Sometimes it makes sense to have a small floating window on top of everything el
 
 ## Web Views
 
-Point a surface's `url` at any web address:
+Point a surface's `initialUrl` at any web address:
 
 ```json
 {
     "scene": {
         "type": "group",
         "children": [
-            { "type": "surface", "title": "GitHub", "url": "https://github.com" },
-            { "type": "surface", "title": "Docs", "url": "https://docs.example.com" },
-            { "type": "surface", "title": "Local App", "url": "http://localhost:3000" }
+            { "type": "surface", "title": "GitHub", "initialUrl": "https://github.com" },
+            { "type": "surface", "title": "Docs", "initialUrl": "https://docs.example.com" },
+            { "type": "surface", "title": "Local App", "initialUrl": "http://localhost:3000" }
         ]
     }
 }
@@ -270,8 +271,8 @@ File paths work too — relative paths resolve from the project root (parent of 
     "scene": {
         "type": "group",
         "children": [
-            { "type": "surface", "title": "README", "url": "../README.md" },
-            { "type": "surface", "title": "Guide", "url": "../docs/guide.md" }
+            { "type": "surface", "title": "README", "initialUrl": "../README.md" },
+            { "type": "surface", "title": "Guide", "initialUrl": "../docs/guide.md" }
         ]
     }
 }
@@ -306,7 +307,7 @@ Example — hide a sidebar and apply custom CSS on a dashboard:
             {
                 "type": "surface",
                 "title": "Dashboard",
-                "url": "https://example.com/dashboard",
+                "initialUrl": "https://example.com/dashboard",
                 "injectScripts": ["customize-dashboard.js"]
             }
         ]
@@ -393,7 +394,7 @@ Use `data:text/html` URLs to embed HTML directly — no server needed. This is i
             {
                 "type": "surface",
                 "title": "Banner",
-                "url": "data:text/html;charset=utf-8,<html><head><style>body{margin:0;background:linear-gradient(to right,rgb(74,144,217),rgb(217,74,142));display:flex;align-items:center;justify-content:center;height:100vh;font-family:system-ui}p{margin:0;color:rgba(255,255,255,0.85);font-size:min(70vh,8vw);font-weight:200;white-space:nowrap}</style></head><body><p>My Project</p></body></html>"
+                "initialUrl": "data:text/html;charset=utf-8,<html><head><style>body{margin:0;background:linear-gradient(to right,rgb(74,144,217),rgb(217,74,142));display:flex;align-items:center;justify-content:center;height:100vh;font-family:system-ui}p{margin:0;color:rgba(255,255,255,0.85);font-size:min(70vh,8vw);font-weight:200;white-space:nowrap}</style></head><body><p>My Project</p></body></html>"
             }
         ]
     },
@@ -409,7 +410,7 @@ Use `data:text/html` URLs to embed HTML directly — no server needed. This is i
 
 Key points for inline HTML:
 
-- The entire HTML goes into the `url` field as a `data:text/html;charset=utf-8,` URI.
+- The entire HTML goes into the `initialUrl` field as a `data:text/html;charset=utf-8,` URI.
 - Use `toolbarHidden` and `trafficLightsHidden` to remove all chrome.
 - Set a small `height` (e.g. `"2.5%"`) for a banner strip.
 - CSS tips: `margin:0` on body, `height:100vh` to fill the window, flexbox to center content.
@@ -427,7 +428,7 @@ Key points for inline HTML:
             {
                 "type": "surface",
                 "title": "Title",
-                "url": "data:text/html;charset=utf-8,<html><body style='margin:0;background:%23222;color:%23aaa;display:flex;align-items:center;padding-left:2vw;height:100vh;font-family:system-ui;font-size:min(60vh,1.5vw);font-weight:500;letter-spacing:0.05em'>MY PROJECT</body></html>"
+                "initialUrl": "data:text/html;charset=utf-8,<html><body style='margin:0;background:%23222;color:%23aaa;display:flex;align-items:center;padding-left:2vw;height:100vh;font-family:system-ui;font-size:min(60vh,1.5vw);font-weight:500;letter-spacing:0.05em'>MY PROJECT</body></html>"
             }
         ]
     },
@@ -452,7 +453,7 @@ Key points for inline HTML:
             {
                 "type": "surface",
                 "title": "Vibe",
-                "url": "data:text/html;charset=utf-8,<html><body style='margin:0;background:%23111;color:%23eee;display:flex;align-items:center;justify-content:center;height:100vh;font-family:system-ui;font-size:min(60vh,1.8vw);font-weight:200'><span id='t'></span><script>var start=new Date('2025-06-01T00:00:00');setInterval(()=>{var d=Date.now()-start;var dd=Math.floor(d/864e5);var hh=Math.floor(d%%864e5/36e5);var mm=Math.floor(d%%36e5/6e4);document.getElementById('t').textContent='Vibing for '+dd+' days '+hh+' hours '+mm+' minutes'},1000)</script></body></html>"
+                "initialUrl": "data:text/html;charset=utf-8,<html><body style='margin:0;background:%23111;color:%23eee;display:flex;align-items:center;justify-content:center;height:100vh;font-family:system-ui;font-size:min(60vh,1.8vw);font-weight:200'><span id='t'></span><script>var start=new Date('2025-06-01T00:00:00');setInterval(()=>{var d=Date.now()-start;var dd=Math.floor(d/864e5);var hh=Math.floor(d%%864e5/36e5);var mm=Math.floor(d%%36e5/6e4);document.getElementById('t').textContent='Vibing for '+dd+' days '+hh+' hours '+mm+' minutes'},1000)</script></body></html>"
             }
         ]
     },

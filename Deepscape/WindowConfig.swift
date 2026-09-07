@@ -303,11 +303,11 @@ struct WindowConfig: Codable {
         if let raw = surface.rawURLString {
             // Expand macros on the raw string BEFORE URL parsing to avoid double-encoding
             let expanded = MacroExpander.expandMacros(in: raw, folderPath: projectDir)
-            resolved.url = PaneConfig.SurfaceConfig.parseURL(expanded)
+            resolved.initialUrl = PaneConfig.SurfaceConfig.parseURL(expanded)
             resolved.rawURLString = nil
         }
-        if let url = resolved.url {
-            resolved.url = Self.resolveURL(url, configDir: configDir)
+        if let url = resolved.initialUrl {
+            resolved.initialUrl = Self.resolveURL(url, configDir: configDir)
         }
         if let scripts = surface.injectScripts {
             resolved.injectScripts = scripts.map { Self.resolveURL($0, configDir: configDir) }

@@ -40,6 +40,11 @@ class TabViewStore {
     /// the owning tab — but only if that tab's title is still auto-managed.
     var onAutoTitle: ((_ surfaceID: UUID, _ title: String) -> Void)?
 
+    /// A browser surface's live URL changed. Routed through `SurfaceRegistry` to the hosting
+    /// window, which reveals the tab's URL bar when the page has navigated away from its
+    /// initial (seed) URL.
+    var onLiveURL: ((_ surfaceID: UUID, _ url: URL?) -> Void)?
+
     func view(for tab: Tab, projectDir: String?) -> NSView {
         // Only surface tabs have a view; a subdivided tab renders its sub-panes.
         guard case .surface(let surface) = tab.pane else { return NSView() }
@@ -54,7 +59,7 @@ class TabViewStore {
                 reg.removeView(for: key)
             }
             // Browser gained a URL (BrowserStartPane submitted) — replace the bare NSView with a WKWebView.
-            else if surface.app == .browser, cached.url == nil, surface.url != nil {
+            else if surface.app == .browser, cached.browserURL == nil, surface.browserURL != nil {
                 debugLog("TabViewStore: browser tab \(tab.title) gained URL, recreating view")
                 reg.removeView(for: key)
             }
@@ -160,7 +165,10 @@ class TabViewStore {
         case .browser:
             guard let coordinator = reg.coordinators[key],
                   let webView = coordinator.wkWebView else { return }
-            if oldSurface.url != surface.url, let newURL = surface.url {
+            // Reload when the seed changed — but skip if the page is already there (e.g.
+            // the user adopted the live URL as the new initial URL), so it isn't refreshed.
+            if oldSurface.initialUrl != surface.initialUrl, let newURL = surface.initialUrl,
+               newURL != webView.url {
                 debugLog("TabViewStore: updating webview URL for \(tab.title): \(newURL.absoluteString)")
                 coordinator.currentURL = newURL
                 WebView.load(newURL, in: webView)
@@ -486,7 +494,8 @@ class TabViewStore {
             return NSView()
 
         case .browser:
-            guard let url = surface.url else {
+            // Prefer the restored live location; fall back to the user's seed.
+            guard let url = surface.browserURL else {
                 debugLog("TabViewStore: browser tab has no URL")
                 return NSView()
             }
@@ -505,6 +514,9 @@ class TabViewStore {
             // Relay page title/URL changes so an auto-titled browser tab re-labels itself.
             coordinator.onAutoTitle = { title in
                 SurfaceRegistry.shared.deliverAutoTitle(surfaceID: surfaceID, title: title)
+            }
+            coordinator.onLiveURLChanged = { url in
+                SurfaceRegistry.shared.deliverLiveURL(surfaceID: surfaceID, url: url)
             }
             coordinator.observeAutoTitle()
             reg.coordinators[surfaceID] = coordinator
