@@ -67,26 +67,10 @@ extension WindowController {
             // No explicit seed → the tab has no "home" to match, so any live URL counts as
             // navigated-away. Otherwise show only on a meaningful difference from the seed.
             let initialUrl = group.tabs[i].surface?.initialUrl
-            guard initialUrl == nil || Self.urlsMeaningfullyDiffer(liveURL, initialUrl!) else { return }
+            guard initialUrl == nil || liveURL != initialUrl else { return }
             group.tabs[i].showURLBar = true
             return
         }
-    }
-
-    /// Whether two URLs differ in a way worth surfacing, ignoring benign normalizations a
-    /// server often applies on load: a trailing "/" on the path and an empty fragment. Host
-    /// is compared case-insensitively; scheme, port, path, and query must otherwise match.
-    private static func urlsMeaningfullyDiffer(_ a: URL, _ b: URL) -> Bool {
-        func normalized(_ url: URL) -> String {
-            guard var c = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
-                return url.absoluteString
-            }
-            c.fragment = nil
-            c.host = c.host?.lowercased()
-            if c.path.count > 1, c.path.hasSuffix("/") { c.path.removeLast() }
-            return c.string ?? url.absoluteString
-        }
-        return normalized(a) != normalized(b)
     }
 
     func reloadTab(id tabID: UUID, in group: TabGroup) {

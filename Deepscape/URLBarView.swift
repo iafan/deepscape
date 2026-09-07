@@ -27,9 +27,14 @@ struct URLBarView: View {
     var canGoForward: Bool
     var bgColor: Color
     var fgColor: Color
+    /// Whether the tab has an initial (seed) URL to go home to; hides the Home button when false.
+    var canGoHome: Bool
+    /// Whether the Home button is enabled — false when the page is already at the initial URL.
+    var homeEnabled: Bool
     var onBack: () -> Void
     var onForward: () -> Void
     var onReload: () -> Void
+    var onHome: () -> Void
     var onSubmit: (String) -> Void
 
     /// The text being edited. Kept in sync with `urlString` while the field is unfocused,
@@ -39,6 +44,9 @@ struct URLBarView: View {
 
     var body: some View {
         HStack(spacing: 6) {
+            if canGoHome {
+                navButton("house", enabled: homeEnabled, action: onHome)
+            }
             navButton("chevron.left", enabled: canGoBack, action: onBack)
             navButton("chevron.right", enabled: canGoForward, action: onForward)
             navButton("arrow.clockwise", enabled: true, action: onReload)
@@ -106,10 +114,18 @@ struct BrowserURLBar: View {
     /// to a real URL (the start pane submitting), the coordinator has just been created,
     /// so we re-attach to the freshly-made web view.
     let surfaceURL: URL?
+    /// The tab's initial (seed) URL, if any. Enables the Home button, which loads it.
+    let initialURL: URL?
     var bgColor: Color
     var fgColor: Color
 
     @StateObject private var nav = BrowserNavState()
+
+    /// Home is enabled only when the tab has an initial URL and the page isn't already there.
+    private var homeEnabled: Bool {
+        guard let initialURL, let live = URL(string: nav.urlString) else { return false }
+        return live != initialURL
+    }
 
     var body: some View {
         URLBarView(
@@ -118,9 +134,12 @@ struct BrowserURLBar: View {
             canGoForward: nav.canGoForward,
             bgColor: bgColor,
             fgColor: fgColor,
+            canGoHome: initialURL != nil,
+            homeEnabled: homeEnabled,
             onBack: { nav.goBack() },
             onForward: { nav.goForward() },
             onReload: { nav.reload() },
+            onHome: { if let initialURL { nav.loadURL(initialURL) } },
             onSubmit: { nav.load($0) }
         )
         .onAppear { nav.attach(store: store, surfaceID: surfaceID) }
@@ -192,6 +211,13 @@ final class BrowserNavState: ObservableObject {
         guard let resolution = InputResolver.resolve(text), let webView else { return }
         coordinator?.currentURL = resolution.url
         WebView.load(resolution.url, in: webView)
+    }
+
+    /// Load a known URL in place (e.g. the Home button's initial URL) — no input resolution.
+    func loadURL(_ url: URL) {
+        guard let webView else { return }
+        coordinator?.currentURL = url
+        WebView.load(url, in: webView)
     }
 
     deinit { observations.forEach { $0.invalidate() } }

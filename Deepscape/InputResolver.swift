@@ -30,7 +30,7 @@ enum InputResolver {
         if trimmed.contains("://") {
             guard let url = URL(string: trimmed), let host = url.host else { return nil }
             let title = url.port != nil ? "\(host):\(url.port!)" : host
-            return Resolution(url: url, defaultTitle: title)
+            return Resolution(url: url.canonicalizedForBrowser, defaultTitle: title)
         }
 
         let hasSpaces = trimmed.contains(" ")
@@ -41,7 +41,7 @@ enum InputResolver {
                 let urlString = "http://" + trimmed
                 guard let url = URL(string: urlString), let host = url.host else { return nil }
                 let title = url.port != nil ? "\(host):\(url.port!)" : host
-                return Resolution(url: url, defaultTitle: title)
+                return Resolution(url: url.canonicalizedForBrowser, defaultTitle: title)
             }
 
             // IP address: 192.168.1.1, 192.168.1.1:8080
@@ -49,7 +49,7 @@ enum InputResolver {
                 let urlString = "http://" + trimmed
                 guard let url = URL(string: urlString), let host = url.host else { return nil }
                 let title = url.port != nil ? "\(host):\(url.port!)" : host
-                return Resolution(url: url, defaultTitle: title)
+                return Resolution(url: url.canonicalizedForBrowser, defaultTitle: title)
             }
 
             // Contains a dot → likely a domain name
@@ -57,7 +57,7 @@ enum InputResolver {
                 let urlString = "https://" + trimmed
                 guard let url = URL(string: urlString), let host = url.host else { return nil }
                 let title = url.port != nil ? "\(host):\(url.port!)" : host
-                return Resolution(url: url, defaultTitle: title)
+                return Resolution(url: url.canonicalizedForBrowser, defaultTitle: title)
             }
         }
 

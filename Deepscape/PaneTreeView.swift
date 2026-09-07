@@ -447,6 +447,7 @@ struct PaneView: View {
                                     store: store,
                                     surfaceID: tab.surfaceID,
                                     surfaceURL: tab.surface?.browserURL,
+                                    initialURL: tab.surface?.initialUrl,
                                     bgColor: AppSettings.shared.themeColor("colors.bg", for: contentColorScheme),
                                     fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme)
                                 )

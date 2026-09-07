@@ -307,7 +307,7 @@ struct WindowConfig: Codable {
             resolved.rawURLString = nil
         }
         if let url = resolved.initialUrl {
-            resolved.initialUrl = Self.resolveURL(url, configDir: configDir)
+            resolved.initialUrl = Self.resolveURL(url, configDir: configDir).canonicalizedForBrowser
         }
         if let scripts = surface.injectScripts {
             resolved.injectScripts = scripts.map { Self.resolveURL($0, configDir: configDir) }

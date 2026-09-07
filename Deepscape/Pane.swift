@@ -115,7 +115,7 @@ indirect enum PaneConfig: Codable, Equatable {
             style = try container.decodeIfPresent(String.self, forKey: .style)
             if let urlString = try container.decodeIfPresent(String.self, forKey: .initialUrl) {
                 rawURLString = urlString
-                initialUrl = Self.parseURL(urlString)
+                initialUrl = Self.parseURL(urlString).canonicalizedForBrowser
             }
             if let currentUrlString = try container.decodeIfPresent(String.self, forKey: .currentUrl) {
                 currentUrl = Self.parseURL(currentUrlString)

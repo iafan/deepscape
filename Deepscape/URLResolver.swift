@@ -30,3 +30,17 @@ class URLResolver {
         return nil
     }
 }
+
+extension URL {
+    /// Canonical form for an initial/seed URL so it compares exactly equal to what the web
+    /// view reports once loaded: an http(s) URL with an empty path gets the root "/" (so a
+    /// typed "https://x.com" matches the loaded "https://x.com/"). All other URLs are
+    /// returned unchanged.
+    var canonicalizedForBrowser: URL {
+        guard let scheme = scheme?.lowercased(), scheme == "http" || scheme == "https",
+              var c = URLComponents(url: self, resolvingAgainstBaseURL: false),
+              c.path.isEmpty else { return self }
+        c.path = "/"
+        return c.url ?? self
+    }
+}
