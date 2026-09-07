@@ -39,10 +39,9 @@ class LeaderKeyManager {
     private weak var toggleCurrentGroup: TabGroup?
     private var indicatorPanel: NSPanel?
     private var indicatorState = LeaderKeyState()
-    private var highlightPanel: NSPanel?
-    /// Pane-border highlight for the focused pane. Sits above the window highlight; fades
-    /// out (navigation isn't a rapid hover). Shared implementation with the context-menu
-    /// split preview.
+    /// Pane-border highlight for navigation — the focused pane in a multi-pane window, or
+    /// the whole window in a single-pane one. Fades out (navigation isn't a rapid hover).
+    /// Shared implementation with the context-menu split preview.
     private let paneOverlay = PaneHighlightOverlay(
         level: NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 2),
         fadeOutDuration: 0.1)
@@ -74,7 +73,7 @@ class LeaderKeyManager {
     func updateFocusedWindow(_ window: NSWindow) {
         lastFocusedWindow = window
         if isActive && AppSettings.shared.highlightWhenNavigating.boolValue {
-            showWindowHighlight(for: window)
+            paneOverlay.show(screenFrame: window.frame, windowFrame: window.frame)
             if AppSettings.shared.showNavigationCursor.boolValue {
                 showCursorDot()
             }
@@ -199,18 +198,18 @@ class LeaderKeyManager {
         showHighlight(for: target)
     }
 
-    /// Show the navigation highlight for a pane target: a border around the active
-    /// PANE only in a multi-pane window (no window border), or the window border for
-    /// a single-pane window.
+    /// Show the navigation highlight for a pane target — a border around the active PANE
+    /// in a multi-pane window, or the whole-window border for a single-pane window. Both
+    /// go through the shared `paneOverlay`: passing the window frame as both the traced
+    /// rect and the window bounds makes its corner-radius logic round all four corners,
+    /// i.e. draw a whole-window highlight.
     private func showHighlight(for target: PaneTarget) {
         guard let window = target.window,
               isActive, AppSettings.shared.highlightWhenNavigating.boolValue else { return }
         if target.isMultiPane {
-            hideWindowHighlight()
             paneOverlay.show(screenFrame: target.frame, windowFrame: window.frame)
         } else {
-            paneOverlay.hide()
-            showWindowHighlight(for: window)
+            paneOverlay.show(screenFrame: window.frame, windowFrame: window.frame)
         }
         if AppSettings.shared.showNavigationCursor.boolValue {
             showCursorDot()
@@ -218,12 +217,8 @@ class LeaderKeyManager {
     }
 
     private func hideAllHighlights() {
-        hideWindowHighlight()
         paneOverlay.hide()
-        // Independent of which highlight was showing: the cursor dot accompanies both
-        // the window border and the pane overlay, so hide it here rather than coupling
-        // it to hideWindowHighlight (which early-returns in a multi-pane window where
-        // only the pane overlay — not the window panel — was ever shown).
+        // The cursor dot accompanies the pane overlay, so hide it alongside.
         hideCursorDot()
     }
 
@@ -456,51 +451,6 @@ class LeaderKeyManager {
         return WindowController.allControllers.first
     }
 
-    // MARK: - Window Highlight
-
-    private func showWindowHighlight(for window: NSWindow) {
-        let borderWidth: CGFloat = 3
-        let cornerRadius: CGFloat = 16
-        let frame = window.frame
-
-        if highlightPanel == nil {
-            let panel = NSPanel(
-                contentRect: frame,
-                styleMask: [.borderless, .nonactivatingPanel],
-                backing: .buffered,
-                defer: false
-            )
-            panel.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
-            panel.isOpaque = false
-            panel.backgroundColor = .clear
-            panel.ignoresMouseEvents = true
-            panel.collectionBehavior = [.canJoinAllSpaces, .transient]
-            panel.hasShadow = false
-
-            let hostingView = NSHostingView(rootView: WindowHighlightView(
-                cornerRadius: cornerRadius,
-                borderWidth: borderWidth
-            ))
-            panel.contentView = hostingView
-
-            highlightPanel = panel
-        }
-
-        highlightPanel?.setFrame(frame, display: true)
-        highlightPanel?.alphaValue = 1
-        highlightPanel?.orderFront(nil)
-    }
-
-    private func hideWindowHighlight() {
-        guard let panel = highlightPanel else { return }
-        NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = 0.1
-            panel.animator().alphaValue = 0
-        }, completionHandler: {
-            panel.orderOut(nil)
-        })
-    }
-
     // MARK: - Cursor Dot
 
     private func showCursorDot() {
@@ -524,7 +474,7 @@ class LeaderKeyManager {
         panel.hasShadow = false
         panel.contentView = NSHostingView(rootView: CursorDotView(
             size: dotSize,
-            outlineColor: AppSettings.shared.themeColor("colors.bg"),
+            outlineColor: Color.black.opacity(0.15),
             accentColor: AppSettings.shared.themeColor("colors.selectionBg")))
         cursorDotPanel = panel
 
@@ -611,22 +561,6 @@ private struct LeaderIndicatorView: View {
         }
         .frame(width: 64, height: 64)
         .animation(.linear(duration: 0.15), value: state.isSticky)
-    }
-}
-
-// MARK: - Window Highlight View
-
-private struct WindowHighlightView: View {
-    let cornerRadius: CGFloat
-    let borderWidth: CGFloat
-
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: cornerRadius)
-                .strokeBorder(Color.black, lineWidth: borderWidth * 2)
-            RoundedRectangle(cornerRadius: cornerRadius)
-                .strokeBorder(AppSettings.shared.themeColor("colors.selectionBg"), lineWidth: borderWidth)
-        }
     }
 }
 

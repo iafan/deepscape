@@ -159,8 +159,9 @@ final class PaneHighlightOverlay {
     /// already resolved the frame (e.g. navigation's `PaneTarget`) reuse the overlay.
     func show(screenFrame: CGRect, windowFrame: CGRect, mode: PaneHighlightMode? = nil) {
         let radii = PaneHighlightGeometry.cornerRadii(paneFrame: screenFrame, windowFrame: windowFrame)
-        // Resolve the theme colors once, here, and pass them into the dumb views below.
-        let outlineColor = AppSettings.shared.themeColor("colors.bg")
+        // Resolve the colors once, here, and pass them into the dumb views below. The
+        // halo is a soft translucent-black band under the accent stroke.
+        let outlineColor = Color.black.opacity(0.15)
         let accentColor = AppSettings.shared.themeColor("colors.selectionBg")
         let content = ZStack {
             PaneBorderView(radii: radii, outlineColor: outlineColor, accentColor: accentColor)
