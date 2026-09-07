@@ -40,9 +40,19 @@ Blocking uses two tiers, mirroring how uBlock Origin / AdGuard work on Safari:
 1. **Native content rules (tier 1)** — network request blocking, `@@` exceptions, and
    generic element hiding are compiled into WebKit content rule lists. This is the fast,
    in-process tier that stops the large majority of ads.
-2. **Injected engine (tier 2)** — rules a content rule list cannot express (procedural
-   cosmetics like `:has-text()`, and `##+js()` scriptlets) are handled by a small JavaScript
-   engine injected into the page. *(Under development.)*
+2. **Injected engine (tier 2)** — rules a content rule list cannot express are handled by a
+   small JavaScript engine injected into the page. It has two halves, injected at document
+   start into two separate JavaScript worlds (a hard WebKit boundary, not a choice):
+   - **Cosmetic engine** (isolated world) — procedural element hiding (`:has-text()`,
+     `:upward()`, `:remove()`, …), `#$#` style injection, and `#@#` un-hiding. Isolated from
+     the page so sites can't see or tamper with it.
+   - **Scriptlet engine** (page world) — `##+js()` scriptlets, which must run in the page's
+     own world to patch the globals the page reads (this is what defeats anti-adblock walls).
+
+Tier-2 rules are matched to the page's hostname in the injected engine itself. Because the
+engine is installed as a page user script, a change to your filter lists reaches tier-2 on
+the **next page load** (already-open tabs keep their current tier-2 rules until reloaded);
+tier-1 network/hiding rules still refresh live.
 
 ## Supported filter syntax
 
@@ -60,15 +70,28 @@ Blocking uses two tiers, mirroring how uBlock Origin / AdGuard work on Safari:
 - Generic: `##.ad-banner`
 - Domain-scoped: `example.com,~sub.example.com##.ad`
 
+**Procedural cosmetics** — handled by the tier-2 cosmetic engine:
+
+- `:has-text()` / `:contains()`, `:has()`, `:not()`, `:matches-css()` (and `-before`/`-after`),
+  `:matches-attr()`, `:matches-path()`, `:min-text-length()`, `:upward()` / `:nth-ancestor()`,
+  `:xpath()`, with the `:remove()` and `:style()` actions.
+
+**Scriptlets** (`##+js(...)`) — handled by the tier-2 scriptlet engine. A curated set of the
+uBlock Origin scriptlets that matter most against anti-adblock and injected ads is supported
+(with their common aliases): `set-constant`, `abort-on-property-read`/`-write`,
+`abort-current-script`, `prevent-setTimeout`/`-setInterval`, `prevent-addEventListener`,
+`prevent-fetch`, `prevent-xhr`, `noeval-if`, `nowebrtc`, `remove-attr`, `remove-class`,
+`json-prune`, `trusted-click-element`, and `prevent-window-open`. Unrecognized scriptlets are
+skipped (uBlock Origin ships 200+; this is a working subset, not full parity).
+
 ## Limitations
 
-Some uBlock Origin features cannot be expressed in WebKit's native content blocker and are
-handled by the injected engine (tier 2, in progress) or skipped:
+Some uBlock Origin features still have no equivalent and are skipped:
 
-- **Procedural cosmetics** (`:has-text()`, `:matches-css()`, `:xpath()`, `:upward()`, …) and
-  **`##+js()` scriptlets** require injected JavaScript.
 - **Network options with no WebKit equivalent** (`$redirect`, `$removeparam`, `$replace`,
-  `$csp`, `$cookie`, …) are recognized and skipped rather than mis-applied.
+  `$csp`, `$cookie`, …) are recognized and skipped rather than mis-applied. Note that
+  `$redirect=noopjs`-style neutralization is not yet emulated in the scriptlet engine.
+- **Scriptlets outside the supported set** above are skipped.
 
 Skipped rules never break a list — Deepscape logs a summary of what was converted and what
 was skipped to `~/.deepscape/debug.log` on each compile, e.g.:

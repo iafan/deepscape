@@ -126,6 +126,21 @@ enum ContentBlockerConverter: Sendable {
         return convert(rules)
     }
 
+    /// Extract only the tier-2 cosmetic rules (procedural / scriptlet / style / exception /
+    /// dual-scoped hides) from filter text, skipping all the network-rule regex conversion.
+    /// Much cheaper than a full `convert` — used to repopulate the injected-JS engine on a
+    /// tier-1 cache hit without recompiling anything. Shares `requiresInjectedEngine` with
+    /// `convert`, so the two can never disagree about what belongs in tier 2.
+    static func tier2Cosmetics(text: String) -> [CosmeticRule] {
+        var out: [CosmeticRule] = []
+        for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+            if case .cosmetic(let cos) = FilterRuleParser.parse(String(line)), cos.requiresInjectedEngine {
+                out.append(cos)
+            }
+        }
+        return out
+    }
+
     /// Encode entries to the JSON string WebKit's compiler consumes.
     static func json(for entries: [CBEntry]) throws -> String {
         let encoder = JSONEncoder()
@@ -190,10 +205,8 @@ enum ContentBlockerConverter: Sendable {
                                         hideGroups: inout [HideKey: [String]],
                                         tier2: inout [CosmeticRule],
                                         stats: inout ConversionStats) {
-        // Only plain element-hiding maps to tier 1, and only when it doesn't need both an
-        // include and an exclude domain scope (WebKit can't express both at once).
-        guard cos.kind == .hide,
-              cos.includeDomains.isEmpty || cos.excludeDomains.isEmpty else {
+        // Anything the native content blocker can't express goes to the injected engine.
+        guard !cos.requiresInjectedEngine else {
             tier2.append(cos)
             stats.cosmeticTier2 += 1
             return

@@ -7,6 +7,7 @@
 //
 
 import XCTest
+import WebKit
 @testable import Deepscape
 
 final class AdBlockConverterTests: XCTestCase {
@@ -336,5 +337,86 @@ final class AdBlockConverterTests: XCTestCase {
         XCTAssertEqual(result.stats.networkException, 1)
         XCTAssertEqual(result.stats.cosmeticTier1, 2)
         XCTAssertEqual(result.stats.cosmeticTier2, 1)
+    }
+
+    // MARK: - Tier-2 injected engine (Phases B & C)
+
+    func testRequiresInjectedEngineClassification() {
+        // Plain generic / single-scope hides stay tier 1.
+        XCTAssertFalse(CosmeticRule(kind: .hide, body: ".ad").requiresInjectedEngine)
+        XCTAssertFalse(CosmeticRule(kind: .hide, body: ".ad", includeDomains: ["*a.com"]).requiresInjectedEngine)
+        XCTAssertFalse(CosmeticRule(kind: .hide, body: ".ad", excludeDomains: ["*a.com"]).requiresInjectedEngine)
+        // A hide needing both an include and an exclude scope can't be a single WebKit trigger.
+        XCTAssertTrue(CosmeticRule(kind: .hide, body: ".ad",
+                                   includeDomains: ["*a.com"], excludeDomains: ["*b.a.com"]).requiresInjectedEngine)
+        // Everything non-hide is always tier 2.
+        for kind in [CosmeticRule.Kind.procedural, .scriptlet, .style, .exception] {
+            XCTAssertTrue(CosmeticRule(kind: kind, body: "x").requiresInjectedEngine, "\(kind) should be tier 2")
+        }
+    }
+
+    func testTier2CosmeticsExtractionMatchesConverter() {
+        // The cheap tier-2-only parse must agree with what a full convert routes to tier 2.
+        let text = """
+        ||ads.example.com^$script
+        ##.banner-ad
+        example.com##.sponsored
+        example.com##.tracker:has-text(Promoted)
+        example.com##+js(set-constant, x, true)
+        example.com,~sub.example.com##.dual-scope
+        #@#.sponsored
+        """
+        let full = ContentBlockerConverter.convert(text: text).tier2Cosmetics
+        let cheap = ContentBlockerConverter.tier2Cosmetics(text: text)
+        XCTAssertEqual(cheap, full)
+        // procedural + scriptlet + dual-scope hide + exception = 4.
+        XCTAssertEqual(cheap.count, 4)
+    }
+
+    func testCosmeticRuleCodableRoundTrip() throws {
+        // The tier-2 disk cache and the injected-JS payload both rely on this encoding, with
+        // the Kind raw values the JS engine switches on.
+        let rules = [
+            CosmeticRule(kind: .scriptlet, body: "+js(set-constant, x, true)", includeDomains: ["*a.com"]),
+            CosmeticRule(kind: .procedural, body: ".ad:upward(2)", excludeDomains: ["*b.com"]),
+        ]
+        let data = try JSONEncoder().encode(rules)
+        XCTAssertEqual(try JSONDecoder().decode([CosmeticRule].self, from: data), rules)
+        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("\"scriptlet\""))
+    }
+
+    func testBuildUserScriptsSplitsByWorld() throws {
+        // Scriptlets go to the page-world script; everything else to the cosmetic script.
+        // Each embeds only its own slice — no rule data crosses the world boundary.
+        let rules = [
+            CosmeticRule(kind: .scriptlet, body: "+js(set-constant, adConfig, false)"),
+            CosmeticRule(kind: .procedural, body: ".ad:has-text(Sponsored)"),
+        ]
+        let (cosmetic, scriptlet) = AdBlockUserScripts.build(from: rules)
+        let cosmeticSource = try XCTUnwrap(cosmetic?.source)
+        let scriptletSource = try XCTUnwrap(scriptlet?.source)
+
+        XCTAssertTrue(scriptletSource.contains("set-constant, adConfig, false"))
+        XCTAssertFalse(scriptletSource.contains("has-text(Sponsored)"))
+        XCTAssertTrue(cosmeticSource.contains("has-text(Sponsored)"))
+        XCTAssertFalse(cosmeticSource.contains("adConfig"))
+
+        // WKUserScript's content world isn't publicly readable, but injectionTime is.
+        XCTAssertEqual(cosmetic?.injectionTime, .atDocumentStart)
+        XCTAssertEqual(scriptlet?.injectionTime, .atDocumentStart)
+    }
+
+    func testBuildUserScriptsOmitsAbsentKinds() {
+        // No scriptlets → no page-world script (and vice versa).
+        let cosmeticOnly = AdBlockUserScripts.build(from: [CosmeticRule(kind: .hide, body: ".a", includeDomains: ["*x.com"], excludeDomains: ["*y.x.com"])])
+        XCTAssertNotNil(cosmeticOnly.cosmetic)
+        XCTAssertNil(cosmeticOnly.scriptlet)
+
+        let scriptletOnly = AdBlockUserScripts.build(from: [CosmeticRule(kind: .scriptlet, body: "+js(nowebrtc)")])
+        XCTAssertNil(scriptletOnly.cosmetic)
+        XCTAssertNotNil(scriptletOnly.scriptlet)
+
+        XCTAssertEqual(AdBlockUserScripts.build(from: []).cosmetic, nil)
+        XCTAssertEqual(AdBlockUserScripts.build(from: []).scriptlet, nil)
     }
 }

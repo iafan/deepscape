@@ -3,6 +3,10 @@
 Native ad/tracker blocking for browser tabs, driven by uBlock Origin / EasyList filter
 lists in `~/.deepscape/adblock-rules/`. User-facing docs: `docs/ad-blocking.md`.
 
+**Status: all planned phases (A — native tier, B — cosmetic engine, C — scriptlet engine)
+are complete.** The remaining items under "Future enhancements" are extensions beyond the
+original plan, not unfinished work.
+
 ## Architecture (two tiers, mirroring uBO/AdGuard on Safari)
 
 - **Tier 1 — native (`WKContentRuleList`):** network request blocking, `@@` exceptions,
@@ -11,7 +15,11 @@ lists in `~/.deepscape/adblock-rules/`. User-facing docs: `docs/ad-blocking.md`.
   restricted (see below).
 - **Tier 2 — injected JS engine (backend Swift + frontend JS):** procedural cosmetics and
   scriptlets a content rule list cannot express. Delivered via `WKUserScript` (bypasses page
-  CSP), rule data over a `WKScriptMessageHandler`. **Not built yet.**
+  CSP). **Implemented (Phases B & C).** Rule data is **embedded** into the user-script source
+  as a JSON literal, not fetched over a message handler: a `WKScriptMessageHandlerWithReply`
+  round-trip is inherently async (returns a Promise), which is too late for a documentStart
+  scriptlet that must patch page globals before the page's own scripts run. So each engine
+  embeds its rule slice and selects by `location.hostname` synchronously in JS.
 
 Applied to **browser tabs only** (`TabViewStore.swift:488`), never plugin/terminal surfaces.
 
@@ -69,38 +77,58 @@ NOT supported: `xmlhttprequest`, `beacon`, `object`.
 Add a test asserting `*$ping,third-party` yields `resource-type:["ping"]`, and a matcher
 regression that a `googlevideo.com/videoplayback` XHR is allowed on youtube.com.
 
-**2. TechCrunch anti-adblock detection ("Disable your adblocker") — needs Tier 2/3.**
+**2. TechCrunch anti-adblock detection ("Disable your adblocker"). ✅ MOSTLY ADDRESSED (Phase C).**
 Confirmed from a uBO Lite log on the same page: uBO defeats it with **scriptlets** on
 `techcrunch.com` (`set-constant`, `abort-current-script`, `trusted-click-element`) and a
-`$redirect=noopjs` rule that swaps the detector script for a silent stub. We currently only
-*block* the detector (detectable) or drop these rules:
-- `$redirect` / `$redirect-rule` — **WebKit content rule lists have no redirect action at
-  all.** Cannot be done in tier 1. Must be emulated in tier 2/3 (inject a neutered stub) or
-  accepted as unsupported.
-- Scriptlets (`##+js(...)`) — **Tier 3, not built.**
-So this is expected until the scriptlet engine exists; not a tier-1 bug. (Verify our
+`$redirect=noopjs` rule that swaps the detector script for a silent stub.
+- Scriptlets (`##+js(...)`) — **now handled by the tier-2 scriptlet engine** (Phase C). All
+  three scriptlets TechCrunch relies on are in the supported set.
+- `$redirect` / `$redirect-rule` — still not emulated (WebKit content rule lists have no
+  redirect action; the parser drops these). Tracked under "Future enhancements". Secondary to
+  the scriptlets for defeating the wall.
+Needs a live re-check now that the engine ships (see "Future enhancements"). Also verify our
 `@@||jill.fc.yahoo.com/v1/client/js$script,domain=techcrunch.com` exception survives
-conversion so we don't over-block beyond the detector.)
+conversion so we don't over-block beyond the detector.
 
-### 🔜 Next
+### ✅ Implemented (Phases B & C — tier-2 injected engine)
 
-**Phase B — Tier 2 cosmetic engine (procedural + domain-specific hiding).**
-- Backend: index tier-2 cosmetic rules by host (`AdBlockManager.tier2Rules(forHost:)` stub
-  exists); serve via a new `adblock` `WKScriptMessageHandler`. Note: tier-2 rules are only
-  parsed on a cache **miss** today — the cache fast path skips conversion, so wire tier-2
-  population (cache it, or parse lazily) when this lands.
-- Frontend: `adblock-cosmetic.js`, injected `WKUserScript` at documentStart in an isolated
-  content world; injects `<style>` for plain hides, runs a procedural matcher
-  (`:has-text`, `:matches-css`, `:upward`, `:remove`, `:style`, …) under a `MutationObserver`.
+**Shared infrastructure.**
+- `CosmeticRule` is now `Codable` with a `String`-raw `Kind`, and carries
+  `requiresInjectedEngine` — the single source of truth for the tier-1/tier-2 split, used by
+  both `ContentBlockerConverter.convert` and the new `ContentBlockerConverter.tier2Cosmetics`
+  (a cheap cosmetics-only parse that skips all network-rule regex work).
+- `AdBlockUserScripts.build(from:)` — the one builder behind both engines. Loads the bundled
+  JS (`adblock-common.js` + the engine file), embeds the per-world rule slice as a JSON
+  literal, and stamps the content world. Scriptlets → `.page`; cosmetics → an isolated
+  `DeepscapeAdBlockCosmetic` world. Each script embeds only its own slice (no duplication).
+- `AdBlockManager`: builds/holds the two `WKUserScript`s (`applyTier2`), caches the parsed
+  tier-2 rule set to disk keyed by content hash (`~/Library/Caches/Deepscape/adblock-tier2/`)
+  so a **tier-1 cache hit restores tier-2 without re-parsing** — fixes the "tier-2 empty on a
+  cached launch" gap the earlier note flagged. `register` adds the scripts; a controller
+  registered before the first compile finished is gap-filled on the next refresh (add-only —
+  WebKit's `removeAllUserScripts` is all-or-nothing, so we never clobber a tab's other
+  scripts; tier-2 rule *changes* therefore apply on the next page load / new tab).
 
-**Phase C — Tier 2 scriptlets (`##+js(...)`).** Required for anti-adblock sites like
-TechCrunch.
-- Backend: parse `+js(name, args…)`, index by host, deliver via the same `adblock` handler.
-- Frontend: `adblock-scriptlets.js` injected into the **page** content world at documentStart
-  (needed to patch `window` globals). Framework + common scriptlets (`set-constant`,
-  `abort-current-script`, `abort-on-property-read`, `trusted-click-element`, …), extensible;
-  full uBO parity is ~200 scriptlets and ongoing. Consider emulating `$redirect=noopjs` here
-  (neutralize the target script) since native redirect is impossible.
+**Phase B — cosmetic engine** (`adblock-cosmetic.js`, isolated world, documentStart): injects
+`<style>` for dual-scoped `##` hides and `#$#` style rules, drops `#@#`-excepted selectors,
+and runs a procedural matcher (`:has-text`/`:contains`, `:has`, `:not`, `:matches-css[-before/
+-after]`, `:matches-attr`, `:matches-path`, `:min-text-length`, `:upward`/`:nth-ancestor`,
+`:xpath`, with `:remove`/`:style` actions) under a childList/subtree `MutationObserver`.
+
+**Phase C — scriptlet engine** (`adblock-scriptlets.js`, page world, documentStart): parses
+`+js(name, args…)` (honoring `\,`), resolves uBO aliases, and runs a curated, correct subset
+of the library — `set-constant`, `abort-on-property-read`/`-write`, `abort-current-script`,
+`prevent-setTimeout`/`-setInterval`, `prevent-addEventListener`, `prevent-fetch`,
+`prevent-xhr`, `noeval-if`, `nowebrtc`, `remove-attr`, `remove-class`, `json-prune`,
+`trusted-click-element`, `prevent-window-open`. Extensible via the `DS_SCRIPTLETS` map.
+
+### 🔮 Future enhancements (beyond the original A/B/C plan)
+
+- **`$redirect=noopjs` emulation** — surface `$redirect` rules to tier 2 and neutralize the
+  target script (native content-blocker redirect is impossible). The remaining piece for full
+  TechCrunch-style parity, but secondary to the scriptlets.
+- **Grow the scriptlet set** toward uBO parity as needed (currently ~15 of ~200).
+- **Verify against real anti-adblock pages** (TechCrunch et al.) now that the engine is live.
 
 ### Diagnostics / tooling (dev, in scratchpad — not committed)
 

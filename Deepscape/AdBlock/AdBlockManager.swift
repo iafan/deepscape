@@ -5,8 +5,10 @@
 //  Owns ad blocking for browser tabs: reads uBlock Origin / EasyList filter lists from
 //  ~/.deepscape/adblock-rules, converts them (FilterRuleParser + ContentBlockerConverter),
 //  compiles the result into cached WKContentRuleLists (tier 1), and keeps live browser tabs
-//  in sync when the folder changes. Tier-2 (JS engine) rules are indexed by host for the
-//  cosmetic/scriptlet engine (Phases B & C).
+//  in sync when the folder changes. Tier-2 (JS engine) rules are built into two injected
+//  WKUserScripts by AdBlockUserScripts — the cosmetic (Phase B) and scriptlet (Phase C)
+//  engines — with the parsed rule set cached to disk so a tier-1 cache hit can restore them
+//  without re-parsing.
 //
 
 import CryptoKit
@@ -20,8 +22,14 @@ final class AdBlockManager {
     private(set) var compiledLists: [WKContentRuleList] = []
 
     /// Tier-2 cosmetic/scriptlet rules (procedural, scriptlet, style, exception), consumed
-    /// by the injected-JS engine. Populated now; used in Phases B & C.
+    /// by the injected-JS engine (Phases B & C).
     private(set) var tier2Cosmetics: [CosmeticRule] = []
+
+    /// The tier-2 injected user scripts built from `tier2Cosmetics`: the cosmetic engine
+    /// (isolated world) and the scriptlet engine (page world). Added to each browser tab's
+    /// controller in `register`. Either may be nil when there are no rules of that kind.
+    private(set) var cosmeticUserScript: WKUserScript?
+    private(set) var scriptletUserScript: WKUserScript?
 
     /// Identifier prefix for every list we compile, so we can purge our own stale caches
     /// without touching lists other code might register.
@@ -38,12 +46,26 @@ final class AdBlockManager {
         .homeDirectoryForCurrentUser
         .appendingPathComponent(".deepscape/adblock-rules", isDirectory: true)
 
+    /// Disk cache for the parsed tier-2 rule set, keyed by source content hash. Lets a
+    /// tier-1 cache hit (which skips conversion entirely) still restore the injected engine
+    /// without re-parsing 180k lines. Small — a few hundred KB of JSON.
+    private let tier2CacheDir: URL = FileManager.default
+        .urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Deepscape/adblock-tier2", isDirectory: true)
+
     private let watcher = FSEventWatcher()
     private let debouncer = FSEventDebouncer()
 
     /// Browser userContentControllers we've added lists to, so a folder change can refresh
     /// them. Weak so closed tabs don't leak.
     private let controllers = NSHashTable<WKUserContentController>.weakObjects()
+
+    /// Controllers that already have the tier-2 user scripts. WebKit's user-script API is
+    /// all-or-nothing (`removeAllUserScripts` would clobber a tab's other scripts), so we
+    /// only ever *add* the tier-2 scripts, and never twice to the same controller. This lets
+    /// a tab created before the first compile finished still pick them up once they're built,
+    /// without disturbing the logger/find/bridge scripts already installed on it.
+    private let tier2Injected = NSHashTable<WKUserContentController>.weakObjects()
 
     private var started = false
 
@@ -78,22 +100,39 @@ final class AdBlockManager {
 
     // MARK: - Registration (called from WebView.createWebView for browser tabs)
 
-    /// Add the current compiled lists to a browser tab's controller and remember it for
-    /// future refreshes.
+    /// Add the current compiled lists and tier-2 injected scripts to a browser tab's
+    /// controller and remember it for future refreshes.
     func register(controller: WKUserContentController) {
         controllers.add(controller)
         for list in compiledLists {
             controller.add(list)
         }
+        injectTier2Scripts(into: controller)
     }
 
     private func refreshRegisteredControllers() {
         for controller in controllers.allObjects {
+            // Tier-1 lists refresh live (the content-rule-list API is list-specific, so this
+            // leaves user scripts untouched).
             controller.removeAllContentRuleLists()
             for list in compiledLists {
                 controller.add(list)
             }
+            // Gap-fill tier-2 scripts onto controllers that registered before the first
+            // compile finished. Already-injected controllers keep their (possibly stale)
+            // scripts — updating them would mean clobbering the tab's other user scripts, so
+            // tier-2 rule *changes* take effect on newly created tabs / the next page load.
+            injectTier2Scripts(into: controller)
         }
+    }
+
+    /// Add the tier-2 user scripts to `controller` exactly once, if they're built.
+    private func injectTier2Scripts(into controller: WKUserContentController) {
+        guard cosmeticUserScript != nil || scriptletUserScript != nil else { return }
+        guard !tier2Injected.contains(controller) else { return }
+        if let cosmetic = cosmeticUserScript { controller.addUserScript(cosmetic) }
+        if let scriptlet = scriptletUserScript { controller.addUserScript(scriptlet) }
+        tier2Injected.add(controller)
     }
 
     // MARK: - Compilation
@@ -111,7 +150,8 @@ final class AdBlockManager {
             debugLog("AdBlockManager: no rules found in \(rulesDir.path) (read \(Self.ms(since: t0))ms)")
             await purgeStaleCaches(keeping: [])
             compiledLists = []
-            tier2Cosmetics = []
+            applyTier2([])
+            purgeStaleTier2Caches(keeping: nil)
             refreshRegisteredControllers()
             return
         }
@@ -119,11 +159,28 @@ final class AdBlockManager {
         let baseIdentifier = "\(identifierPrefix)\(converterVersion)-\(sources.hash)-"
 
         // 2. Fast path: if the compiled lists for this exact content already exist on disk,
-        //    load them and skip the expensive conversion entirely. (tier-2 cosmetic rules are
-        //    not needed in tier 1; they are parsed on demand for the JS engine in Phase B.)
+        //    load them and skip the expensive conversion entirely. The tier-2 rules for the
+        //    injected engine aren't in those lists, so restore them from the tier-2 disk cache
+        //    (or, on a cold cache, re-parse just the cosmetics — far cheaper than a full
+        //    convert, since it skips all the network-rule regex work).
         if let cached = await loadCachedLists(baseIdentifier: baseIdentifier) {
             compiledLists = cached.lists
             await purgeStaleCaches(keeping: Set(cached.identifiers))
+
+            let tier2Source = "tier2-\(sources.hash)"
+            if let cachedTier2 = loadTier2Cache(name: tier2Source) {
+                applyTier2(cachedTier2)
+                debugLog("AdBlockManager: tier-2 restored from cache (\(cachedTier2.count) rule(s))")
+            } else {
+                let combined = sources.combined
+                let tier2 = await Task.detached(priority: .utility) {
+                    ContentBlockerConverter.tier2Cosmetics(text: combined)
+                }.value
+                applyTier2(tier2)
+                writeTier2Cache(name: tier2Source, rules: tier2)
+                debugLog("AdBlockManager: tier-2 re-parsed on cache miss (\(tier2.count) rule(s))")
+            }
+            purgeStaleTier2Caches(keeping: tier2Source)
             refreshRegisteredControllers()
             debugLog("AdBlockManager: ready — \(cached.lists.count) list(s) from cache "
                 + "(\(sources.fileCount) file(s), unchanged) — total \(Self.ms(since: t0))ms")
@@ -136,7 +193,10 @@ final class AdBlockManager {
         let convStart = Date()
         let converted = await Task.detached(priority: .utility) { Self.convert(combined, maxEntriesPerList: cap) }.value
         let convMs = Self.ms(since: convStart)
-        tier2Cosmetics = converted.tier2
+        applyTier2(converted.tier2)
+        let tier2Source = "tier2-\(sources.hash)"
+        writeTier2Cache(name: tier2Source, rules: converted.tier2)
+        purgeStaleTier2Caches(keeping: tier2Source)
 
         let store = WKContentRuleListStore.default()!
         var lists: [WKContentRuleList] = []
@@ -276,22 +336,48 @@ final class AdBlockManager {
         }
     }
 
-    // MARK: - Tier-2 lookup (used by the JS engine in Phases B & C)
+    // MARK: - Tier-2 injected engine (Phases B & C)
 
-    /// Tier-2 cosmetic rules that apply to `host` (generic rules plus domain-scoped rules
-    /// whose include list matches and whose exclude list does not).
-    func tier2Rules(forHost host: String) -> [CosmeticRule] {
-        let host = host.lowercased()
-        return tier2Cosmetics.filter { rule in
-            if rule.excludeDomains.contains(where: { Self.host(host, matches: $0) }) { return false }
-            if rule.includeDomains.isEmpty { return true }
-            return rule.includeDomains.contains(where: { Self.host(host, matches: $0) })
+    /// Store the tier-2 rule set and (re)build the injected user scripts from it. Rebuilds are
+    /// cheap (encode a few thousand small rules + string-concat the JS) so it's fine to call
+    /// on every recompile.
+    private func applyTier2(_ rules: [CosmeticRule]) {
+        tier2Cosmetics = rules
+        let scripts = AdBlockUserScripts.build(from: rules)
+        cosmeticUserScript = scripts.cosmetic
+        scriptletUserScript = scripts.scriptlet
+        let cosmeticCount = rules.filter { $0.kind != .scriptlet }.count
+        let scriptletCount = rules.count - cosmeticCount
+        debugLog("AdBlockManager: tier-2 scripts built — cosmetic=\(cosmeticCount) scriptlet=\(scriptletCount)")
+    }
+
+    /// Load the cached parsed tier-2 rules for `name`, or nil on a miss/corrupt file.
+    private func loadTier2Cache(name: String) -> [CosmeticRule]? {
+        let url = tier2CacheDir.appendingPathComponent(name + ".json")
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode([CosmeticRule].self, from: data)
+    }
+
+    /// Persist the parsed tier-2 rules for `name` so a future tier-1 cache hit can restore the
+    /// engine without re-parsing.
+    private func writeTier2Cache(name: String, rules: [CosmeticRule]) {
+        do {
+            try FileManager.default.createDirectory(at: tier2CacheDir, withIntermediateDirectories: true)
+            let data = try JSONEncoder().encode(rules)
+            try data.write(to: tier2CacheDir.appendingPathComponent(name + ".json"), options: .atomic)
+        } catch {
+            debugLog("AdBlockManager: failed to write tier-2 cache: \(error.localizedDescription)")
         }
     }
 
-    /// True when `host` equals the domain (a `*`-prefixed entry) or is a subdomain of it.
-    private static func host(_ host: String, matches domainEntry: String) -> Bool {
-        let d = domainEntry.hasPrefix("*") ? String(domainEntry.dropFirst()) : domainEntry
-        return host == d || host.hasSuffix("." + d)
+    /// Remove tier-2 cache files other than `keeping` (pass nil to clear them all).
+    private func purgeStaleTier2Caches(keeping: String?) {
+        let fm = FileManager.default
+        guard let entries = try? fm.contentsOfDirectory(atPath: tier2CacheDir.path) else { return }
+        let keepFile = keeping.map { $0 + ".json" }
+        for entry in entries where entry.hasSuffix(".json") && entry != keepFile {
+            try? fm.removeItem(at: tier2CacheDir.appendingPathComponent(entry))
+        }
     }
+
 }

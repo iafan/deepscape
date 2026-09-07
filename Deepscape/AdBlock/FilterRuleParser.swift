@@ -43,8 +43,11 @@ struct NetworkRule: Equatable, Sendable {
 }
 
 /// A cosmetic (element-hiding / scriptlet) rule. `kind` selects the handling tier.
-struct CosmeticRule: Equatable, Sendable {
-    enum Kind: Equatable, Sendable {
+/// `Codable` so tier-2 rules can be serialized into the injected-JS payload and cached
+/// to disk between launches. The `Kind` raw values are the exact strings the JS engine
+/// switches on, so keep them in sync with `adblock-cosmetic.js` / `adblock-scriptlets.js`.
+struct CosmeticRule: Codable, Equatable, Sendable {
+    enum Kind: String, Codable, Equatable, Sendable {
         /// Plain `##` element hiding — representable natively as `css-display-none` (tier 1).
         case hide
         /// `#@#` exception (un-hide) — tier 2 only.
@@ -64,6 +67,17 @@ struct CosmeticRule: Equatable, Sendable {
     var includeDomains: [String] = []
     /// Domains the rule is excluded on, `*`-prefixed.
     var excludeDomains: [String] = []
+
+    /// True when this cosmetic rule must be handled by the injected JS engine (tier 2)
+    /// rather than a native `css-display-none` entry (tier 1). The single source of truth
+    /// for the tier split — used by both the converter and the lazy tier-2 parse.
+    ///
+    /// Only plain element-hiding maps to tier 1, and only when it doesn't need both an
+    /// include and an exclude domain scope (a WebKit content-blocker trigger can't carry
+    /// `if-domain` and `unless-domain` at once).
+    var requiresInjectedEngine: Bool {
+        kind != .hide || (!includeDomains.isEmpty && !excludeDomains.isEmpty)
+    }
 }
 
 // MARK: - Parser
