@@ -52,6 +52,10 @@ struct LaunchCard<Label: View>: View {
                     }
                 }
         }
+        // Double-clicking anywhere on the pane (not just the command / URL line) activates
+        // it, matching pressing Enter — the empty area around the label is a valid target.
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) { onActivate() }
     }
 }
 
