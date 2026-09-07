@@ -86,13 +86,14 @@ struct TabStripView: View {
             headingColor: settings.themeColor("colors.heading", for: colorScheme),
             backgroundColor: settings.themeColor("colors.bg", for: colorScheme),
             selectionColor: settings.themeColor("colors.selectionBg", for: colorScheme),
-            animateSelection: settings.animateTabButtons.boolValue,
+            animateSelection: settings.animateTabSelection.boolValue,
             tabBarBackgroundColor: tabBarColors?.background?.color,
             inactiveButtonBackgroundColor: tabBarColors?.inactiveButtonBackground?.color,
             inactiveButtonTextColor: tabBarColors?.inactiveButtonText?.color,
             activeButtonBackgroundColor: tabBarColors?.activeButtonBackground?.color,
             activeButtonTextColor: tabBarColors?.activeButtonText?.color,
             highlightedTabs: highlightedTabs,
+            animateHighlightedTabs: settings.animateHighlightedTabs.boolValue,
             dimmed: settings.dimInactiveWindowTabs.boolValue && !isWindowFocused,
             onSelect: { index in
                 if index >= 0, index < tabs.count { onSelect(index) }

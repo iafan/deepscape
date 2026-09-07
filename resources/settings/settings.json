@@ -81,9 +81,16 @@
         "default": true
       },
       {
-        "key": "animateTabButtons",
-        "name": "Animate tab buttons",
+        "key": "animateTabSelection",
+        "name": "Animate tab selection",
         "description": "When enabled, the highlight slides between tabs as the selection changes. When off, it switches instantly.",
+        "control": "toggle",
+        "default": true
+      },
+      {
+        "key": "animateHighlightedTabs",
+        "name": "Animate highlighted tabs",
+        "description": "When enabled, tabs that need attention get a light-flick that sweeps their outline periodically. When off, the outline stays static.",
         "control": "toggle",
         "default": true
       }

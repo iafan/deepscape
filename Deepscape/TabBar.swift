@@ -49,6 +49,10 @@ struct TabBar: View {
     var activeButtonBackgroundColor: Color? = nil
     var activeButtonTextColor: Color? = nil
     var highlightedTabs: Set<Int> = []
+
+    /// Whether attention (highlighted) tabs get the animated "light-flick" sweep on
+    /// their outline. When false, the outline is drawn static.
+    var animateHighlightedTabs: Bool = true
     /// When true, the strip's tabs render de-emphasized (inactive pane / unfocused
     /// window). The attention outlines stay fully opaque on top regardless.
     var dimmed: Bool = false
@@ -213,7 +217,7 @@ struct TabBar: View {
                 // the neutral fallback pill.
                 Capsule().fill(activeButtonBackgroundColor ?? highlightBgColor ?? fgColor.opacity(0.3))
                     .matchedGeometryEffect(id: selectedIndex, in: highlight, isSource: false)
-                    .animation(animationsEnabled && animateSelection ? .spring(response: 0.35, dampingFraction: 0.75) : .none, value: selectedIndex)
+                    .animation(animationsEnabled && animateSelection ? .spring(response: 0.15, dampingFraction: 0.75) : .none, value: selectedIndex)
             }
         }
         .padding(panelPadding)
@@ -273,11 +277,13 @@ struct TabBar: View {
                     .overlay {
                         ForEach(Array(highlightedTabs), id: \.self) { index in
                             if let frame = tabFrames[index] {
-                                ZStack {
-                                    Capsule().strokeBorder(backgroundColor, lineWidth: 3)
-                                    Capsule().strokeBorder(selectionColor, lineWidth: 1.5)
-                                }
-                                .frame(width: frame.width, height: frame.height)
+                                AttentionOutline(
+                                    width: frame.width,
+                                    height: frame.height,
+                                    backgroundColor: backgroundColor,
+                                    selectionColor: selectionColor,
+                                    animate: animateHighlightedTabs
+                                )
                                 .position(x: frame.midX, y: frame.midY)
                             }
                         }
@@ -841,6 +847,66 @@ private final class TabDetachPreviewView: NSView {
     }
 }
 
+/// The pill outline drawn around a tab that needs attention: the static theme-aware
+/// ring (background-colored spacer + selection-colored line) plus a "light-flick" — a
+/// bright diagonal band that sweeps along the ring roughly every 3 seconds, so the tab
+/// catches the eye without being on constantly.
+private struct AttentionOutline: View {
+    let width: CGFloat
+    let height: CGFloat
+    let backgroundColor: Color
+    let selectionColor: Color
+    /// When false, only the static ring is drawn — no sweeping light-flick.
+    var animate: Bool = true
+
+    /// Drives the sweep. Animated from -1 (band off the leading edge) to +1 (off the
+    /// trailing edge); the band is only over the tab for a fraction of the cycle, which
+    /// gives the periodic "flick" rather than a constantly travelling light.
+    @State private var sweep: CGFloat = -1
+
+    /// How far past the tab edges the band travels. The larger this is relative to the
+    /// visible crossing, the longer the band dwells offscreen between flicks.
+    private var travel: CGFloat { width * 1.5 + bandWidth }
+    private var bandWidth: CGFloat { max(22, width * 0.28) }
+
+    var body: some View {
+        ZStack {
+            Capsule().strokeBorder(backgroundColor, lineWidth: 3)
+            Capsule().strokeBorder(selectionColor, lineWidth: 1.5)
+        }
+        .frame(width: width, height: height)
+        // The moving highlight: a soft diagonal white band, clipped to the ring so it
+        // reads as light running along the outline itself. Kept as an overlay (not a
+        // ZStack sibling) so the tall band can't drive the ring's size.
+        .overlay {
+            if animate {
+                Rectangle()
+                    .fill(
+                        LinearGradient(
+                            colors: [.clear, .white.opacity(0.95), .clear],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .frame(width: bandWidth, height: height * 2)
+                    .rotationEffect(.degrees(20))
+                    .offset(x: sweep * travel)
+                    .frame(width: width, height: height)
+                    // Confine the flick to the outer selection line only (not the inner
+                    // background spacer), so it lights just that stroke.
+                    .mask(Capsule().strokeBorder(Color.white, lineWidth: 1.5))
+                    .blendMode(.plusLighter)
+                    .onAppear {
+                        // One quick pass across, then hold offscreen until the 3s cycle repeats.
+                        withAnimation(.easeIn(duration: 3).repeatForever(autoreverses: false)) {
+                            sweep = 1
+                        }
+                    }
+            }
+        }
+    }
+}
+
 private struct TabBarPreview: View {
     static let items: [TabBar.Item] = [
         .init(content: .text("YouTube")),
@@ -848,10 +914,17 @@ private struct TabBarPreview: View {
         .init(content: .text("Hacker News")),
     ]
 
+    /// The tab bar's selection accent and the surface it sits on — passed to every
+    /// TabBar so the attention outline reads as it would in the app (selection-colored
+    /// outer stroke, background-colored inner spacer).
+    static let selection = Color.orange
+    static let background = Color(white: 0.12)
+
     @State private var selectedIndices: [TabBar.Style: Int] = [
         .large: 0, .compact: 0, .tiny: 0,
     ]
     @State private var showNotification = false
+    @State private var animateSelection = true
 
     var body: some View {
         VStack(spacing: 40) {
@@ -864,8 +937,11 @@ private struct TabBarPreview: View {
                         style: style,
                         items: Self.items,
                         selectedIndex: selectedIndices[style],
-                        highlightBgColor: style == .compact ? .orange : nil,
-                        highlightedTabs: showNotification ? [1] : [],
+                        highlightBgColor: style == .compact ? Self.selection : nil,
+                        backgroundColor: Self.background,
+                        selectionColor: Self.selection,
+                        animateSelection: animateSelection,
+                        highlightedTabs: showNotification ? [0, 1] : [],
                         onSelect: { selectedIndices[style] = $0 },
                         accentedIndex: style == .large ? 2 : nil
                     )
@@ -885,12 +961,16 @@ private struct TabBarPreview: View {
                 )
                 .frame(height: 44)
             }
-            Button(showNotification ? "Clear Notification" : "Notify Reddit") {
+            Button(showNotification ? "Disable notifications" : "Enable notifications") {
                 showNotification.toggle()
             }
+            Toggle("Animate tab selection", isOn: $animateSelection)
+                .toggleStyle(.checkbox)
+                .fixedSize()
         }
         .padding(40)
         .frame(width: 500)
+        .background(Self.background)
         .preferredColorScheme(.dark)
     }
 }
