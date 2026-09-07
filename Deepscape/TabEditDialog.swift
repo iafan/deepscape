@@ -16,9 +16,12 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
     private let urlLabel = NSTextField(labelWithString: "Initial URL:")
     private let titleLabel = NSTextField(labelWithString: "Title:")
     private let initialDirLabel = NSTextField(labelWithString: "Initial working directory:")
-    /// A link on the initial-directory row that fills the field with the terminal's live
-    /// current directory. Hidden when there is no known current directory.
+    /// A link on the initial-directory / URL row that fills the field with the surface's live
+    /// current directory / URL. Hidden when there is no known current value.
     private let useCurrentButton = LinkButton()
+    /// A link on the title row that fills the field with the tab's current automatic title.
+    /// Hidden when there is no known automatic title.
+    private let useCurrentTitleButton = LinkButton()
     private let commandLabel = NSTextField(labelWithString: "Command:")
     private let autorunCheckbox = NSButton(checkboxWithTitle: "Auto-run on open", target: nil, action: nil)
     private let okButton = NSButton()
@@ -41,6 +44,8 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
     private var currentDirectory: String = ""
     /// The browser's live current URL, inserted by the browser "Use current" link.
     private var currentURLString: String = ""
+    /// The tab's current automatic title, inserted by the "Use current title" link.
+    private var currentTitleString: String = ""
     /// The title the sheet opened with, and its auto-managed flag, so submit can tell an
     /// unchanged title (keep the flag) from an edit (make it sticky) or a clear (auto).
     private var originalTitle: String = ""
@@ -84,6 +89,13 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
         useCurrentButton.target = self
         useCurrentButton.action = #selector(useCurrentClicked)
 
+        useCurrentTitleButton.isBordered = false
+        useCurrentTitleButton.bezelStyle = .inline
+        useCurrentTitleButton.setButtonType(.momentaryChange)
+        useCurrentTitleButton.target = self
+        useCurrentTitleButton.action = #selector(useCurrentTitleClicked)
+        setLinkTitle("Use current title", on: useCurrentTitleButton)
+
         commandField.delegate = self
         commandField.usesSingleLineMode = true
         commandField.cell?.wraps = false
@@ -105,8 +117,8 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
         contentView = container
 
         for view in [urlLabel, titleLabel, initialDirLabel, commandLabel, urlField, titleField,
-                     initialDirField, commandField, useCurrentButton, autorunCheckbox,
-                     okButton, cancelButton] {
+                     initialDirField, commandField, useCurrentButton, useCurrentTitleButton,
+                     autorunCheckbox, okButton, cancelButton] {
             view.translatesAutoresizingMaskIntoConstraints = false
             container.addSubview(view)
         }
@@ -121,9 +133,10 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
         urlField.isHidden = mode != .browser
         initialDirLabel.isHidden = mode != .terminal
         initialDirField.isHidden = mode != .terminal
-        // Actual visibility depends on whether a live value exists; present/presentTerminal
-        // refine this. Hidden by default; the browser and terminal presenters re-show it.
+        // Actual visibility depends on whether a live value exists; the presenters refine
+        // this. Hidden by default; each presenter re-shows the links it has values for.
         useCurrentButton.isHidden = true
+        useCurrentTitleButton.isHidden = true
         commandLabel.isHidden = mode != .terminal
         commandField.isHidden = mode != .terminal
         autorunCheckbox.isHidden = mode != .terminal
@@ -133,6 +146,10 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
         var c: [NSLayoutConstraint] = [
             titleLabel.topAnchor.constraint(equalTo: container.topAnchor, constant: p),
             titleLabel.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: p),
+
+            useCurrentTitleButton.leadingAnchor.constraint(greaterThanOrEqualTo: titleLabel.trailingAnchor, constant: 8),
+            useCurrentTitleButton.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -p),
+            useCurrentTitleButton.firstBaselineAnchor.constraint(equalTo: titleLabel.firstBaselineAnchor),
 
             titleField.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 4),
             titleField.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: p),
@@ -194,9 +211,9 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
         NSLayoutConstraint.activate(c)
     }
 
-    /// Sets the "Use current" link text (differs per mode: "…URL" vs "…directory").
-    private func setUseCurrentTitle(_ string: String) {
-        useCurrentButton.attributedTitle = NSAttributedString(
+    /// Styles a borderless link-button's title (blue, small system font).
+    private func setLinkTitle(_ string: String, on button: NSButton) {
+        button.attributedTitle = NSAttributedString(
             string: string,
             attributes: [
                 .foregroundColor: NSColor.linkColor,
@@ -222,9 +239,13 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
         return (resolution.url, resolution.defaultTitle)
     }
 
-    private func updateTitlePlaceholder() {
-        let title = resolveInput(urlField.stringValue)?.defaultTitle ?? ""
-        setPlaceholder(title, on: titleField)
+    /// Set up the title row from the tab's current automatic title: shown as the field's
+    /// placeholder, and offered via a "Use current title" link (hidden when there is no auto
+    /// title or it already matches what's in the field). Call after setting the field's value.
+    private func configureTitleRow(currentTitle: String) {
+        currentTitleString = currentTitle
+        setPlaceholder(currentTitle, on: titleField)
+        useCurrentTitleButton.isHidden = currentTitle.isEmpty || currentTitle == titleField.stringValue
     }
 
     /// Present the browser-tab editor (Title + Initial URL). The field shows the tab's
@@ -234,7 +255,7 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
     /// `autoTitle` is the tab's current auto-managed flag, echoed back unchanged when the
     /// title isn't edited.
     func present(relativeTo parentWindow: NSWindow, initialURL: String = "", currentURL: String = "",
-                 title: String = "", autoTitle: Bool = false) {
+                 title: String = "", autoTitle: Bool = false, currentTitle: String = "") {
         mode = .browser
         rememberOriginal(title: title, autoTitle: autoTitle)
         applyLayout()
@@ -242,10 +263,12 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
         // Prefer the tab's live URL as the placeholder hint; fall back to a generic example.
         setPlaceholder(currentURL.isEmpty ? "https://example.com" : currentURL, on: urlField)
         currentURLString = currentURL
-        setUseCurrentTitle("Use current URL")
-        useCurrentButton.isHidden = currentURL.isEmpty || currentURL == initialURL
-        titleField.stringValue = title
-        updateTitlePlaceholder()
+        setLinkTitle("Use current URL", on: useCurrentButton)
+        useCurrentButton.isHidden = currentURL.isEmpty
+        // An auto-titled tab leaves the field blank so the auto title shows as the
+        // placeholder; a sticky (user-chosen) title is shown as the editable value.
+        titleField.stringValue = autoTitle ? "" : title
+        configureTitleRow(currentTitle: currentTitle)
         parentWindow.beginSheet(self)
         makeFirstResponder(titleField)
     }
@@ -253,12 +276,14 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
     /// Present the title-only editor (no URL field). `defaultTitle` labels the tab when the
     /// field is cleared (which makes the title auto-managed again).
     func presentTitleOnly(relativeTo parentWindow: NSWindow, title: String = "",
-                          autoTitle: Bool = false, defaultTitle: String = "") {
+                          autoTitle: Bool = false, defaultTitle: String = "",
+                          currentTitle: String = "") {
         mode = .titleOnly
         rememberOriginal(title: title, autoTitle: autoTitle)
         fallbackTitle = defaultTitle
         applyLayout()
-        titleField.stringValue = title
+        titleField.stringValue = autoTitle ? "" : title
+        configureTitleRow(currentTitle: currentTitle)
         parentWindow.beginSheet(self)
         makeFirstResponder(titleField)
     }
@@ -272,18 +297,19 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
                          autoTitle: Bool = false, defaultTitle: String = "",
                          initialDirectory: String = "", defaultDirectory: String = "",
                          currentDirectory: String = "", command: String = "",
-                         autorun: Bool = false) {
+                         autorun: Bool = false, currentTitle: String = "") {
         mode = .terminal
         rememberOriginal(title: title, autoTitle: autoTitle)
         fallbackTitle = defaultTitle
         applyLayout()
-        titleField.stringValue = title
+        titleField.stringValue = autoTitle ? "" : title
+        configureTitleRow(currentTitle: currentTitle)
         // Prefer the terminal's live directory as the placeholder hint; fall back to where a
         // blank field lands (the project directory).
         setPlaceholder(currentDirectory.isEmpty ? defaultDirectory : currentDirectory, on: initialDirField)
         initialDirField.stringValue = initialDirectory
         self.currentDirectory = currentDirectory
-        setUseCurrentTitle("Use current directory")
+        setLinkTitle("Use current directory", on: useCurrentButton)
         useCurrentButton.isHidden = currentDirectory.isEmpty
         commandField.stringValue = command
         autorunCheckbox.state = autorun ? .on : .off
@@ -360,6 +386,11 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
         }
     }
 
+    @objc private func useCurrentTitleClicked() {
+        titleField.stringValue = currentTitleString
+        makeFirstResponder(titleField)
+    }
+
     // MARK: - NSTextFieldDelegate
 
     func control(_ control: NSControl, textView: NSTextView,
@@ -375,10 +406,6 @@ class TabEditDialog: NSPanel, NSTextFieldDelegate {
         return false
     }
 
-    func controlTextDidChange(_ obj: Notification) {
-        guard let field = obj.object as? NSTextField, field === urlField else { return }
-        updateTitlePlaceholder()
-    }
 }
 
 /// A borderless text button that shows the pointing-hand cursor on hover, like a hyperlink.

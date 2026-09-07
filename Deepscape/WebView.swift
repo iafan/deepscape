@@ -331,16 +331,17 @@ enum WebView {
         /// already loaded (so no KVO change would otherwise fire).
         func emitAutoTitle() { fireAutoTitle() }
 
+        /// The auto-title the page currently yields: its title, or the URL sans scheme.
+        /// nil when there is no web view / URL yet.
+        var currentAutoTitle: String? {
+            guard let webView = wkWebView else { return nil }
+            if let pageTitle = webView.title, !pageTitle.isEmpty { return pageTitle }
+            if let url = webView.url { return Coordinator.titleSansScheme(url) }
+            return nil
+        }
+
         private func fireAutoTitle() {
-            guard let webView = wkWebView else { return }
-            let title: String
-            if let pageTitle = webView.title, !pageTitle.isEmpty {
-                title = pageTitle
-            } else if let url = webView.url {
-                title = Coordinator.titleSansScheme(url)
-            } else {
-                return
-            }
+            guard let title = currentAutoTitle else { return }
             onAutoTitle?(title)
         }
 

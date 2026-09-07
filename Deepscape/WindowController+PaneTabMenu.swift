@@ -120,7 +120,8 @@ extension WindowController {
             }
             tabEditDialog.present(relativeTo: window, initialURL: initialURL?.absoluteString ?? "",
                                   currentURL: liveURL?.absoluteString ?? "",
-                                  title: tab.title, autoTitle: tab.autoTitle)
+                                  title: tab.title, autoTitle: tab.autoTitle,
+                                  currentTitle: coordinator?.currentAutoTitle ?? "")
         } else if tab.surface?.app == .terminal {
             tabEditDialog.onSubmitTerminal = { [weak group] title, initialDirectory, command, autorun, autoTitle in
                 guard let group,
@@ -144,7 +145,8 @@ extension WindowController {
                                           currentDirectory: tabViewStore?.terminalContainer(for: tab.surfaceID)?.currentPwd
                                               ?? tab.surface?.workingDirectory ?? "",
                                           command: tab.surface?.command ?? "",
-                                          autorun: tab.surface?.autorun ?? false)
+                                          autorun: tab.surface?.autorun ?? false,
+                                          currentTitle: PaneBuilder.defaultTitle(forKind: .terminal))
         } else {
             tabEditDialog.onSubmitTitle = { [weak group] newTitle, autoTitle in
                 guard let group,
@@ -156,7 +158,8 @@ extension WindowController {
             // "Group" for a container (split/group) tab.
             let fallbackTitle = tab.surface.map { PaneBuilder.defaultTitle(forKind: $0.app) } ?? "Group"
             tabEditDialog.presentTitleOnly(relativeTo: window, title: tab.title,
-                                           autoTitle: tab.autoTitle, defaultTitle: fallbackTitle)
+                                           autoTitle: tab.autoTitle, defaultTitle: fallbackTitle,
+                                           currentTitle: fallbackTitle)
         }
     }
 
