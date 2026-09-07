@@ -43,6 +43,10 @@ Press **Enter** to confirm or **Escape** to cancel. Pressing Escape on an empty 
 
 Right-click the toolbar area and select **Edit current tab...** to change the active tab. Browser tabs let you edit both the URL and the title; terminal and split-layout tabs edit the title only. Typing a title makes it stick; clearing it hands the label back to the browser, which then tracks the page title (long titles are trimmed to 30 characters in the tab, with the full title on hover).
 
+### Browser URL bar
+
+Right-click a browser tab and choose **Show URL Bar** to reveal an in-content address bar above the page — back, forward, and reload buttons plus an editable address field that tracks the current URL as you navigate. Type a URL (or a search term) and press Return to go there in place. Choose **Hide URL Bar** from the same menu to tuck it away again. The toggle is per-tab and resets to hidden when Deepscape relaunches.
+
 ### Removing a tab
 
 Right-click the toolbar area and select **Close current tab** to close the active tab. Closing the last remaining tab replaces it with a fresh New Tab (a group is never left empty). **Close Tab** is disabled when the group holds a single New Tab, since closing it would only recreate it.

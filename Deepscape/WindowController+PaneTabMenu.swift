@@ -275,6 +275,17 @@ extension WindowController {
         styleItem.submenu = styleSub
         menu.addItem(styleItem)
 
+        // Browser tabs can show an in-content URL bar (back/forward/reload/address) above
+        // the web view; the toggle sits just below Style.
+        if tab.surface?.app == .browser {
+            let urlBarItem = NSMenuItem(title: tab.showURLBar ? "Hide URL Bar" : "Show URL Bar",
+                                        action: #selector(paneContextToggleURLBar(_:)), keyEquivalent: "")
+            urlBarItem.target = self
+            urlBarItem.representedObject = info()
+            urlBarItem.image = NSImage(systemSymbolName: "link", accessibilityDescription: nil)
+            menu.addItem(urlBarItem)
+        }
+
         // Split the tab's content into a nested layout (only for a single-surface tab;
         // an already-subdivided tab is split further via its sub-panes' own menus).
         if tab.surface != nil {
@@ -590,6 +601,12 @@ extension WindowController {
     @objc private func paneContextEdit(_ sender: NSMenuItem) {
         guard let group = group(from: sender), let id = tabID(from: sender) else { return }
         editTab(id: id, in: group)
+    }
+
+    @objc private func paneContextToggleURLBar(_ sender: NSMenuItem) {
+        guard let group = group(from: sender), let id = tabID(from: sender),
+              let index = group.tabs.firstIndex(where: { $0.id == id }) else { return }
+        group.tabs[index].showURLBar.toggle()
     }
 
     @objc private func paneContextSetStyle(_ sender: NSMenuItem) {

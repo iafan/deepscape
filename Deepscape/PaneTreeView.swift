@@ -439,6 +439,28 @@ struct PaneView: View {
                                 bgColor: AppSettings.shared.themeColor("colors.bg", for: contentColorScheme),
                                 fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme)
                             )
+                        } else if tab.surface?.app == .browser, tab.showURLBar {
+                            // Browser tab with the URL bar toggled on: stack the address
+                            // bar above the web view (and the start-pane overlay).
+                            VStack(spacing: 0) {
+                                BrowserURLBar(
+                                    store: store,
+                                    surfaceID: tab.surfaceID,
+                                    surfaceURL: tab.surface?.url,
+                                    bgColor: AppSettings.shared.themeColor("colors.bg", for: contentColorScheme),
+                                    fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme)
+                                )
+                                ZStack {
+                                    TabContentContainerView(
+                                        store: store,
+                                        selectedTab: tab,
+                                        projectDir: projectDir,
+                                        style: contentColorScheme == .light ? "light" : "dark",
+                                        isActive: isActivePane && windowController.isWindowFocused
+                                    )
+                                    paneStartOverlays
+                                }
+                            }
                         } else {
                             TabContentContainerView(
                                 store: store,

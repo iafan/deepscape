@@ -29,22 +29,28 @@ struct Tab: Identifiable, Hashable {
     /// `title`) rather than the surface so a subdivided tab (`.split`/`.group`) can carry
     /// it too, setting the base theme for everything inside it.
     var styleOverride: String?
+    /// Whether a browser tab shows the in-content URL bar (back/forward/reload/address)
+    /// above its web view. Toggled from the tab context menu; only meaningful for a
+    /// `.browser` surface. Ephemeral UI state (not serialized), so it resets to hidden
+    /// on relaunch.
+    var showURLBar: Bool
 
     init(id: UUID = UUID(), title: String, autoTitle: Bool = true, configKey: String = "",
-         styleOverride: String? = nil, pane: PaneNode) {
+         styleOverride: String? = nil, showURLBar: Bool = false, pane: PaneNode) {
         self.id = id
         self.title = title
         self.autoTitle = autoTitle
         self.configKey = configKey
         self.styleOverride = styleOverride
+        self.showURLBar = showURLBar
         self.pane = pane
     }
 
     /// Convenience for the common leaf case: a tab showing a single surface.
     init(id: UUID = UUID(), title: String, autoTitle: Bool = true, surface: Surface,
-         configKey: String = "", styleOverride: String? = nil) {
+         configKey: String = "", styleOverride: String? = nil, showURLBar: Bool = false) {
         self.init(id: id, title: title, autoTitle: autoTitle, configKey: configKey,
-                  styleOverride: styleOverride, pane: .surface(surface))
+                  styleOverride: styleOverride, showURLBar: showURLBar, pane: .surface(surface))
     }
 
     /// Build a leaf tab from a surface config, labeling it from the config's title
@@ -104,6 +110,7 @@ struct Tab: Identifiable, Hashable {
             && lhs.autoTitle == rhs.autoTitle
             && lhs.configKey == rhs.configKey
             && lhs.styleOverride == rhs.styleOverride
+            && lhs.showURLBar == rhs.showURLBar
             && lhs.pane == rhs.pane
     }
 }
