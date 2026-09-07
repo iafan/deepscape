@@ -74,6 +74,7 @@
 				StartPane.swift,
 				TabBar.swift,
 				TabTypeSelectorPane.swift,
+				Tooltip.swift,
 			);
 			target = 6BDE5C072F41000700B4C3D8 /* DeepscapePreview */;
 		};

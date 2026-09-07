@@ -185,7 +185,7 @@ struct TabBar: View {
                     .frame(maxWidth: axis == .vertical ? .infinity : nil, alignment: .leading)
                     .contentShape(Rectangle())
                     .matchedGeometryEffect(id: index, in: highlight, isSource: true)
-                    .help(item.tooltip ?? "")
+                    .tooltip(item.tooltip)
                 }
                 .buttonStyle(.plain)
                 .background(
