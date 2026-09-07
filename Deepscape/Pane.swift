@@ -217,49 +217,51 @@ indirect enum PaneConfig: Codable, Equatable {
     }
 }
 
+/// The metadata every pane node carries *as a tab*: its label, whether that label is
+/// auto-managed, its stable id, and its per-tab theme override. All three config kinds
+/// declare these fields (with flat JSON), so conforming them lets `PaneConfig` read the
+/// metadata through a single bridge instead of a per-field switch.
+protocol TabNodeConfig {
+    var title: String? { get }
+    var autoTitle: Bool? { get }
+    var id: String? { get }
+    var style: String? { get }
+}
+
+extension PaneConfig.SurfaceConfig: TabNodeConfig {}
+extension PaneConfig.SplitConfig: TabNodeConfig {}
+extension PaneConfig.GroupConfig: TabNodeConfig {}
+
 extension PaneConfig {
+    /// The shared tab metadata for whichever kind this is — the one place that maps the
+    /// enum to its payload. The metadata accessors below read through it, so adding a
+    /// shared field means adding one line here, not a new three-case switch.
+    var tabNode: any TabNodeConfig {
+        switch self {
+        case .surface(let cfg): return cfg
+        case .split(let cfg): return cfg
+        case .group(let cfg): return cfg
+        }
+    }
+
+    /// The node's tab label (used when it is a group child).
+    var title: String? { tabNode.title }
+
+    /// Whether the node's tab label is auto-managed (used when it is a group child).
+    var autoTitle: Bool? { tabNode.autoTitle }
+
+    /// The node's per-tab theme override (used when it is a group child).
+    var style: String? { tabNode.style }
+
+    /// An explicit stable id, when the config provides one.
+    var nodeID: String? { tabNode.id }
+
     /// A group's or split's children; empty for a surface leaf.
     var children: [PaneConfig] {
         switch self {
         case .surface: return []
         case .split(let cfg): return cfg.children
         case .group(let cfg): return cfg.children
-        }
-    }
-
-    /// The node's tab label (used when it is a group child).
-    var title: String? {
-        switch self {
-        case .surface(let cfg): return cfg.title
-        case .split(let cfg): return cfg.title
-        case .group(let cfg): return cfg.title
-        }
-    }
-
-    /// Whether the node's tab label is auto-managed (used when it is a group child).
-    var autoTitle: Bool? {
-        switch self {
-        case .surface(let cfg): return cfg.autoTitle
-        case .split(let cfg): return cfg.autoTitle
-        case .group(let cfg): return cfg.autoTitle
-        }
-    }
-
-    /// The node's per-tab theme override (used when it is a group child).
-    var style: String? {
-        switch self {
-        case .surface(let cfg): return cfg.style
-        case .split(let cfg): return cfg.style
-        case .group(let cfg): return cfg.style
-        }
-    }
-
-    /// An explicit stable id, when the config provides one.
-    var nodeID: String? {
-        switch self {
-        case .surface(let cfg): return cfg.id
-        case .split(let cfg): return cfg.id
-        case .group(let cfg): return cfg.id
         }
     }
 
