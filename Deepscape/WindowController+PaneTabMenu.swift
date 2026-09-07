@@ -284,6 +284,11 @@ extension WindowController {
         reloadItem.target = self
         reloadItem.representedObject = info()
         reloadItem.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: nil)
+        // Nothing to reload until a browser tab has a live web view — a tab still on the
+        // start pane or showing the "click to open" card has no current URL.
+        if tab.surface?.app == .browser {
+            reloadItem.isEnabled = tabViewStore?.coordinator(for: tab.surfaceID)?.wkWebView != nil
+        }
         menu.addItem(reloadItem)
 
         let editItem = NSMenuItem(title: "Edit\u{2026}", action: #selector(paneContextEdit(_:)), keyEquivalent: "")

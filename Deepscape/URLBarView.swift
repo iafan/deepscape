@@ -25,6 +25,9 @@ struct URLBarView: View {
     var urlString: String
     var canGoBack: Bool
     var canGoForward: Bool
+    /// Whether there's a loaded page to reload; false disables the reload button (e.g. on
+    /// the start pane, before any URL has loaded).
+    var canReload: Bool
     var bgColor: Color
     var fgColor: Color
     /// Whether the tab has an initial (seed) URL to go home to; hides the Home button when false.
@@ -49,7 +52,7 @@ struct URLBarView: View {
             }
             navButton("chevron.left", enabled: canGoBack, action: onBack)
             navButton("chevron.right", enabled: canGoForward, action: onForward)
-            navButton("arrow.clockwise", enabled: true, action: onReload)
+            navButton("arrow.clockwise", enabled: canReload, action: onReload)
 
             TextField("Search or enter URL", text: $editText)
                 .textFieldStyle(.plain)
@@ -132,6 +135,7 @@ struct BrowserURLBar: View {
             urlString: nav.urlString,
             canGoBack: nav.canGoBack,
             canGoForward: nav.canGoForward,
+            canReload: !nav.urlString.isEmpty,
             bgColor: bgColor,
             fgColor: fgColor,
             canGoHome: initialURL != nil,
