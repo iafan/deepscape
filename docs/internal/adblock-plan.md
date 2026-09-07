@@ -4,8 +4,9 @@ Native ad/tracker blocking for browser tabs, driven by uBlock Origin / EasyList 
 lists in `~/.deepscape/adblock-rules/`. User-facing docs: `docs/ad-blocking.md`.
 
 **Status: all planned phases (A — native tier, B — cosmetic engine, C — scriptlet engine)
-are complete.** The remaining items under "Future enhancements" are extensions beyond the
-original plan, not unfinished work.
+are complete, and validated live — on par with uBlock Origin Lite on Chromium.** The
+remaining items under "Future enhancements" are extensions beyond the original plan, not
+unfinished work.
 
 ## Architecture (two tiers, mirroring uBO/AdGuard on Safari)
 
@@ -127,8 +128,10 @@ of the library — `set-constant`, `abort-on-property-read`/`-write`, `abort-cur
 - **`$redirect=noopjs` emulation** — surface `$redirect` rules to tier 2 and neutralize the
   target script (native content-blocker redirect is impossible). The remaining piece for full
   TechCrunch-style parity, but secondary to the scriptlets.
-- **Grow the scriptlet set** toward uBO parity as needed (currently ~15 of ~200).
-- **Verify against real anti-adblock pages** (TechCrunch et al.) now that the engine is live.
+- **Grow the scriptlet set** toward full uBO parity as needed (currently ~15 of ~200; enough
+  for uBO-Lite-equivalent coverage in practice).
+
+Validated live against real anti-adblock pages — parity with uBlock Origin Lite on Chromium.
 
 ### Diagnostics / tooling (dev, in scratchpad — not committed)
 
