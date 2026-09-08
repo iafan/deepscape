@@ -263,6 +263,13 @@ struct PaneView: View {
         AppSettings.shared.contentColorScheme(forSelectedTab: group.selectedTab, inherited: inheritedScheme)
     }
 
+    /// The resolved content theme for this pane's selected tab — the single value that
+    /// bundles `contentColorScheme` with its colors. Passed to content components (the
+    /// URL bar today) so they never re-resolve the scheme or refetch colors by key.
+    private var contentTheme: ThemeContext {
+        AppSettings.shared.contentTheme(forSelectedTab: group.selectedTab, inherited: inheritedScheme)
+    }
+
     /// Whether this pane is the window's active pane. Only the active pane shows the
     /// focused tab-highlight, so a split reads like several independent windows.
     private var isActivePane: Bool {
@@ -463,8 +470,7 @@ struct PaneView: View {
                                             surfaceID: tab.surfaceID,
                                             surfaceURL: tab.surface?.browserURL,
                                             initialURL: tab.surface?.initialUrl,
-                                            bgColor: AppSettings.shared.themeColor("colors.bg", for: contentColorScheme),
-                                            fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme),
+                                            theme: contentTheme,
                                             isActive: isActivePane && windowController.isWindowFocused,
                                             onCreateSurface: { url, title in
                                                 // Typing an address into a fresh tab is navigation, not an

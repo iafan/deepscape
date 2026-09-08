@@ -28,8 +28,9 @@ struct URLBarView: View {
     /// Whether there's a loaded page to reload; false disables the reload button (e.g. on
     /// the start pane, before any URL has loaded).
     var canReload: Bool
-    var bgColor: Color
-    var fgColor: Color
+    /// The resolved theme for this bar's context (already honors window / tab overrides).
+    /// All colors below are read from it, so the bar never picks a scheme of its own.
+    var theme: ThemeContext
     /// Whether the tab has an initial (seed) URL to go home to; hides the Home button when false.
     var canGoHome: Bool
     /// Whether the Home button is enabled — false when the page is already at the initial URL.
@@ -61,12 +62,12 @@ struct URLBarView: View {
                 .textFieldStyle(.plain)
                 .lineLimit(1)
                 .font(.system(size: 13, weight: .light))
-                .foregroundStyle(fgColor.opacity(0.8))
+                .foregroundStyle(theme.fg.opacity(0.8))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .background(
                     RoundedRectangle(cornerRadius: 8)
-                        .fill(fgColor.opacity(0.06))
+                        .fill(theme.fg.opacity(0.06))
                 )
                 .focused($isFocused)
                 // Reliably claim focus on a freshly opened, URL-less tab (more robust than
@@ -92,7 +93,11 @@ struct URLBarView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(bgColor)
+        .background(theme.bg)
+        // Drive the resolved scheme into the environment so system-adaptive colors that we
+        // don't set explicitly — most visibly the TextField's placeholder — match the
+        // theme instead of following the window's OS appearance.
+        .environment(\.colorScheme, theme.scheme)
         .onAppear { editText = urlString }
         // Follow live navigation, but never overwrite what the user is typing.
         .onChange(of: urlString) { _, newValue in
@@ -104,7 +109,7 @@ struct URLBarView: View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(fgColor.opacity(enabled ? 0.7 : 0.25))
+                .foregroundStyle(theme.fg.opacity(enabled ? 0.7 : 0.25))
                 .frame(width: 24, height: 24)
                 .contentShape(Rectangle())
         }
@@ -126,8 +131,8 @@ struct BrowserURLBar: View {
     let surfaceURL: URL?
     /// The tab's initial (seed) URL, if any. Enables the Home button, which loads it.
     let initialURL: URL?
-    var bgColor: Color
-    var fgColor: Color
+    /// The resolved theme for the browser content this bar sits above.
+    var theme: ThemeContext
     /// Whether this bar's pane is the window's active pane — drives auto-focus of the field
     /// on a fresh, URL-less tab.
     var isActive: Bool
@@ -150,8 +155,7 @@ struct BrowserURLBar: View {
             canGoBack: nav.canGoBack,
             canGoForward: nav.canGoForward,
             canReload: !nav.urlString.isEmpty,
-            bgColor: bgColor,
-            fgColor: fgColor,
+            theme: theme,
             canGoHome: initialURL != nil,
             homeEnabled: homeEnabled,
             // A tab with no URL yet is a fresh browser tab: focus the field for typing.
