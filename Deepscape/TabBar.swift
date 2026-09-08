@@ -328,6 +328,10 @@ struct TabBar: View {
                     .onPreferenceChange(ScrollContentFramePreference.self) { scrollProbeFrame = $0 }
             }
             .coordinateSpace(name: "tabBarScroll")
+            // Publish the tabs' natural length so a host can lay out around them (e.g. a
+            // centering inset that clears the traffic lights). Stable against the frame we
+            // get, since horizontal tabs keep their natural width, so no relayout loop.
+            .background(Color.clear.preference(key: TabContentLengthPreference.self, value: contentLength))
             // Fade the edges when tabs are scrolled out of view on that side.
             .overlay(alignment: axisIsVertical ? .top : .leading) {
                 edgeFade(leading: true, hidden: leadingHidden, vertical: axisIsVertical)
@@ -414,6 +418,17 @@ private struct ScrollContentFramePreference: PreferenceKey {
     static var defaultValue: CGRect = .zero
     static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
         value = nextValue()
+    }
+}
+
+/// The bar's natural content length along its main axis (tabs + panel padding, before any
+/// scrolling), published so a host can size decorations around the tabs — e.g. how much
+/// the tabs would occupy when deciding a centering inset. Bubbles up the view tree; the
+/// bar itself stays unaware of who reads it.
+struct TabContentLengthPreference: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }
 

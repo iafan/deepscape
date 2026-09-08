@@ -47,11 +47,12 @@ struct ObstructionInsets: Equatable {
 
 extension WindowObstruction {
     /// Reduce a set of obstructions to the overlap they impose on `controlFrame` (window
-    /// base coords). An obstruction contributes to the leading or trailing edge (whichever
-    /// side of the control its center falls on) when it overlaps the control both
-    /// horizontally and vertically; the inset clears the control past the obstruction's far
-    /// edge, so a small gap at the very edge (the lights don't start at x=0) is still
-    /// cleared. Overlaps from multiple obstructions on the same edge take the max.
+    /// base coords, y-up). Each edge reports how far it is covered — measured to the
+    /// obstruction's *far* edge, so a small gap at the very edge (the lights don't start at
+    /// x=0) is still cleared. Every edge the obstruction hugs is reported independently: a
+    /// top-left corner obstruction sets both `leading` and `top`, and the consumer picks the
+    /// axis its layout cares about (a horizontal strip honors `leading`; a vertical strip
+    /// honors `top`). Overlaps from multiple obstructions on the same edge take the max.
     static func resolve(controlFrame: CGRect, obstructions: [WindowObstruction]) -> ObstructionInsets {
         guard controlFrame.width > 0, controlFrame.height > 0 else { return .zero }
         var insets = ObstructionInsets.zero
@@ -60,12 +61,17 @@ extension WindowObstruction {
             // Both axes must overlap, else the obstruction sits entirely beside/above us.
             guard controlFrame.minX < f.maxX, f.minX < controlFrame.maxX,
                   controlFrame.minY < f.maxY, f.minY < controlFrame.maxY else { continue }
+            // Horizontal: attribute to whichever side of the control the obstruction sits on.
             if f.midX < controlFrame.midX {
-                let lead = min(controlFrame.width, f.maxX - controlFrame.minX)
-                insets.leading = max(insets.leading, max(0, lead))
+                insets.leading = max(insets.leading, min(controlFrame.width, f.maxX - controlFrame.minX))
             } else {
-                let trail = min(controlFrame.width, controlFrame.maxX - f.minX)
-                insets.trailing = max(insets.trailing, max(0, trail))
+                insets.trailing = max(insets.trailing, min(controlFrame.width, controlFrame.maxX - f.minX))
+            }
+            // Vertical (y-up: the top edge is maxY).
+            if f.midY > controlFrame.midY {
+                insets.top = max(insets.top, min(controlFrame.height, controlFrame.maxY - f.minY))
+            } else {
+                insets.bottom = max(insets.bottom, min(controlFrame.height, f.maxY - controlFrame.minY))
             }
         }
         return insets

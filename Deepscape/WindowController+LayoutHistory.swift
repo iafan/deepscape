@@ -88,9 +88,6 @@ extension WindowController {
             window?.level = alwaysOnTop ? .floating : .normal
         }
         trafficLightsHidden = snapshot.trafficLightsHidden
-        for buttonType: NSWindow.ButtonType in [.closeButton, .miniaturizeButton, .zoomButton] {
-            window?.standardWindowButton(buttonType)?.isHidden = trafficLightsHidden
-        }
         if applyFrame, let frame = snapshot.frame { window?.setFrame(frame, display: true) }
 
         // Revive any surface this snapshot re-references synchronously — before the view tree

@@ -214,7 +214,19 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     var isFindBarVisible = false
     var alwaysOnTop = false
     var focusable = true
-    var trafficLightsHidden = false
+    /// Whether the native traffic-light buttons are hidden. Setting it is the single trigger
+    /// that reflows top-of-window controls: it flips the buttons and recomputes obstructions,
+    /// so every caller just assigns the property (no separate button/obstruction bookkeeping).
+    /// `didSet` doesn't fire from `init`, so `install()` recomputes obstructions explicitly.
+    @Published var trafficLightsHidden = false {
+        didSet {
+            guard let window else { return }
+            for buttonType: NSWindow.ButtonType in [.closeButton, .miniaturizeButton, .zoomButton] {
+                window.standardWindowButton(buttonType)?.isHidden = trafficLightsHidden
+            }
+            updateObstructions()
+        }
+    }
     /// Per-window style override forced onto the whole pane tree: `"light"`/`"dark"` theme
     /// everything inside (until a tab redefines its own style), `nil` (or `"inherit"`)
     /// defers to the global style and each content type's own default. Sits above tabs in
@@ -851,13 +863,10 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             alwaysOnTop = value
             window?.level = value ? .floating : .normal
         }
-        // Traffic lights are a window property, independent of any group's toolbar.
+        // Traffic lights are a window property, independent of any group's toolbar. Setting
+        // the property flips the buttons and recomputes obstructions.
         if let value = config.trafficLightsHidden {
             trafficLightsHidden = value
-            for buttonType: NSWindow.ButtonType in [.closeButton, .miniaturizeButton, .zoomButton] {
-                window?.standardWindowButton(buttonType)?.isHidden = value
-            }
-            updateObstructions()
         }
         applyWindowFrame(config)
     }

@@ -100,11 +100,8 @@ extension WindowController {
     }
 
     @objc func toggleTrafficLights(_ sender: NSMenuItem) {
-        guard let window else { return }
+        // Setting the property flips the buttons and reflows top-of-window controls.
         trafficLightsHidden.toggle()
-        for buttonType: NSWindow.ButtonType in [.closeButton, .miniaturizeButton, .zoomButton] {
-            window.standardWindowButton(buttonType)?.isHidden = trafficLightsHidden
-        }
     }
 
     @objc func setWindowStyle(_ sender: NSMenuItem) {

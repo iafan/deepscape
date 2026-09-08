@@ -237,13 +237,31 @@ struct PaneView: View, ThemeResolvingHost {
     /// against a stable base (mirrors RatioSplitView's `dragStartRatios`).
     @State private var dragStartWidth: CGFloat?
 
+    /// The tab strip's natural content length (from `TabContentLengthPreference`), used to
+    /// decide how much of a horizontal strip's traffic-light clearance can be mirrored on
+    /// the far side to keep the tabs centered before they need the space.
+    @State private var tabsContentLength: CGFloat = 0
+
     /// Stable coordinate space for measuring the sidebar-divider drag, pinned to this
     /// pane so the divider doesn't jitter as the strip width changes mid-drag.
     private var paneSpaceName: String { "pane-\(group.id.uuidString)" }
 
-    /// Top inset for a LEFT vertical strip so its tabs clear the window traffic lights.
-    private var leftStripTopInset: CGFloat {
-        group.toolbarPosition == .left && !windowController.trafficLightsHidden ? 28 : 0
+    /// Padding that keeps the tab strip clear of the window's obstructions (the traffic
+    /// lights), given the overlap `ObstructionReader` measured for this strip. A vertical
+    /// strip pushes its tabs *down* below the lights; a horizontal strip insets its leading
+    /// edge past them and mirrors that inset on the trailing edge so the tabs stay centered
+    /// — shrinking the mirror toward zero as the tabs fill the row, so they reclaim the
+    /// space rather than scroll prematurely.
+    private func stripObstructionPadding(_ insets: ObstructionInsets) -> EdgeInsets {
+        if group.toolbarPosition.isVertical {
+            return EdgeInsets(top: insets.top, leading: 0, bottom: 0, trailing: 0)
+        }
+        let lead = insets.leading
+        guard lead > 0 else { return EdgeInsets() }
+        // Room left on the row after clearing the lights and laying out the tabs.
+        let slack = group.frameInWindow.width - lead - tabsContentLength
+        let mirror = max(0, min(lead, slack))
+        return EdgeInsets(top: 0, leading: lead, bottom: 0, trailing: mirror)
     }
 
     /// Breathing room between the tab strip and the pane edges, on all sides, so the
@@ -559,6 +577,12 @@ struct PaneView: View, ThemeResolvingHost {
     }
 
     private var tabStrip: some View {
+        ObstructionReader { insets in
+            tabStripCore(obstruction: insets)
+        }
+    }
+
+    private func tabStripCore(obstruction insets: ObstructionInsets) -> some View {
         ZStack {
             TabStripView(
                 tabs: group.tabs,
@@ -599,14 +623,17 @@ struct PaneView: View, ThemeResolvingHost {
                     return window.convertToScreen(group.frameInWindow)
                 }
             )
-            // Keep a left sidebar's tabs clear of the window traffic lights.
-            .padding(.top, leftStripTopInset)
+            // Keep the tabs clear of the window traffic lights (down for a left sidebar,
+            // leading + mirrored trailing for a horizontal strip, to stay centered).
+            .padding(stripObstructionPadding(insets))
         }
         // A vertical strip fills the available height at a fixed width; a horizontal
         // strip hugs the TabBar's own height (which enforces its content minimum) so
         // it can't be trimmed, letting the content pane take the rest of the space.
         .frame(width: group.toolbarPosition.isVertical ? group.toolbarWidth : nil)
         .fixedSize(horizontal: false, vertical: !group.toolbarPosition.isVertical)
+        // The bar's natural content length drives the centering mirror above.
+        .onPreferenceChange(TabContentLengthPreference.self) { tabsContentLength = $0 }
         // Personalization behind the toolbar, bleeding toward the content (top-level only).
         .background(personalizationBackground)
         // Draw the strip (and its bleeding gradient) behind its siblings, so the bleed
