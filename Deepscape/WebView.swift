@@ -589,6 +589,15 @@ enum WebView {
                 return
             }
 
+            // When a response is turned into a download, WebKit interrupts the frame
+            // load and reports "Frame load interrupted by policy change"
+            // (WebKitErrorDomain 102 / WebKitErrorFrameLoadInterruptedByPolicyChange).
+            // The download is already handled by DownloadManager, so this is benign —
+            // never surface it as an error banner.
+            if nsError.domain == "WebKitErrorDomain" && nsError.code == 102 {
+                return
+            }
+
             let failingURL = nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL
                 ?? webView.url
             let displayURL: String
