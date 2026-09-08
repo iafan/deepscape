@@ -496,6 +496,67 @@ class TabViewStore {
         }
     }
 
+    /// Wire a browser surface's coordinator callbacks and register it. Every routing hop
+    /// goes through `SurfaceRegistry` keyed by `surfaceID`, so it reaches whichever window
+    /// currently hosts the surface (it may have moved), mirroring notification delivery.
+    /// `injectScripts` are inherited by any popup this surface opens.
+    private func wireBrowserCoordinator(_ coordinator: WebView.Coordinator, surfaceID: UUID, injectScripts: [URL]) {
+        coordinator.onOpenNewTab = { url, background in
+            SurfaceRegistry.shared.openNewTab(fromSurface: surfaceID, url: url, background: background)
+        }
+        // window.open()/target=_blank: build a live web view from WebKit's child config
+        // (preserving window.opener) and adopt it as a new tab or window.
+        coordinator.onOpenPopup = { [weak self] config, features in
+            self?.buildPopup(fromSurface: surfaceID, injectScripts: injectScripts,
+                             configuration: config, features: features)
+        }
+        // window.close(): dismiss the tab/window (e.g. an OAuth popup closing itself).
+        coordinator.onClose = {
+            SurfaceRegistry.shared.closePopup(surfaceID: surfaceID)
+        }
+        // Relay page title/URL changes so an auto-titled browser tab re-labels itself.
+        coordinator.onAutoTitle = { title in
+            SurfaceRegistry.shared.deliverAutoTitle(surfaceID: surfaceID, title: title)
+        }
+        coordinator.onLiveURLChanged = { url in
+            SurfaceRegistry.shared.deliverLiveURL(surfaceID: surfaceID, url: url)
+        }
+        coordinator.observeAutoTitle()
+        reg.coordinators[surfaceID] = coordinator
+    }
+
+    /// Build a live web view for a `window.open()` popup from the child `configuration`
+    /// WebKit supplies, register it as a new browser surface, and adopt it into a new tab
+    /// (no requested size) or a new window (explicit size — e.g. Google's auth popup).
+    /// Returns the web view for WebKit to drive; nil if the source window can't be found.
+    private func buildPopup(fromSurface sourceSurfaceID: UUID, injectScripts: [URL],
+                            configuration: WKWebViewConfiguration, features: WKWindowFeatures) -> WKWebView? {
+        let schemeHandler = DeepscapeSchemeHandler()
+        schemeHandler.projectDir = projectDir
+        schemeHandler.appOverrides = appOverrides
+        let (container, webView, coordinator) = WebView.createWebView(
+            injectScripts: injectScripts, schemeHandler: schemeHandler,
+            enableAdBlock: true, configuration: configuration
+        )
+        let newID = UUID()
+        // The popup's live location isn't known yet (WebKit drives the navigation), so the
+        // surface starts URL-less. Pre-registering its live view means view(for:) returns it
+        // as-is rather than trying to rebuild one from a (nonexistent) seed; the live URL is
+        // snapshotted into currentUrl at save time (see LayoutIO.liveURL).
+        let surface = Surface(id: newID, app: .browser, injectScripts: injectScripts)
+        reg.views[newID] = container
+        reg.cachedSurfaces[newID] = surface
+        wireBrowserCoordinator(coordinator, surfaceID: newID, injectScripts: injectScripts)
+
+        let tab = Tab(title: "New Tab", surface: surface)
+        // An explicit width/height means a genuine popup window (auth dialogs); otherwise a
+        // plain new tab next to the opener.
+        let asNewWindow = features.width != nil || features.height != nil
+        SurfaceRegistry.shared.openPopup(fromSurface: sourceSurfaceID, liveTab: tab,
+                                         asNewWindow: asNewWindow, features: features)
+        return webView
+    }
+
     private func createView(surfaceID: UUID, title: String, surface: Surface, projectDir: String?) -> NSView {
         switch surface.app {
         case .new:
@@ -514,20 +575,7 @@ class TabViewStore {
                 url: url, injectScripts: surface.injectScripts, schemeHandler: schemeHandler,
                 enableAdBlock: true
             )
-            // Route through the registry so it reaches whichever window currently hosts this
-            // surface (it may have moved), mirroring notification delivery.
-            coordinator.onOpenNewTab = { url, background in
-                SurfaceRegistry.shared.openNewTab(fromSurface: surfaceID, url: url, background: background)
-            }
-            // Relay page title/URL changes so an auto-titled browser tab re-labels itself.
-            coordinator.onAutoTitle = { title in
-                SurfaceRegistry.shared.deliverAutoTitle(surfaceID: surfaceID, title: title)
-            }
-            coordinator.onLiveURLChanged = { url in
-                SurfaceRegistry.shared.deliverLiveURL(surfaceID: surfaceID, url: url)
-            }
-            coordinator.observeAutoTitle()
-            reg.coordinators[surfaceID] = coordinator
+            wireBrowserCoordinator(coordinator, surfaceID: surfaceID, injectScripts: surface.injectScripts)
             return container
 
         case .terminal:

@@ -181,15 +181,31 @@ enum WebView {
     /// Create a WKWebView with optional URL and inject scripts, hosted in a WebViewContainer.
     /// Returns the container, the webview, and the coordinator that manages navigation/downloads.
     /// Pass a `schemeHandler` to register the `deepscape://` URL scheme (e.g. `deepscape://app/<name>/…`, `deepscape://resources/…`).
+    /// Pass `configuration` to adopt the child config WebKit hands to `createWebViewWith`
+    /// for a `window.open()` popup — reusing it (not a fresh one) is what preserves the
+    /// `window.opener` link back to the page that opened it. In that case `url` is left nil:
+    /// WebKit drives the popup's initial navigation itself once the web view is returned.
     static func createWebView(
         url: URL? = nil,
         injectScripts: [URL] = [],
         schemeHandler: WKURLSchemeHandler? = nil,
-        enableAdBlock: Bool = false
+        enableAdBlock: Bool = false,
+        configuration: WKWebViewConfiguration? = nil
     ) -> (WebViewContainer, WKWebView, Coordinator) {
         let coordinator = Coordinator()
 
-        let config = WKWebViewConfiguration()
+        let config = configuration ?? WKWebViewConfiguration()
+        if configuration != nil {
+            // An adopted popup config inherits the opener's user content controller, which
+            // may already carry our message handlers, scripts, and content rules. Clear them
+            // so the re-add below can't raise a duplicate-handler exception or double-inject.
+            config.userContentController.removeAllUserScripts()
+            config.userContentController.removeAllContentRuleLists()
+            for name in ["logger", "deepscape", "fileSystemAPI"] {
+                config.userContentController.removeScriptMessageHandler(forName: name)
+                config.userContentController.removeScriptMessageHandler(forName: name, contentWorld: .page)
+            }
+        }
         config.preferences.isElementFullscreenEnabled = true
         config.preferences.setValue(true, forKey: "developerExtrasEnabled")
         config.userContentController.add(coordinator, name: "logger")
@@ -203,7 +219,7 @@ enum WebView {
             AdBlockManager.shared.register(controller: config.userContentController)
         }
 
-        if let schemeHandler {
+        if let schemeHandler, config.urlSchemeHandler(forURLScheme: "deepscape") == nil {
             config.setURLSchemeHandler(schemeHandler, forURLScheme: "deepscape")
         }
 
@@ -294,6 +310,18 @@ enum WebView {
         /// nil for surfaces that should keep loading such links in place (e.g. plugins).
         /// `background` opens the tab without selecting it (middle-/command-clicks).
         var onOpenNewTab: ((_ url: URL, _ background: Bool) -> Void)?
+
+        /// Handle a real `window.open()` / `target="_blank"` popup (browser surfaces only).
+        /// The host builds a live web view from the child `configuration` WebKit supplies —
+        /// reusing that configuration is what keeps `window.opener` wired, which GIS/OAuth
+        /// popups need to relay their result back — hosts it in a new tab (no size) or a new
+        /// window (explicit size in `windowFeatures`), and returns it so WebKit drives the
+        /// navigation. Returning nil makes WebKit ignore the open. Left nil for plugins.
+        var onOpenPopup: ((_ configuration: WKWebViewConfiguration, _ windowFeatures: WKWindowFeatures) -> WKWebView?)?
+
+        /// Fired when the page calls `window.close()` (browser surfaces only), so the host
+        /// can close the owning tab/window — e.g. an OAuth popup dismissing itself.
+        var onClose: (() -> Void)?
 
         /// Fired (browser surfaces only) whenever the page title or URL changes, with an
         /// auto-title suitable for the tab: the page title, or the URL sans scheme when the
@@ -495,16 +523,24 @@ enum WebView {
                       createWebViewWith configuration: WKWebViewConfiguration,
                       for navigationAction: WKNavigationAction,
                       windowFeatures: WKWindowFeatures) -> WKWebView? {
+            // A real `window.open()` / `target="_blank"`: adopt the child configuration into
+            // a live web view hosted in a new tab or window, keeping `window.opener` wired so
+            // popup-based auth flows (Google Identity Services, etc.) can relay back. WebKit
+            // loads the request into the returned view itself — we must not load it here.
+            if let onOpenPopup {
+                debugLog("WebView: window.open → \(Coordinator.redactedURL(navigationAction.request.url)) features=\(windowFeatures.width.map { "\($0)" } ?? "-")x\(windowFeatures.height.map { "\($0)" } ?? "-")")
+                return onOpenPopup(configuration, windowFeatures)
+            }
+            // Plugin surfaces have no popup handler — load in place instead.
             if let url = navigationAction.request.url {
-                // A new-window request opens a new tab when a handler is installed;
-                // plugin surfaces have none, so load in place instead.
-                if let onOpenNewTab {
-                    onOpenNewTab(url, /*background:*/ false)
-                } else {
-                    webView.load(URLRequest(url: url))
-                }
+                webView.load(URLRequest(url: url))
             }
             return nil
+        }
+
+        func webViewDidClose(_ webView: WKWebView) {
+            debugLog("WebView: window.close()")
+            onClose?()
         }
 
         // MARK: - Navigation Errors

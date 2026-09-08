@@ -45,6 +45,59 @@ extension WindowController {
         activeGroupID = group.id
     }
 
+    /// Adopt a popup's already-live tab (`window.open()`). With an explicit requested size it
+    /// opens as its own window (auth dialogs, "open in new window"); otherwise it lands as a
+    /// selected tab next to the opener. The tab keeps its surface id, so the shared registry
+    /// reuses its live web view — no reload, `window.opener` stays wired.
+    func adoptPopupTab(_ tab: Tab, fromSurface sourceSurfaceID: UUID, asNewWindow: Bool, features: WKWindowFeatures) {
+        if asNewWindow {
+            _ = WindowManager.shared.createWindow(liveTab: tab, frame: Self.popupWindowFrame(features: features))
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        guard let group = rootPane.allGroups.first(where: { group in
+                  group.tabs.contains { $0.surfaceID == sourceSurfaceID }
+              }),
+              let sourceIndex = group.tabs.firstIndex(where: { $0.surfaceID == sourceSurfaceID })
+        else {
+            // Opener not found (moved between the open and this hop) — fall back to appending
+            // to the active group so the popup isn't lost.
+            activeGroup.tabs.append(tab)
+            activeGroup.selectedTabID = tab.id
+            return
+        }
+        group.tabs.insert(tab, at: sourceIndex + 1)
+        group.selectedTabID = tab.id
+        activeGroupID = group.id
+    }
+
+    /// A popup window's on-screen frame from the requested `windowFeatures`: the requested
+    /// size (falling back to a sensible auth-dialog default) centered on the main screen. The
+    /// features' x/y are ignored — web-requested positions are unreliable and auth popups
+    /// rarely set them, so centering reads better.
+    private static func popupWindowFrame(features: WKWindowFeatures) -> NSRect? {
+        let width = features.width?.doubleValue ?? 500
+        let height = features.height?.doubleValue ?? 650
+        let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        return NSRect(x: screen.midX - width / 2, y: screen.midY - height / 2, width: width, height: height)
+    }
+
+    /// Close the tab that owns `surfaceID`. When that tab is the window's entire content
+    /// (one group, one tab), close the window outright rather than leaving an empty New Tab
+    /// behind — a popup window that dismisses itself should just disappear.
+    func closeSurfaceTab(_ surfaceID: UUID) {
+        guard let group = rootPane.allGroups.first(where: { group in
+                  group.tabs.contains { $0.surfaceID == surfaceID }
+              }),
+              let index = group.tabs.firstIndex(where: { $0.surfaceID == surfaceID })
+        else { return }
+        if rootPane.allGroups.count == 1 && group.tabs.count == 1 {
+            window?.close()
+            return
+        }
+        closeTab(id: group.tabs[index].id, in: group)
+    }
+
     /// Apply an auto-title reported by a browser surface to the tab that owns it — but only
     /// while that tab's title is still auto-managed (a user rename makes it sticky). No-op if
     /// the title is unchanged, so navigation churn doesn't thrash the tab list.

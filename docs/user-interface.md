@@ -47,6 +47,14 @@ Right-click the toolbar area and select **Edit current tab...** to change the ac
 
 Right-click a browser tab and choose **Show URL Bar** to reveal an in-content address bar above the page — back, forward, and reload buttons plus an editable address field that tracks the current URL as you navigate. Type a URL (or a search term) and press Return to go there in place. Choose **Hide URL Bar** from the same menu to tuck it away again. The toggle is per-tab and resets to hidden when Deepscape relaunches.
 
+### Links that open new tabs or windows
+
+When a page opens a link in a new tab or window, Deepscape follows what the page asked for:
+
+- A link that opens in a new tab (a `target="_blank"` link, or a script `window.open` with no size) lands as a new tab next to the current one and becomes active.
+- **Middle-click** or **⌘-click** a link to open it in a new **background** tab (added next to the current tab without switching to it).
+- A script popup that requests a specific size — sign-in dialogs such as "Continue with Google" — opens as its own window, sized to the request and centered on screen. It keeps its connection back to the page that opened it, so completing the sign-in updates the original tab, and the popup closes itself when it's done.
+
 ### Removing a tab
 
 Right-click the toolbar area and select **Close current tab** to close the active tab. Closing the last remaining tab replaces it with a fresh New Tab (a group is never left empty). **Close Tab** is disabled when the group holds a single New Tab, since closing it would only recreate it.

@@ -107,6 +107,29 @@ final class SurfaceRegistry {
         host.tabViewStore?.onOpenNewTab?(surfaceID, url, background)
     }
 
+    /// Adopt a popup's already-live tab (`window.open()`) into the window hosting the opener
+    /// surface — next to it as a new tab, or as its own window when the page requested an
+    /// explicit size. Its surface is already registered here, so it reparents with no reload,
+    /// keeping the opener link intact. Dropped if no window references the opener.
+    func openPopup(fromSurface surfaceID: UUID, liveTab: Tab, asNewWindow: Bool, features: WKWindowFeatures) {
+        guard let host = WindowController.allControllers.first(where: { controller in
+            controller.allTabs.contains { $0.surfaceID == surfaceID }
+        }) else {
+            debugLog("SurfaceRegistry: popup request for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
+            return
+        }
+        host.adoptPopupTab(liveTab, fromSurface: surfaceID, asNewWindow: asNewWindow, features: features)
+    }
+
+    /// A surface's page called `window.close()`: close the tab that owns it (or its window,
+    /// if that tab is the window's whole content). Dropped if no window references it.
+    func closePopup(surfaceID: UUID) {
+        guard let host = WindowController.allControllers.first(where: { controller in
+            controller.allTabs.contains { $0.surfaceID == surfaceID }
+        }) else { return }
+        host.closeSurfaceTab(surfaceID)
+    }
+
     /// Relay a browser surface's new auto-title to the window that currently hosts it, which
     /// applies it to the owning tab (only if that tab's title is still auto-managed). Dropped
     /// if no window references the surface.
