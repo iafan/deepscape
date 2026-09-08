@@ -78,6 +78,21 @@ struct CosmeticRule: Codable, Equatable, Sendable {
     var requiresInjectedEngine: Bool {
         kind != .hide || (!includeDomains.isEmpty && !excludeDomains.isEmpty)
     }
+
+    /// Tier decision that also accounts for `#@#` un-hide exceptions present in the same
+    /// source. A tier-1 `css-display-none` entry is force-applied by WebKit and can't be
+    /// cancelled by a tier-2 exception, so a plain hide whose selector body exactly matches
+    /// an exception body must be **promoted to tier 2**, where `adblock-cosmetic.js` resolves
+    /// the un-hide (and any `:style()` restyle) per host. Matching is by body-string equality —
+    /// exactly how `#@#` cancellation works in uBO — so a promotion is only ever over-inclusive
+    /// in the harmless direction: a promoted hide is still applied correctly in tier 2.
+    ///
+    /// Both conversion paths (`ContentBlockerConverter.convert` and `.tier2Cosmetics`) call
+    /// this with the same exception-body set so the full-compile and tier-1-cache-restore
+    /// paths can never disagree about what belongs in tier 2.
+    func requiresInjectedEngine(exceptionBodies: Set<String>) -> Bool {
+        requiresInjectedEngine || (kind == .hide && exceptionBodies.contains(body))
+    }
 }
 
 // MARK: - Parser

@@ -369,8 +369,31 @@ final class AdBlockConverterTests: XCTestCase {
         let full = ContentBlockerConverter.convert(text: text).tier2Cosmetics
         let cheap = ContentBlockerConverter.tier2Cosmetics(text: text)
         XCTAssertEqual(cheap, full)
-        // procedural + scriptlet + dual-scope hide + exception = 4.
-        XCTAssertEqual(cheap.count, 4)
+        // procedural + scriptlet + dual-scope hide + exception + the `.sponsored` hide
+        // promoted to tier 2 by the matching `#@#.sponsored` exception = 5.
+        XCTAssertEqual(cheap.count, 5)
+    }
+
+    func testExceptionPromotesMatchingHideToTier2() {
+        // Bug A: a plain hide that a `#@#` un-hide must be able to cancel can't stay in tier 1
+        // (WebKit force-applies css-display-none; a tier-2 exception can't undo it). It's
+        // promoted to tier 2, where adblock-cosmetic.js resolves the un-hide per host.
+        let text = """
+        e.mail.ru###app-canvas .advert-column
+        e.mail.ru#@##app-canvas .advert-column
+        e.mail.ru##.unrelated-ad
+        """
+        let result = ContentBlockerConverter.convert(text: text)
+        // The un-hidable hide is gone from tier 1; the unrelated hide stays.
+        let hides = result.entries.filter { $0.action.type == .cssDisplayNone }
+        XCTAssertEqual(hides.count, 1)
+        XCTAssertEqual(hides.first?.action.selector, ".unrelated-ad")
+        // Tier 2 carries the promoted hide plus the exception itself.
+        let tier2Hide = result.tier2Cosmetics.first { $0.kind == .hide }
+        XCTAssertEqual(tier2Hide?.body, "#app-canvas .advert-column")
+        XCTAssertTrue(result.tier2Cosmetics.contains { $0.kind == .exception })
+        // Both conversion paths agree on the promotion.
+        XCTAssertEqual(ContentBlockerConverter.tier2Cosmetics(text: text), result.tier2Cosmetics)
     }
 
     func testCosmeticRuleCodableRoundTrip() throws {

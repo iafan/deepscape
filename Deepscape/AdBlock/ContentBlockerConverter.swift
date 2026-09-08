@@ -21,36 +21,27 @@ struct ConversionStats: Equatable, Sendable {
 }
 
 struct ConversionResult: Sendable {
-    /// Splittable entries: `block` rules followed by `css-display-none` rules. These may be
-    /// spread across multiple compiled lists.
-    var primaryEntries: [CBEntry]
-    /// Override entries that must be appended to *every* list: `ignore-previous-rules`
+    /// Network `block` rules (dense, real `urlFilter` patterns). Split across block lists,
+    /// each carrying the override set (see `overrideEntries`).
+    var blockEntries: [CBEntry]
+    /// `css-display-none` element-hiding rules. Each has a `.*` `urlFilter`, which is far more
+    /// NFA-expensive to compile than a real pattern, so these go into their **own** lists —
+    /// never sharing a compile budget with the network rules (which tipped the hide-heavy tail
+    /// chunks over WebKit's NFA ceiling and made them silently fail to compile). They carry no
+    /// overrides: `ignore-previous-rules` exceptions whitelist network requests, not hides.
+    var hideEntries: [CBEntry]
+    /// Override entries that must be appended to *every block* list: `ignore-previous-rules`
     /// exceptions (whitelist) then `$important` blocks. `ignore-previous-rules` only affects
     /// earlier rules in the same list, so exceptions must sit in the same list as the blocks
-    /// they whitelist — duplicating this small set into each chunk preserves that semantics
-    /// across a split (see `chunkedEntries`).
+    /// they whitelist — duplicating this small set into each block chunk preserves that
+    /// semantics across a split (see `blockListChunks`).
     var overrideEntries: [CBEntry]
     /// Cosmetic rules for the injected-JS engine (Phases B & C).
     var tier2Cosmetics: [CosmeticRule]
     var stats: ConversionStats
 
     /// All entries as one list, in application order — for single-list use and tests.
-    var entries: [CBEntry] { primaryEntries + overrideEntries }
-
-    /// Split into lists of at most `maxPerList` entries, appending the override set to each
-    /// so exceptions and `$important` blocks apply within every list.
-    func chunkedEntries(maxPerList: Int) -> [[CBEntry]] {
-        let budget = max(1, maxPerList - overrideEntries.count)
-        if primaryEntries.isEmpty {
-            return overrideEntries.isEmpty ? [] : [overrideEntries]
-        }
-        var chunks: [[CBEntry]] = []
-        for start in stride(from: 0, to: primaryEntries.count, by: budget) {
-            let slice = primaryEntries[start..<min(start + budget, primaryEntries.count)]
-            chunks.append(Array(slice) + overrideEntries)
-        }
-        return chunks
-    }
+    var entries: [CBEntry] { blockEntries + hideEntries + overrideEntries }
 }
 
 enum ContentBlockerConverter: Sendable {
@@ -67,6 +58,11 @@ enum ContentBlockerConverter: Sendable {
         var exceptionEntries: [CBEntry] = []
         var importantBlockEntries: [CBEntry] = []
         var tier2: [CosmeticRule] = []
+
+        // Pre-scan: collect every `#@#` un-hide exception body so a plain hide with a matching
+        // body is routed to tier 2 instead of an uncancellable tier-1 css-display-none entry
+        // (see `CosmeticRule.requiresInjectedEngine(exceptionBodies:)`).
+        let exceptionBodies = Self.exceptionBodies(in: rules)
 
         // Element-hiding selectors grouped by domain scope (preserving first-seen order).
         var hideGroupOrder: [HideKey] = []
@@ -85,7 +81,8 @@ enum ContentBlockerConverter: Sendable {
                 convertNetwork(net, into: &blockEntries, exceptions: &exceptionEntries,
                                important: &importantBlockEntries, stats: &stats)
             case .cosmetic(let cos):
-                convertCosmetic(cos, hideGroupOrder: &hideGroupOrder, hideGroups: &hideGroups,
+                convertCosmetic(cos, exceptionBodies: exceptionBodies,
+                                hideGroupOrder: &hideGroupOrder, hideGroups: &hideGroups,
                                 tier2: &tier2, stats: &stats)
             }
         }
@@ -111,7 +108,8 @@ enum ContentBlockerConverter: Sendable {
         // Application order (WebKit applies entries top-to-bottom, last match wins):
         // block → css-display-none → exceptions (whitelist) → $important blocks (override).
         return ConversionResult(
-            primaryEntries: blockEntries + hideEntries,
+            blockEntries: blockEntries,
+            hideEntries: hideEntries,
             overrideEntries: exceptionEntries + importantBlockEntries,
             tier2Cosmetics: tier2,
             stats: stats
@@ -132,13 +130,25 @@ enum ContentBlockerConverter: Sendable {
     /// tier-1 cache hit without recompiling anything. Shares `requiresInjectedEngine` with
     /// `convert`, so the two can never disagree about what belongs in tier 2.
     static func tier2Cosmetics(text: String) -> [CosmeticRule] {
-        var out: [CosmeticRule] = []
-        for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
-            if case .cosmetic(let cos) = FilterRuleParser.parse(String(line)), cos.requiresInjectedEngine {
-                out.append(cos)
-            }
+        let cosmetics = text.split(separator: "\n", omittingEmptySubsequences: false).compactMap {
+            line -> CosmeticRule? in
+            if case .cosmetic(let cos) = FilterRuleParser.parse(String(line)) { return cos }
+            return nil
         }
-        return out
+        // Mirror `convert`'s two-pass exception-body pre-scan so both paths route the same
+        // hides to tier 2 (see the invariant in `requiresInjectedEngine(exceptionBodies:)`).
+        let exceptionBodies = Set(cosmetics.lazy.filter { $0.kind == .exception }.map { $0.body })
+        return cosmetics.filter { $0.requiresInjectedEngine(exceptionBodies: exceptionBodies) }
+    }
+
+    /// Collect the selector bodies of all `#@#` un-hide exceptions in `rules`. A plain hide
+    /// with a matching body is promoted from tier 1 to tier 2 (see `convertCosmetic`).
+    private static func exceptionBodies(in rules: [ParsedRule]) -> Set<String> {
+        var bodies = Set<String>()
+        for rule in rules {
+            if case .cosmetic(let cos) = rule, cos.kind == .exception { bodies.insert(cos.body) }
+        }
+        return bodies
     }
 
     /// Encode entries to the JSON string WebKit's compiler consumes.
@@ -201,12 +211,14 @@ enum ContentBlockerConverter: Sendable {
     }
 
     private static func convertCosmetic(_ cos: CosmeticRule,
+                                        exceptionBodies: Set<String>,
                                         hideGroupOrder: inout [HideKey],
                                         hideGroups: inout [HideKey: [String]],
                                         tier2: inout [CosmeticRule],
                                         stats: inout ConversionStats) {
-        // Anything the native content blocker can't express goes to the injected engine.
-        guard !cos.requiresInjectedEngine else {
+        // Anything the native content blocker can't express — or a hide an `#@#` exception
+        // must be able to cancel — goes to the injected engine.
+        guard !cos.requiresInjectedEngine(exceptionBodies: exceptionBodies) else {
             tier2.append(cos)
             stats.cosmeticTier2 += 1
             return

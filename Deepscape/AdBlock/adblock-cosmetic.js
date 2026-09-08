@@ -49,8 +49,12 @@ if (css) dsInjectStyle(css);
 // it against the DOM, and hide/remove/style the resulting elements — re-running under a
 // MutationObserver so it catches nodes added after load.
 
+// `:not()` is deliberately NOT here: it is standard CSS (`:not(.foo)`), so it must stay in
+// the selector and be evaluated by querySelectorAll. Treating it as a procedural op truncated
+// selectors and mis-applied `:style()` to the wrong (and far too many) elements. The rare
+// `:not(:has-text(…))` form degrades to a skipped rule rather than a mangled one.
 var PROC_OPS = {
-    "has-text": 1, "contains": 1, "has": 1, "not": 1, "matches-css": 1,
+    "has-text": 1, "contains": 1, "has": 1, "matches-css": 1,
     "matches-css-before": 1, "matches-css-after": 1, "matches-attr": 1, "matches-path": 1,
     "min-text-length": 1, "upward": 1, "nth-ancestor": 1, "xpath": 1, "watch-attr": 1,
     "remove": 1, "style": 1, "matches-property": 1
@@ -225,11 +229,53 @@ function dsEvalProcedural(rule) {
     return els;
 }
 
+// Pull any `:matches-media((query))` out of a selector: those are viewport conditions, not
+// element matches, so a static rule wraps them in `@media` (which re-evaluates on resize) and
+// leaves a clean CSS selector behind. Returns { selector, media: [query, …] }.
+function dsExtractMediaQueries(selector) {
+    var queries = [];
+    var marker = ":matches-media(";
+    var idx;
+    while ((idx = selector.indexOf(marker)) !== -1) {
+        var start = idx + marker.length, depth = 1, j = start;
+        while (j < selector.length && depth > 0) {
+            var c = selector[j];
+            if (c === "(") depth++;
+            else if (c === ")") { depth--; if (depth === 0) break; }
+            j++;
+        }
+        queries.push(selector.slice(start, j).trim());
+        selector = selector.slice(0, idx) + selector.slice(j + 1);
+    }
+    return { selector: selector.trim(), media: queries };
+}
+
 var procedural = [];
+var staticStyleRules = []; // plain-selector :style() rules, injected as a stylesheet (below)
 for (var p = 0; p < proceduralBodies.length; p++) {
     if (unhide[proceduralBodies[p]]) continue;
-    try { procedural.push(dsParseProcedural(proceduralBodies[p])); }
-    catch (e) { dsLog("bad procedural selector", proceduralBodies[p], e); }
+    try {
+        var parsedProc = dsParseProcedural(proceduralBodies[p]);
+        // A `:style()` whose prefix is pure CSS (no procedural operators left) becomes a
+        // persistent stylesheet rule instead of a one-time inline-style mutation — the way uBO
+        // handles it. An `!important` author rule beats the page's non-important inline style
+        // and, crucially, survives the page re-writing that inline style on re-render (our
+        // MutationObserver watches childList only, so inline-style overrides would otherwise be
+        // silently clobbered — e.g. mail.ru's grid-template-columns reflow).
+        if (parsedProc.ops.length === 0 && parsedProc.action.type === "style") {
+            var ex = dsExtractMediaQueries(parsedProc.prefix);
+            staticStyleRules.push({ selector: ex.selector, css: parsedProc.action.css, media: ex.media });
+        } else {
+            procedural.push(parsedProc);
+        }
+    } catch (e) { dsLog("bad procedural selector", proceduralBodies[p], e); }
+}
+if (staticStyleRules.length) {
+    dsInjectStyle(staticStyleRules.map(function (r) {
+        var rule = r.selector + "{" + r.css + "}";
+        for (var q = r.media.length - 1; q >= 0; q--) rule = "@media " + r.media[q] + "{" + rule + "}";
+        return rule;
+    }).join("\n") + "\n");
 }
 
 if (procedural.length) {

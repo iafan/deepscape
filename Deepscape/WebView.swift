@@ -230,7 +230,20 @@ enum WebView {
         webView.appearance = NSAppearance(named: AppSettings.shared.style.stringValue == "light" ? .aqua : .darkAqua)
         webView.navigationDelegate = coordinator
         webView.uiDelegate = coordinator
-        if let url { load(url, in: webView) }
+        if let url {
+            // Gate a browser tab's very first navigation on the ad-block engine being ready, so
+            // the first page load isn't served before blocking is active. On a warm cache this
+            // is a sub-second wait; only a cold recompile makes it noticeable. Non-adblock tabs
+            // and tabs created once the engine is ready load immediately.
+            if enableAdBlock && !AdBlockManager.shared.engineReady {
+                Task { @MainActor in
+                    await AdBlockManager.shared.awaitEngineReady()
+                    load(url, in: webView)
+                }
+            } else {
+                load(url, in: webView)
+            }
+        }
 
         let container = WebViewContainer()
         container.addSubview(webView)
