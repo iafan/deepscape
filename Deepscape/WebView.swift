@@ -208,6 +208,13 @@ enum WebView {
         }
         config.preferences.isElementFullscreenEnabled = true
         config.preferences.setValue(true, forKey: "developerExtrasEnabled")
+        // Expose getDisplayMedia (screen sharing). WKWebView hides screen capture behind an
+        // off-by-default WebKit feature flag, so pages like Google Meet feature-detect it as
+        // missing and disable their Share button. Turning it on lets WebKit drive the native
+        // ScreenCaptureKit window/screen picker, matching Safari. The actual capture is still
+        // gated by the macOS Screen Recording TCC prompt on first use. Camera/mic capture is
+        // additionally gated by our requestMediaCapturePermission delegate below.
+        config.preferences.setValue(true, forKey: "screenCaptureEnabled")
         config.userContentController.add(coordinator, name: "logger")
         config.userContentController.addScriptMessageHandler(coordinator.bridge, contentWorld: .page, name: "deepscape")
         config.userContentController.addScriptMessageHandler(coordinator.fileSystemBridge, contentWorld: .page, name: "fileSystemAPI")
@@ -554,6 +561,21 @@ enum WebView {
         func webViewDidClose(_ webView: WKWebView) {
             debugLog("WebView: window.close()")
             onClose?()
+        }
+
+        // MARK: - WKUIDelegate (media capture)
+
+        // getUserMedia (camera/microphone) permission. Without this, WebKit denies capture by
+        // default, so Meet/Zoom/etc. can't get the mic. Display capture (getDisplayMedia) is
+        // NOT routed here — WebKit presents its own ScreenCaptureKit picker once the
+        // screenCaptureEnabled feature flag (set in createWebView) is on.
+        func webView(_ webView: WKWebView,
+                     requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                     initiatedByFrame frame: WKFrameInfo,
+                     type: WKMediaCaptureType,
+                     decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+            debugLog("WebView: media capture request type=\(type.rawValue) origin=\(origin.host)")
+            decisionHandler(.grant)
         }
 
         // MARK: - Navigation Errors

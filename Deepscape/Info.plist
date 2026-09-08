@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Deepscape needs camera access so websites you visit can use video (for example, video calls).</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Deepscape needs microphone access so websites you visit can use audio (for example, video calls).</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
