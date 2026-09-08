@@ -13,9 +13,16 @@ import AppKit
 
 /// The identity header text for each level of context menu.
 enum MenuIdentity {
-    static func tab(_ tab: Tab) -> String { "Tab: \(tab.title)" }
+    static func tab(_ tab: Tab) -> String { "Tab: \(tab.title.truncated(to: 30))" }
     static let group = "Group"
     static func window(_ label: String) -> String { "Window: \(label)" }
+}
+
+extension String {
+    /// Truncate to at most `limit` characters, appending an ellipsis when trimmed.
+    func truncated(to limit: Int) -> String {
+        count > limit ? prefix(limit) + "…" : self
+    }
 }
 
 extension NSMenu {
