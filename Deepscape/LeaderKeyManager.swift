@@ -244,9 +244,10 @@ class LeaderKeyManager {
     // MARK: - Bindings
 
     private func registerDefaultBindings() {
-        // Enter → toggle zoom
-        bindings[36] = LeaderAction(name: "toggleZoom") { controller in
-            controller.toggleZoom()
+        // Enter → detach the active tab's content into its own (focused) window, leaving a
+        // placeholder in its place. On a placeholder, just re-focuses the detached window.
+        bindings[36] = LeaderAction(name: "detachTab", exitsCommandMode: true) { controller in
+            controller.focusDetachActiveTab()
         }
 
         // b → new browser window

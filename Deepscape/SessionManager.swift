@@ -25,7 +25,7 @@ final class SessionManager {
 
     /// Suppresses saves while the app is quitting, so windows closing during termination
     /// don't erase the session we want to restore next launch.
-    private var isTerminating = false
+    private(set) var isTerminating = false
     /// Set when something worth persisting changed (structural edit, window open/close, a
     /// terminal's cwd). The periodic timer writes only when this is set; the file is also
     /// written unconditionally at quit. This keeps writes infrequent instead of on every

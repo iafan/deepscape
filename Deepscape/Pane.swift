@@ -74,12 +74,16 @@ indirect enum PaneConfig: Codable, Equatable {
         var id: String?
         var args: [String: String]?
         var style: String?  // "light", "dark", or nil (inherit)
+        /// Shared token linking a detached tab to its placeholder (see `Tab.detachLinkID`).
+        /// Tab-level metadata: for a leaf tab it lives on this surface config.
+        var detachLinkID: String?
         /// The original URL string from JSON, before URL parsing. Used for macro expansion.
         var rawURLString: String?
 
         private enum CodingKeys: String, CodingKey {
             case title, autoTitle, kind, initialUrl, currentUrl, command, workingDirectory,
-                 initialWorkingDirectory, autorun, autoOpen, sendSequence, injectScripts, id, args, style
+                 initialWorkingDirectory, autorun, autoOpen, sendSequence, injectScripts, id, args, style,
+                 detachLinkID
         }
 
         init(title: String? = nil, autoTitle: Bool? = nil, kind: TabApp? = nil, initialUrl: URL? = nil,
@@ -87,7 +91,8 @@ indirect enum PaneConfig: Codable, Equatable {
              workingDirectory: String? = nil, initialWorkingDirectory: String? = nil,
              autorun: Bool? = nil, autoOpen: Bool? = nil,
              sendSequence: [SendStep]? = nil, injectScripts: [URL]? = nil, id: String? = nil,
-             args: [String: String]? = nil, style: String? = nil, rawURLString: String? = nil) {
+             args: [String: String]? = nil, style: String? = nil, detachLinkID: String? = nil,
+             rawURLString: String? = nil) {
             self.title = title
             self.autoTitle = autoTitle
             self.kind = kind
@@ -103,6 +108,7 @@ indirect enum PaneConfig: Codable, Equatable {
             self.id = id
             self.args = args
             self.style = style
+            self.detachLinkID = detachLinkID
             self.rawURLString = rawURLString
         }
 
@@ -120,6 +126,7 @@ indirect enum PaneConfig: Codable, Equatable {
             sendSequence = try container.decodeIfPresent([SendStep].self, forKey: .sendSequence)
             args = try container.decodeIfPresent([String: String].self, forKey: .args)
             style = try container.decodeIfPresent(String.self, forKey: .style)
+            detachLinkID = try container.decodeIfPresent(String.self, forKey: .detachLinkID)
             if let urlString = try container.decodeIfPresent(String.self, forKey: .initialUrl) {
                 rawURLString = urlString
                 initialUrl = Self.parseURL(urlString).canonicalizedForBrowser
@@ -149,6 +156,7 @@ indirect enum PaneConfig: Codable, Equatable {
             try container.encodeIfPresent(id, forKey: .id)
             try container.encodeIfPresent(args, forKey: .args)
             try container.encodeIfPresent(style, forKey: .style)
+            try container.encodeIfPresent(detachLinkID, forKey: .detachLinkID)
         }
 
         static func parseURL(_ string: String) -> URL {
@@ -176,9 +184,11 @@ indirect enum PaneConfig: Codable, Equatable {
         var children: [PaneConfig]
         /// Per-tab theme override when this split is a tab's content ("light"/"dark"/nil).
         var style: String?
+        /// Detach-link token when this split is a detached tab's content (see `Tab.detachLinkID`).
+        var detachLinkID: String?
 
         private enum CodingKeys: String, CodingKey {
-            case title, autoTitle, id, orientation, ratios, children, style
+            case title, autoTitle, id, orientation, ratios, children, style, detachLinkID
         }
     }
 
@@ -203,9 +213,11 @@ indirect enum PaneConfig: Codable, Equatable {
         var toolbarPosition: ToolbarPosition?
         var toolbarWidth: Double?
         var children: [PaneConfig]
+        /// Detach-link token when this group is a detached tab's content (see `Tab.detachLinkID`).
+        var detachLinkID: String?
 
         private enum CodingKeys: String, CodingKey {
-            case title, autoTitle, id, selected, active, toolbarHidden, toolbarStyle, toolbarPosition, toolbarWidth, children, style
+            case title, autoTitle, id, selected, active, toolbarHidden, toolbarStyle, toolbarPosition, toolbarWidth, children, style, detachLinkID
         }
     }
 
@@ -248,6 +260,7 @@ protocol TabNodeConfig {
     var autoTitle: Bool? { get }
     var id: String? { get }
     var style: String? { get }
+    var detachLinkID: String? { get }
 }
 
 extension PaneConfig.SurfaceConfig: TabNodeConfig {}
@@ -274,6 +287,9 @@ extension PaneConfig {
 
     /// The node's per-tab theme override (used when it is a group child).
     var style: String? { tabNode.style }
+
+    /// The node's detach-link token (used when it is a detached tab's content).
+    var detachLinkID: String? { tabNode.detachLinkID }
 
     /// An explicit stable id, when the config provides one.
     var nodeID: String? { tabNode.id }

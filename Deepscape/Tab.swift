@@ -34,23 +34,34 @@ struct Tab: Identifiable, Hashable {
     /// `.browser` surface. Ephemeral UI state (not serialized), so it resets to hidden
     /// on relaunch.
     var showURLBar: Bool
+    /// Shared token linking a detached tab to the placeholder left in its old spot
+    /// (leader+Enter "focus a tab"). Both the placeholder tab (whose pane is a
+    /// `.detachedPlaceholder` surface) and the detached content tab carry the same value;
+    /// the placeholder is distinguished by `isDetachedPlaceholder`. nil for a normal tab.
+    /// Serialized as tab-level metadata (like `styleOverride`) so the link survives restart.
+    /// See `WindowController.focusDetachActiveTab`.
+    var detachLinkID: UUID?
 
     init(id: UUID = UUID(), title: String, autoTitle: Bool = true, configKey: String = "",
-         styleOverride: String? = nil, showURLBar: Bool = false, pane: PaneNode) {
+         styleOverride: String? = nil, showURLBar: Bool = false, detachLinkID: UUID? = nil,
+         pane: PaneNode) {
         self.id = id
         self.title = title
         self.autoTitle = autoTitle
         self.configKey = configKey
         self.styleOverride = styleOverride
         self.showURLBar = showURLBar
+        self.detachLinkID = detachLinkID
         self.pane = pane
     }
 
     /// Convenience for the common leaf case: a tab showing a single surface.
     init(id: UUID = UUID(), title: String, autoTitle: Bool = true, surface: Surface,
-         configKey: String = "", styleOverride: String? = nil, showURLBar: Bool = false) {
+         configKey: String = "", styleOverride: String? = nil, showURLBar: Bool = false,
+         detachLinkID: UUID? = nil) {
         self.init(id: id, title: title, autoTitle: autoTitle, configKey: configKey,
-                  styleOverride: styleOverride, showURLBar: showURLBar, pane: .surface(surface))
+                  styleOverride: styleOverride, showURLBar: showURLBar,
+                  detachLinkID: detachLinkID, pane: .surface(surface))
     }
 
     /// Build a leaf tab from a surface config, labeling it from the config's title
@@ -61,6 +72,7 @@ struct Tab: Identifiable, Hashable {
         self.init(id: id, title: config.title ?? PaneBuilder.defaultTitle(forKind: config.kind),
                   autoTitle: config.autoTitle ?? (config.title == nil),
                   configKey: configKey, styleOverride: config.style,
+                  detachLinkID: config.detachLinkID.flatMap(UUID.init(uuidString:)),
                   pane: .surface(Surface(from: config)))
     }
 
@@ -93,6 +105,11 @@ struct Tab: Identifiable, Hashable {
     /// decide when closing the tab is pointless (it would only be replaced by another).
     var isNewTab: Bool { surface?.app == .new }
 
+    /// Whether this tab is a placeholder standing in for content detached into another
+    /// window (leader+Enter "focus a tab"). Its content lives in the detached tab that
+    /// shares its `detachLinkID`.
+    var isDetachedPlaceholder: Bool { surface?.app == .detachedPlaceholder }
+
     /// Mutate this tab's surface in place. No-op when the tab is subdivided.
     mutating func updateSurface(_ mutate: (inout Surface) -> Void) {
         guard case .surface(var s) = pane else { return }
@@ -111,6 +128,7 @@ struct Tab: Identifiable, Hashable {
             && lhs.configKey == rhs.configKey
             && lhs.styleOverride == rhs.styleOverride
             && lhs.showURLBar == rhs.showURLBar
+            && lhs.detachLinkID == rhs.detachLinkID
             && lhs.pane == rhs.pane
     }
 }

@@ -71,6 +71,7 @@ struct WindowLayoutSnapshot {
         case .browser: return "browser"
         case .terminal: return "terminal"
         case .plugin(let name): return "plugin:\(name)"
+        case .detachedPlaceholder: return "detached-placeholder"
         }
     }
 }

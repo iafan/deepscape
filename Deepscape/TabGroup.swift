@@ -109,6 +109,16 @@ enum PaneNode: Identifiable, Equatable {
         }
     }
 
+    /// Every surface (leaf) id in this subtree, depth-first — the keys under which this
+    /// pane's live views live in `SurfaceRegistry`.
+    var allSurfaceIDs: [UUID] {
+        switch self {
+        case .surface(let surface): return [surface.id]
+        case .group(let group): return group.tabs.flatMap { $0.pane.allSurfaceIDs }
+        case .split(let node): return node.children.flatMap { $0.allSurfaceIDs }
+        }
+    }
+
     static func == (lhs: PaneNode, rhs: PaneNode) -> Bool {
         switch (lhs, rhs) {
         case (.surface(let a), .surface(let b)): return a == b
@@ -174,6 +184,7 @@ enum PaneBuilder {
         case .browser: return "Browser"
         case .terminal: return "Terminal"
         case .plugin(let name): return name
+        case .detachedPlaceholder: return "Detached"
         }
     }
 
@@ -248,7 +259,9 @@ enum PaneBuilder {
             // defaulted "Group" label is auto-managed.
             return Tab(title: config.title ?? "Group",
                        autoTitle: config.autoTitle ?? (config.title == nil),
-                       styleOverride: config.style, pane: pane)
+                       styleOverride: config.style,
+                       detachLinkID: config.detachLinkID.flatMap(UUID.init(uuidString:)),
+                       pane: pane)
         }
     }
 }

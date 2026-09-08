@@ -55,6 +55,10 @@ enum TabApp: Hashable, Codable {
     case browser
     case terminal
     case plugin(String)
+    /// A stub leaf shown in place of a tab whose content has been detached into its own
+    /// window (leader+Enter "focus a tab"). It creates no live view; its `Tab.detachLinkID`
+    /// links it to the detached content. See `WindowController.focusDetachActiveTab`.
+    case detachedPlaceholder
 
     init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
@@ -63,6 +67,7 @@ enum TabApp: Hashable, Codable {
         case "new": self = .new
         case "browser": self = .browser
         case "terminal", "libghostty": self = .terminal
+        case "detached-placeholder": self = .detachedPlaceholder
         default: self = .plugin(raw)
         }
     }
@@ -74,6 +79,7 @@ enum TabApp: Hashable, Codable {
         case .browser: try container.encode("browser")
         case .terminal: try container.encode("terminal")
         case .plugin(let name): try container.encode(name)
+        case .detachedPlaceholder: try container.encode("detached-placeholder")
         }
     }
 }

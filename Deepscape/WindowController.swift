@@ -374,6 +374,10 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         ) { [weak self] _ in
             guard let self else { return }
             self.hideLightbox()
+            // Return any detached content this window holds to its placeholder(s) before the
+            // tabs are cleared, so closing the detached window brings the content back (skipped
+            // during app termination so the session persists both windows for restore).
+            self.returnDetachedContentOnClose()
             debugLog("WindowController: clearing tabs on window close")
             for group in self.rootPane.allGroups { group.tabs = [] }
         }
@@ -496,7 +500,9 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
                 // live tab's title and its auto-managed flag.
                 return Tab(id: id, title: child.title ?? oldTab.title,
                            autoTitle: child.autoTitle ?? (child.title == nil ? oldTab.autoTitle : false),
-                           configKey: configKey, styleOverride: child.style, pane: oldTab.pane)
+                           configKey: configKey, styleOverride: child.style,
+                           detachLinkID: child.detachLinkID.flatMap(UUID.init(uuidString:)) ?? oldTab.detachLinkID,
+                           pane: oldTab.pane)
             }
             let pane = PaneBuilder.build(
                 child,
@@ -507,7 +513,9 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             )
             return Tab(id: id, title: child.title ?? "Group",
                        autoTitle: child.autoTitle ?? (child.title == nil),
-                       configKey: configKey, styleOverride: child.style, pane: pane)
+                       configKey: configKey, styleOverride: child.style,
+                       detachLinkID: child.detachLinkID.flatMap(UUID.init(uuidString:)),
+                       pane: pane)
         }
     }
 

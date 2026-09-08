@@ -426,7 +426,27 @@ struct PaneView: View, ThemeResolvingHost {
                     // NSViews are clipped natively — no overlaid corner masks needed.
                     ZStack {
                         contentTheme.bg
-                        if tab.surface?.app == .terminal {
+                        if tab.isDetachedPlaceholder {
+                            // The tab's content has been detached into its own window; show a
+                            // stand-in with Show / Bring it back (see focusDetachActiveTab).
+                            PlaceholderMessage(
+                                systemImage: "rectangle.on.rectangle",
+                                text: "Content is open in another window",
+                                buttons: [
+                                    PlaceholderButton(title: "Show") {
+                                        if let link = tab.detachLinkID {
+                                            windowController.showDetachedContent(linkID: link)
+                                        }
+                                    },
+                                    PlaceholderButton(title: "Bring it back") {
+                                        if let link = tab.detachLinkID {
+                                            windowController.bringBackDetachedContent(linkID: link)
+                                        }
+                                    },
+                                ],
+                                fgColor: contentTheme.fg
+                            )
+                        } else if tab.surface?.app == .terminal {
                             // Terminals route through TerminalPane, which shows either the
                             // live terminal or a "click to run" card for a manual command.
                             TerminalPane(

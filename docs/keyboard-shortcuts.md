@@ -20,7 +20,7 @@ Press **Esc** twice in quick succession (within 200ms) to enter sticky mode. The
 | ⌘ , | Open Settings |
 | 􀪗 B | Open a new browser window (about:blank) |
 | 􀪗 T | Open a new terminal window |
-| 􀪗 Enter | Toggle window expansion — expands to a configurable percentage of the screen (default 95%), centered on the current monitor. Press again to restore the previous size and position. |
+| 􀪗 Enter | Detach the active tab's content into its own focused window (sized to a configurable percentage of the screen, centered). The tab's spot shows a "Content is open in another window" placeholder with **Show** and **Bring it back**. Closing the detached window (or its tab) brings the content back too; pressing this again on the placeholder re-focuses the detached window. |
 | 􀪗 ← | Focus the nearest window to the left |
 | 􀪗 → | Focus the nearest window to the right |
 | 􀪗 ↑ | Focus the nearest window above |

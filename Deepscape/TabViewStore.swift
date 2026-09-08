@@ -115,7 +115,7 @@ class TabViewStore {
     func reloadView(for tab: Tab, projectDir: String?) {
         guard case .surface(let surface) = tab.pane, reg.views[surface.id] != nil else { return }
         switch surface.app {
-        case .new:
+        case .new, .detachedPlaceholder:
             break
 
         case .browser:
@@ -155,7 +155,7 @@ class TabViewStore {
         if oldSurface == surface {
             switch surface.app {
             case .plugin: break
-            case .new, .browser, .terminal: return
+            case .new, .browser, .terminal, .detachedPlaceholder: return
             }
         }
 
@@ -167,7 +167,7 @@ class TabViewStore {
 
         // Same app type, config changed — update in-place.
         switch surface.app {
-        case .new:
+        case .new, .detachedPlaceholder:
             break
 
         case .browser:
@@ -276,7 +276,7 @@ class TabViewStore {
     func zoomIn(for tab: Tab) {
         guard case .surface(let surface) = tab.pane else { return }
         switch surface.app {
-        case .new:
+        case .new, .detachedPlaceholder:
             break
         case .browser, .plugin:
             guard let coordinator = reg.coordinators[surface.id],
@@ -291,7 +291,7 @@ class TabViewStore {
     func zoomOut(for tab: Tab) {
         guard case .surface(let surface) = tab.pane else { return }
         switch surface.app {
-        case .new:
+        case .new, .detachedPlaceholder:
             break
         case .browser, .plugin:
             guard let coordinator = reg.coordinators[surface.id],
@@ -306,7 +306,7 @@ class TabViewStore {
     func resetZoom(for tab: Tab) {
         guard case .surface(let surface) = tab.pane else { return }
         switch surface.app {
-        case .new:
+        case .new, .detachedPlaceholder:
             break
         case .browser, .plugin:
             guard let coordinator = reg.coordinators[surface.id],
@@ -356,7 +356,7 @@ class TabViewStore {
         }
 
         switch surface.app {
-        case .new:
+        case .new, .detachedPlaceholder:
             break
         case .browser, .plugin:
             guard let coordinator = reg.coordinators[tabID],
@@ -383,7 +383,7 @@ class TabViewStore {
         guard case .surface(let surface) = tab.pane, !query.isEmpty else { return }
         let tabID = surface.id  // the store keys everything by surface id
         switch surface.app {
-        case .new:
+        case .new, .detachedPlaceholder:
             break
         case .browser, .plugin:
             guard let coordinator = reg.coordinators[tabID],
@@ -406,7 +406,7 @@ class TabViewStore {
         guard case .surface(let surface) = tab.pane, !query.isEmpty else { return }
         let tabID = surface.id  // the store keys everything by surface id
         switch surface.app {
-        case .new:
+        case .new, .detachedPlaceholder:
             break
         case .browser, .plugin:
             guard let coordinator = reg.coordinators[tabID],
@@ -431,7 +431,7 @@ class TabViewStore {
         reg.searchStates.removeValue(forKey: tabID)
 
         switch surface.app {
-        case .new:
+        case .new, .detachedPlaceholder:
             break
         case .browser, .plugin:
             guard let coordinator = reg.coordinators[tabID],
@@ -451,7 +451,7 @@ class TabViewStore {
             return
         }
         switch surface.app {
-        case .new:
+        case .new, .detachedPlaceholder:
             completion(nil)
         case .browser, .plugin:
             guard let coordinator = reg.coordinators[surface.id],
@@ -559,7 +559,7 @@ class TabViewStore {
 
     private func createView(surfaceID: UUID, title: String, surface: Surface, projectDir: String?) -> NSView {
         switch surface.app {
-        case .new:
+        case .new, .detachedPlaceholder:
             return NSView()
 
         case .browser:

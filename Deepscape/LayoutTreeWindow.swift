@@ -222,6 +222,7 @@ final class LayoutTreeModel: ObservableObject {
         case .browser: return "globe"
         case .terminal: return "terminal"
         case .plugin: return "puzzlepiece.extension"
+        case .detachedPlaceholder: return "rectangle.on.rectangle.slash"
         }
     }
 
@@ -231,6 +232,7 @@ final class LayoutTreeModel: ObservableObject {
         case .browser: return "Browser"
         case .terminal: return "Terminal"
         case .plugin(let id): return "Plugin · \(id)"
+        case .detachedPlaceholder: return "Detached"
         }
     }
 }

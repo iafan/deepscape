@@ -160,10 +160,10 @@ extension WindowController {
     /// sits as a group child (i.e. becomes a tab's label).
     /// `title` and `style` label the node when it sits as a group child (i.e. carries a
     /// tab's own metadata); both are nil for interior (non-tab) nodes.
-    private func paneConfig(from node: PaneNode, title: String?, autoTitle: Bool = false, style: String? = nil) -> PaneConfig {
+    private func paneConfig(from node: PaneNode, title: String?, autoTitle: Bool = false, style: String? = nil, detachLinkID: String? = nil) -> PaneConfig {
         switch node {
         case .surface(let surface):
-            return .surface(surfaceConfig(from: surface, title: title, autoTitle: autoTitle, tabID: nil, style: style))
+            return .surface(surfaceConfig(from: surface, title: title, autoTitle: autoTitle, tabID: nil, style: style, detachLinkID: detachLinkID))
         case .split(let split):
             return .split(PaneConfig.SplitConfig(
                 title: title,
@@ -172,14 +172,15 @@ extension WindowController {
                 orientation: split.orientation,
                 ratios: split.ratios,
                 children: split.children.map { paneConfig(from: $0, title: nil) },
-                style: style
+                style: style,
+                detachLinkID: detachLinkID
             ))
         case .group(let group):
-            return .group(groupConfig(from: group, title: title, autoTitle: autoTitle, style: style))
+            return .group(groupConfig(from: group, title: title, autoTitle: autoTitle, style: style, detachLinkID: detachLinkID))
         }
     }
 
-    private func groupConfig(from group: TabGroup, title: String?, autoTitle: Bool = false, style: String? = nil) -> PaneConfig.GroupConfig {
+    private func groupConfig(from group: TabGroup, title: String?, autoTitle: Bool = false, style: String? = nil, detachLinkID: String? = nil) -> PaneConfig.GroupConfig {
         PaneConfig.GroupConfig(
             title: title,
             autoTitle: autoTitle ? true : nil,
@@ -191,7 +192,8 @@ extension WindowController {
             toolbarStyle: group.toolbarStyle,
             toolbarPosition: group.toolbarPosition,
             toolbarWidth: Double(group.toolbarWidth),
-            children: group.tabs.map { tabConfig(from: $0) }
+            children: group.tabs.map { tabConfig(from: $0) },
+            detachLinkID: detachLinkID
         )
     }
 
@@ -200,13 +202,13 @@ extension WindowController {
     private func tabConfig(from tab: Tab) -> PaneConfig {
         switch tab.pane {
         case .surface(let surface):
-            return .surface(surfaceConfig(from: surface, title: tab.title, autoTitle: tab.autoTitle, tabID: tab.id, style: tab.styleOverride))
+            return .surface(surfaceConfig(from: surface, title: tab.title, autoTitle: tab.autoTitle, tabID: tab.id, style: tab.styleOverride, detachLinkID: tab.detachLinkID?.uuidString))
         case .split, .group:
-            return paneConfig(from: tab.pane, title: tab.title, autoTitle: tab.autoTitle, style: tab.styleOverride)
+            return paneConfig(from: tab.pane, title: tab.title, autoTitle: tab.autoTitle, style: tab.styleOverride, detachLinkID: tab.detachLinkID?.uuidString)
         }
     }
 
-    private func surfaceConfig(from surface: Surface, title: String?, autoTitle: Bool = false, tabID: UUID?, style: String?) -> PaneConfig.SurfaceConfig {
+    private func surfaceConfig(from surface: Surface, title: String?, autoTitle: Bool = false, tabID: UUID?, style: String?, detachLinkID: String? = nil) -> PaneConfig.SurfaceConfig {
         PaneConfig.SurfaceConfig(
             title: title,
             // Written only when true; a missing flag on a titled config means sticky.
@@ -226,7 +228,8 @@ extension WindowController {
             injectScripts: surface.injectScripts.isEmpty ? nil : surface.injectScripts,
             id: nil,
             args: surface.args.isEmpty ? nil : surface.args,
-            style: style
+            style: style,
+            detachLinkID: detachLinkID
         )
     }
 

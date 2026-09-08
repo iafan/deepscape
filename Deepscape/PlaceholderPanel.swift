@@ -54,10 +54,29 @@ struct PlaceholderMessage: View {
             if !buttons.isEmpty {
                 HStack(spacing: 8) {
                     ForEach(buttons) { button in
-                        Button(button.title, action: button.action)
-                            .controlSize(.regular)
+                        // Plain, theme-driven styling so the label follows `fgColor` in both
+                        // light and dark, matching the app's other placeholder chrome rather
+                        // than the system accent (which rendered white text).
+                        Button(action: button.action) {
+                            Text(button.title)
+                                .font(.system(size: 12))
+                                .foregroundStyle(fgColor.opacity(0.75))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 5)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .fill(fgColor.opacity(0.08))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .stroke(fgColor.opacity(0.15), lineWidth: 1)
+                                )
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
+                .padding(.top, 4)
             }
         }
     }

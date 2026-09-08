@@ -251,6 +251,182 @@ extension WindowController {
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    // MARK: - Focus a tab (detach into its own window, leaving a placeholder)
+
+    /// leader+Enter: detach the active tab's content into its own (focused) window and leave
+    /// a placeholder in its place. On a tab that is already a placeholder, just re-focuses the
+    /// detached window (no toggle-back from the key). The detached tab and the placeholder
+    /// share a `detachLinkID` token so the two sides can find each other for Show / Bring back
+    /// (and so the link round-trips through the session). Content is never lost: the new window
+    /// references the live surfaces before the source pane is swapped (mirrors `detachTab`).
+    func focusDetachActiveTab() {
+        let group = activeGroup
+        guard let selectedID = group.selectedTabID,
+              let index = group.tabs.firstIndex(where: { $0.id == selectedID }) else { return }
+        let source = group.tabs[index]
+
+        if source.isDetachedPlaceholder {
+            if let link = source.detachLinkID { showDetachedContent(linkID: link) }
+            return
+        }
+
+        let link = UUID()
+        debugLog("focusDetachActiveTab: [\(source.title)] link=\(link.uuidString.prefix(4))")
+        // The detached tab keeps the source's live content, title, and style.
+        let detached = Tab(title: source.title, autoTitle: source.autoTitle,
+                           styleOverride: source.styleOverride, detachLinkID: link, pane: source.pane)
+        // Open the detached window first (referencing the live surfaces) before swapping the
+        // source pane, so the surfaces are never unreferenced in between. Centered at the
+        // configured zoom size, matching the "focused mode" this replaces.
+        _ = WindowManager.shared.createWindow(liveTab: detached, frame: focusWindowFrame())
+
+        // Replace the source tab's content in place with the placeholder — same tab id,
+        // position, and title, so only the content changes.
+        var placeholder = source
+        placeholder.pane = .surface(Surface(app: .detachedPlaceholder))
+        placeholder.detachLinkID = link
+        group.tabs[index] = placeholder
+
+        markInteractiveLayoutChange()
+        observeGroups()
+        rootPaneToken = UUID()
+        SessionManager.shared.markDirty()
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// Raise and select the detached content tab linked to `linkID` (the placeholder's Show).
+    func showDetachedContent(linkID: UUID) {
+        guard let (controller, group, idx) = Self.findDetachedTab(linkID: linkID, placeholder: false) else { return }
+        let tab = group.tabs[idx]
+        controller.activeGroupID = group.id
+        group.selectedTabID = tab.id
+        controller.window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        controller.tabViewStore?.focusView(for: tab.surfaceID)
+    }
+
+    /// Return the detached content to its placeholder tab in place and remove the detached
+    /// tab from its window (closing that window if it becomes empty). The placeholder window
+    /// references the live surfaces before the detached window drops them, so nothing is
+    /// reaped in between. Invoked by the placeholder's "Bring it back" and by closing the
+    /// detached tab/window.
+    func bringBackDetachedContent(linkID: UUID) {
+        guard let (pController, pGroup, pIndex) = Self.findDetachedTab(linkID: linkID, placeholder: true),
+              let (cController, cGroup, cIndex) = Self.findDetachedTab(linkID: linkID, placeholder: false) else { return }
+        let content = cGroup.tabs[cIndex]
+        debugLog("bringBackDetachedContent: link=\(linkID.uuidString.prefix(4)) [\(content.title)]")
+
+        // Restore into the placeholder tab first (placeholder window now references surfaces).
+        var restored = pGroup.tabs[pIndex]
+        restored.pane = content.pane
+        restored.title = content.title
+        restored.autoTitle = content.autoTitle
+        restored.styleOverride = content.styleOverride
+        restored.detachLinkID = nil
+        pGroup.tabs[pIndex] = restored
+
+        // Then drop the detached tab from its window.
+        let wasSelected = content.id == cGroup.selectedTabID
+        cGroup.tabs.remove(at: cIndex)
+        if cController.allTabs.isEmpty {
+            cController.window?.close()
+        } else if cGroup.tabs.isEmpty {
+            cController.addTab(to: cGroup)
+        } else if wasSelected {
+            cGroup.selectedTabID = cGroup.tabs[max(cIndex - 1, 0)].id
+        }
+
+        for c in [pController, cController] {
+            c.markInteractiveLayoutChange()
+            c.observeGroups()
+            c.rootPaneToken = UUID()
+        }
+        pController.activeGroupID = pGroup.id
+        pGroup.selectedTabID = restored.id
+        pController.window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        SessionManager.shared.markDirty()
+    }
+
+    /// Destroy the detached content linked to `linkID` (used when its placeholder tab is
+    /// closed): remove the detached tab, blank its surfaces (GC reaps them after the grace
+    /// window), and close its window if it becomes empty.
+    func destroyDetachedContent(linkID: UUID) {
+        guard let (cController, cGroup, cIndex) = Self.findDetachedTab(linkID: linkID, placeholder: false) else { return }
+        let content = cGroup.tabs[cIndex]
+        let wasSelected = content.id == cGroup.selectedTabID
+        for id in content.pane.allSurfaceIDs {
+            SurfaceRegistry.shared.closeView(for: id)
+        }
+        cGroup.tabs.remove(at: cIndex)
+        if cController.allTabs.isEmpty {
+            cController.window?.close()
+        } else if cGroup.tabs.isEmpty {
+            cController.addTab(to: cGroup)
+        } else if wasSelected {
+            cGroup.selectedTabID = cGroup.tabs[max(cIndex - 1, 0)].id
+        }
+        cController.observeGroups()
+        cController.rootPaneToken = UUID()
+    }
+
+    /// On window close, return any detached-content tabs this window holds to their
+    /// placeholders (placeholder-side restore only — this window is already closing, its
+    /// tabs are cleared next). Skipped during app termination so the session persists both
+    /// windows and their link for restore.
+    func returnDetachedContentOnClose() {
+        guard !SessionManager.shared.isTerminating else { return }
+        for group in rootPane.allGroups {
+            var kept: [Tab] = []
+            for tab in group.tabs {
+                guard !tab.isDetachedPlaceholder, let link = tab.detachLinkID,
+                      let (pController, pGroup, pIndex) = Self.findDetachedTab(linkID: link, placeholder: true)
+                else { kept.append(tab); continue }
+                var restored = pGroup.tabs[pIndex]
+                restored.pane = tab.pane
+                restored.title = tab.title
+                restored.autoTitle = tab.autoTitle
+                restored.styleOverride = tab.styleOverride
+                restored.detachLinkID = nil
+                pGroup.tabs[pIndex] = restored
+                pController.observeGroups()
+                pController.rootPaneToken = UUID()
+                // Drop this tab from the closing window (don't keep it): its subtree — the
+                // re-homed nested groups — must leave this window's tree before the caller's
+                // blanket "clear all groups' tabs" runs, or that clear would empty the very
+                // groups we just handed to the placeholder (leaving empty panes behind).
+            }
+            if kept.count != group.tabs.count { group.tabs = kept }
+        }
+    }
+
+    /// Find the (controller, group, index) of the tab carrying `linkID` on the requested
+    /// side: `placeholder == true` for the placeholder tab, `false` for the detached content.
+    static func findDetachedTab(linkID: UUID, placeholder: Bool) -> (WindowController, TabGroup, Int)? {
+        for controller in WindowController.allControllers {
+            for group in controller.rootPane.allGroups {
+                if let idx = group.tabs.firstIndex(where: {
+                    $0.detachLinkID == linkID && $0.isDetachedPlaceholder == placeholder
+                }) {
+                    return (controller, group, idx)
+                }
+            }
+        }
+        return nil
+    }
+
+    /// A centered frame sized at the configured zoom percentage of the active screen — the
+    /// "focused" placement for a detached window (reuses the window-zoom size setting).
+    private func focusWindowFrame() -> NSRect? {
+        guard let visible = window?.screen?.visibleFrame ?? NSScreen.main?.visibleFrame else { return nil }
+        let pct = CGFloat(AppSettings.shared.zoomSize.intValue) / 100.0
+        let w = visible.width * pct
+        let h = visible.height * pct
+        return NSRect(x: visible.origin.x + (visible.width - w) / 2,
+                      y: visible.origin.y + (visible.height - h) / 2,
+                      width: w, height: h)
+    }
+
     /// Move a tab into another tab group — in this or any other window — keeping its
     /// surface live. Adds it to the destination group first (so the shared registry sees it
     /// referenced there), then removes it from the source group — the surface is never
@@ -309,6 +485,19 @@ extension WindowController {
 
     func closeTab(id tabID: UUID, in group: TabGroup) {
         guard let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
+        let closing = group.tabs[index]
+        // Detached content tab: closing it returns the content to its placeholder rather than
+        // destroying it (the placeholder still points here). If the placeholder is gone, fall
+        // through and close normally.
+        if !closing.isDetachedPlaceholder, let link = closing.detachLinkID,
+           Self.findDetachedTab(linkID: link, placeholder: true) != nil {
+            bringBackDetachedContent(linkID: link)
+            return
+        }
+        // Placeholder tab: closing it also destroys the detached content it stands for.
+        if closing.isDetachedPlaceholder, let link = closing.detachLinkID {
+            destroyDetachedContent(linkID: link)
+        }
         // A lone New Tab can't be closed: doing so would only replace it with another
         // New Tab. The context menu disables Close Tab in this state (buildPaneTabMenu),
         // and this guard makes Cmd+W honor it too.
