@@ -485,9 +485,9 @@ struct PaneView: View, ThemeResolvingHost {
                             BrowserPane(
                                 store: store,
                                 surfaceID: tab.surfaceID,
-                                initialUrl: tab.surface?.initialUrl,
+                                initialUrl: tab.surface?.browser?.initialUrl,
                                 browserURL: tab.surface?.browserURL,
-                                autoOpen: tab.surface?.autoOpen ?? false,
+                                autoOpen: tab.surface?.browser?.autoOpen ?? false,
                                 bgColor: contentTheme.bg,
                                 fgColor: contentTheme.fg,
                                 urlFont: ThemeFont.regular(),
@@ -499,7 +499,7 @@ struct PaneView: View, ThemeResolvingHost {
                                             store: store,
                                             surfaceID: tab.surfaceID,
                                             surfaceURL: tab.surface?.browserURL,
-                                            initialURL: tab.surface?.initialUrl,
+                                            initialURL: tab.surface?.browser?.initialUrl,
                                             theme: contentTheme,
                                             isActive: isActivePane && windowController.isWindowFocused,
                                             onCreateSurface: { url, title in
@@ -511,7 +511,7 @@ struct PaneView: View, ThemeResolvingHost {
                                                 setSelected {
                                                     $0.title = title
                                                     $0.showURLBar = true
-                                                    $0.updateSurface { $0.currentUrl = url }
+                                                    $0.updateSurface { $0.browser?.currentUrl = url }
                                                 }
                                             }
                                         )

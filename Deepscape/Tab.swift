@@ -79,7 +79,7 @@ struct Tab: Identifiable, Hashable {
     /// A fresh, empty "New Tab" — the default tab a window/pane falls back to so a
     /// group is never left without tabs (new window, closed last tab, empty config).
     static func newTab() -> Tab {
-        Tab(title: "New Tab", surface: Surface(app: .new))
+        Tab(title: "New Tab", surface: Surface(content: .new))
     }
 
     /// A tab title trimmed for display in the tab bar and menus: at most 30 characters,

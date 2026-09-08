@@ -35,6 +35,12 @@ indirect enum PaneConfig: Codable, Equatable {
     case group(GroupConfig)
 
     /// A leaf view (browser, terminal, plugin, or the blank chooser).
+    ///
+    /// A surface is exactly one kind, so the kind-specific fields live in per-kind payloads
+    /// on `content` — mirroring the runtime `Surface`. The JSON stays flat (every field sits
+    /// beside `type`/`kind`, unchanged on disk); the hand-written `Codable` below flattens the
+    /// payload, dispatching on `kind` so each kind decodes only its own fields. Read or mutate
+    /// kind-specific state through the typed `browser` / `terminal` accessors.
     struct SurfaceConfig: Codable, Equatable {
         /// Tab label when this surface is a group child.
         var title: String?
@@ -43,42 +49,58 @@ indirect enum PaneConfig: Codable, Equatable {
         /// user-chosen (sticky). A browser tab auto-relabels itself from its page title
         /// only while this is true.
         var autoTitle: Bool?
-        /// Which app fills the surface. Defaults to `.browser` when omitted.
-        var kind: TabApp?
-        /// The URL a browser tab loads when it has no restored `currentUrl` — the seed set
-        /// explicitly by the user. Live navigation (redirects, link clicks) never changes
-        /// this. Analogous to `initialWorkingDirectory` for terminals.
-        var initialUrl: URL?
-        /// A browser tab's live location, written automatically on save so a restored tab
-        /// reopens where it was left. Preferred over `initialUrl` on load. Machine-managed
-        /// (not authored by hand); analogous to `workingDirectory` for terminals.
-        var currentUrl: URL?
-        var command: String?
-        /// Terminal current directory (absolute path). Written automatically on save,
-        /// capturing the shell's live directory; restores a session where it was left.
-        var workingDirectory: String?
-        /// Terminal initial directory (absolute path), set explicitly by the user. Used
-        /// only when a new session starts; a restored session prefers `workingDirectory`.
-        var initialWorkingDirectory: String?
-        /// When a `command` is set, whether it runs immediately on surface creation.
-        /// Defaults to false (omitted): the terminal shows a "click to run" card and
-        /// only starts the command when the user clicks. Ignored without a `command`.
-        var autorun: Bool?
-        /// For a browser surface with a URL, whether the web view loads immediately.
-        /// Defaults to false (omitted): the tab shows a "click to open" card that loads the
-        /// URL only on click. Set true to load it right away. The browser analogue of
-        /// `autorun`; ignored when the tab has no URL.
-        var autoOpen: Bool?
-        var sendSequence: [SendStep]?
-        var injectScripts: [URL]?
         var id: String?
         var args: [String: String]?
         var style: String?  // "light", "dark", or nil (inherit)
         /// Shared token linking a detached tab to its placeholder (see `Tab.detachLinkID`).
         /// Tab-level metadata: for a leaf tab it lives on this surface config.
         var detachLinkID: String?
-        /// The original URL string from JSON, before URL parsing. Used for macro expansion.
-        var rawURLString: String?
+        /// The kind-specific state. The one place a config's kind is decided.
+        var content: Content
+
+        /// A config's kind and its own fields, together. Mirrors `Surface.Content`.
+        enum Content: Equatable {
+            case new
+            case browser(Browser)
+            case terminal(Terminal)
+            case plugin(name: String)
+            case detachedPlaceholder
+        }
+
+        /// A browser config's fields.
+        struct Browser: Equatable {
+            /// The URL a browser tab loads when it has no restored `currentUrl` — the seed set
+            /// explicitly by the user. Live navigation (redirects, link clicks) never changes
+            /// this. Analogous to `initialWorkingDirectory` for terminals.
+            var initialUrl: URL?
+            /// A browser tab's live location, written automatically on save so a restored tab
+            /// reopens where it was left. Preferred over `initialUrl` on load. Machine-managed
+            /// (not authored by hand); analogous to `workingDirectory` for terminals.
+            var currentUrl: URL?
+            /// Whether the web view loads immediately. Defaults to false (omitted): the tab
+            /// shows a "click to open" card that loads the URL only on click. The browser
+            /// analogue of `autorun`; ignored when the tab has no URL.
+            var autoOpen: Bool?
+            var injectScripts: [URL]?
+            /// The original URL string from JSON, before URL parsing. Used for macro expansion.
+            var rawURLString: String?
+        }
+
+        /// A terminal config's fields.
+        struct Terminal: Equatable {
+            var command: String?
+            /// Terminal current directory (absolute path). Written automatically on save,
+            /// capturing the shell's live directory; restores a session where it was left.
+            var workingDirectory: String?
+            /// Terminal initial directory (absolute path), set explicitly by the user. Used
+            /// only when a new session starts; a restored session prefers `workingDirectory`.
+            var initialWorkingDirectory: String?
+            /// When a `command` is set, whether it runs immediately on surface creation.
+            /// Defaults to false (omitted): the terminal shows a "click to run" card and
+            /// only starts the command when the user clicks. Ignored without a `command`.
+            var autorun: Bool?
+            var sendSequence: [SendStep]?
+        }
 
         private enum CodingKeys: String, CodingKey {
             case title, autoTitle, kind, initialUrl, currentUrl, command, workingDirectory,
@@ -86,56 +108,60 @@ indirect enum PaneConfig: Codable, Equatable {
                  detachLinkID
         }
 
-        init(title: String? = nil, autoTitle: Bool? = nil, kind: TabApp? = nil, initialUrl: URL? = nil,
-             currentUrl: URL? = nil, command: String? = nil,
-             workingDirectory: String? = nil, initialWorkingDirectory: String? = nil,
-             autorun: Bool? = nil, autoOpen: Bool? = nil,
-             sendSequence: [SendStep]? = nil, injectScripts: [URL]? = nil, id: String? = nil,
+        init(title: String? = nil, autoTitle: Bool? = nil, id: String? = nil,
              args: [String: String]? = nil, style: String? = nil, detachLinkID: String? = nil,
-             rawURLString: String? = nil) {
+             content: Content) {
             self.title = title
             self.autoTitle = autoTitle
-            self.kind = kind
-            self.initialUrl = initialUrl
-            self.currentUrl = currentUrl
-            self.command = command
-            self.workingDirectory = workingDirectory
-            self.initialWorkingDirectory = initialWorkingDirectory
-            self.autorun = autorun
-            self.autoOpen = autoOpen
-            self.sendSequence = sendSequence
-            self.injectScripts = injectScripts
             self.id = id
             self.args = args
             self.style = style
             self.detachLinkID = detachLinkID
-            self.rawURLString = rawURLString
+            self.content = content
         }
 
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             title = try container.decodeIfPresent(String.self, forKey: .title)
             autoTitle = try container.decodeIfPresent(Bool.self, forKey: .autoTitle)
-            kind = try container.decodeIfPresent(TabApp.self, forKey: .kind)
             id = try container.decodeIfPresent(String.self, forKey: .id)
-            command = try container.decodeIfPresent(String.self, forKey: .command)
-            workingDirectory = try container.decodeIfPresent(String.self, forKey: .workingDirectory)
-            initialWorkingDirectory = try container.decodeIfPresent(String.self, forKey: .initialWorkingDirectory)
-            autorun = try container.decodeIfPresent(Bool.self, forKey: .autorun)
-            autoOpen = try container.decodeIfPresent(Bool.self, forKey: .autoOpen)
-            sendSequence = try container.decodeIfPresent([SendStep].self, forKey: .sendSequence)
             args = try container.decodeIfPresent([String: String].self, forKey: .args)
             style = try container.decodeIfPresent(String.self, forKey: .style)
             detachLinkID = try container.decodeIfPresent(String.self, forKey: .detachLinkID)
-            if let urlString = try container.decodeIfPresent(String.self, forKey: .initialUrl) {
-                rawURLString = urlString
-                initialUrl = Self.parseURL(urlString).canonicalizedForBrowser
-            }
-            if let currentUrlString = try container.decodeIfPresent(String.self, forKey: .currentUrl) {
-                currentUrl = Self.parseURL(currentUrlString)
-            }
-            if let scriptStrings = try container.decodeIfPresent([String].self, forKey: .injectScripts) {
-                injectScripts = scriptStrings.map { Self.parseURL($0) }
+
+            // Dispatch on `kind` (defaulting to browser when omitted); each kind reads only
+            // its own fields, so the field list can't drift between kinds.
+            let kind = try container.decodeIfPresent(TabApp.self, forKey: .kind) ?? .browser
+            switch kind {
+            case .new:
+                content = .new
+            case .detachedPlaceholder:
+                content = .detachedPlaceholder
+            case .plugin(let name):
+                content = .plugin(name: name)
+            case .terminal:
+                content = .terminal(Terminal(
+                    command: try container.decodeIfPresent(String.self, forKey: .command),
+                    workingDirectory: try container.decodeIfPresent(String.self, forKey: .workingDirectory),
+                    initialWorkingDirectory: try container.decodeIfPresent(String.self, forKey: .initialWorkingDirectory),
+                    autorun: try container.decodeIfPresent(Bool.self, forKey: .autorun),
+                    sendSequence: try container.decodeIfPresent([SendStep].self, forKey: .sendSequence)
+                ))
+            case .browser:
+                var browser = Browser(
+                    autoOpen: try container.decodeIfPresent(Bool.self, forKey: .autoOpen)
+                )
+                if let urlString = try container.decodeIfPresent(String.self, forKey: .initialUrl) {
+                    browser.rawURLString = urlString
+                    browser.initialUrl = Self.parseURL(urlString).canonicalizedForBrowser
+                }
+                if let currentUrlString = try container.decodeIfPresent(String.self, forKey: .currentUrl) {
+                    browser.currentUrl = Self.parseURL(currentUrlString)
+                }
+                if let scriptStrings = try container.decodeIfPresent([String].self, forKey: .injectScripts) {
+                    browser.injectScripts = scriptStrings.map { Self.parseURL($0) }
+                }
+                content = .browser(browser)
             }
         }
 
@@ -143,16 +169,22 @@ indirect enum PaneConfig: Codable, Equatable {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encodeIfPresent(title, forKey: .title)
             try container.encodeIfPresent(autoTitle, forKey: .autoTitle)
-            try container.encodeIfPresent(kind, forKey: .kind)
-            try container.encodeIfPresent(rawURLString ?? initialUrl?.absoluteString, forKey: .initialUrl)
-            try container.encodeIfPresent(currentUrl?.absoluteString, forKey: .currentUrl)
-            try container.encodeIfPresent(command, forKey: .command)
-            try container.encodeIfPresent(workingDirectory, forKey: .workingDirectory)
-            try container.encodeIfPresent(initialWorkingDirectory, forKey: .initialWorkingDirectory)
-            try container.encodeIfPresent(autorun, forKey: .autorun)
-            try container.encodeIfPresent(autoOpen, forKey: .autoOpen)
-            try container.encodeIfPresent(sendSequence, forKey: .sendSequence)
-            try container.encodeIfPresent(injectScripts?.map(\.absoluteString), forKey: .injectScripts)
+            try container.encode(kind, forKey: .kind)
+            switch content {
+            case .new, .detachedPlaceholder, .plugin:
+                break
+            case .browser(let b):
+                try container.encodeIfPresent(b.rawURLString ?? b.initialUrl?.absoluteString, forKey: .initialUrl)
+                try container.encodeIfPresent(b.currentUrl?.absoluteString, forKey: .currentUrl)
+                try container.encodeIfPresent(b.autoOpen, forKey: .autoOpen)
+                try container.encodeIfPresent(b.injectScripts?.map(\.absoluteString), forKey: .injectScripts)
+            case .terminal(let t):
+                try container.encodeIfPresent(t.command, forKey: .command)
+                try container.encodeIfPresent(t.workingDirectory, forKey: .workingDirectory)
+                try container.encodeIfPresent(t.initialWorkingDirectory, forKey: .initialWorkingDirectory)
+                try container.encodeIfPresent(t.autorun, forKey: .autorun)
+                try container.encodeIfPresent(t.sendSequence, forKey: .sendSequence)
+            }
             try container.encodeIfPresent(id, forKey: .id)
             try container.encodeIfPresent(args, forKey: .args)
             try container.encodeIfPresent(style, forKey: .style)
@@ -167,6 +199,30 @@ indirect enum PaneConfig: Codable, Equatable {
                 return parsed
             }
             return URL(string: string)!
+        }
+
+        /// Which app fills the surface — the discriminator derived from `content`.
+        var kind: TabApp {
+            switch content {
+            case .new: return .new
+            case .browser: return .browser
+            case .terminal: return .terminal
+            case .plugin(let name): return .plugin(name)
+            case .detachedPlaceholder: return .detachedPlaceholder
+            }
+        }
+
+        /// The browser fields when this is a browser config; nil otherwise. Assigning
+        /// through it mutates a browser config in place and is a no-op on any other kind.
+        var browser: Browser? {
+            get { if case .browser(let b) = content { return b }; return nil }
+            set { if let newValue { content = .browser(newValue) } }
+        }
+
+        /// The terminal fields when this is a terminal config; nil otherwise. See `browser`.
+        var terminal: Terminal? {
+            get { if case .terminal(let t) = content { return t }; return nil }
+            set { if let newValue { content = .terminal(newValue) } }
         }
     }
 
@@ -306,7 +362,12 @@ extension PaneConfig {
     /// A content signature used to disambiguate reconciliation keys.
     var contentSignature: String {
         switch self {
-        case .surface(let cfg): return cfg.initialUrl?.absoluteString ?? cfg.currentUrl?.absoluteString ?? cfg.command ?? ""
+        case .surface(let cfg):
+            switch cfg.content {
+            case .browser(let b): return b.initialUrl?.absoluteString ?? b.currentUrl?.absoluteString ?? ""
+            case .terminal(let t): return t.command ?? ""
+            case .new, .plugin, .detachedPlaceholder: return ""
+            }
         case .split(let cfg): return "split:\(cfg.orientation.rawValue):\(cfg.children.count)"
         case .group(let cfg): return "group:\(cfg.children.count)"
         }

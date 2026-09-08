@@ -89,7 +89,7 @@ extension WindowController {
         let leafTab = Tab(title: tab.title, surface: surface)
         let childA = TabGroup(tabs: [leafTab])
         // Child B is a fresh blank pane (Browser/Terminal chooser).
-        let childB = TabGroup(tabs: [Tab(title: "New Tab", surface: Surface(app: .new))])
+        let childB = TabGroup(tabs: [Tab(title: "New Tab", surface: Surface(content: .new))])
 
         group.tabs[index].pane = .split(SplitNode(
             orientation: orientation,

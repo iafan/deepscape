@@ -36,8 +36,8 @@ extension WindowController {
         // Opening a link in a new tab is navigation, not an explicit seed — record it as the
         // live location so `initialUrl` stays unset (matches the start-pane behavior). With no
         // seed, auto-open doesn't apply, so the tab loads immediately (no open card).
-        let surface = Surface(app: .browser, currentUrl: url,
-                              injectScripts: source.surface?.injectScripts ?? [])
+        let surface = Surface(content: .browser(.init(currentUrl: url,
+                              injectScripts: source.surface?.browser?.injectScripts ?? [])))
         let tab = Tab(title: title, surface: surface, styleOverride: source.styleOverride)
         group.tabs.insert(tab, at: sourceIndex + 1)
         guard !background else { return }
@@ -127,7 +127,7 @@ extension WindowController {
             guard !group.tabs[i].showURLBar else { return }
             // No explicit seed → the tab has no "home" to match, so any live URL counts as
             // navigated-away. Otherwise show only on a meaningful difference from the seed.
-            let initialUrl = group.tabs[i].surface?.initialUrl
+            let initialUrl = group.tabs[i].surface?.browser?.initialUrl
             guard initialUrl == nil || liveURL != initialUrl else { return }
             group.tabs[i].showURLBar = true
             return
@@ -153,7 +153,7 @@ extension WindowController {
             // when the user never set one), not the live page. The live URL (or a failing
             // one) is offered separately via the "Use current URL" link so the user can adopt
             // where they've navigated as the new initial URL.
-            let initialURL = tab.surface?.initialUrl
+            let initialURL = tab.surface?.browser?.initialUrl
             let coordinator = tabViewStore?.coordinator(for: tab.surfaceID)
             let liveURL = coordinator?.navigationError?.failingURL ?? coordinator?.wkWebView?.url
             tabEditDialog.onSubmit = { [weak self, weak group] (url: URL?, title: String, autoTitle: Bool, autoOpen: Bool) in
@@ -163,15 +163,15 @@ extension WindowController {
                 debugLog("WindowController: edit browser tab [\(title)] autoTitle=\(autoTitle) autoOpen=\(autoOpen)")
                 group.tabs[i].title = title
                 group.tabs[i].autoTitle = autoTitle
-                group.tabs[i].updateSurface { $0.autoOpen = autoOpen }
+                group.tabs[i].updateSurface { $0.browser?.autoOpen = autoOpen }
                 // Re-seed only when the initial URL actually changed, so editing just the
                 // title doesn't reload. Setting a new seed also clears the saved live
                 // location so the tab resets to it (TabViewStore.updateView reloads to the
                 // seed); clearing the seed leaves the live page where it is.
                 if url != initialURL {
                     group.tabs[i].updateSurface {
-                        $0.initialUrl = url
-                        if url != nil { $0.currentUrl = nil }
+                        $0.browser?.initialUrl = url
+                        if url != nil { $0.browser?.currentUrl = nil }
                     }
                 }
                 // The tab is now auto-managed but the page is already loaded, so no KVO
@@ -184,7 +184,7 @@ extension WindowController {
                                   currentURL: liveURL?.absoluteString ?? "",
                                   title: tab.title, autoTitle: tab.autoTitle,
                                   currentTitle: coordinator?.currentAutoTitle ?? "",
-                                  autoOpen: tab.surface?.autoOpen ?? false)
+                                  autoOpen: tab.surface?.browser?.autoOpen ?? false)
         } else if tab.surface?.app == .terminal {
             tabEditDialog.onSubmitTerminal = { [weak group] title, initialDirectory, command, autorun, autoTitle in
                 guard let group,
@@ -192,23 +192,23 @@ extension WindowController {
                 group.tabs[i].title = title
                 group.tabs[i].autoTitle = autoTitle
                 group.tabs[i].updateSurface {
-                    $0.initialWorkingDirectory = initialDirectory
-                    $0.command = command
-                    $0.autorun = autorun
+                    $0.terminal?.initialWorkingDirectory = initialDirectory
+                    $0.terminal?.command = command
+                    $0.terminal?.autorun = autorun
                 }
             }
             tabEditDialog.presentTerminal(relativeTo: window, title: tab.title,
                                           autoTitle: tab.autoTitle,
                                           defaultTitle: PaneBuilder.defaultTitle(forKind: .terminal),
-                                          initialDirectory: tab.surface?.initialWorkingDirectory ?? "",
+                                          initialDirectory: tab.surface?.terminal?.initialWorkingDirectory ?? "",
                                           defaultDirectory: projectDir ?? "",
                                           // Live cwd when the terminal is running, else the
                                           // directory persisted from the last session (an
                                           // inactive tab has no live surface yet).
                                           currentDirectory: tabViewStore?.terminalContainer(for: tab.surfaceID)?.currentPwd
-                                              ?? tab.surface?.workingDirectory ?? "",
-                                          command: tab.surface?.command ?? "",
-                                          autorun: tab.surface?.autorun ?? false,
+                                              ?? tab.surface?.terminal?.workingDirectory ?? "",
+                                          command: tab.surface?.terminal?.command ?? "",
+                                          autorun: tab.surface?.terminal?.autorun ?? false,
                                           currentTitle: PaneBuilder.defaultTitle(forKind: .terminal))
         } else {
             tabEditDialog.onSubmitTitle = { [weak group] newTitle, autoTitle in
@@ -283,7 +283,7 @@ extension WindowController {
         // Replace the source tab's content in place with the placeholder — same tab id,
         // position, and title, so only the content changes.
         var placeholder = source
-        placeholder.pane = .surface(Surface(app: .detachedPlaceholder))
+        placeholder.pane = .surface(Surface(content: .detachedPlaceholder))
         placeholder.detachLinkID = link
         group.tabs[index] = placeholder
 

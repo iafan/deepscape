@@ -7,6 +7,13 @@
 //  renders one of these; the live NSView backing it is owned by `TabViewStore`,
 //  keyed by the owning tab's id.
 //
+//  A surface is exactly one kind at a time, so the kind-specific fields live in
+//  per-kind payloads on the `content` enum (rather than a flat bag of optionals
+//  where a browser could carry a `workingDirectory`). Shared metadata — the
+//  identity and macro `args` every kind needs — stays on the surface itself. Read
+//  or mutate kind-specific state through the typed `browser` / `terminal`
+//  accessors, which are nil for the wrong kind.
+//
 
 import Foundation
 
@@ -16,74 +23,139 @@ struct Surface: Equatable, Identifiable {
     /// (the store keys tab-owned surfaces by the tab id); used so a surface can be
     /// a pane-tree node in its own right.
     let id: UUID
-    var app: TabApp
-    /// The URL a browser tab loads when it has no restored `currentUrl` — the seed set
-    /// explicitly by the user (config, or the Edit dialog). Never overwritten by live
-    /// navigation. Analogous to a terminal's `initialWorkingDirectory`.
-    var initialUrl: URL?
-    /// A browser tab's live location, snapshotted on save so a restored tab reopens where
-    /// it was left (redirects and link clicks included). Preferred over `initialUrl` when
-    /// present. Analogous to a terminal's `workingDirectory`; nil for a fresh tab.
-    var currentUrl: URL?
-    var command: String?
-    /// Terminal current directory (absolute). Tracked live and persisted so a restored
-    /// terminal reopens where it was left; nil falls back to the project directory /
-    /// shell default. Distinct from `initialWorkingDirectory`, which is used only when a
-    /// brand-new session starts.
-    var workingDirectory: String?
-    /// Terminal initial directory (absolute), set explicitly by the user. Used when a new
-    /// session starts (including a manual command's run card); a restored session prefers
-    /// its live `workingDirectory` instead. nil falls back to the project directory.
-    var initialWorkingDirectory: String?
-    /// When a `command` is set, whether it runs immediately. False shows a "click to run"
-    /// card instead. No effect without a `command`.
-    var autorun: Bool
-    /// For a browser surface with a URL, whether the web view loads immediately. When false
-    /// (the default), the tab shows a "click to open" card with the URL and only loads it on
-    /// click/Enter — the browser analogue of a terminal's `autorun`. No effect without a URL
-    /// (`browserURL == nil` shows the address chooser regardless).
-    var autoOpen: Bool
-    var sendSequence: [SendStep]?
-    var injectScripts: [URL]
+    /// Runtime args passed to a plugin (and expanded macros); shared metadata, so it
+    /// lives outside the kind payload. Empty for surfaces that take no args.
     var args: [String: String]
+    /// The kind-specific state. The one place a surface's kind is decided.
+    var content: Content
 
-    /// The URL a browser surface actually loads: its restored live location if any, else
-    /// the user's seed. nil means the tab has no URL yet (shows the start-pane chooser).
-    var browserURL: URL? { currentUrl ?? initialUrl }
+    /// A surface's kind and its own fields, together — so only the fields that make
+    /// sense for a kind exist on it.
+    enum Content: Equatable {
+        /// The blank chooser: nothing loaded yet.
+        case new
+        case browser(Browser)
+        case terminal(Terminal)
+        case plugin(name: String)
+        /// A stub standing in for content detached into its own window.
+        case detachedPlaceholder
+    }
 
-    init(id: UUID = UUID(), app: TabApp = .browser, initialUrl: URL? = nil,
-         currentUrl: URL? = nil,
-         command: String? = nil, workingDirectory: String? = nil,
-         initialWorkingDirectory: String? = nil, autorun: Bool = false,
-         autoOpen: Bool = false,
-         sendSequence: [SendStep]? = nil,
-         injectScripts: [URL] = [], args: [String: String] = [:]) {
+    /// A browser surface's state.
+    struct Browser: Equatable {
+        /// The URL a browser tab loads when it has no restored `currentUrl` — the seed set
+        /// explicitly by the user (config, or the Edit dialog). Never overwritten by live
+        /// navigation. Analogous to a terminal's `initialWorkingDirectory`.
+        var initialUrl: URL?
+        /// A browser tab's live location, snapshotted on save so a restored tab reopens where
+        /// it was left (redirects and link clicks included). Preferred over `initialUrl` when
+        /// present. Analogous to a terminal's `workingDirectory`; nil for a fresh tab.
+        var currentUrl: URL?
+        /// Whether the web view loads immediately. When false (the default), the tab shows a
+        /// "click to open" card with the URL and only loads it on click/Enter — the browser
+        /// analogue of a terminal's `autorun`. No effect without a URL (`url == nil` shows the
+        /// address chooser regardless).
+        var autoOpen: Bool = false
+        var injectScripts: [URL] = []
+
+        /// The URL a browser surface actually loads: its restored live location if any, else
+        /// the user's seed. nil means the tab has no URL yet (shows the start-pane chooser).
+        var url: URL? { currentUrl ?? initialUrl }
+    }
+
+    /// A terminal surface's state.
+    struct Terminal: Equatable {
+        var command: String?
+        /// Terminal current directory (absolute). Tracked live and persisted so a restored
+        /// terminal reopens where it was left; nil falls back to the project directory /
+        /// shell default. Distinct from `initialWorkingDirectory`, which is used only when a
+        /// brand-new session starts.
+        var workingDirectory: String?
+        /// Terminal initial directory (absolute), set explicitly by the user. Used when a new
+        /// session starts (including a manual command's run card); a restored session prefers
+        /// its live `workingDirectory` instead. nil falls back to the project directory.
+        var initialWorkingDirectory: String?
+        /// When a `command` is set, whether it runs immediately. False shows a "click to run"
+        /// card instead. No effect without a `command`.
+        var autorun: Bool = false
+        var sendSequence: [SendStep]?
+    }
+
+    init(id: UUID = UUID(), content: Content, args: [String: String] = [:]) {
         self.id = id
-        self.app = app
-        self.initialUrl = initialUrl
-        self.currentUrl = currentUrl
-        self.command = command
-        self.workingDirectory = workingDirectory
-        self.initialWorkingDirectory = initialWorkingDirectory
-        self.autorun = autorun
-        self.autoOpen = autoOpen
-        self.sendSequence = sendSequence
-        self.injectScripts = injectScripts
+        self.content = content
         self.args = args
     }
 
     init(from config: PaneConfig.SurfaceConfig) {
         self.id = UUID()
-        self.app = config.kind ?? .browser
-        self.initialUrl = config.initialUrl
-        self.currentUrl = config.currentUrl
-        self.command = config.command
-        self.workingDirectory = config.workingDirectory
-        self.initialWorkingDirectory = config.initialWorkingDirectory
-        self.autorun = config.autorun ?? false
-        self.autoOpen = config.autoOpen ?? false
-        self.sendSequence = config.sendSequence
-        self.injectScripts = config.injectScripts ?? []
         self.args = config.args ?? [:]
+        switch config.content {
+        case .new:
+            self.content = .new
+        case .detachedPlaceholder:
+            self.content = .detachedPlaceholder
+        case .plugin(let name):
+            self.content = .plugin(name: name)
+        case .browser(let b):
+            self.content = .browser(Browser(
+                initialUrl: b.initialUrl,
+                currentUrl: b.currentUrl,
+                autoOpen: b.autoOpen ?? false,
+                injectScripts: b.injectScripts ?? []
+            ))
+        case .terminal(let t):
+            self.content = .terminal(Terminal(
+                command: t.command,
+                workingDirectory: t.workingDirectory,
+                initialWorkingDirectory: t.initialWorkingDirectory,
+                autorun: t.autorun ?? false,
+                sendSequence: t.sendSequence
+            ))
+        }
     }
+}
+
+extension Surface {
+    /// Which app fills the surface — the discriminator derived from `content`. Setting it
+    /// to a different kind resets the surface to that kind's empty state (used by the
+    /// blank-chooser buttons that turn a `new` surface into a browser or terminal).
+    var app: TabApp {
+        get {
+            switch content {
+            case .new: return .new
+            case .browser: return .browser
+            case .terminal: return .terminal
+            case .plugin(let name): return .plugin(name)
+            case .detachedPlaceholder: return .detachedPlaceholder
+            }
+        }
+        set {
+            guard newValue != app else { return }
+            switch newValue {
+            case .new: content = .new
+            case .browser: content = .browser(Browser())
+            case .terminal: content = .terminal(Terminal())
+            case .plugin(let name): content = .plugin(name: name)
+            case .detachedPlaceholder: content = .detachedPlaceholder
+            }
+        }
+    }
+
+    /// The browser state when this is a browser surface; nil otherwise. Assigning through
+    /// it (e.g. `surface.browser?.currentUrl = url`) mutates a browser surface in place and
+    /// is a no-op on any other kind.
+    var browser: Browser? {
+        get { if case .browser(let b) = content { return b }; return nil }
+        set { if let newValue { content = .browser(newValue) } }
+    }
+
+    /// The terminal state when this is a terminal surface; nil otherwise. See `browser`.
+    var terminal: Terminal? {
+        get { if case .terminal(let t) = content { return t }; return nil }
+        set { if let newValue { content = .terminal(newValue) } }
+    }
+
+    /// The URL a browser surface actually loads; nil for a non-browser or URL-less surface.
+    var browserURL: URL? { browser?.url }
 }

@@ -69,7 +69,7 @@ class WindowManager {
         windowController.install(on: window)
 
         var resolvedConfig = config ?? WindowConfig(scene: .group(.init(children: [
-            .surface(.init(title: "New Tab", kind: .new))
+            .surface(.init(title: "New Tab", content: .new))
         ])))
         ConfigSyncManager.shared.applyDefaultWindowFrame(to: &resolvedConfig)
         if let install {
@@ -172,7 +172,7 @@ class WindowManager {
 
     func createBrowserWindow() {
         let config = WindowConfig(scene: .group(.init(children: [
-            .surface(.init(title: "Browser", kind: .browser))
+            .surface(.init(title: "Browser", content: .browser(.init())))
         ])))
         createWindow(config: config)
         NSApp.activate(ignoringOtherApps: true)
@@ -180,7 +180,7 @@ class WindowManager {
 
     func createTerminalWindow() {
         let config = WindowConfig(scene: .group(.init(children: [
-            .surface(.init(title: "Terminal", kind: .terminal))
+            .surface(.init(title: "Terminal", content: .terminal(.init())))
         ])))
         createWindow(config: config)
         NSApp.activate(ignoringOtherApps: true)

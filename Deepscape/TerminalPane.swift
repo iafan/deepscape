@@ -22,10 +22,14 @@ struct TerminalPane: View {
     var bgColor: Color
     var fgColor: Color
 
+    /// This pane only renders terminal surfaces (the dispatcher in `PaneTreeView` guarantees
+    /// it), so read the terminal state directly rather than re-checking the kind.
+    private var terminal: Surface.Terminal? { tab.surface?.terminal }
+
     /// A manual command (`command` set, `autorun` off) waits for a click; an interactive
     /// shell or an autorun command starts on its own and never shows the card.
     private var isManual: Bool {
-        tab.surface?.command != nil && !(tab.surface?.autorun ?? false)
+        terminal?.command != nil && !(terminal?.autorun ?? false)
     }
 
     /// Mirrors whether the live terminal surface exists. Seeded from the container so a
@@ -56,7 +60,7 @@ struct TerminalPane: View {
             )
             if isManual && !isRunning {
                 RunCard(
-                    command: tab.surface?.command ?? "",
+                    command: terminal?.command ?? "",
                     bgColor: bgColor,
                     fgColor: fgColor,
                     isActive: isActive,
@@ -71,10 +75,10 @@ struct TerminalPane: View {
         // reconcile the live surface here: updateView relaunches it (or leaves it idle for
         // a manual command), and its onRunningChanged drives the card. Idempotent — a later
         // global sync sees no change and no-ops.
-        .onChange(of: tab.surface?.command) { _, _ in
+        .onChange(of: terminal?.command) { _, _ in
             store.updateView(for: tab, projectDir: projectDir)
         }
-        .onChange(of: tab.surface?.autorun) { _, _ in
+        .onChange(of: terminal?.autorun) { _, _ in
             store.updateView(for: tab, projectDir: projectDir)
         }
     }

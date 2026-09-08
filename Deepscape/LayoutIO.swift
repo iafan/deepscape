@@ -209,27 +209,43 @@ extension WindowController {
     }
 
     private func surfaceConfig(from surface: Surface, title: String?, autoTitle: Bool = false, tabID: UUID?, style: String?, detachLinkID: String? = nil) -> PaneConfig.SurfaceConfig {
-        PaneConfig.SurfaceConfig(
+        let content: PaneConfig.SurfaceConfig.Content
+        switch surface.content {
+        case .new:
+            content = .new
+        case .detachedPlaceholder:
+            content = .detachedPlaceholder
+        case .plugin(let name):
+            content = .plugin(name: name)
+        case .browser(let b):
+            content = .browser(.init(
+                // The seed is the user's, never touched by navigation; the live location is
+                // snapshotted separately into `currentUrl` so a restore reopens where the tab was.
+                initialUrl: b.initialUrl,
+                currentUrl: tabID.map { liveURL(forTab: $0, surface: surface) } ?? b.currentUrl,
+                // Written only when true (non-default); a missing flag means show the open card.
+                autoOpen: b.autoOpen ? true : nil,
+                injectScripts: b.injectScripts.isEmpty ? nil : b.injectScripts,
+                rawURLString: nil
+            ))
+        case .terminal(let t):
+            content = .terminal(.init(
+                command: t.command,
+                workingDirectory: tabID.map { livePwd(forTab: $0, surface: surface) } ?? t.workingDirectory,
+                initialWorkingDirectory: t.initialWorkingDirectory,
+                autorun: t.autorun ? true : nil,
+                sendSequence: t.sendSequence
+            ))
+        }
+        return PaneConfig.SurfaceConfig(
             title: title,
             // Written only when true; a missing flag on a titled config means sticky.
             autoTitle: autoTitle ? true : nil,
-            kind: surface.app,
-            // The seed is the user's, never touched by navigation; the live location is
-            // snapshotted separately into `currentUrl` so a restore reopens where the tab was.
-            initialUrl: surface.initialUrl,
-            currentUrl: tabID.map { liveURL(forTab: $0, surface: surface) } ?? surface.currentUrl,
-            command: surface.command,
-            workingDirectory: tabID.map { livePwd(forTab: $0, surface: surface) } ?? surface.workingDirectory,
-            initialWorkingDirectory: surface.initialWorkingDirectory,
-            autorun: surface.autorun ? true : nil,
-            // Written only when true (non-default); a missing flag means show the open card.
-            autoOpen: surface.autoOpen ? true : nil,
-            sendSequence: surface.sendSequence,
-            injectScripts: surface.injectScripts.isEmpty ? nil : surface.injectScripts,
             id: nil,
             args: surface.args.isEmpty ? nil : surface.args,
             style: style,
-            detachLinkID: detachLinkID
+            detachLinkID: detachLinkID,
+            content: content
         )
     }
 
@@ -237,17 +253,17 @@ extension WindowController {
     /// URL (after redirects / in-page navigation), falling back to the last-known
     /// `currentUrl`, then the seed. Non-browser surfaces have no live URL.
     private func liveURL(forTab tabID: UUID, surface: Surface) -> URL? {
-        guard case .browser = surface.app else { return nil }
+        guard let browser = surface.browser else { return nil }
         return tabViewStore?.coordinator(for: surface.id)?.wkWebView?.url
-            ?? surface.currentUrl ?? surface.initialUrl
+            ?? browser.currentUrl ?? browser.initialUrl
     }
 
     /// The working directory to persist for a surface. For terminal tabs this is the
     /// shell's live cwd (from Ghostty's OSC 7 reporting), falling back to the surface's
     /// stored directory. Non-terminal surfaces keep their stored value.
     private func livePwd(forTab tabID: UUID, surface: Surface) -> String? {
-        guard case .terminal = surface.app else { return surface.workingDirectory }
-        return tabViewStore?.terminalContainer(for: surface.id)?.currentPwd ?? surface.workingDirectory
+        guard let terminal = surface.terminal else { return nil }
+        return tabViewStore?.terminalContainer(for: surface.id)?.currentPwd ?? terminal.workingDirectory
     }
 
     /// The window's current frame in the same coordinate convention `applyWindowFrame`

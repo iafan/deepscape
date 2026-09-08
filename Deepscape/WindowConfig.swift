@@ -306,17 +306,17 @@ struct WindowConfig: Codable {
         resolvePathsForApp: (_ appName: String, _ projectDir: String?) -> [String]
     ) -> PaneConfig.SurfaceConfig {
         var resolved = surface
-        if let raw = surface.rawURLString {
+        if let raw = surface.browser?.rawURLString {
             // Expand macros on the raw string BEFORE URL parsing to avoid double-encoding
             let expanded = MacroExpander.expandMacros(in: raw, folderPath: projectDir)
-            resolved.initialUrl = PaneConfig.SurfaceConfig.parseURL(expanded)
-            resolved.rawURLString = nil
+            resolved.browser?.initialUrl = PaneConfig.SurfaceConfig.parseURL(expanded)
+            resolved.browser?.rawURLString = nil
         }
-        if let url = resolved.initialUrl {
-            resolved.initialUrl = Self.resolveURL(url, configDir: configDir).canonicalizedForBrowser
+        if let url = resolved.browser?.initialUrl {
+            resolved.browser?.initialUrl = Self.resolveURL(url, configDir: configDir).canonicalizedForBrowser
         }
-        if let scripts = surface.injectScripts {
-            resolved.injectScripts = scripts.map { Self.resolveURL($0, configDir: configDir) }
+        if let scripts = surface.browser?.injectScripts {
+            resolved.browser?.injectScripts = scripts.map { Self.resolveURL($0, configDir: configDir) }
         }
         // Resolve args: expand macros and resolve declared path args
         if let args = resolved.args {

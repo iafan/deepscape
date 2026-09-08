@@ -175,7 +175,8 @@ class TabViewStore {
                   let webView = coordinator.wkWebView else { return }
             // Reload when the seed changed — but skip if the page is already there (e.g.
             // the user adopted the live URL as the new initial URL), so it isn't refreshed.
-            if oldSurface.initialUrl != surface.initialUrl, let newURL = surface.initialUrl,
+            if oldSurface.browser?.initialUrl != surface.browser?.initialUrl,
+               let newURL = surface.browser?.initialUrl,
                newURL != webView.url {
                 debugLog("TabViewStore: updating webview URL for \(tab.title): \(newURL.absoluteString)")
                 coordinator.currentURL = newURL
@@ -189,15 +190,15 @@ class TabViewStore {
             // re-arms the spec when the terminal is still idle (a manual command's run
             // card, not yet started) and otherwise leaves a running shell untouched.
             if let container = reg.views[key] as? TerminalContainer {
-                let relaunch = oldSurface.command != surface.command
-                    || oldSurface.autorun != surface.autorun
-                let rearmIdle = oldSurface.initialWorkingDirectory != surface.initialWorkingDirectory
+                let relaunch = oldSurface.terminal?.command != surface.terminal?.command
+                    || oldSurface.terminal?.autorun != surface.terminal?.autorun
+                let rearmIdle = oldSurface.terminal?.initialWorkingDirectory != surface.terminal?.initialWorkingDirectory
                     && !container.hasSurface
                 guard relaunch || rearmIdle else { break }
                 debugLog("TabViewStore: relaunching terminal surface for \(tab.title)")
                 container.destroySurface()
                 // Re-arm exit handling for the new command/autorun (manual ⇒ no restart).
-                let manual = surface.command != nil && !surface.autorun
+                let manual = surface.terminal?.command != nil && !(surface.terminal?.autorun ?? false)
                 container.onSurfaceClosed = { [weak container] in
                     guard let container else { return }
                     container.destroySurface()
@@ -207,10 +208,10 @@ class TabViewStore {
                 // command (TerminalPane shows its card and starts it on click).
                 container.launch(TerminalLaunchSpec(
                     workingDirectory: Self.resolveWorkingDirectory(surface, projectDir: projectDir),
-                    command: surface.command,
-                    autorun: surface.autorun,
+                    command: surface.terminal?.command,
+                    autorun: surface.terminal?.autorun ?? false,
                     envVars: Self.terminalEnvVars(projectDir: projectDir),
-                    sendSequence: surface.sendSequence
+                    sendSequence: surface.terminal?.sendSequence
                 ))
                 // Only steal focus for a real relaunch; re-arming an idle run card
                 // shouldn't pull focus to the card.
@@ -239,7 +240,7 @@ class TabViewStore {
     /// `initialWorkingDirectory`. Either falls back to the project directory (then
     /// Ghostty's shell default). Guards against a saved dir that has since been removed.
     private static func resolveWorkingDirectory(_ surface: Surface, projectDir: String?) -> String? {
-        guard let dir = surface.workingDirectory ?? surface.initialWorkingDirectory else { return projectDir }
+        guard let dir = surface.terminal?.workingDirectory ?? surface.terminal?.initialWorkingDirectory else { return projectDir }
         var isDir: ObjCBool = false
         if FileManager.default.fileExists(atPath: dir, isDirectory: &isDir), isDir.boolValue {
             return dir
@@ -543,7 +544,7 @@ class TabViewStore {
         // surface starts URL-less. Pre-registering its live view means view(for:) returns it
         // as-is rather than trying to rebuild one from a (nonexistent) seed; the live URL is
         // snapshotted into currentUrl at save time (see LayoutIO.liveURL).
-        let surface = Surface(id: newID, app: .browser, injectScripts: injectScripts)
+        let surface = Surface(id: newID, content: .browser(.init(injectScripts: injectScripts)))
         reg.views[newID] = container
         reg.cachedSurfaces[newID] = surface
         wireBrowserCoordinator(coordinator, surfaceID: newID, injectScripts: injectScripts)
@@ -571,26 +572,27 @@ class TabViewStore {
             let schemeHandler = DeepscapeSchemeHandler()
             schemeHandler.projectDir = projectDir
             schemeHandler.appOverrides = appOverrides
+            let injectScripts = surface.browser?.injectScripts ?? []
             let (container, _, coordinator) = WebView.createWebView(
-                url: url, injectScripts: surface.injectScripts, schemeHandler: schemeHandler,
+                url: url, injectScripts: injectScripts, schemeHandler: schemeHandler,
                 enableAdBlock: true
             )
-            wireBrowserCoordinator(coordinator, surfaceID: surfaceID, injectScripts: surface.injectScripts)
+            wireBrowserCoordinator(coordinator, surfaceID: surfaceID, injectScripts: injectScripts)
             return container
 
         case .terminal:
             let container = TerminalContainer(frame: .zero)
             let spec = TerminalLaunchSpec(
                 workingDirectory: Self.resolveWorkingDirectory(surface, projectDir: projectDir),
-                command: surface.command,
-                autorun: surface.autorun,
+                command: surface.terminal?.command,
+                autorun: surface.terminal?.autorun ?? false,
                 envVars: Self.terminalEnvVars(projectDir: projectDir),
-                sendSequence: surface.sendSequence
+                sendSequence: surface.terminal?.sendSequence
             )
             // On process exit: an interactive shell / autorun command restarts; a manual
             // command just tears down (destroySurface fires onRunningChanged(false), so
             // TerminalPane shows its "click to run" card again).
-            let manual = surface.command != nil && !surface.autorun
+            let manual = surface.terminal?.command != nil && !(surface.terminal?.autorun ?? false)
             container.onSurfaceClosed = { [weak container] in
                 guard let container else { return }
                 container.destroySurface()
