@@ -623,6 +623,7 @@ struct PaneView: View, ThemeResolvingHost {
                     return window.convertToScreen(group.frameInWindow)
                 }
             )
+            .clipped()
             // Keep the tabs clear of the window traffic lights (down for a left sidebar,
             // leading + mirrored trailing for a horizontal strip, to stay centered).
             .padding(stripObstructionPadding(insets))
