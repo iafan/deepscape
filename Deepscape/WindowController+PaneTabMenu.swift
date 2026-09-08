@@ -51,7 +51,18 @@ extension WindowController {
     /// reuses its live web view — no reload, `window.opener` stays wired.
     func adoptPopupTab(_ tab: Tab, fromSurface sourceSurfaceID: UUID, asNewWindow: Bool, features: WKWindowFeatures) {
         if asNewWindow {
-            _ = WindowManager.shared.createWindow(liveTab: tab, frame: Self.popupWindowFrame(features: features))
+            let contentSize = Self.popupContentSize(features: features)
+            let openerScreen = window?.screen
+            let vis = openerScreen?.visibleFrame ?? NSScreen.main?.visibleFrame
+                ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+            // Start at the requested *content* size, centered on the opener's screen. Our chrome
+            // (tab strip, titlebar) is then measured from the live layout and added on, so the
+            // web content ends up exactly the size the page asked for — nothing hardcoded.
+            let initial = NSRect(x: vis.midX - contentSize.width / 2, y: vis.midY - contentSize.height / 2,
+                                 width: contentSize.width, height: contentSize.height)
+            let win = WindowManager.shared.createWindow(liveTab: tab, frame: initial)
+            WindowManager.shared.fitPopupWindowToContent(win, surfaceID: tab.surfaceID,
+                                                         contentSize: contentSize, on: openerScreen)
             NSApp.activate(ignoringOtherApps: true)
             return
         }
@@ -71,15 +82,10 @@ extension WindowController {
         activeGroupID = group.id
     }
 
-    /// A popup window's on-screen frame from the requested `windowFeatures`: the requested
-    /// size (falling back to a sensible auth-dialog default) centered on the main screen. The
-    /// features' x/y are ignored — web-requested positions are unreliable and auth popups
-    /// rarely set them, so centering reads better.
-    private static func popupWindowFrame(features: WKWindowFeatures) -> NSRect? {
-        let width = features.width?.doubleValue ?? 500
-        let height = features.height?.doubleValue ?? 650
-        let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        return NSRect(x: screen.midX - width / 2, y: screen.midY - height / 2, width: width, height: height)
+    /// The web-content size a popup requested via `window.open(..., "width=…,height=…")`,
+    /// falling back to a sensible auth-dialog default when the page omits a dimension.
+    private static func popupContentSize(features: WKWindowFeatures) -> NSSize {
+        NSSize(width: features.width?.doubleValue ?? 500, height: features.height?.doubleValue ?? 650)
     }
 
     /// Close the tab that owns `surfaceID`. When that tab is the window's entire content

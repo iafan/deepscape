@@ -138,6 +138,35 @@ class WindowManager {
         return window
     }
 
+    /// Resize a freshly created popup window so its web view's *content* area equals
+    /// `contentSize`, measuring the chrome (tab strip, titlebar, insets) from the live layout
+    /// rather than hardcoding it. The web view is laid out by SwiftUI a few runloop turns after
+    /// the window appears, so this polls until it has a real frame, then grows the window by the
+    /// chrome delta and recenters on `screen` (the opener's). No-op once it already fits.
+    func fitPopupWindowToContent(_ window: NSWindow, surfaceID: UUID?, contentSize: NSSize, on screen: NSScreen?) {
+        guard let surfaceID else { return }
+        var attempts = 0
+        func adjust() {
+            attempts += 1
+            guard let webView = SurfaceRegistry.shared.coordinators[surfaceID]?.wkWebView,
+                  webView.window === window,
+                  webView.bounds.width > 1, webView.bounds.height > 1 else {
+                if attempts < 40 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.016, execute: adjust) }
+                return
+            }
+            let webInWindow = webView.convert(webView.bounds, to: nil)
+            let targetW = contentSize.width + (window.frame.width - webInWindow.width)
+            let targetH = contentSize.height + (window.frame.height - webInWindow.height)
+            // Already the right size (chrome was zero, or a prior pass fit it) — leave it.
+            if abs(targetW - window.frame.width) < 0.5, abs(targetH - window.frame.height) < 0.5 { return }
+            let vis = (screen ?? window.screen ?? NSScreen.main)?.visibleFrame ?? window.frame
+            window.setFrame(NSRect(x: vis.midX - targetW / 2, y: vis.midY - targetH / 2,
+                                   width: targetW, height: targetH),
+                            display: true, animate: false)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.016, execute: adjust)
+    }
+
     func createBrowserWindow() {
         let config = WindowConfig(scene: .group(.init(children: [
             .surface(.init(title: "Browser", kind: .browser))
