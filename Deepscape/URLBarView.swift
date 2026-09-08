@@ -50,6 +50,19 @@ struct URLBarView: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
+        ObstructionReader { insets in
+            barContent(leadingInset: insets.leading)
+        }
+        .onAppear { editText = urlString }
+        // Follow live navigation, but never overwrite what the user is typing.
+        .onChange(of: urlString) { _, newValue in
+            if !isFocused { editText = newValue }
+        }
+    }
+
+    /// The bar itself. `leadingInset` clears the traffic lights when this bar sits at the
+    /// top-left of the window (zero otherwise).
+    private func barContent(leadingInset: CGFloat) -> some View {
         HStack(spacing: 6) {
             if canGoHome {
                 navButton("house", enabled: homeEnabled, action: onHome)
@@ -91,17 +104,13 @@ struct URLBarView: View {
                     isFocused = false
                 }
         }
-        .padding(.horizontal, 10)
+        .padding(.leading, 6 + leadingInset)
+        .padding(.trailing, 6)
         .padding(.vertical, 6)
         .background(theme.bg)
         // Match system-adaptive colors we don't set explicitly (most visibly the
         // TextField placeholder) to the resolved theme, not the window's OS appearance.
         .themed(theme)
-        .onAppear { editText = urlString }
-        // Follow live navigation, but never overwrite what the user is typing.
-        .onChange(of: urlString) { _, newValue in
-            if !isFocused { editText = newValue }
-        }
     }
 
     private func navButton(_ systemName: String, enabled: Bool, action: @escaping () -> Void) -> some View {

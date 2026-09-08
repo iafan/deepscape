@@ -207,6 +207,10 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// Whether the window is in macOS full-screen. Drives the black-cornered rounding
     /// of the whole window surface when `roundedPaneCorners` is enabled.
     @Published var isFullScreen = false
+    /// Window regions that overlay content (the traffic-light buttons, currently). Injected
+    /// into the SwiftUI environment by `ContentView`; top-of-window controls read it via
+    /// `ObstructionReader` to inset themselves clear of the lights. See `WindowObstruction`.
+    @Published var obstructions: [WindowObstruction] = []
     var isFindBarVisible = false
     var alwaysOnTop = false
     var focusable = true
@@ -307,6 +311,30 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         }
     }
 
+    /// Recompute the window's content obstructions — currently the union of the visible
+    /// traffic-light buttons, in window base coordinates. Empty when the lights are hidden
+    /// or the window is full screen (macOS moves them out of the content region there), so
+    /// consumers get zero insets without knowing the window's chrome rules. Called whenever
+    /// something that moves the lights changes: window resize, full-screen toggle, or the
+    /// `trafficLightsHidden` config.
+    func updateObstructions() {
+        guard let window, !trafficLightsHidden, !isFullScreen else {
+            if !obstructions.isEmpty { obstructions = [] }
+            return
+        }
+        let buttons: [NSView] = [.closeButton, .miniaturizeButton, .zoomButton]
+            .compactMap { window.standardWindowButton($0) }
+            .filter { !$0.isHidden }
+        guard !buttons.isEmpty else {
+            if !obstructions.isEmpty { obstructions = [] }
+            return
+        }
+        // convert(_:to: nil) yields window base coordinates, matching PaneFrameReporter.
+        let union = buttons.reduce(CGRect.null) { $0.union($1.convert($1.bounds, to: nil)) }
+        let resolved = [WindowObstruction(frame: union, kind: .trafficLights)]
+        if resolved != obstructions { obstructions = resolved }
+    }
+
     func selectPreviousTab() {
         guard tabs.count > 1,
               let index = tabs.firstIndex(where: { $0.id == selectedTabID }) else { return }
@@ -349,6 +377,10 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         isWindowFocused = window.isKeyWindow
         isFullScreen = window.styleMask.contains(.fullScreen)
         configureWindowChrome()
+        // The buttons may not be laid out yet on the first pass; recompute now and once the
+        // run loop has positioned them.
+        updateObstructions()
+        DispatchQueue.main.async { [weak self] in self?.updateObstructions() }
 
         let becomeKey = NotificationCenter.default.addObserver(
             forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main
@@ -365,10 +397,19 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         ) { [weak self] _ in self?.isWindowFocused = false }
         let enterFullScreen = NotificationCenter.default.addObserver(
             forName: NSWindow.didEnterFullScreenNotification, object: window, queue: .main
-        ) { [weak self] _ in self?.isFullScreen = true }
+        ) { [weak self] _ in
+            self?.isFullScreen = true
+            self?.updateObstructions()
+        }
         let exitFullScreen = NotificationCenter.default.addObserver(
             forName: NSWindow.didExitFullScreenNotification, object: window, queue: .main
-        ) { [weak self] _ in self?.isFullScreen = false }
+        ) { [weak self] _ in
+            self?.isFullScreen = false
+            self?.updateObstructions()
+        }
+        let didResize = NotificationCenter.default.addObserver(
+            forName: NSWindow.didResizeNotification, object: window, queue: .main
+        ) { [weak self] _ in self?.updateObstructions() }
         let willClose = NotificationCenter.default.addObserver(
             forName: NSWindow.willCloseNotification, object: window, queue: .main
         ) { [weak self] _ in
@@ -381,7 +422,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             debugLog("WindowController: clearing tabs on window close")
             for group in self.rootPane.allGroups { group.tabs = [] }
         }
-        focusObservers = [becomeKey, resignKey, enterFullScreen, exitFullScreen, willClose]
+        focusObservers = [becomeKey, resignKey, enterFullScreen, exitFullScreen, didResize, willClose]
 
         updateWindowTitle()
     }
@@ -816,6 +857,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             for buttonType: NSWindow.ButtonType in [.closeButton, .miniaturizeButton, .zoomButton] {
                 window?.standardWindowButton(buttonType)?.isHidden = value
             }
+            updateObstructions()
         }
         applyWindowFrame(config)
     }

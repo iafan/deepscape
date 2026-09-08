@@ -242,6 +242,9 @@ struct ContentView: View, ThemeResolvingHost {
             cornerRadius: PaneView.paneCornerRadius
         ))
         .preferredColorScheme(toolbarColorScheme)
+        // Let top-of-window controls (URL bar, tab bar) inset themselves clear of the
+        // traffic lights via ObstructionReader.
+        .environment(\.windowObstructions, windowController.obstructions)
     }
 
     /// Top/trailing insets that place a top-trailing overlay at the active pane's
