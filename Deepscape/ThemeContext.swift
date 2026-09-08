@@ -50,3 +50,38 @@ extension AppSettings {
         ThemeContext(scheme: toolbarColorScheme(forSelectedTab: tab, inherited: inherited))
     }
 }
+
+/// A view that renders themed chrome/content and resolves the theme for its context.
+/// Conformers supply only the two inputs that vary by host — the selected tab and the
+/// inherited override scheme — and get the resolved themes (and their schemes) for free,
+/// so the resolution wrappers aren't copied into every host (ContentView, PaneView, …).
+protocol ThemeResolvingHost {
+    /// The tab whose style drives this context's theme (nil for chrome with no selected tab).
+    var themeSelectedTab: Tab? { get }
+    /// The override forced onto this subtree by an ancestor (window / parent tab), or nil
+    /// on a pure-inherit chain. See `PaneTreeView.inheritedScheme`.
+    var themeInheritedScheme: ColorScheme? { get }
+}
+
+extension ThemeResolvingHost {
+    /// Resolved theme for this context's content region (the selected tab's content).
+    var contentTheme: ThemeContext {
+        AppSettings.shared.contentTheme(forSelectedTab: themeSelectedTab, inherited: themeInheritedScheme)
+    }
+    /// Resolved theme for this context's toolbar/chrome.
+    var toolbarTheme: ThemeContext {
+        AppSettings.shared.toolbarTheme(forSelectedTab: themeSelectedTab, inherited: themeInheritedScheme)
+    }
+    var contentColorScheme: ColorScheme { contentTheme.scheme }
+    var toolbarColorScheme: ColorScheme { toolbarTheme.scheme }
+}
+
+extension View {
+    /// Apply a resolved theme to this subtree: pushes its scheme into the environment so
+    /// system-adaptive colors we don't set explicitly — TextField placeholders, secondary
+    /// text, focus rings — follow the theme rather than the window's OS appearance. The
+    /// canonical place to consume a `ThemeContext` alongside its explicit `.bg`/`.fg`.
+    func themed(_ theme: ThemeContext) -> some View {
+        environment(\.colorScheme, theme.scheme)
+    }
+}

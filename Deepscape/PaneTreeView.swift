@@ -142,6 +142,8 @@ struct PaneDivider: View {
     var thickness: CGFloat = 4
     /// Theme this divider is drawn in, so it matches the panes it sits between.
     var colorScheme: ColorScheme = .dark
+    /// The divider's colors, resolved at its scheme.
+    private var theme: ThemeContext { ThemeContext(scheme: colorScheme) }
     /// When true, the divider's fill is transparent so a gradient behind it (a
     /// top-level group's gradient background) shows through continuously.
     var transparentBackground: Bool = false
@@ -178,7 +180,7 @@ struct PaneDivider: View {
     var body: some View {
         let highlighted = hovered || dragging
         Rectangle()
-            .fill(transparentBackground ? Color.clear : AppSettings.shared.themeColor("colors.bg", for: colorScheme))
+            .fill(transparentBackground ? Color.clear : theme.bg)
             .frame(
                 width: orientation == .vertical ? thickness : nil,
                 height: orientation == .vertical ? nil : thickness
@@ -188,9 +190,9 @@ struct PaneDivider: View {
             // foreground line shown only when the "show split lines" setting is on.
             .overlay {
                 if highlighted {
-                    splitLine(color: AppSettings.shared.themeColor("colors.selectionBg", for: colorScheme))
+                    splitLine(color: theme.color("colors.selectionBg"))
                 } else if AppSettings.shared.showSplitLines.boolValue {
-                    splitLine(color: AppSettings.shared.themeColor("colors.fg", for: colorScheme).opacity(0.06))
+                    splitLine(color: theme.fg.opacity(0.06))
                 }
             }
             .contentShape(Rectangle())
@@ -219,7 +221,7 @@ struct PaneDivider: View {
 /// A single pane: an optional in-content tab bar plus the selected tab's surface.
 /// The tab bar reuses the exact `TabBar` configuration ContentView uses for the
 /// window, so a pane's tabs look and behave identically to a window's tabs.
-struct PaneView: View {
+struct PaneView: View, ThemeResolvingHost {
     @ObservedObject var group: TabGroup
     let store: TabViewStore
     let projectDir: String?
@@ -255,20 +257,10 @@ struct PaneView: View {
         }
     }
 
-    private var toolbarColorScheme: ColorScheme {
-        AppSettings.shared.toolbarColorScheme(forSelectedTab: group.selectedTab, inherited: inheritedScheme)
-    }
-
-    private var contentColorScheme: ColorScheme {
-        AppSettings.shared.contentColorScheme(forSelectedTab: group.selectedTab, inherited: inheritedScheme)
-    }
-
-    /// The resolved content theme for this pane's selected tab — the single value that
-    /// bundles `contentColorScheme` with its colors. Passed to content components (the
-    /// URL bar today) so they never re-resolve the scheme or refetch colors by key.
-    private var contentTheme: ThemeContext {
-        AppSettings.shared.contentTheme(forSelectedTab: group.selectedTab, inherited: inheritedScheme)
-    }
+    // ThemeResolvingHost: a pane resolves against its selected tab and the override its
+    // ancestor forced on it. `contentTheme`/`toolbarTheme` (+ their schemes) come free.
+    var themeSelectedTab: Tab? { group.selectedTab }
+    var themeInheritedScheme: ColorScheme? { inheritedScheme }
 
     /// Whether this pane is the window's active pane. Only the active pane shows the
     /// focused tab-highlight, so a split reads like several independent windows.
@@ -333,7 +325,7 @@ struct PaneView: View {
                 color.color
                     .padding(gradientBleedEdge, -gradientBleed)
             case .gradient(let gradient):
-                let bg = AppSettings.shared.themeColor("colors.bg", for: toolbarColorScheme)
+                let bg = toolbarTheme.bg
                 let start = gradient.start?.color ?? bg.opacity(0)
                 let end = gradient.end?.color ?? bg.opacity(0)
                 let direction = gradientDirection
@@ -365,7 +357,7 @@ struct PaneView: View {
 
     var body: some View {
         paneLayout
-            .background(AppSettings.shared.themeColor("colors.bg", for: toolbarColorScheme))
+            .background(toolbarTheme.bg)
             // Report this pane's window-relative frame so keyboard navigation can treat
             // panes like windows (converted to screen coords live, at navigation time).
             .background(PaneFrameReporter { group.frameInWindow = $0 })
@@ -433,7 +425,7 @@ struct PaneView: View {
                     // clip masks the backing layer subtree, so the embedded terminal/web
                     // NSViews are clipped natively — no overlaid corner masks needed.
                     ZStack {
-                        AppSettings.shared.themeColor("colors.bg", for: contentColorScheme)
+                        contentTheme.bg
                         if tab.surface?.app == .terminal {
                             // Terminals route through TerminalPane, which shows either the
                             // live terminal or a "click to run" card for a manual command.
@@ -441,10 +433,10 @@ struct PaneView: View {
                                 store: store,
                                 tab: tab,
                                 projectDir: projectDir,
-                                style: contentColorScheme == .light ? "light" : "dark",
+                                style: contentTheme.styleName,
                                 isActive: isActivePane && windowController.isWindowFocused,
-                                bgColor: AppSettings.shared.themeColor("colors.bg", for: contentColorScheme),
-                                fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme)
+                                bgColor: contentTheme.bg,
+                                fgColor: contentTheme.fg
                             )
                         } else if tab.surface?.app == .browser {
                             // Browser tabs route through BrowserPane, which shows either the
@@ -458,8 +450,8 @@ struct PaneView: View {
                                 initialUrl: tab.surface?.initialUrl,
                                 browserURL: tab.surface?.browserURL,
                                 autoOpen: tab.surface?.autoOpen ?? false,
-                                bgColor: AppSettings.shared.themeColor("colors.bg", for: contentColorScheme),
-                                fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme),
+                                bgColor: contentTheme.bg,
+                                fgColor: contentTheme.fg,
                                 urlFont: ThemeFont.regular(),
                                 isActive: isActivePane && windowController.isWindowFocused
                             ) {
@@ -491,7 +483,7 @@ struct PaneView: View {
                                             store: store,
                                             selectedTab: tab,
                                             projectDir: projectDir,
-                                            style: contentColorScheme == .light ? "light" : "dark",
+                                            style: contentTheme.styleName,
                                             isActive: isActivePane && windowController.isWindowFocused
                                         )
                                         paneStartOverlays
@@ -508,7 +500,7 @@ struct PaneView: View {
                                 store: store,
                                 selectedTab: tab,
                                 projectDir: projectDir,
-                                style: contentColorScheme == .light ? "light" : "dark",
+                                style: contentTheme.styleName,
                                 isActive: isActivePane && windowController.isWindowFocused
                             )
                             paneStartOverlays
@@ -608,8 +600,8 @@ struct PaneView: View {
     @ViewBuilder private var paneStartOverlays: some View {
         if let tab = group.selectedTab, tab.surface?.app == .new {
             StartPane(
-                bgColor: AppSettings.shared.themeColor("colors.bg", for: contentColorScheme),
-                fgColor: AppSettings.shared.themeColor("colors.fg", for: contentColorScheme),
+                bgColor: contentTheme.bg,
+                fgColor: contentTheme.fg,
                 isActive: isActivePane && windowController.isWindowFocused,
                 onBrowser: { setSelected { $0.title = "Browser"; $0.updateSurface { $0.app = .browser } } },
                 onTerminal: { setSelected { $0.title = "Terminal"; $0.updateSurface { $0.app = .terminal } } },

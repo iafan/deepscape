@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-struct ContentView: View {
+struct ContentView: View, ThemeResolvingHost {
     @ObservedObject var windowController: WindowController
     @State private var tabViewStore = TabViewStore()
     @State private var find = FindCoordinator()
@@ -24,13 +24,9 @@ struct ContentView: View {
         AppSettings.shared.schemeOverride(windowController.styleOverride)
     }
 
-    private var toolbarColorScheme: ColorScheme {
-        AppSettings.shared.toolbarColorScheme(forSelectedTab: selectedTab, inherited: windowScheme)
-    }
-
-    private var contentColorScheme: ColorScheme {
-        AppSettings.shared.contentColorScheme(forSelectedTab: selectedTab, inherited: windowScheme)
-    }
+    // ThemeResolvingHost: the window resolves against its selected tab and its own override.
+    var themeSelectedTab: Tab? { selectedTab }
+    var themeInheritedScheme: ColorScheme? { windowScheme }
 
     private var projectDir: String? {
         guard let configPath = windowController.configPath else { return nil }
@@ -238,7 +234,7 @@ struct ContentView: View {
             .frame(width: geo.size.width, height: geo.size.height)
         }
         .ignoresSafeArea(.container, edges: .top)
-        .background(AppSettings.shared.themeColor("colors.bg", for: toolbarColorScheme))
+        .background(toolbarTheme.bg)
         // In full screen, round the whole window surface with black corners (regardless of
         // theme). macOS otherwise fills the display edge-to-edge with square corners.
         .modifier(FullScreenRoundedClip(

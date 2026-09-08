@@ -94,10 +94,9 @@ struct URLBarView: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(theme.bg)
-        // Drive the resolved scheme into the environment so system-adaptive colors that we
-        // don't set explicitly — most visibly the TextField's placeholder — match the
-        // theme instead of following the window's OS appearance.
-        .environment(\.colorScheme, theme.scheme)
+        // Match system-adaptive colors we don't set explicitly (most visibly the
+        // TextField placeholder) to the resolved theme, not the window's OS appearance.
+        .themed(theme)
         .onAppear { editText = urlString }
         // Follow live navigation, but never overwrite what the user is typing.
         .onChange(of: urlString) { _, newValue in
