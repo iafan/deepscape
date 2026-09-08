@@ -35,12 +35,6 @@ class AppSettings {
 
     // MARK: - Helpers
 
-    func themeColor(_ baseKey: String) -> Color {
-        let suffix = style.stringValue == "light" ? "light" : "dark"
-        let hex = SettingsStore.shared.string(forKey: "\(baseKey).\(suffix)")
-        return Color(hex: hex) ?? .gray
-    }
-
     func themeColor(_ baseKey: String, for colorScheme: ColorScheme) -> Color {
         let suffix = colorScheme == .light ? "light" : "dark"
         let hex = SettingsStore.shared.string(forKey: "\(baseKey).\(suffix)")

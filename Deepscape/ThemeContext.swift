@@ -49,6 +49,13 @@ extension AppSettings {
     func toolbarTheme(forSelectedTab tab: Tab? = nil, inherited: ColorScheme? = nil) -> ThemeContext {
         ThemeContext(scheme: toolbarColorScheme(forSelectedTab: tab, inherited: inherited))
     }
+
+    /// The theme for context-free chrome that follows the global style only (no window /
+    /// tab override) — the About window, dialogs, standalone overlays. Equivalent to the
+    /// no-scheme `themeColor(_:)`, bundled so those sites read colors the same way.
+    var globalTheme: ThemeContext {
+        ThemeContext(scheme: style.stringValue == "light" ? .light : .dark)
+    }
 }
 
 /// A view that renders themed chrome/content and resolves the theme for its context.

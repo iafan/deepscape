@@ -475,7 +475,7 @@ class LeaderKeyManager {
         panel.contentView = NSHostingView(rootView: CursorDotView(
             size: dotSize,
             outlineColor: Color.black.opacity(0.15),
-            accentColor: AppSettings.shared.themeColor("colors.selectionBg")))
+            accentColor: AppSettings.shared.globalTheme.color("colors.selectionBg")))
         cursorDotPanel = panel
 
         let origin = NSPoint(x: cursor.x - dotSize / 2, y: cursor.y - dotSize / 2)

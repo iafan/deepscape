@@ -162,7 +162,7 @@ final class PaneHighlightOverlay {
         // Resolve the colors once, here, and pass them into the dumb views below. The
         // halo is a soft translucent-black band under the accent stroke.
         let outlineColor = Color.black.opacity(0.15)
-        let accentColor = AppSettings.shared.themeColor("colors.selectionBg")
+        let accentColor = AppSettings.shared.globalTheme.color("colors.selectionBg")
         let content = ZStack {
             PaneBorderView(radii: radii, outlineColor: outlineColor, accentColor: accentColor)
             if let mode { mode.overlay(outlineColor: outlineColor, accentColor: accentColor) }

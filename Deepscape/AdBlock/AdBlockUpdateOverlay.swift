@@ -95,9 +95,9 @@ private struct AdBlockUpdateView: View {
 
     // Deepscape theme colors (not the OS system colors), so the window matches the preferred
     // light/dark style from settings like every other Deepscape tool window.
-    private var bg: Color { AppSettings.shared.themeColor("colors.bg") }
-    private var fg: Color { AppSettings.shared.themeColor("colors.fg") }
-    private var accent: Color { AppSettings.shared.themeColor("colors.selectionBg") }
+    private var bg: Color { AppSettings.shared.globalTheme.bg }
+    private var fg: Color { AppSettings.shared.globalTheme.fg }
+    private var accent: Color { AppSettings.shared.globalTheme.color("colors.selectionBg") }
 
     var body: some View {
         VStack(spacing: 12) {

@@ -66,6 +66,7 @@ struct TabStripView: View {
 
     var body: some View {
         let settings = AppSettings.shared
+        let theme = ThemeContext(scheme: colorScheme)
         let highlightActive = settings.highlightActiveTab.boolValue && isWindowFocused
         TabBar(
             style: toolbarStyle.tabBarStyle,
@@ -78,14 +79,12 @@ struct TabStripView: View {
                              tooltip: display == tab.title ? nil : tab.title)
             },
             selectedIndex: tabs.firstIndex { $0.id == selectedTabID },
-            highlightBgColor: highlightActive
-                ? settings.themeColor("colors.selectionBg", for: colorScheme) : nil,
-            highlightFgColor: highlightActive
-                ? settings.themeColor("colors.selectionFg", for: colorScheme) : nil,
-            fgColor: settings.themeColor("colors.fg", for: colorScheme),
-            headingColor: settings.themeColor("colors.heading", for: colorScheme),
-            backgroundColor: settings.themeColor("colors.bg", for: colorScheme),
-            selectionColor: settings.themeColor("colors.selectionBg", for: colorScheme),
+            highlightBgColor: highlightActive ? theme.color("colors.selectionBg") : nil,
+            highlightFgColor: highlightActive ? theme.color("colors.selectionFg") : nil,
+            fgColor: theme.fg,
+            headingColor: theme.color("colors.heading"),
+            backgroundColor: theme.bg,
+            selectionColor: theme.color("colors.selectionBg"),
             animateSelection: settings.animateTabSelection.boolValue,
             tabBarBackgroundColor: tabBarColors?.background?.color,
             inactiveButtonBackgroundColor: tabBarColors?.inactiveButtonBackground?.color,

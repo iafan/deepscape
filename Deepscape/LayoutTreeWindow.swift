@@ -240,7 +240,7 @@ final class LayoutTreeModel: ObservableObject {
 struct LayoutTreeView: View {
     @ObservedObject var model: LayoutTreeModel
 
-    private var bg: Color { AppSettings.shared.themeColor("colors.bg") }
+    private var bg: Color { AppSettings.shared.globalTheme.bg }
 
     var body: some View {
         Group {
@@ -274,9 +274,9 @@ private struct LayoutTreeRow: View {
 
     // Deepscape theme colors (not the OS system colors), so the window matches the
     // preferred light/dark style from settings like every other Deepscape window.
-    private var fg: Color { AppSettings.shared.themeColor("colors.fg") }
+    private var fg: Color { AppSettings.shared.globalTheme.fg }
     private var secondary: Color { fg.opacity(0.5) }
-    private var accent: Color { AppSettings.shared.themeColor("colors.selectionBg") }
+    private var accent: Color { AppSettings.shared.globalTheme.color("colors.selectionBg") }
 
     var body: some View {
         if let children = node.childrenOrNil {

@@ -177,13 +177,14 @@ struct DeepscapeApp: App {
             }
             CommandGroup(replacing: .appInfo) {
                 Button {
-                    let isLight = AppSettings.shared.style.stringValue == "light"
+                    let theme = AppSettings.shared.globalTheme
+                    let isLight = theme.scheme == .light
                     AboutWindowController.shared.show(
                         appearance: NSAppearance(named: isLight ? .aqua : .darkAqua)!,
-                        bgColor: AppSettings.shared.themeColor("colors.bg"),
-                        fgColor: AppSettings.shared.themeColor("colors.fg"),
-                        secondaryFgColor: AppSettings.shared.themeColor("colors.fg").opacity(0.5),
-                        linkColor: AppSettings.shared.themeColor("colors.link")
+                        bgColor: theme.bg,
+                        fgColor: theme.fg,
+                        secondaryFgColor: theme.fg.opacity(0.5),
+                        linkColor: theme.color("colors.link")
                     )
                 } label: {
                     Label("About Deepscape", systemImage: "info.circle")

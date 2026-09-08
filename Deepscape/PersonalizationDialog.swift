@@ -384,8 +384,8 @@ class PersonalizationDialog: NSPanel, NSWindowDelegate {
 
         model.onChange = { [weak self] personalization in self?.onChange?(personalization) }
         model.load(personalization,
-                   bg: AppSettings.shared.themeColor("colors.bg"),
-                   fg: AppSettings.shared.themeColor("colors.fg"))
+                   bg: AppSettings.shared.globalTheme.bg,
+                   fg: AppSettings.shared.globalTheme.fg)
 
         // Size to fit the SwiftUI content, then center over the parent window.
         contentView?.layoutSubtreeIfNeeded()

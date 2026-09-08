@@ -120,7 +120,7 @@ struct WindowDragStripBar: View {
                 Rectangle()
                     .fill(
                         hovered
-                            ? AppSettings.shared.themeColor("colors.selectionBg")
+                            ? AppSettings.shared.globalTheme.color("colors.selectionBg")
                             : Color.clear
                     )
                     .frame(height: 4)

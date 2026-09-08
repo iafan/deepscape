@@ -114,15 +114,15 @@ class WebViewContainer: NSView {
 
     func showError(message: String, detail: String?, buttons: [PlaceholderButton] = []) {
         errorOverlay?.removeFromSuperview()
-        let colorScheme = self.colorScheme
+        let theme = ThemeContext(scheme: colorScheme)
         let hosting = NSHostingView(rootView:
-            PlaceholderPanel(bgColor: AppSettings.shared.themeColor("colors.bg", for: colorScheme)) {
+            PlaceholderPanel(bgColor: theme.bg) {
                 PlaceholderMessage(
                     systemImage: "exclamationmark.triangle",
                     text: message,
                     detail: detail,
                     buttons: buttons,
-                    fgColor: AppSettings.shared.themeColor("colors.fg", for: colorScheme)
+                    fgColor: theme.fg
                 )
             }
         )
@@ -188,14 +188,14 @@ class WebViewContainer: NSView {
             return
         }
 
-        let colorScheme = self.colorScheme
+        let theme = ThemeContext(scheme: colorScheme)
         let hosting = NSHostingView(rootView:
-            PlaceholderPanel(bgColor: AppSettings.shared.themeColor("colors.bg", for: colorScheme)) {
+            PlaceholderPanel(bgColor: theme.bg) {
                 AuthChallengeView(
                     host: challenge.host,
                     realm: challenge.realm,
                     failed: challenge.failed,
-                    fgColor: AppSettings.shared.themeColor("colors.fg", for: colorScheme),
+                    fgColor: theme.fg,
                     onSubmit: { username, password in
                         challenge.submit(username: username, password: password)
                     },
