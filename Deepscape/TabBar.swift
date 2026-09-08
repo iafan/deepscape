@@ -332,13 +332,9 @@ struct TabBar: View {
             // centering inset that clears the traffic lights). Stable against the frame we
             // get, since horizontal tabs keep their natural width, so no relayout loop.
             .background(Color.clear.preference(key: TabContentLengthPreference.self, value: contentLength))
-            // Fade the edges when tabs are scrolled out of view on that side.
-            .overlay(alignment: axisIsVertical ? .top : .leading) {
-                edgeFade(leading: true, hidden: leadingHidden, vertical: axisIsVertical)
-            }
-            .overlay(alignment: axisIsVertical ? .bottom : .trailing) {
-                edgeFade(leading: false, hidden: trailingHidden, vertical: axisIsVertical)
-            }
+            // Fade the tabs themselves to transparency at any edge they're scrolled past,
+            // revealing whatever sits behind the strip (rather than painting over them).
+            .mask(edgeFadeMask(leadingHidden: leadingHidden, trailingHidden: trailingHidden, vertical: axisIsVertical))
             // Point a triangle toward a notification tab hidden past that edge, inviting
             // the user to scroll that way.
             .overlay(alignment: axisIsVertical ? .top : .leading) {
@@ -357,19 +353,32 @@ struct TabBar: View {
         .onAppear { DispatchQueue.main.async { animationsEnabled = true } }
     }
 
-    /// A fade-out gradient hugging one edge of the scroll viewport, ramping from the
-    /// strip's background color (fully opaque at the edge) to clear. It has a fixed
-    /// length and is shown only when tabs are scrolled past that edge.
-    @ViewBuilder
-    private func edgeFade(leading: Bool, hidden: CGFloat, vertical: Bool) -> some View {
-        if hidden > 0 {
-            LinearGradient(
-                colors: [backgroundColor, backgroundColor.opacity(0)],
-                startPoint: vertical ? (leading ? .top : .bottom) : (leading ? .leading : .trailing),
-                endPoint: vertical ? (leading ? .bottom : .top) : (leading ? .trailing : .leading)
-            )
-            .frame(width: vertical ? nil : fadeLength, height: vertical ? fadeLength : nil)
-            .allowsHitTesting(false)
+    /// Alpha mask for the scroll viewport: opaque everywhere except a `fadeLength` ramp to
+    /// clear at each edge the tabs are scrolled past, so the tab content fades to
+    /// transparency there. An edge with nothing hidden stays fully opaque (no fade).
+    private func edgeFadeMask(leadingHidden: CGFloat, trailingHidden: CGFloat, vertical: Bool) -> some View {
+        let leadingStart: Color = leadingHidden > 0 ? .clear : .black
+        let trailingEnd: Color = trailingHidden > 0 ? .clear : .black
+        let leadingRamp = LinearGradient(colors: [leadingStart, .black],
+                                         startPoint: vertical ? .top : .leading,
+                                         endPoint: vertical ? .bottom : .trailing)
+        let trailingRamp = LinearGradient(colors: [.black, trailingEnd],
+                                          startPoint: vertical ? .top : .leading,
+                                          endPoint: vertical ? .bottom : .trailing)
+        return Group {
+            if vertical {
+                VStack(spacing: 0) {
+                    leadingRamp.frame(height: fadeLength)
+                    Rectangle().fill(Color.black)
+                    trailingRamp.frame(height: fadeLength)
+                }
+            } else {
+                HStack(spacing: 0) {
+                    leadingRamp.frame(width: fadeLength)
+                    Rectangle().fill(Color.black)
+                    trailingRamp.frame(width: fadeLength)
+                }
+            }
         }
     }
 
