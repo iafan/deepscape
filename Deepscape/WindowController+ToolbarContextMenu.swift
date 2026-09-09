@@ -76,7 +76,7 @@ extension WindowController {
         if let item = toolbarMenuItems["trafficLights"] { return item }
         let item = NSMenuItem(title: "Hide traffic lights", action: #selector(toggleTrafficLights(_:)), keyEquivalent: "")
         item.target = self
-        item.image = Self.blankIcon
+        item.image = NSImage(systemSymbolName: "circle.grid.2x1.left.filled", accessibilityDescription: nil)
         toolbarMenuItems["trafficLights"] = item
         return item
     }
