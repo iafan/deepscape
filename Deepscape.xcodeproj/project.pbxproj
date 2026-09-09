@@ -68,7 +68,6 @@
 				FocusGrabber.swift,
 				FSEventDebouncer.swift,
 				FSEventWatcher.swift,
-				InputResolver.swift,
 				PlaceholderPanel.swift,
 				StartPane.swift,
 				TabBar.swift,
