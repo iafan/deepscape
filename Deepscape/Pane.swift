@@ -69,13 +69,15 @@ indirect enum PaneConfig: Codable, Equatable {
 
         /// A browser config's fields.
         struct Browser: Equatable {
-            /// The URL a browser tab loads when it has no restored `currentUrl` — the seed set
-            /// explicitly by the user. Live navigation (redirects, link clicks) never changes
-            /// this. Analogous to `initialWorkingDirectory` for terminals.
+            /// The URL a browser tab loads — the seed set explicitly by the user. Live
+            /// navigation (redirects, link clicks) never changes this. When set it always
+            /// wins and `currentUrl` is omitted on save. Analogous to `initialWorkingDirectory`
+            /// for terminals.
             var initialUrl: URL?
             /// A browser tab's live location, written automatically on save so a restored tab
-            /// reopens where it was left. Preferred over `initialUrl` on load. Machine-managed
-            /// (not authored by hand); analogous to `workingDirectory` for terminals.
+            /// reopens where it was left. Used only when `initialUrl` is unset (and omitted on
+            /// save when it is set). Machine-managed (not authored by hand); analogous to
+            /// `workingDirectory` for terminals.
             var currentUrl: URL?
             /// Whether the web view loads immediately. Defaults to false (omitted): the tab
             /// shows a "click to open" card that loads the URL only on click. The browser
@@ -91,9 +93,12 @@ indirect enum PaneConfig: Codable, Equatable {
             var command: String?
             /// Terminal current directory (absolute path). Written automatically on save,
             /// capturing the shell's live directory; restores a session where it was left.
+            /// Used only when `initialWorkingDirectory` is unset (and omitted on save when it
+            /// is set).
             var workingDirectory: String?
-            /// Terminal initial directory (absolute path), set explicitly by the user. Used
-            /// only when a new session starts; a restored session prefers `workingDirectory`.
+            /// Terminal initial directory (absolute path), set explicitly by the user. When
+            /// set it always wins: the session starts here and `workingDirectory` is omitted
+            /// on save.
             var initialWorkingDirectory: String?
             /// When a `command` is set, whether it runs immediately on surface creation.
             /// Defaults to false (omitted): the terminal shows a "click to run" card and

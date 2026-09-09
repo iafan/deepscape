@@ -221,8 +221,9 @@ extension WindowController {
             content = .browser(.init(
                 // The seed is the user's, never touched by navigation; the live location is
                 // snapshotted separately into `currentUrl` so a restore reopens where the tab was.
+                // When a seed is set it always wins, so the live location is moot — skip it.
                 initialUrl: b.initialUrl,
-                currentUrl: tabID.map { liveURL(forTab: $0, surface: surface) } ?? b.currentUrl,
+                currentUrl: b.initialUrl != nil ? nil : (tabID.map { liveURL(forTab: $0, surface: surface) } ?? b.currentUrl),
                 // Written only when true (non-default); a missing flag means show the open card.
                 autoOpen: b.autoOpen ? true : nil,
                 injectScripts: b.injectScripts.isEmpty ? nil : b.injectScripts,
@@ -231,7 +232,8 @@ extension WindowController {
         case .terminal(let t):
             content = .terminal(.init(
                 command: t.command,
-                workingDirectory: tabID.map { livePwd(forTab: $0, surface: surface) } ?? t.workingDirectory,
+                // When an initial directory is set it always wins, so the live cwd is moot — skip it.
+                workingDirectory: t.initialWorkingDirectory != nil ? nil : (tabID.map { livePwd(forTab: $0, surface: surface) } ?? t.workingDirectory),
                 initialWorkingDirectory: t.initialWorkingDirectory,
                 autorun: t.autorun ? true : nil,
                 sendSequence: t.sendSequence

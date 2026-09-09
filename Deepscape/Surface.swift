@@ -43,13 +43,14 @@ struct Surface: Equatable, Identifiable {
 
     /// A browser surface's state.
     struct Browser: Equatable {
-        /// The URL a browser tab loads when it has no restored `currentUrl` — the seed set
-        /// explicitly by the user (config, or the Edit dialog). Never overwritten by live
-        /// navigation. Analogous to a terminal's `initialWorkingDirectory`.
+        /// The URL a browser tab loads — the seed set explicitly by the user (config, or the
+        /// Edit dialog). Never overwritten by live navigation. When set it always wins: the
+        /// tab reopens at this URL and the live `currentUrl` is not even persisted. Analogous
+        /// to a terminal's `initialWorkingDirectory`.
         var initialUrl: URL?
         /// A browser tab's live location, snapshotted on save so a restored tab reopens where
-        /// it was left (redirects and link clicks included). Preferred over `initialUrl` when
-        /// present. Analogous to a terminal's `workingDirectory`; nil for a fresh tab.
+        /// it was left (redirects and link clicks included). Used only when `initialUrl` is
+        /// unset. Analogous to a terminal's `workingDirectory`; nil for a fresh tab.
         var currentUrl: URL?
         /// Whether the web view loads immediately. When false (the default), the tab shows a
         /// "click to open" card with the URL and only loads it on click/Enter — the browser
@@ -58,9 +59,10 @@ struct Surface: Equatable, Identifiable {
         var autoOpen: Bool = false
         var injectScripts: [URL] = []
 
-        /// The URL a browser surface actually loads: its restored live location if any, else
-        /// the user's seed. nil means the tab has no URL yet (shows the start-pane chooser).
-        var url: URL? { currentUrl ?? initialUrl }
+        /// The URL a browser surface actually loads: the user's seed when set (it always
+        /// wins), else its restored live location. nil means the tab has no URL yet (shows
+        /// the start-pane chooser).
+        var url: URL? { initialUrl ?? currentUrl }
     }
 
     /// A terminal surface's state.
@@ -68,12 +70,11 @@ struct Surface: Equatable, Identifiable {
         var command: String?
         /// Terminal current directory (absolute). Tracked live and persisted so a restored
         /// terminal reopens where it was left; nil falls back to the project directory /
-        /// shell default. Distinct from `initialWorkingDirectory`, which is used only when a
-        /// brand-new session starts.
+        /// shell default. Used only when `initialWorkingDirectory` is unset.
         var workingDirectory: String?
-        /// Terminal initial directory (absolute), set explicitly by the user. Used when a new
-        /// session starts (including a manual command's run card); a restored session prefers
-        /// its live `workingDirectory` instead. nil falls back to the project directory.
+        /// Terminal initial directory (absolute), set explicitly by the user. When set it
+        /// always wins: the command always runs in this directory and the live
+        /// `workingDirectory` is not even persisted. nil falls back to the project directory.
         var initialWorkingDirectory: String?
         /// When a `command` is set, whether it runs immediately. False shows a "click to run"
         /// card instead. No effect without a `command`.

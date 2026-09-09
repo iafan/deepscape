@@ -235,12 +235,12 @@ class TabViewStore {
         reg.cachedSurfaces[key] = surface
     }
 
-    /// The directory a terminal should start in. A restored session prefers its live
-    /// (persisted) `workingDirectory`; a new session uses the user's explicit
-    /// `initialWorkingDirectory`. Either falls back to the project directory (then
-    /// Ghostty's shell default). Guards against a saved dir that has since been removed.
+    /// The directory a terminal should start in. The user's explicit `initialWorkingDirectory`
+    /// always wins when set; otherwise a restored session uses its live (persisted)
+    /// `workingDirectory`. Either falls back to the project directory (then Ghostty's shell
+    /// default). Guards against a saved dir that has since been removed.
     private static func resolveWorkingDirectory(_ surface: Surface, projectDir: String?) -> String? {
-        guard let dir = surface.terminal?.workingDirectory ?? surface.terminal?.initialWorkingDirectory else { return projectDir }
+        guard let dir = surface.terminal?.initialWorkingDirectory ?? surface.terminal?.workingDirectory else { return projectDir }
         var isDir: ObjCBool = false
         if FileManager.default.fileExists(atPath: dir, isDirectory: &isDir), isDir.boolValue {
             return dir
