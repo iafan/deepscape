@@ -461,6 +461,16 @@ struct PaneView: View, ThemeResolvingHost {
     }
 
     @ViewBuilder private var paneContent: some View {
+        // INVARIANT: this is a single SwiftUI slot shared by whatever tab is selected in the
+        // group. Switching between tabs of the SAME kind reuses the branch's view (and thus
+        // its @State), because the structural identity is unchanged. So any per-surface,
+        // *latching* @State a branch holds — a value that stays semantically wrong if carried
+        // onto a different surface (e.g. TerminalPane's `isRunning`, BrowserPane's `didOpen`)
+        // — MUST pin the branch's identity with `.id(tab.surfaceID)`, or a stale value/callback
+        // from the previous tab leaks onto the new one. Transient state that self-corrects on
+        // the next event/layout (divider drags, hover, measured sizes) doesn't need this, and
+        // NSViewRepresentable hosts (TabContentContainerView) reconcile per-tab in updateNSView
+        // and hold no SwiftUI @State — so plugin/app and start panes need no `.id`.
         ZStack {
             if let tab = group.selectedTab {
                 switch tab.pane {
@@ -505,6 +515,13 @@ struct PaneView: View, ThemeResolvingHost {
                                 bgColor: contentTheme.bg,
                                 fgColor: contentTheme.fg
                             )
+                            // Identify the pane by its surface so a tab switch within the
+                            // group builds a fresh TerminalPane instead of reusing this
+                            // slot's @State (isRunning) and its container callback. Without
+                            // this, the reused isRunning is aliased across surfaces and a
+                            // stale onRunningChanged from the previous tab's terminal (on its
+                            // exit) flips the current tab's run card over its live surface.
+                            .id(tab.surfaceID)
                         } else if tab.surface?.app == .browser {
                             // Browser tabs route through BrowserPane, which shows either the
                             // web view or a "click to open" card for a URL-bearing tab whose
