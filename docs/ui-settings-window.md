@@ -11,3 +11,7 @@ Open Settings with **Cmd+,** (or via the app menu). The Defaults tab contains:
 - **Default window geometry** — X, Y, Width, and Height percentages (relative to the screen) applied to windows that are not opened from a configuration file. The defaults are X 25%, Y 25%, Width 50%, Height 50%.
 - **Window inset** — shrinks each window by this many points on all sides. The default of 1 pt gives flush tiling.
 - **Expanded window size** — the size of the focused window created when detaching a tab with ⌘⌥Enter, as a percentage of the screen. Default is 95%.
+
+## Register as Default Browser
+
+The **Deepscape ▸ Register as Default Browser…** menu item (just below **Settings…**) asks macOS to make Deepscape the default handler for `http` and `https` links. macOS shows its own confirmation prompt — the choice can't be set silently — and once confirmed, web links opened from other apps (Mail, Slack, Messages, Finder, etc.) open as a new tab in Deepscape's front window, or in a new browser window if none is open. Deepscape is also offered as an alternate opener for local HTML files.

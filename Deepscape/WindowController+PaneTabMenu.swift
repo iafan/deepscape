@@ -21,6 +21,18 @@ extension WindowController {
         group.selectedTabID = tab.id
     }
 
+    /// Open `url` in a new selected browser tab in the active group. Used when another app
+    /// hands us a link (default-browser routing), where there's no source tab to anchor to.
+    func openURL(_ url: URL) {
+        let group = activeGroup
+        let title = url.port.map { "\(url.host ?? "New Tab"):\($0)" } ?? url.host ?? "New Tab"
+        let surface = Surface(content: .browser(.init(currentUrl: url)))
+        let tab = Tab(title: title, surface: surface)
+        group.tabs.append(tab)
+        group.selectedTabID = tab.id
+        activeGroupID = group.id
+    }
+
     /// Open `url` in a new browser tab next to the tab that currently owns `sourceSurfaceID`,
     /// inheriting its inject scripts and theme override. When `background` is true the tab is
     /// inserted but left unselected; otherwise it's selected and its group made active.

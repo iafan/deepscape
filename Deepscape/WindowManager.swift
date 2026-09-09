@@ -170,9 +170,13 @@ class WindowManager {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.016, execute: adjust)
     }
 
-    func createBrowserWindow() {
+    /// Open a new window holding a single browser surface, optionally seeded with `url`.
+    /// Central builder for every "new browser window" path — the New Browser Window command,
+    /// default-browser link routing, and the Settings / theme-preview panels — so they all
+    /// construct the same scene instead of hand-rolling the config tree.
+    func createBrowserWindow(url: URL? = nil, title: String = "Browser") {
         let config = WindowConfig(scene: .group(.init(children: [
-            .surface(.init(title: "Browser", content: .browser(.init())))
+            .surface(.init(title: title, content: .browser(.init(currentUrl: url))))
         ])))
         createWindow(config: config)
         NSApp.activate(ignoringOtherApps: true)
