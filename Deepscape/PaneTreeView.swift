@@ -275,6 +275,25 @@ struct PaneView: View, ThemeResolvingHost {
         }
     }
 
+    /// Thickness of the toolbar band (matching the tab strip's own size) used to place the
+    /// personalization background behind the pane: the strip's intrinsic height for a
+    /// horizontal toolbar, or the sidebar width for a vertical one.
+    private var toolbarBandThickness: CGFloat {
+        group.toolbarPosition.isVertical
+            ? group.toolbarWidth
+            : TabBar.intrinsicHeight(for: group.toolbarStyle.tabBarStyle) + stripInset * 2
+    }
+
+    /// Which edge the toolbar band hugs, so the personalization sits over the tab strip.
+    private var toolbarBandAlignment: Alignment {
+        switch group.toolbarPosition {
+        case .top: return .top
+        case .bottom: return .bottom
+        case .left: return .leading
+        case .right: return .trailing
+        }
+    }
+
     // ThemeResolvingHost: a pane resolves against its selected tab and the override its
     // ancestor forced on it. `contentTheme`/`toolbarTheme` (+ their schemes) come free.
     var themeSelectedTab: Tab? { group.selectedTab }
@@ -375,6 +394,16 @@ struct PaneView: View, ThemeResolvingHost {
 
     var body: some View {
         paneLayout
+            // The personalization + its bleed, drawn as a band at the toolbar edge BEHIND the
+            // whole pane (so it shows under the content's rounded corners and seam). Kept
+            // separate from the strip itself, which sits in front for hit-testing.
+            .background(alignment: toolbarBandAlignment) {
+                personalizationBackground
+                    .frame(
+                        width: group.toolbarPosition.isVertical ? toolbarBandThickness : nil,
+                        height: group.toolbarPosition.isVertical ? nil : toolbarBandThickness
+                    )
+            }
             .background(toolbarTheme.bg)
             // Report this pane's window-relative frame so keyboard navigation can treat
             // panes like windows (converted to screen coords live, at navigation time).
@@ -639,12 +668,12 @@ struct PaneView: View, ThemeResolvingHost {
         .fixedSize(horizontal: false, vertical: !group.toolbarPosition.isVertical)
         // The bar's natural content length drives the centering mirror above.
         .onPreferenceChange(TabContentLengthPreference.self) { tabsContentLength = $0 }
-        // Personalization behind the toolbar, bleeding toward the content (top-level only).
-        .background(personalizationBackground)
-        // Draw the strip (and its bleeding gradient) behind its siblings, so the bleed
-        // sits under the content/divider regardless of the strip's position in the stack
-        // (otherwise a trailing strip — right/bottom toolbar — overlays them).
-        .zIndex(-1)
+        // Keep the strip (and its right-click / drag hit-testing) IN FRONT of the content:
+        // SwiftUI routes events by zIndex, so a strip behind the content lets the content's
+        // backing layer swallow clicks meant for the tabs. The personalization bleed that
+        // used to require the strip to sit behind is now drawn separately, as a band behind
+        // the whole pane (see the `personalizationBackground` layer in `body`).
+        .zIndex(1)
     }
 
     /// Start-pane chooser for blank (`.new`) tabs. Browser tabs with no URL show a focused
@@ -715,6 +744,9 @@ struct PaneFrameReporter: NSViewRepresentable {
 
         @available(*, unavailable)
         required init?(coder: NSCoder) { fatalError() }
+
+        // A measurement-only background: stay out of hit-testing so it never swallows events.
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
         override func layout() {
             super.layout()
