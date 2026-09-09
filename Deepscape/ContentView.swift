@@ -222,9 +222,10 @@ struct ContentView: View, ThemeResolvingHost {
                     inheritedScheme: windowScheme
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay(alignment: .top) {
-                    WindowDragStripBar(menu: windowController.menu)
-                }
+                // The top-edge window-drag band, with the visible tab pills punched out (see
+                // ContentView+WindowDrag.swift). Applied to the pane tree so it sits below the
+                // find bar and shares the pane tree's coordinate space with the strips.
+                .windowDragStrip(menu: windowController.menu)
 
                 // Anchor the find bar to the active pane's top-right corner.
                 findBarOverlay

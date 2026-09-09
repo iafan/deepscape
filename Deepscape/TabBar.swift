@@ -239,10 +239,20 @@ struct TabBar: View {
                 }
                 .background(
                     GeometryReader { geo in
-                        Color.clear.preference(
-                            key: TabFramePreference.self,
-                            value: [index: geo.frame(in: .named("tabBar"))]
-                        )
+                        Color.clear
+                            .preference(
+                                key: TabFramePreference.self,
+                                value: [index: geo.frame(in: .named("tabBar"))]
+                            )
+                            // Also publish the tab's rect in the window-level space the
+                            // drag overlay lives in, so it can punch a hole where this tab
+                            // sits under its top band (letting hover + clicks reach the
+                            // tab). Strips away from the top band contribute rects the
+                            // overlay simply clips away. See WindowDragStripBar.
+                            .preference(
+                                key: TabHoleFramePreference.self,
+                                value: [geo.frame(in: .named("windowContent"))]
+                            )
                     }
                 )
                 .background {
@@ -383,6 +393,13 @@ struct TabBar: View {
             // centering inset that clears the traffic lights). Stable against the frame we
             // get, since horizontal tabs keep their natural width, so no relayout loop.
             .background(Color.clear.preference(key: TabContentLengthPreference.self, value: contentLength))
+            // Publish this strip's scroll viewport (the region tabs are clipped to when
+            // scrolled) in the shared window space, so the drag overlay can clip each pill's
+            // cutout to what's actually visible — a scrolled-off pill then punches no hole.
+            .background(Color.clear.preference(
+                key: TabStripViewportPreference.self,
+                value: [geo.frame(in: .named("windowContent"))]
+            ))
             // Fade the tabs themselves to transparency at any edge they're scrolled past,
             // revealing whatever sits behind the strip (rather than painting over them).
             .mask(edgeFadeMask(leadingHidden: leadingHidden, trailingHidden: trailingHidden, vertical: axisIsVertical))
@@ -521,6 +538,28 @@ struct TabContentLengthPreference: PreferenceKey {
     }
 }
 
+/// Tab-button frames, published in the shared "windowContent" coordinate space, so the
+/// window-drag overlay can punch holes where tabs sit beneath its top band — letting hover
+/// and clicks reach the tabs there. Aggregated (unioned) across every strip in the window;
+/// the overlay clips each rect to its band, so strips away from the top drop out on their own.
+struct TabHoleFramePreference: PreferenceKey {
+    static var defaultValue: [CGRect] = []
+    static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) {
+        value.append(contentsOf: nextValue())
+    }
+}
+
+/// Each tab strip's scroll viewport, in the shared "windowContent" space — the region its
+/// tabs are clipped to when scrolled. The drag overlay intersects each published pill rect
+/// with the viewport its strip owns, so a scrolled-away pill contributes no cutout and a
+/// partly-scrolled one is clipped to its visible part.
+struct TabStripViewportPreference: PreferenceKey {
+    static var defaultValue: [CGRect] = []
+    static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) {
+        value.append(contentsOf: nextValue())
+    }
+}
+
 private struct RightClickArea: NSViewRepresentable {
     var action: (NSView, NSEvent) -> Void
 
@@ -599,9 +638,7 @@ private struct TabDragArea: NSViewRepresentable {
     }
 }
 
-/// Internal (not `private`) so the window drag strip can detect when a click lands on
-/// a tab button beneath it and yield the click — see `WindowDragView.hitTest`.
-final class TabDragAreaView: NSView, NSDraggingSource {
+private final class TabDragAreaView: NSView, NSDraggingSource {
     private var tabFrames: [Int: CGRect] = [:]
     private var tabIDs: [UUID] = []
     private var closeButtonFrames: [Int: CGRect] = [:]
@@ -629,16 +666,6 @@ final class TabDragAreaView: NSView, NSDraggingSource {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-    /// Whether `windowPoint` (window base coords) falls on one of this strip's tab buttons.
-    /// The window drag strip calls this to yield left- and right-clicks that land on a tab,
-    /// so a tab selection / context menu wins over the strip's own drag / menu.
-    func containsTab(atWindowPoint windowPoint: NSPoint) -> Bool {
-        let local = convert(windowPoint, from: nil)
-        guard bounds.contains(local) else { return false }
-        let sp = CGPoint(x: local.x, y: bounds.height - local.y)
-        return tabFrames.values.contains { $0.contains(sp) }
-    }
 
     fileprivate func apply(_ config: TabDragArea) {
         tabFrames = config.tabFrames

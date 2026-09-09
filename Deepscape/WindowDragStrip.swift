@@ -10,6 +10,25 @@ import SwiftUI
 class WindowDragView: NSView {
     var contextMenu: NSMenu?
 
+    /// Tab rects under the band, in the shared "windowContent" SwiftUI space (y-down, origin
+    /// at the band's top-left — the same space `bounds` maps to after the flip below). Where
+    /// the pointer lands in one, `hitTest` returns nil for *every* event type, so the strip
+    /// is physically transparent there and the tab beneath receives hover and clicks. Updated
+    /// from SwiftUI as the tab layout changes.
+    var holes: [CGRect] = [] {
+        didSet { reevaluateHover() }
+    }
+
+    /// Reports whether the pointer is over the *draggable* part of the band (inside the
+    /// band, outside every hole). Drives the SwiftUI hover highlight from AppKit — a SwiftUI
+    /// `.onHover` here would install a full-band tracking region that both occludes the tab's
+    /// own hover and lights the strip over holes, which is exactly what we're avoiding.
+    var onHoverChanged: ((Bool) -> Void)?
+
+    /// Last reported hover state, so we only fire `onHoverChanged` on an actual change.
+    private var hovering = false
+    private var trackingArea: NSTrackingArea?
+
     /// The window frame captured the moment we expanded to full screen, so a
     /// second double-click can restore it. We track this ourselves rather than
     /// using NSWindow.zoom(_:) because AppKit's zoom bookkeeping is corrupted by
@@ -23,30 +42,22 @@ class WindowDragView: NSView {
     override var mouseDownCanMoveWindow: Bool { false }
 
     // The strip is overlaid on top of the pane content, so it covers the tab bar that sits
-    // in the window's top edge. Without this, a click on a tab button would be swallowed by
-    // the strip. On a left- or right-mouse-down, if a tab button sits beneath us at this
-    // point, yield the event by returning nil so the tab handles it (selection on left, its
-    // context menu on right) instead of the strip (drag on left, window menu on right). Empty
-    // parts of the strip still return self, so dragging and the window menu keep working.
+    // in the window's top edge. Where a tab sits beneath us we must be transparent — not just
+    // to clicks (so the tab selects / shows its menu) but to hover too (so the tab and its X
+    // light up). A tracking area / .contentShape can't do this: SwiftUI routes the
+    // representable's pointer events through this AppKit hitTest, which is frontmost across
+    // the whole band. So punch the tab pills out here for *every* event type: over a hole we
+    // return nil and the tab beneath receives the event; empty parts still return self, so
+    // dragging, double-click zoom, and the window menu keep working. The holes are the same
+    // scroll-aware cutouts the overlay draws, so a click over a scrolled-away (clipped) tab
+    // correctly stays with the strip — no separate, clip-unaware tab lookup is needed.
     override func hitTest(_ point: NSPoint) -> NSView? {
         let normal = super.hitTest(point)
-        guard normal === self, let type = NSApp.currentEvent?.type,
-              type == .leftMouseDown || type == .rightMouseDown else { return normal }
-        guard let contentView = window?.contentView,
-              let windowPoint = superview?.convert(point, to: nil) else { return normal }
-        return Self.tabView(in: contentView, atWindowPoint: windowPoint) != nil ? nil : normal
-    }
-
-    /// The first tab-strip view (in `view`'s subtree) that has a tab button under
-    /// `windowPoint`, or nil if none — used to decide whether to yield a click to a tab.
-    private static func tabView(in view: NSView, atWindowPoint windowPoint: NSPoint) -> NSView? {
-        if let strip = view as? TabDragAreaView, strip.containsTab(atWindowPoint: windowPoint) {
-            return strip
-        }
-        for sub in view.subviews {
-            if let found = tabView(in: sub, atWindowPoint: windowPoint) { return found }
-        }
-        return nil
+        guard normal === self else { return normal }
+        // This view's SwiftUI-space point (y-down, origin at the band's top-left).
+        let local = convert(point, from: superview)
+        let sp = CGPoint(x: local.x, y: bounds.height - local.y)
+        return isInHole(sp) ? nil : normal
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -91,32 +102,158 @@ class WindowDragView: NSView {
     override func resetCursorRects() {
         addCursorRect(bounds, cursor: .arrow)
     }
+
+    // MARK: Hover tracking (hole-aware, geometry-based)
+
+    // A single tracking area over the whole band. It fires on geometry, independent of
+    // `hitTest`, so we still see the pointer while it's over a hole — and report "not
+    // hovering" there. `mouseMoved` is what lets us flip the highlight as the pointer
+    // crosses between the draggable band and a tab hole without leaving the band.
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let trackingArea { removeTrackingArea(trackingArea) }
+        let ta = NSTrackingArea(rect: bounds,
+                                options: [.mouseEnteredAndExited, .mouseMoved, .activeInActiveApp],
+                                owner: self, userInfo: nil)
+        addTrackingArea(ta)
+        trackingArea = ta
+        reevaluateHover()
+    }
+
+    override func mouseEntered(with event: NSEvent) { updateHover(at: event.locationInWindow) }
+    override func mouseMoved(with event: NSEvent) { updateHover(at: event.locationInWindow) }
+    override func mouseExited(with event: NSEvent) { setHover(false) }
+
+    /// Whether `sp` (this view's SwiftUI space) falls inside any punched-out tab pill.
+    private func isInHole(_ sp: CGPoint) -> Bool {
+        holes.contains { capsuleContains($0, sp) }
+    }
+
+    private func updateHover(at windowPoint: NSPoint) {
+        let local = convert(windowPoint, from: nil)
+        guard bounds.contains(local) else { setHover(false); return }
+        let sp = CGPoint(x: local.x, y: bounds.height - local.y)
+        setHover(!isInHole(sp))
+    }
+
+    /// Recompute hover against the live pointer — used when the holes change under a
+    /// stationary cursor (a tab appearing/disappearing beneath the pointer).
+    private func reevaluateHover() {
+        guard let window else { return }
+        updateHover(at: window.mouseLocationOutsideOfEventStream)
+    }
+
+    private func setHover(_ value: Bool) {
+        guard value != hovering else { return }
+        hovering = value
+        onHoverChanged?(value)
+    }
 }
 
 struct WindowDragStrip: NSViewRepresentable {
     var menu: NSMenu?
+    /// Tab rects to punch out of the strip (band coordinate space) — see `WindowDragView.holes`.
+    var holes: [CGRect] = []
+    /// Reports hover over the draggable region (band minus holes) back to SwiftUI.
+    var onHoverChanged: ((Bool) -> Void)?
 
     func makeNSView(context: Context) -> WindowDragView {
         let view = WindowDragView()
         view.contextMenu = menu
+        view.onHoverChanged = onHoverChanged
+        view.holes = holes
         return view
     }
 
     func updateNSView(_ nsView: WindowDragView, context: Context) {
         nsView.contextMenu = menu
+        nsView.onHoverChanged = onHoverChanged
+        nsView.holes = holes
     }
 }
+
+/// The top 20pt band with the tab-strip rects cut out of it: a full-band rectangle
+/// plus each hole wound in the opposite direction, so under either fill rule the holes
+/// read as cutouts (they subtract from the band). Used to render the band (the debug fill
+/// and the hover highlight mask); the interactive transparency over holes is handled in
+/// `WindowDragView.hitTest`, not by this shape. Holes are given in the band's own coordinate
+/// space (its top-left origin), which equals the shared "windowContent" space the tab rects
+/// are published in.
+struct HolePunchedBand: Shape {
+    /// Full pill rects (not clipped to the band). Each is drawn as a capsule — corner radius
+    /// = half its shorter side — so the cutout matches the pill exactly, even though the band
+    /// only covers the pill's top portion (the extra is clipped away when the shape is drawn).
+    var holes: [CGRect]
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.addRect(rect)
+        for hole in holes where hole.width > 0 && hole.height > 0 {
+            let r = min(hole.width, hole.height) / 2
+            path.addRoundedRect(in: hole, cornerSize: CGSize(width: r, height: r))
+        }
+        return path
+    }
+
+    /// Even-odd, so the capsule subpaths punch holes in the outer band regardless of winding.
+    static let fillStyle = FillStyle(eoFill: true)
+}
+
+/// Whether `point` lies inside the capsule inscribed in `rect` (corner radius = half the
+/// shorter side — a horizontal pill). Shared by the drag view's hit-testing and mirrors what
+/// `HolePunchedBand` draws, so the transparent region and the visible cutout coincide.
+func capsuleContains(_ rect: CGRect, _ point: CGPoint) -> Bool {
+    guard rect.width > 0, rect.height > 0, rect.contains(point) else { return false }
+    let r = min(rect.width, rect.height) / 2
+    // Nearest point on the rect inset by r (the capsule's straight core); within r of it ⇒ in.
+    let cx = min(max(point.x, rect.minX + r), rect.maxX - r)
+    let cy = min(max(point.y, rect.minY + r), rect.maxY - r)
+    let dx = point.x - cx, dy = point.y - cy
+    return dx * dx + dy * dy <= r * r
+}
+
+/// Debug aid: when true, the draggable region (the band minus the tab cutouts) is painted a
+/// semitransparent blue so the pill cutouts are visible. Off by default.
+private let DEBUG_SHOW_WINDOW_DRAG_AREA = false
 
 /// The full-width strip along the window's top edge used to drag the window.
 /// Highlights a thin bar along its top edge on hover, matching the split-pane
 /// dividers, and exposes the window's context menu on right-click.
+///
+/// Its interactive geometry is the top band **minus** the tab-strip rects: where a tab
+/// sits under the band a hole is punched, so hover and clicks fall through to the tab
+/// instead of the strip. `holes` come from `TabHoleFramePreference` (see ContentView),
+/// already in this band's coordinate space.
 struct WindowDragStripBar: View {
     var menu: NSMenu?
+    /// Tab rects under the band, punched out of the drag region.
+    var holes: [CGRect] = []
     @State private var hovered = false
 
+    /// Height of the drag band along the window's top edge. Shared so ContentView clips
+    /// the published tab rects to the same band the shape cuts them out of.
+    static let bandHeight: CGFloat = 20
+
     var body: some View {
-        WindowDragStrip(menu: menu)
+        let shape = HolePunchedBand(holes: holes)
+        // No SwiftUI `.onHover`/`.contentShape` here: either would give this overlay a
+        // full-band hover region that occludes the tab's own hover and lights the strip over
+        // holes. Instead WindowDragView reports hover (hole-aware) and its `hitTest` makes the
+        // strip transparent over holes, so the tab beneath gets hover + clicks naturally.
+        WindowDragStrip(menu: menu, holes: holes, onHoverChanged: { hovered = $0 })
+            .frame(height: Self.bandHeight)
+            // DEBUG: paint the draggable region a semitransparent blue so the pill cutouts
+            // are visible (the holes show through as gaps in the blue band). Clipped to the
+            // band, since each capsule extends below it (the pill is taller than the band).
+            .overlay {
+                if DEBUG_SHOW_WINDOW_DRAG_AREA {
+                    shape.fill(Color.blue.opacity(0.3), style: HolePunchedBand.fillStyle)
+                        .clipped()
+                        .allowsHitTesting(false)
+                }
+            }
             .overlay(alignment: .top) {
+                // Hover highlight, masked to the shape so it doesn't light up over a pill.
                 Rectangle()
                     .fill(
                         hovered
@@ -124,9 +261,8 @@ struct WindowDragStripBar: View {
                             : Color.clear
                     )
                     .frame(height: 4)
+                    .mask { shape.fill(Color.white, style: HolePunchedBand.fillStyle) }
                     .allowsHitTesting(false)
             }
-            .frame(height: 20)
-            .onHover { hovered = $0 }
     }
 }
