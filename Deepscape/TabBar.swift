@@ -131,11 +131,16 @@ struct TabBar: View {
     /// both axes — the only layout difference is HStack vs VStack.
     static let panelPadding: CGFloat = 1
 
-    /// The close (X) button's diameter, fixed across all tab styles (sized to the `large`
-    /// style's text line height) so the button reads the same in large, compact, and tiny
-    /// strips. Each style then centers it in its own cap via an equal margin, so it stays
-    /// concentric regardless of pill height.
-    static let closeButtonDiameter: CGFloat = fontSize(for: .large) * 1.2 * 0.82
+    /// The close (X) button's diameter per tab style — larger in the roomier strips. Each
+    /// style centers the disc in its own cap via an equal margin, so it stays concentric
+    /// regardless of pill height.
+    static func closeButtonDiameter(for style: Style) -> CGFloat {
+        switch style {
+        case .large: 20
+        case .compact: 18
+        case .tiny: 16
+        }
+    }
 
     /// Intrinsic height of a horizontal strip at a given style: the pill height
     /// (text line height + vertical button padding) plus the panel padding on each
@@ -187,7 +192,7 @@ struct TabBar: View {
                 // cap radius is the pill's half-height (`pillRadius`); the disc is a fixed
                 // size across styles, centered in each style's cap via `closeMargin`.
                 let capRadius = pillRadius
-                let closeDiameter = Self.closeButtonDiameter
+                let closeDiameter = Self.closeButtonDiameter(for: style)
                 let closeMargin = max(capRadius - closeDiameter / 2, 0)
                 Button(action: {
                     onSelect(index)
