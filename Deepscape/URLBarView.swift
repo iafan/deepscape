@@ -38,6 +38,9 @@ struct URLBarView: View {
     /// When true, the address field claims keyboard focus (a freshly opened browser tab
     /// with no URL yet — the field is where the user types the first address).
     var autofocus: Bool
+    /// History source for predictive suggestions. When nil, no popup is shown (e.g. a
+    /// context where history isn't wired). The bar queries it on every keystroke.
+    var historyProvider: URLHistoryProviding?
     var onBack: () -> Void
     var onForward: () -> Void
     var onReload: () -> Void
@@ -49,6 +52,13 @@ struct URLBarView: View {
     @State private var editText: String = ""
     @FocusState private var isFocused: Bool
 
+    /// Current predictive matches for `editText`, and which one is keyboard-highlighted.
+    /// Recomputed whenever the text or focus changes; empty when the popup is hidden.
+    @State private var suggestions: [URLHistoryEntry] = []
+    @State private var selectedIndex: Int?
+    /// Max rows shown in the popup.
+    private let suggestionLimit = 8
+
     var body: some View {
         ObstructionReader { insets in
             barContent(leadingInset: insets.leading)
@@ -58,6 +68,66 @@ struct URLBarView: View {
         .onChange(of: urlString) { _, newValue in
             if !isFocused { editText = newValue }
         }
+    }
+
+    // MARK: - Suggestions
+
+    /// Whether the popup should currently be visible.
+    private var showSuggestions: Bool { isFocused && !suggestions.isEmpty }
+
+    /// Re-query the provider for the current text. An empty field yields the top sites
+    /// (focusing an empty field surfaces the most-visited sites); anything typed is matched.
+    private func refreshSuggestions() {
+        guard isFocused, let historyProvider else {
+            suggestions = []
+            selectedIndex = nil
+            return
+        }
+        let query = editText.trimmingCharacters(in: .whitespacesAndNewlines)
+        suggestions = historyProvider.suggestions(for: query, limit: suggestionLimit)
+        // Keep the highlight in range; default to no highlight so Return submits the typed
+        // text unless the user has explicitly arrowed into the list.
+        if let i = selectedIndex, i >= suggestions.count { selectedIndex = nil }
+    }
+
+    /// Move the keyboard highlight by `delta`, wrapping through a "nothing selected" state
+    /// at the ends so the user can arrow back out to their typed text.
+    private func moveSelection(_ delta: Int) {
+        guard !suggestions.isEmpty else { return }
+        switch selectedIndex {
+        case nil:
+            selectedIndex = delta > 0 ? 0 : suggestions.count - 1
+        case .some(let i):
+            let next = i + delta
+            selectedIndex = (next < 0 || next >= suggestions.count) ? nil : next
+        }
+    }
+
+    /// Commit: if a suggestion is highlighted, navigate to it; otherwise submit the typed
+    /// text. Either way the popup closes.
+    private func commit() {
+        if let i = selectedIndex, suggestions.indices.contains(i) {
+            choose(suggestions[i])
+        } else {
+            let trimmed = editText.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return }
+            onSubmit(trimmed)
+            dismissSuggestions()
+        }
+        isFocused = false
+    }
+
+    /// Navigate to a chosen suggestion, reflecting it in the field first.
+    private func choose(_ entry: URLHistoryEntry) {
+        editText = entry.url.absoluteString
+        onSubmit(entry.url.absoluteString)
+        dismissSuggestions()
+        isFocused = false
+    }
+
+    private func dismissSuggestions() {
+        suggestions = []
+        selectedIndex = nil
     }
 
     /// The bar itself. `leadingInset` clears the traffic lights when this bar sits at the
@@ -87,22 +157,50 @@ struct URLBarView: View {
                 // onAppear in the mixed SwiftUI/AppKit host). Disabled otherwise so toggling
                 // the bar on a loaded page doesn't steal focus from the web view.
                 .background(FocusGrabber(isFocused: $isFocused, isEnabled: autofocus))
+                // Anchor for the predictive-lookup popup. It floats in a borderless child
+                // panel (not a SwiftUI overlay) so it renders above the WKWebView below the
+                // bar, positioned under this field.
+                .background(
+                    SuggestionsAnchor(
+                        entries: suggestions,
+                        selectedIndex: selectedIndex,
+                        isVisible: showSuggestions,
+                        fg: theme.fg,
+                        bg: theme.bg,
+                        onHover: { selectedIndex = $0 },
+                        onSelect: { choose($0) }
+                    )
+                )
                 // Collapse a pasted multi-line value to its first non-empty line so a URL
                 // wrapped in whitespace/newlines lands clean.
                 .onChange(of: editText) { _, newValue in
-                    guard newValue.contains(where: \.isNewline) else { return }
-                    editText = newValue
-                        .split(whereSeparator: \.isNewline)
-                        .lazy
-                        .map { $0.trimmingCharacters(in: .whitespaces) }
-                        .first { !$0.isEmpty } ?? ""
+                    if newValue.contains(where: \.isNewline) {
+                        editText = newValue
+                            .split(whereSeparator: \.isNewline)
+                            .lazy
+                            .map { $0.trimmingCharacters(in: .whitespaces) }
+                            .first { !$0.isEmpty } ?? ""
+                    }
+                    refreshSuggestions()
                 }
-                .onSubmit {
-                    let trimmed = editText.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !trimmed.isEmpty else { return }
-                    onSubmit(trimmed)
-                    isFocused = false
+                .onChange(of: isFocused) { _, focused in
+                    if focused { refreshSuggestions() } else { dismissSuggestions() }
                 }
+                // Keyboard-drive the popup: arrows move the highlight, Esc dismisses it.
+                // Return is handled by onSubmit → commit().
+                .onKeyPress(.upArrow) {
+                    guard showSuggestions else { return .ignored }
+                    moveSelection(-1); return .handled
+                }
+                .onKeyPress(.downArrow) {
+                    guard showSuggestions else { return .ignored }
+                    moveSelection(1); return .handled
+                }
+                .onKeyPress(.escape) {
+                    guard showSuggestions else { return .ignored }
+                    dismissSuggestions(); return .handled
+                }
+                .onSubmit { commit() }
         }
         .padding(.leading, 6 + leadingInset)
         .padding(.trailing, 6)
@@ -123,6 +221,132 @@ struct URLBarView: View {
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
+    }
+}
+
+/// Hosts the predictive-lookup popup in a borderless child panel anchored under the URL
+/// field. A SwiftUI overlay wouldn't do: the popup must float above the `WKWebView` that
+/// sits below the bar, which an earlier-sibling overlay renders behind. This representable
+/// is an invisible view filling the field's background — it measures the field's on-screen
+/// frame and drives a child `NSPanel` (positioned, sized, shown/hidden) hosting the dumb
+/// `URLSuggestionsView`.
+private struct SuggestionsAnchor: NSViewRepresentable {
+    var entries: [URLHistoryEntry]
+    var selectedIndex: Int?
+    var isVisible: Bool
+    var fg: Color
+    var bg: Color
+    var onHover: (Int) -> Void
+    var onSelect: (URLHistoryEntry) -> Void
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        context.coordinator.anchor = view
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        let c = context.coordinator
+        c.entries = entries
+        c.selectedIndex = selectedIndex
+        c.fg = fg
+        c.bg = bg
+        c.onHover = onHover
+        c.onSelect = onSelect
+        // Defer so the field has a settled frame (and window) this render pass.
+        DispatchQueue.main.async { c.sync(visible: isVisible) }
+    }
+
+    static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) {
+        coordinator.teardown()
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    /// Owns the child panel and its SwiftUI host, and keeps both in step with the anchor.
+    final class Coordinator {
+        weak var anchor: NSView?
+        var entries: [URLHistoryEntry] = []
+        var selectedIndex: Int?
+        var fg: Color = .primary
+        var bg: Color = .white
+        var onHover: (Int) -> Void = { _ in }
+        var onSelect: (URLHistoryEntry) -> Void = { _ in }
+
+        private var panel: NSPanel?
+        private var host: NSHostingController<URLSuggestionsView>?
+
+        /// Show + position the panel (rebuilding its content), or hide it.
+        func sync(visible: Bool) {
+            guard visible, !entries.isEmpty, let anchor, let window = anchor.window else {
+                hide()
+                return
+            }
+            let host = ensurePanel(parent: window)
+            host.rootView = suggestionsView()
+
+            // Field frame → screen coords, so the panel drops directly under the field and
+            // matches its width.
+            let inWindow = anchor.convert(anchor.bounds, to: nil)
+            let onScreen = window.convertToScreen(inWindow)
+            let width = onScreen.width
+            let fittingHeight = host.view.fittingSize.height
+            let gap: CGFloat = 4
+            let origin = NSPoint(x: onScreen.minX, y: onScreen.minY - fittingHeight - gap)
+            panel?.setFrame(NSRect(x: origin.x, y: origin.y, width: width, height: fittingHeight),
+                            display: true)
+
+            if panel?.parent == nil {
+                window.addChildWindow(panel!, ordered: .above)
+            }
+            panel?.orderFront(nil)
+        }
+
+        private func ensurePanel(parent: NSWindow) -> NSHostingController<URLSuggestionsView> {
+            if let host { return host }
+            let controller = NSHostingController(rootView: suggestionsView())
+            controller.view.wantsLayer = true
+            controller.view.layer?.backgroundColor = .clear
+
+            // Borderless + nonactivating so it floats above web content without stealing key
+            // focus from the URL field (the user keeps typing / arrowing).
+            let panel = NSPanel(contentRect: .zero,
+                                styleMask: [.borderless, .nonactivatingPanel],
+                                backing: .buffered, defer: true)
+            panel.isFloatingPanel = true
+            panel.hidesOnDeactivate = false
+            panel.isOpaque = false
+            panel.backgroundColor = .clear
+            panel.hasShadow = false          // the SwiftUI view draws its own shadow
+            panel.contentViewController = controller
+            self.panel = panel
+            self.host = controller
+            return controller
+        }
+
+        private func suggestionsView() -> URLSuggestionsView {
+            URLSuggestionsView(
+                entries: entries,
+                selectedIndex: selectedIndex,
+                fg: fg,
+                bg: bg,
+                font: .system(size: 13, weight: .light),
+                onHover: { [weak self] in self?.onHover($0) },
+                onSelect: { [weak self] in self?.onSelect($0) }
+            )
+        }
+
+        private func hide() {
+            guard let panel else { return }
+            panel.parent?.removeChildWindow(panel)
+            panel.orderOut(nil)
+        }
+
+        func teardown() {
+            hide()
+            panel = nil
+            host = nil
+        }
     }
 }
 
@@ -168,6 +392,7 @@ struct BrowserURLBar: View {
             homeEnabled: homeEnabled,
             // A tab with no URL yet is a fresh browser tab: focus the field for typing.
             autofocus: isActive && surfaceURL == nil,
+            historyProvider: URLHistoryStore.shared,
             onBack: { nav.goBack() },
             onForward: { nav.goForward() },
             onReload: { nav.reload() },

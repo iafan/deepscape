@@ -47,6 +47,12 @@ Right-click the toolbar area and select **Edit current tab...** to change the ac
 
 Right-click a browser tab and choose **Show URL Bar** to reveal an in-content address bar above the page — back, forward, and reload buttons plus an editable address field that tracks the current URL as you navigate. Type a URL (or a search term) and press Return to go there in place. Choose **Hide URL Bar** from the same menu to tuck it away again. The toggle is per-tab and resets to hidden when Deepscape relaunches.
 
+#### Predictive history
+
+As you type in the address field, a popup suggests places you've been before, matched against the site's domain, URL, and page title. Suggestions are ranked by how often you've visited them, so a frequently used site surfaces from a single letter — type `y` and `youtube.com` leads the list once it's your most-visited `y…` site. Focusing an empty field shows your most-visited sites. Use ↑/↓ to move through the list and Return to open the highlighted suggestion (or press Return with nothing highlighted to go to exactly what you typed); Esc dismisses the popup, and clicking a row opens it.
+
+History is kept in `~/.deepscape/browser-history.db3` (created automatically) and records the URL, last known page title, when it was first and last visited, and a visit count. Every page you open (except search-result pages) is remembered; the database is updated in the background a few minutes after changes and once more at quit.
+
 ### Links that open new tabs or windows
 
 When a page opens a link in a new tab or window, Deepscape follows what the page asked for:

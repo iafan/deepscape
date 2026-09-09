@@ -515,12 +515,22 @@ class TabViewStore {
         coordinator.onClose = {
             SurfaceRegistry.shared.closePopup(surfaceID: surfaceID)
         }
-        // Relay page title/URL changes so an auto-titled browser tab re-labels itself.
-        coordinator.onAutoTitle = { title in
+        // Relay page title/URL changes so an auto-titled browser tab re-labels itself, and
+        // feed the URL bar's history: a URL change records a visit, a real page title keeps
+        // the stored title fresh (the auto-title fallback is a URL string, so read the web
+        // view's actual title rather than the relayed value).
+        coordinator.onAutoTitle = { [weak coordinator] title in
             SurfaceRegistry.shared.deliverAutoTitle(surfaceID: surfaceID, title: title)
+            if let url = coordinator?.wkWebView?.url,
+               let pageTitle = coordinator?.wkWebView?.title, !pageTitle.isEmpty {
+                URLHistoryStore.shared.updateTitle(url: url, title: pageTitle)
+            }
         }
-        coordinator.onLiveURLChanged = { url in
+        coordinator.onLiveURLChanged = { [weak coordinator] url in
             SurfaceRegistry.shared.deliverLiveURL(surfaceID: surfaceID, url: url)
+            if let url {
+                URLHistoryStore.shared.recordVisit(url: url, title: coordinator?.wkWebView?.title)
+            }
         }
         coordinator.observeAutoTitle()
         reg.coordinators[surfaceID] = coordinator

@@ -51,6 +51,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         installCLI()
         LeaderKeyManager.shared.start()
         AdBlockManager.shared.start()
+        URLHistoryStore.shared.start()
 
         // Register Apple Event handler for warm-start URL events
         NSAppleEventManager.shared().setEventHandler(
@@ -109,6 +110,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Snapshot the still-open windows before they close during quit, so the session
         // persists across relaunch.
         SessionManager.shared.prepareForTermination()
+        // Flush any unsaved URL-history changes before we exit.
+        URLHistoryStore.shared.prepareForTermination()
     }
 
     // Cold start — URL arrives before applicationDidFinishLaunching completes

@@ -73,6 +73,8 @@
 				TabBar.swift,
 				TabTypeSelectorPane.swift,
 				Tooltip.swift,
+				URLHistory.swift,
+				URLSuggestionsView.swift,
 			);
 			target = 6BDE5C072F41000700B4C3D8 /* DeepscapePreview */;
 		};
@@ -535,6 +537,7 @@
 				OTHER_LDFLAGS = (
 					"-lc++",
 					"-lz",
+					"-lsqlite3",
 					"-framework",
 					Metal,
 					"-framework",
@@ -587,6 +590,7 @@
 				OTHER_LDFLAGS = (
 					"-lc++",
 					"-lz",
+					"-lsqlite3",
 					"-framework",
 					Metal,
 					"-framework",
