@@ -59,6 +59,8 @@ When a page opens a link in a new tab or window, Deepscape follows what the page
 
 Right-click the toolbar area and select **Close current tab** to close the active tab. Closing the last remaining tab replaces it with a fresh New Tab (a group is never left empty). **Close Tab** is disabled when the group holds a single New Tab, since closing it would only recreate it.
 
+Ad-hoc tabs also carry an inline **close (✕) button** at their trailing edge — a Browser opened with no initial URL or a Terminal started with no initial command. The ✕ appears when you hover the tab and stays visible while the tab is active; clicking it closes the tab. Tabs seeded with an initial URL or command (from a config or the Add-tab / Edit dialog) show no ✕, so a configured tab can't be dismissed by a stray click.
+
 ### Moving a tab
 
 **Drag a tab** by its segment to move it, keeping its live content intact — a browser keeps its page and scroll position, a terminal keeps its running shell, a plugin keeps its instance:

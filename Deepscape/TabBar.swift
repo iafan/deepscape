@@ -62,6 +62,14 @@ struct TabBar: View {
     var onBackgroundRightClick: ((NSView, NSEvent) -> Void)? = nil
     var accentedIndex: Int? = nil
 
+    /// Indices of tabs that show a trailing close (X) button — visible on hover, and
+    /// always visible while the tab is selected. Non-closeable tabs get no X and reserve
+    /// no room for one. Empty by default (previews / hosts that opt out).
+    var closeableTabs: Set<Int> = []
+    /// Pressing a tab's close (X) button. Receives the tab index; `nil` disables closing
+    /// even for `closeableTabs` (they then render no X).
+    var onClose: ((Int) -> Void)? = nil
+
     /// Stable tab ids, parallel to `items`. Supplied by real tab strips to enable
     /// drag-and-drop; empty in previews (which then get no drag overlay).
     var tabIDs: [UUID] = []
@@ -81,6 +89,13 @@ struct TabBar: View {
     var contentInset: CGFloat = 0
 
     @State private var tabFrames: [Int: CGRect] = [:]
+    /// Close-button frames (in the "tabBar" space), parallel to `tabFrames`, so the drag
+    /// overlay — which owns left-clicks on the strip — can route a click on an X to
+    /// `onClose` instead of selecting the tab.
+    @State private var closeButtonFrames: [Int: CGRect] = [:]
+    /// The tab the pointer is currently over, or nil. Drives showing the close (X) button
+    /// on hover (the selected tab shows its X regardless).
+    @State private var hoveredIndex: Int? = nil
     /// A leading-edge probe's frame in the scroll viewport's coordinate space; its
     /// negative origin is the scroll offset. Drives the edge fade gradients.
     @State private var scrollProbeFrame: CGRect = .zero
@@ -157,30 +172,55 @@ struct TabBar: View {
         let strip = layout {
             ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                 let isSelected = index == selectedIndex
+                let tabFg: Color = isSelected
+                    ? (activeButtonTextColor ?? highlightFgColor ?? headingColor)
+                    : (inactiveButtonTextColor ?? fgColor.opacity(0.7))
+                let showsClose = onClose != nil && closeableTabs.contains(index)
+                // Concentric with the pill's trailing cap: the round X shares the cap's
+                // center, so its gap to the top, bottom, and trailing edges is equal. The
+                // cap radius is the pill's half-height (`pillRadius`); a disc smaller than
+                // the text line height keeps the pill from growing when the X appears.
+                let capRadius = pillRadius
+                let lineHeight = max(2 * (capRadius - verticalPadding), fontSize)
+                let closeDiameter = lineHeight * 0.82
+                let closeMargin = max(capRadius - closeDiameter / 2, 0)
                 Button(action: {
                     onSelect(index)
                 }) {
-                    Group {
-                        switch item.content {
-                        case .text(let title):
-                            // Horizontal tabs size to their text; vertical rows fill
-                            // the sidebar width and truncate instead.
-                            if axis == .vertical {
-                                Text(title).lineLimit(1).truncationMode(.tail)
-                            } else {
-                                Text(title).lineLimit(1).fixedSize()
+                    HStack(spacing: horizontalPadding * 0.4) {
+                        Group {
+                            switch item.content {
+                            case .text(let title):
+                                // Horizontal tabs size to their text; vertical rows fill
+                                // the sidebar width and truncate instead.
+                                if axis == .vertical {
+                                    Text(title).lineLimit(1).truncationMode(.tail)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                } else {
+                                    Text(title).lineLimit(1).fixedSize()
+                                }
+                            case .image(let name):
+                                Image(systemName: name)
                             }
-                        case .image(let name):
-                            Image(systemName: name)
+                        }
+                        // The X is always laid out for a closeable tab (space reserved) but
+                        // only shown on hover or while selected, so its appearance never
+                        // shifts the tabs. Its own trailing padding — not the pill's
+                        // horizontal padding — sets the gap to the cap, keeping it concentric.
+                        if showsClose {
+                            closeButton(
+                                index: index,
+                                diameter: closeDiameter,
+                                color: tabFg,
+                                visible: isSelected || hoveredIndex == index
+                            )
+                            .padding(.trailing, closeMargin)
                         }
                     }
                     .font(.system(size: fontSize, weight: .light))
-                    .foregroundStyle(
-                        isSelected
-                            ? (activeButtonTextColor ?? highlightFgColor ?? headingColor)
-                            : (inactiveButtonTextColor ?? fgColor.opacity(0.7))
-                    )
-                    .padding(.horizontal, horizontalPadding)
+                    .foregroundStyle(tabFg)
+                    .padding(.leading, horizontalPadding)
+                    .padding(.trailing, showsClose ? 0 : horizontalPadding)
                     .padding(.vertical, verticalPadding)
                     .frame(maxWidth: axis == .vertical ? .infinity : nil, alignment: .leading)
                     .contentShape(Rectangle())
@@ -188,6 +228,10 @@ struct TabBar: View {
                     .tooltip(item.tooltip)
                 }
                 .buttonStyle(.plain)
+                .onHover { inside in
+                    if inside { hoveredIndex = index }
+                    else if hoveredIndex == index { hoveredIndex = nil }
+                }
                 .background(
                     GeometryReader { geo in
                         Color.clear.preference(
@@ -304,6 +348,7 @@ struct TabBar: View {
                             TabDragArea(
                                 tabFrames: tabFrames,
                                 tabIDs: tabIDs,
+                                closeButtonFrames: closeButtonFrames,
                                 axis: axis,
                                 indicatorColor: NSColor(selectionColor),
                                 onSelect: onSelect,
@@ -314,6 +359,7 @@ struct TabBar: View {
                         }
                     }
                     .onPreferenceChange(TabFramePreference.self) { tabFrames = $0 }
+                    .onPreferenceChange(CloseButtonFramePreference.self) { closeButtonFrames = $0 }
                     // A 1pt probe pinned to the content's leading edge; its position in
                     // the ScrollView's coordinate space is the scroll offset.
                     .overlay(alignment: axisIsVertical ? .top : .leading) {
@@ -351,6 +397,28 @@ struct TabBar: View {
         // and fill the available height, so they impose no minimum here.
         .frame(minHeight: axisIsVertical ? nil : Self.intrinsicHeight(for: style) + contentInset * 2)
         .onAppear { DispatchQueue.main.async { animationsEnabled = true } }
+    }
+
+    /// A round close (X) button for a closeable tab, `diameter` across in the theme's `color`.
+    /// Laid out (space reserved) whenever the tab is closeable, but faded out and
+    /// non-interactive unless `visible`. Its circle frame is published so the drag overlay —
+    /// which owns the strip's left-clicks — lets a click on a visible X fall through to this
+    /// button (which then owns its own hover/pressed feedback and fires `onClose`).
+    @ViewBuilder
+    private func closeButton(index: Int, diameter: CGFloat, color: Color, visible: Bool) -> some View {
+        TabCloseButton(diameter: diameter, color: color) { onClose?(index) }
+            .opacity(visible ? 1 : 0)
+            .allowsHitTesting(visible)
+            .background(
+                GeometryReader { geo in
+                    // Publish the circle's frame only while the X is visible, so the drag
+                    // overlay punches a click-through hole only where a live X actually is.
+                    Color.clear.preference(
+                        key: CloseButtonFramePreference.self,
+                        value: visible ? [index: geo.frame(in: .named("tabBar"))] : [:]
+                    )
+                }
+            )
     }
 
     /// Alpha mask for the scroll viewport: opaque everywhere except a `fadeLength` ramp to
@@ -417,6 +485,13 @@ struct TabBar: View {
 }
 
 private struct TabFramePreference: PreferenceKey {
+    static var defaultValue: [Int: CGRect] = [:]
+    static func reduce(value: inout [Int: CGRect], nextValue: () -> [Int: CGRect]) {
+        value.merge(nextValue(), uniquingKeysWith: { $1 })
+    }
+}
+
+private struct CloseButtonFramePreference: PreferenceKey {
     static var defaultValue: [Int: CGRect] = [:]
     static func reduce(value: inout [Int: CGRect], nextValue: () -> [Int: CGRect]) {
         value.merge(nextValue(), uniquingKeysWith: { $1 })
@@ -495,6 +570,9 @@ enum TabDragPasteboard {
 private struct TabDragArea: NSViewRepresentable {
     var tabFrames: [Int: CGRect]
     var tabIDs: [UUID]
+    /// Visible close-button frames by tab index (SwiftUI "tabBar" space); a left-click
+    /// landing in one falls through to the SwiftUI close button rather than selecting the tab.
+    var closeButtonFrames: [Int: CGRect]
     var axis: Axis
     /// Color of the drop insertion line — the theme's selection color, passed in (rather
     /// than read from AppSettings) so this file stays previewable.
@@ -521,6 +599,7 @@ private struct TabDragArea: NSViewRepresentable {
 final class TabDragAreaView: NSView, NSDraggingSource {
     private var tabFrames: [Int: CGRect] = [:]
     private var tabIDs: [UUID] = []
+    private var closeButtonFrames: [Int: CGRect] = [:]
     private var axis: Axis = .horizontal
     private var onSelect: ((Int) -> Void)?
     private var onDropTab: ((UUID, Int) -> Void)?
@@ -559,6 +638,7 @@ final class TabDragAreaView: NSView, NSDraggingSource {
     fileprivate func apply(_ config: TabDragArea) {
         tabFrames = config.tabFrames
         tabIDs = config.tabIDs
+        closeButtonFrames = config.closeButtonFrames
         axis = config.axis
         indicatorColor = config.indicatorColor
         onSelect = config.onSelect
@@ -577,6 +657,9 @@ final class TabDragAreaView: NSView, NSDraggingSource {
         switch type {
         case .leftMouseDown:
             let sp = CGPoint(x: local.x, y: bounds.height - local.y)
+            // A click on a visible close (X) button falls through to the SwiftUI button
+            // beneath, which owns its own hover/pressed feedback and fires the close.
+            if closeButtonFrames.values.contains(where: { $0.contains(sp) }) { return nil }
             return tabFrames.values.contains { $0.contains(sp) } ? self : nil
         case .leftMouseDragged, .leftMouseUp:
             // Drop-target hit-testing during an active drag session — accept the whole strip.
@@ -931,6 +1014,46 @@ private struct AttentionOutline: View {
     }
 }
 
+/// The round close (X) affordance on a closeable tab: an `xmark` centered in a circle whose
+/// fill is transparent at rest, a faint wash of `color` on hover, and a stronger wash while
+/// pressed. Owns its own hover state; the pressed state comes from the button style. In real
+/// strips the tab-drag overlay lets clicks on this button fall through (see
+/// `TabDragAreaView.hitTest`), so its hover/press feedback and action fire normally.
+private struct TabCloseButton: View {
+    let diameter: CGFloat
+    /// The resolved tab foreground color — the X mark and its hover/press wash.
+    let color: Color
+    let action: () -> Void
+
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.system(size: diameter * 0.5, weight: .semibold))
+                .foregroundStyle(color.opacity(0.85))
+                .frame(width: diameter, height: diameter)
+                .contentShape(Circle())
+        }
+        .buttonStyle(CloseButtonStyle(color: color, hovering: hovering))
+        .onHover { hovering = $0 }
+    }
+}
+
+/// Draws the close circle's background: clear at rest, `color` at low opacity on hover, and
+/// at higher opacity while pressed — so the round button darkens/lightens against the pill.
+private struct CloseButtonStyle: ButtonStyle {
+    let color: Color
+    let hovering: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        let fill = configuration.isPressed ? color.opacity(0.28)
+            : hovering ? color.opacity(0.14) : Color.clear
+        return configuration.label
+            .background(Circle().fill(fill))
+    }
+}
+
 private struct TabBarPreview: View {
     static let items: [TabBar.Item] = [
         .init(content: .text("YouTube")),
@@ -967,7 +1090,9 @@ private struct TabBarPreview: View {
                         animateSelection: animateSelection,
                         highlightedTabs: showNotification ? [0, 1] : [],
                         onSelect: { selectedIndices[style] = $0 },
-                        accentedIndex: style == .large ? 2 : nil
+                        accentedIndex: style == .large ? 2 : nil,
+                        closeableTabs: [0, 2],
+                        onClose: { _ in }
                     )
                     // TabBar fills its space and scrolls internally; give it a height in the preview.
                     .frame(height: 44)

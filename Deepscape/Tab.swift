@@ -110,6 +110,20 @@ struct Tab: Identifiable, Hashable {
     /// shares its `detachLinkID`.
     var isDetachedPlaceholder: Bool { surface?.app == .detachedPlaceholder }
 
+    /// Whether this tab is an "ad-hoc" surface the user spun up in place, carrying no seed
+    /// to reconstruct it from — a browser with no initial URL, or a terminal with no
+    /// initial command. Such tabs get a close (X) affordance in the tab bar, since closing
+    /// them discards nothing the user configured. Container tabs (`.split`/`.group`),
+    /// plugin, blank, and placeholder surfaces, and any browser/terminal carrying an
+    /// initial URL/command are not closeable this way.
+    var isCloseable: Bool {
+        switch surface?.content {
+        case .browser(let b): return b.initialUrl == nil
+        case .terminal(let t): return t.command == nil
+        default: return false
+        }
+    }
+
     /// Mutate this tab's surface in place. No-op when the tab is subdivided.
     mutating func updateSurface(_ mutate: (inout Surface) -> Void) {
         guard case .surface(var s) = pane else { return }

@@ -39,6 +39,9 @@ struct TabStripView: View {
     var onRightClick: (Int, NSView, NSEvent) -> Void
     /// Right-clicking the tab bar background (not on a tab).
     var onBackgroundRightClick: (NSView, NSEvent) -> Void
+    /// Closing the tab at the given index via its inline X button. `nil` disables the
+    /// close affordance entirely (no X shown on any tab).
+    var onClose: ((Int) -> Void)? = nil
     /// A tab was dropped onto this strip at the given insertion index (drag-and-drop).
     var onDropTab: ((UUID, Int) -> Void)? = nil
     /// A tab dragged out of this strip was dropped in empty space — detach it into a new
@@ -100,6 +103,13 @@ struct TabStripView: View {
             onRightClick: onRightClick,
             onBackgroundRightClick: onBackgroundRightClick,
             accentedIndex: accentedIndex,
+            // Ad-hoc tabs (a browser with no initial URL, a terminal with no initial
+            // command) get an inline close button — closing them discards nothing the
+            // user configured. Only wired when the host supplies an `onClose`.
+            closeableTabs: onClose == nil ? [] : Set(tabs.enumerated().compactMap { i, tab in
+                tab.isCloseable ? i : nil
+            }),
+            onClose: onClose,
             tabIDs: tabs.map(\.id),
             onDropTab: onDropTab,
             onDetachTab: onDetachTab,

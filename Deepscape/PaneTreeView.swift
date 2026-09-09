@@ -607,6 +607,10 @@ struct PaneView: View, ThemeResolvingHost {
                 onBackgroundRightClick: { view, event in
                     windowController.showPaneBackgroundMenu(group: group, from: view, event: event)
                 },
+                onClose: { index in
+                    guard index >= 0, index < group.tabs.count else { return }
+                    windowController.closeTab(id: group.tabs[index].id, in: group)
+                },
                 onDropTab: { tabID, index in
                     TabDragSession.drop(tabID: tabID, into: group, at: index, in: windowController)
                 },
