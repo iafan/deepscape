@@ -62,4 +62,25 @@ extension WebView.Coordinator {
             completionHandler(response == .alertFirstButtonReturn ? field.stringValue : nil)
         })
     }
+
+    // The web-standard file picker: <input type="file"> (or showOpenFilePicker). WebKit
+    // renders nothing and silently drops the click unless the app presents the panel and
+    // returns the chosen URLs — so surface an NSOpenPanel as a sheet, like the JS panels.
+    func webView(_ webView: WKWebView,
+                 runOpenPanelWith parameters: WKOpenPanelParameters,
+                 initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping ([URL]?) -> Void) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = parameters.allowsDirectories
+        panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+        let finish: (NSApplication.ModalResponse) -> Void = { response in
+            completionHandler(response == .OK ? panel.urls : nil)
+        }
+        if let window = webView.window {
+            panel.beginSheetModal(for: window, completionHandler: finish)
+        } else {
+            finish(panel.runModal())
+        }
+    }
 }
