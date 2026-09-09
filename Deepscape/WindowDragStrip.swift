@@ -253,16 +253,31 @@ struct WindowDragStripBar: View {
                 }
             }
             .overlay(alignment: .top) {
-                // Hover highlight, masked to the shape so it doesn't light up over a pill.
-                Rectangle()
-                    .fill(
-                        hovered
-                            ? AppSettings.shared.globalTheme.color("colors.selectionBg")
-                            : Color.clear
+                // Hover highlight: a 4pt bar along the top edge, painted over the draggable
+                // band only — the tab pills are punched out so they never light up.
+                //
+                // Drawn with a Canvas (Core Graphics even-odd fill) rather than a SwiftUI
+                // even-odd *mask*. The mask approach rendered correctly on macOS 26 but not on
+                // earlier versions, where the pill sub-paths failed to subtract from the band
+                // and the highlight painted across the tab tops instead — lighting every
+                // band-overlapping pill in the selection color. CGContext honors the even-odd
+                // rule deterministically across OS versions, so the cutouts are reliable.
+                Canvas { ctx, size in
+                    guard hovered else { return }
+                    var path = Path()
+                    path.addRect(CGRect(origin: .zero, size: size))
+                    for hole in holes where hole.width > 0 && hole.height > 0 {
+                        let r = min(hole.width, hole.height) / 2
+                        path.addRoundedRect(in: hole, cornerSize: CGSize(width: r, height: r))
+                    }
+                    ctx.fill(
+                        path,
+                        with: .color(AppSettings.shared.globalTheme.color("colors.selectionBg")),
+                        style: HolePunchedBand.fillStyle
                     )
-                    .frame(height: 4)
-                    .mask { shape.fill(Color.white, style: HolePunchedBand.fillStyle) }
-                    .allowsHitTesting(false)
+                }
+                .frame(height: 4)
+                .allowsHitTesting(false)
             }
     }
 }
