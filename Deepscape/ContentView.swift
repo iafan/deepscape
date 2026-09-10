@@ -111,11 +111,17 @@ struct ContentView: View, ThemeResolvingHost {
             // Prefer the deepest visible leaf pane containing the point (their frames are
             // current); `last` picks the deepest, so a click inside an in-tab split
             // activates the actual sub-pane, not the outer container. If no leaf matches,
-            // the click landed in a container's own chrome (its tab bar/sidebar, which
-            // sits outside every leaf's frame) — activate that container so clicking a
-            // parent group's tab strip focuses it too.
-            let target = wc.visibleLeafGroups.last(where: { $0.frameInWindow.contains(point) })
-                ?? wc.visibleContainerGroups.last(where: { $0.frameInWindow.contains(point) })
+            // the click is a container's own chrome (its tab bar/sidebar) *only* when it
+            // falls outside that container's content region — the content area belongs to
+            // descendant leaves, so a click there must never activate the ancestor, even
+            // when a descendant leaf's frame hasn't been measured yet (a nested single-tab
+            // group can report a zero frame). Guarding on the content region keeps a click
+            // on a leaf's own strip from being misattributed to its parent container.
+            let leaf = wc.visibleLeafGroups.last(where: { $0.frameInWindow.contains(point) })
+            let target = leaf
+                ?? wc.visibleContainerGroups.last(where: {
+                    $0.frameInWindow.contains(point) && !$0.contentFrameInWindow.contains(point)
+                })
             if let target, target.id != wc.activeGroupID {
                 // Activate *and* move keyboard focus into the clicked pane, so a click on
                 // a pane's tab bar (not its content) still takes focus off the previously
