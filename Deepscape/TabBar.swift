@@ -155,6 +155,16 @@ struct TabBar: View {
     private var horizontalPadding: CGFloat { Self.horizontalPadding(for: style) }
     private var panelPadding: CGFloat { Self.panelPadding }
 
+    /// Notification (attention) ring geometry, the single source of truth shared by the
+    /// `AttentionOutline` overlay that draws the ring and the body-fill inset below.
+    /// The ring is a selection-colored line at the tab's outer edge; inside it a
+    /// see-through gap lets the panel/background below show through, and the tab body is
+    /// shrunk by `notificationBodyInset` so it stops short of that gap (rather than the
+    /// gap being painted over with a flat background color).
+    static let notificationRingWidth: CGFloat = 1.5
+    static let notificationGap: CGFloat = 1.5
+    static var notificationBodyInset: CGFloat { notificationRingWidth + notificationGap }
+
     /// A tab button is always a pill (Capsule): its corner radius is half its height.
     /// Measured from a laid-out tab frame, with a font-based estimate before layout.
     private var pillRadius: CGFloat {
@@ -183,6 +193,9 @@ struct TabBar: View {
         let strip = layout {
             ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                 let isSelected = index == selectedIndex
+                // A notified tab's body fill is shrunk so the attention ring's inner gap
+                // is a real see-through hole (showing the panel below), not painted over.
+                let bodyInset: CGFloat = highlightedTabs.contains(index) ? Self.notificationBodyInset : 0
                 let tabFg: Color = isSelected
                     ? (activeButtonTextColor ?? highlightFgColor ?? headingColor)
                     : (inactiveButtonTextColor ?? fgColor.opacity(0.7))
@@ -262,14 +275,15 @@ struct TabBar: View {
                 )
                 .background {
                     // A per-window rest fill behind every non-selected tab (off by default).
+                    // Inset for a notified tab so its fill clears the attention ring's gap.
                     if let inactiveButtonBackgroundColor, !isSelected {
-                        Capsule().fill(inactiveButtonBackgroundColor)
+                        Capsule().fill(inactiveButtonBackgroundColor).padding(bodyInset)
                     }
                     if accentedIndex == index && !isSelected {
                         if let highlightBgColor {
-                            Capsule().fill(highlightBgColor.opacity(0.2))
+                            Capsule().fill(highlightBgColor.opacity(0.2)).padding(bodyInset)
                         } else {
-                            Capsule().fill(fgColor.opacity(0.05))
+                            Capsule().fill(fgColor.opacity(0.05)).padding(bodyInset)
                         }
                     }
                 }
@@ -278,8 +292,12 @@ struct TabBar: View {
         .background {
             if let selectedIndex {
                 // An explicit override wins; otherwise the focused-highlight color, then
-                // the neutral fallback pill.
+                // the neutral fallback pill. When the selected tab is also notified, the
+                // pill is inset (padding before the geometry effect) so it shrinks within
+                // the matched frame and clears the attention ring's see-through gap.
+                let inset: CGFloat = highlightedTabs.contains(selectedIndex) ? Self.notificationBodyInset : 0
                 Capsule().fill(activeButtonBackgroundColor ?? highlightBgColor ?? fgColor.opacity(0.3))
+                    .padding(inset)
                     .matchedGeometryEffect(id: selectedIndex, in: highlight, isSource: false)
                     .animation(animationsEnabled && animateSelection ? .spring(response: 0.15, dampingFraction: 0.75) : .none, value: selectedIndex)
             }
@@ -335,16 +353,15 @@ struct TabBar: View {
                         alignment: axisIsVertical ? .top : .center
                     )
                     .coordinateSpace(name: "tabBar")
-                    // Attention outlines: an inset frame in the selection color with
-                    // background-colored spacing inside (theme-aware, spatial-navigation
-                    // border style), drawn at full opacity above the dimmed tabs.
+                    // Attention outlines: a selection-colored ring at each notified tab's
+                    // edge, with a see-through gap inside it (the tab body is inset to clear
+                    // it), drawn at full opacity above the dimmed tabs.
                     .overlay {
                         ForEach(Array(highlightedTabs), id: \.self) { index in
                             if let frame = tabFrames[index] {
                                 AttentionOutline(
                                     width: frame.width,
                                     height: frame.height,
-                                    backgroundColor: backgroundColor,
                                     selectionColor: selectionColor,
                                     animate: animateHighlightedTabs
                                 )
@@ -991,15 +1008,18 @@ private final class TabDetachPreviewView: NSView {
     }
 }
 
-/// The pill outline drawn around a tab that needs attention: the static theme-aware
-/// ring (background-colored spacer + selection-colored line) plus a "light-flick" — a
-/// bright diagonal band that sweeps along the ring roughly every 3 seconds, so the tab
-/// catches the eye without being on constantly.
+/// The pill outline drawn around a tab that needs attention: a selection-colored line at
+/// the tab's outer edge plus a "light-flick" — a bright diagonal band that sweeps along
+/// the ring roughly every 3 seconds, so the tab catches the eye without being on
+/// constantly. The see-through gap inside the line is produced by insetting the tab's own
+/// body fill (see `notificationBodyInset`), not by this view painting a spacer.
 private struct AttentionOutline: View {
     let width: CGFloat
     let height: CGFloat
-    let backgroundColor: Color
     let selectionColor: Color
+    /// The selection-line thickness. The see-through gap between it and the shrunk tab
+    /// body comes from the body inset, not from this view — this view only draws the line.
+    var lineWidth: CGFloat = TabBar.notificationRingWidth
     /// When false, only the static ring is drawn — no sweeping light-flick.
     var animate: Bool = true
 
@@ -1014,10 +1034,10 @@ private struct AttentionOutline: View {
     private var bandWidth: CGFloat { max(22, width * 0.28) }
 
     var body: some View {
-        ZStack {
-            Capsule().strokeBorder(backgroundColor, lineWidth: 3)
-            Capsule().strokeBorder(selectionColor, lineWidth: 1.5)
-        }
+        // Only the selection line — no background-colored spacer. The gap inside the
+        // line is a real hole (the tab body is shrunk to clear it), so it shows the
+        // panel/background below rather than a painted-over color.
+        Capsule().strokeBorder(selectionColor, lineWidth: lineWidth)
         .frame(width: width, height: height)
         // The moving highlight: a soft diagonal white band, clipped to the ring so it
         // reads as light running along the outline itself. Kept as an overlay (not a
@@ -1036,9 +1056,8 @@ private struct AttentionOutline: View {
                     .rotationEffect(.degrees(20))
                     .offset(x: sweep * travel)
                     .frame(width: width, height: height)
-                    // Confine the flick to the outer selection line only (not the inner
-                    // background spacer), so it lights just that stroke.
-                    .mask(Capsule().strokeBorder(Color.white, lineWidth: 1.5))
+                    // Confine the flick to the selection line, so it lights just that stroke.
+                    .mask(Capsule().strokeBorder(Color.white, lineWidth: lineWidth))
                     .blendMode(.plusLighter)
                     .onAppear {
                         // One quick pass across, then hold offscreen until the 3s cycle repeats.
