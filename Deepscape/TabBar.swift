@@ -1057,6 +1057,15 @@ private struct AttentionOutline: View {
 /// strips the tab-drag overlay lets clicks on this button fall through (see
 /// `TabDragAreaView.hitTest`), so its hover/press feedback and action fire normally.
 private struct TabBarPreview: View {
+    /// The previewed appearance. `mixed` uses the dark scheme but paints the window
+    /// with a diagonal blue→purple gradient instead of a flat surface.
+    enum Appearance { case dark, light, mixed }
+
+    let appearance: Appearance
+
+    /// The base color scheme the appearance builds on.
+    var colorScheme: ColorScheme { appearance == .light ? .light : .dark }
+
     static let items: [TabBar.Item] = [
         .init(content: .text("YouTube")),
         .init(content: .text("Reddit")),
@@ -1067,7 +1076,42 @@ private struct TabBarPreview: View {
     /// TabBar so the attention outline reads as it would in the app (selection-colored
     /// outer stroke, background-colored inner spacer).
     static let selection = Color.orange
-    static let background = Color(white: 0.12)
+
+    /// The solid color the strip uses for its edge-fade gradients — a representative
+    /// tone of the previewed surface (for `mixed`, a mid point of the gradient).
+    var background: Color {
+        switch appearance {
+        case .dark: return Color(white: 0.12)
+        case .light: return Color(white: 0.92)
+        case .mixed: return Color(red: 0.18, green: 0.13, blue: 0.32)
+        }
+    }
+
+    /// The window backdrop behind the whole preview. Flat for dark/light; a diagonal
+    /// blue→purple gradient for `mixed`.
+    @ViewBuilder var windowBackground: some View {
+        switch appearance {
+        case .dark, .light:
+            background
+        case .mixed:
+            LinearGradient(
+                colors: [Color(red: 0.10, green: 0.20, blue: 0.55),
+                         Color(red: 0.35, green: 0.10, blue: 0.55)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        }
+    }
+
+    /// Label color for non-selected tabs, matched to the previewed appearance.
+    var foreground: Color {
+        colorScheme == .dark ? .white : Color(white: 0.15)
+    }
+
+    /// Label color for the selected tab / heading, matched to the previewed appearance.
+    var heading: Color {
+        colorScheme == .dark ? .white : Color(white: 0.05)
+    }
 
     @State private var selectedIndices: [TabBar.Style: Int] = [
         .large: 0, .compact: 0, .tiny: 0,
@@ -1087,7 +1131,9 @@ private struct TabBarPreview: View {
                         items: Self.items,
                         selectedIndex: selectedIndices[style],
                         highlightBgColor: style == .compact ? Self.selection : nil,
-                        backgroundColor: Self.background,
+                        fgColor: foreground,
+                        headingColor: heading,
+                        backgroundColor: background,
                         selectionColor: Self.selection,
                         animateSelection: animateSelection,
                         highlightedTabs: showNotification ? [0, 1] : [],
@@ -1108,6 +1154,8 @@ private struct TabBarPreview: View {
                 TabBar(
                     style: .large,
                     items: [.init(content: .image(systemName: "plus"))],
+                    fgColor: foreground,
+                    headingColor: heading,
                     onSelect: { _ in }
                 )
                 .frame(height: 44)
@@ -1121,11 +1169,19 @@ private struct TabBarPreview: View {
         }
         .padding(40)
         .frame(width: 500)
-        .background(Self.background)
-        .preferredColorScheme(.dark)
+        .background(windowBackground)
+        .preferredColorScheme(colorScheme)
     }
 }
 
-#Preview {
-    TabBarPreview()
+#Preview("Dark") {
+    TabBarPreview(appearance: .dark)
+}
+
+#Preview("Light") {
+    TabBarPreview(appearance: .light)
+}
+
+#Preview("Mixed") {
+    TabBarPreview(appearance: .mixed)
 }
