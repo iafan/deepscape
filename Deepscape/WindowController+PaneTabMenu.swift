@@ -167,7 +167,7 @@ extension WindowController {
             // where they've navigated as the new initial URL.
             let initialURL = tab.surface?.browser?.initialUrl
             let coordinator = tabViewStore?.coordinator(for: tab.surfaceID)
-            let liveURL = coordinator?.navigationError?.failingURL ?? coordinator?.wkWebView?.url
+            let liveURL = coordinator?.displayURL
             tabEditDialog.onSubmit = { [weak self, weak group] (url: URL?, title: String, autoTitle: Bool, autoOpen: Bool) in
                 guard let group,
                       let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }

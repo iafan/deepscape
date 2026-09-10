@@ -416,9 +416,10 @@ struct BrowserURLBar: View {
     }
 }
 
-/// Observes a browser surface's `WKWebView` and publishes the bits the URL bar draws.
-/// KVO on the web view keeps `urlString` / `canGoBack` / `canGoForward` current; the
-/// action methods forward to the web view / coordinator.
+/// Publishes the bits the URL bar draws, sourced from the surface's coordinator (the single
+/// source of truth for the display URL and back/forward state). It refreshes on the
+/// coordinator's URL/error changes and on the web view's back/forward-list KVO; the action
+/// methods forward to the coordinator / web view.
 final class BrowserNavState: ObservableObject {
     @Published var urlString: String = ""
     @Published var canGoBack: Bool = false
@@ -457,24 +458,34 @@ final class BrowserNavState: ObservableObject {
         self.coordinator = coordinator
         self.webView = webView
         observations.forEach { $0.invalidate() }
+        // All three published values come from the coordinator, which is the single source of
+        // truth for where the tab is (or is trying to go) and whether Back is meaningful — see
+        // displayURL / canNavigateBack. Seed from it now (clearing any stale text from a prior
+        // binding), then refresh whenever the URL/error state or the web view's back/forward
+        // list changes. Driving the address off displayURL (not a raw url KVO) is what keeps a
+        // failing URL in place and restores the committed one when its error is dismissed.
+        refresh()
+        coordinator.onDisplayURLChanged = { [weak self] _ in self?.refresh() }
         observations = [
-            webView.observe(\.url, options: [.initial, .new]) { [weak self] wv, _ in
-                self?.urlString = wv.url?.absoluteString ?? ""
-            },
-            webView.observe(\.canGoBack, options: [.initial, .new]) { [weak self] wv, _ in
-                self?.canGoBack = wv.canGoBack
-            },
-            webView.observe(\.canGoForward, options: [.initial, .new]) { [weak self] wv, _ in
-                self?.canGoForward = wv.canGoForward
-            },
+            webView.observe(\.canGoBack, options: [.new]) { [weak self] _, _ in self?.refresh() },
+            webView.observe(\.canGoForward, options: [.new]) { [weak self] _, _ in self?.refresh() },
         ]
+    }
+
+    /// Pull the current address and back/forward state from the coordinator into the published
+    /// properties. Called on (re)bind and on every relevant change.
+    private func refresh() {
+        guard let coordinator else { return }
+        urlString = coordinator.displayURL?.absoluteString ?? ""
+        canGoBack = coordinator.canNavigateBack
+        canGoForward = coordinator.canNavigateForward
     }
 
     /// Whether a live web view is currently bound (so navigation can happen in place).
     var hasWebView: Bool { webView != nil }
 
-    func goBack() { webView?.goBack() }
-    func goForward() { webView?.goForward() }
+    func goBack() { coordinator?.navigateBack() }
+    func goForward() { coordinator?.navigateForward() }
     func reload() { coordinator?.reload() }
 
     /// Load a known URL in place (e.g. the Home button's initial URL, or a resolved

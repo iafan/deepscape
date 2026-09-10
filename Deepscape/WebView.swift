@@ -377,7 +377,10 @@ enum WebView {
         }
 
         var navigationError: NavigationError? {
-            didSet { onNavigationErrorChanged?() }
+            didSet {
+                onNavigationErrorChanged?()
+                onDisplayURLChanged?(displayURL)
+            }
         }
         var onNavigationErrorChanged: (() -> Void)?
 
@@ -389,6 +392,12 @@ enum WebView {
         /// Fired when a navigation commits (the server started responding), so the
         /// container can reveal a web view it was keeping hidden during a retry.
         var onNavigationCommitted: (() -> Void)?
+
+        /// Fired when `reload()` begins retrying a failed load, so the container can keep the
+        /// web view hidden until the retry commits — otherwise clearing the error would flash
+        /// the page underneath before a repeated failure. Both the error overlay's Reload and
+        /// the URL bar's reload go through `reload()`, so both get this gate.
+        var onRetryStarted: (() -> Void)?
 
         /// Open `url` in a new tab instead of the current web view. Installed for
         /// browser surfaces (see `TabViewStore.createView`); when set, it handles
@@ -417,8 +426,79 @@ enum WebView {
         /// view's current URL. The host uses it to auto-reveal the URL bar once the page has
         /// navigated away from the tab's initial (seed) URL.
         var onLiveURLChanged: ((URL?) -> Void)?
+        /// Fired whenever `displayURL` or `canNavigateBack` may have changed — a live URL
+        /// change, a commit, or a navigation error being set or cleared — so a bound URL bar
+        /// can refresh. Reacting to error changes (not just URL changes) is what keeps a
+        /// failing address in the bar and restores the committed one when the error clears.
+        var onDisplayURLChanged: ((URL?) -> Void)?
         private var titleObservation: NSKeyValueObservation?
         private var urlObservation: NSKeyValueObservation?
+
+        /// The URL of the last committed page, captured at `didCommit`. `wkWebView.url` is not
+        /// a reliable "where the page is": after a provisional failure it stays pointed at the
+        /// failed address while the previously-committed page is what's actually shown. This is
+        /// the trustworthy fallback for that case.
+        private(set) var committedURL: URL?
+        /// True when `wkWebView.url` is stale — a provisional load failed, leaving `url` at the
+        /// failed address over the still-committed page. Set on a provisional failure, cleared
+        /// the moment a navigation starts or commits or `url` legitimately changes.
+        private var urlStaleAfterProvisionalFailure = false
+        /// A failed URL the user backed out of, offered as a synthetic Forward entry so they can
+        /// re-attempt it — WKWebView never committed it, so it isn't in the real forward list.
+        /// It sits "one step beyond" the web view's history: set when `navigateBack` dismisses a
+        /// provisional error, and cleared as soon as a real navigation supersedes it (a
+        /// provisional start, or a live/same-document URL change from the browser).
+        private var pendingForwardURL: URL?
+
+        /// The address the URL bar should display: the URL a failed load was trying to reach
+        /// (so a bad address stays put for correction), else the live/loading URL, falling back
+        /// to the committed page when `wkWebView.url` is stale after a provisional failure.
+        /// Single source of truth for "where this tab is, or is trying to go."
+        var displayURL: URL? {
+            if let failing = navigationError?.failingURL { return failing }
+            if urlStaleAfterProvisionalFailure { return committedURL ?? wkWebView?.url }
+            return wkWebView?.url ?? committedURL
+        }
+
+        /// Whether a URL bar's Back control should be enabled. A provisional failure never
+        /// enters history, so its error page isn't something `canGoBack` knows about; "back"
+        /// from it means dismissing the error to reveal the page still committed beneath it,
+        /// which is possible whenever one is committed. Otherwise it's ordinary history back.
+        var canNavigateBack: Bool {
+            if let error = navigationError, error.isProvisional, committedURL != nil { return true }
+            return wkWebView?.canGoBack ?? false
+        }
+
+        /// Back navigation honoring a pending provisional error: dismiss it to reveal the
+        /// still-committed page (the failed load never entered history), leaving the failed URL
+        /// as a synthetic Forward entry so it can be re-attempted. Otherwise history back —
+        /// which itself starts a navigation and so clears any error via `didStartProvisional`.
+        func navigateBack() {
+            if let error = navigationError, error.isProvisional, committedURL != nil {
+                pendingForwardURL = error.failingURL
+                navigationError = nil
+            } else {
+                wkWebView?.goBack()
+            }
+        }
+
+        /// Whether a URL bar's Forward control should be enabled: a synthetic entry for a failed
+        /// URL the user backed out of (see `pendingForwardURL`), or the web view's real forward
+        /// history. Routed through the coordinator so all four nav controls (back/forward/
+        /// reload/address) share one owner.
+        var canNavigateForward: Bool {
+            pendingForwardURL != nil || (wkWebView?.canGoForward ?? false)
+        }
+
+        /// Forward navigation: re-attempt the failed URL the user backed out of if one is
+        /// pending (the provisional start clears it), otherwise real history forward.
+        func navigateForward() {
+            if let pending = pendingForwardURL, let webView = wkWebView {
+                WebView.load(pending, in: webView)
+            } else {
+                wkWebView?.goForward()
+            }
+        }
 
         /// Start relaying page title/URL changes through `onAutoTitle`. Called once, after
         /// `wkWebView` is set, for browser surfaces only.
@@ -428,8 +508,15 @@ enum WebView {
                 self?.fireAutoTitle()
             }
             urlObservation = webView.observe(\.url, options: [.new]) { [weak self] wv, _ in
-                self?.fireAutoTitle()
-                self?.onLiveURLChanged?(wv.url)
+                guard let self else { return }
+                // A real url change means `url` is current again (e.g. a same-document/pushState
+                // navigation), so it's no longer the stale leftover of a provisional failure, and
+                // any synthetic forward entry is superseded by this actual browser navigation.
+                self.urlStaleAfterProvisionalFailure = false
+                self.pendingForwardURL = nil
+                self.fireAutoTitle()
+                self.onLiveURLChanged?(wv.url)
+                self.onDisplayURLChanged?(self.displayURL)
             }
             // KVO only fires on *changes*; seed the current value once so a page that's
             // already loaded (or one that never sets a title) still gets a label. Deferred
@@ -437,6 +524,7 @@ enum WebView {
             DispatchQueue.main.async { [weak self] in
                 self?.fireAutoTitle()
                 self?.onLiveURLChanged?(self?.wkWebView?.url)
+                self?.onDisplayURLChanged?(self?.displayURL)
             }
         }
 
@@ -487,6 +575,17 @@ enum WebView {
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
             debugLog("WebView: provisional start – \(Coordinator.redactedURL(webView.url))")
+            // A new navigation is underway: `url` now tracks the destination again, any prior
+            // failure no longer describes where the tab is headed, and a synthetic forward entry
+            // is superseded by this real navigation. Clear both (dismissing the error overlay and
+            // letting the URL bar follow the new load) and refresh the bar.
+            urlStaleAfterProvisionalFailure = false
+            pendingForwardURL = nil
+            if navigationError != nil {
+                navigationError = nil  // didSet refreshes the bar
+            } else {
+                onDisplayURLChanged?(displayURL)
+            }
         }
 
         func webView(_ webView: WKWebView,
@@ -496,6 +595,11 @@ enum WebView {
 
         func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
             debugLog("WebView: committed – \(Coordinator.redactedURL(webView.url))")
+            // The reliable record of where the page actually is (see committedURL). Also drives
+            // the URL bar back to this URL once a provisional error over it is dismissed.
+            committedURL = webView.url
+            urlStaleAfterProvisionalFailure = false
+            onDisplayURLChanged?(displayURL)
             let isInternal = Coordinator.isInternalURL(webView.url)
             webView.setValue(!isInternal, forKey: "drawsBackground")
             // This navigation loaded under whatever ad-block state the controller now carries,
@@ -715,6 +819,10 @@ enum WebView {
                 debugLog("WebView: navigation failed – \(displayURL) – \(message)")
             }
 
+            // A provisional failure leaves `wkWebView.url` pointing at the failed address even
+            // though the previously-committed page is what's shown; mark it stale so displayURL
+            // falls back to `committedURL` once this error is dismissed.
+            urlStaleAfterProvisionalFailure = isProvisional
             navigationError = NavigationError(message: message, detail: displayURL, isProvisional: isProvisional, failingURL: failingURL)
         }
 
@@ -724,6 +832,10 @@ enum WebView {
         func reload() {
             guard let webView = wkWebView else { return }
             let retryURL = navigationError?.failingURL
+            // Retrying a failed load: keep the current view hidden until the retry commits, so
+            // clearing the error below doesn't flash the page underneath before a repeated
+            // failure. Fire before clearing the error (which reveals that page).
+            if retryURL != nil { onRetryStarted?() }
             navigationError = nil
             if let retryURL {
                 webView.load(URLRequest(url: retryURL))

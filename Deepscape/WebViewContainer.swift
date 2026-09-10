@@ -45,6 +45,11 @@ class WebViewContainer: NSView {
                 self.awaitingCommit = false
                 self.syncWebViewVisibility()
             }
+            // A retry started (from the overlay's Reload or the URL bar's): keep the web view
+            // hidden until it commits, so clearing the error doesn't flash the stale page.
+            coordinator?.onRetryStarted = { [weak self] in
+                self?.awaitingCommit = true
+            }
         }
     }
 
@@ -148,29 +153,21 @@ class WebViewContainer: NSView {
         // later Go Back reveals the web view correctly.
         awaitingCommit = false
 
-        let webView = coordinator?.wkWebView
-
         var buttons: [PlaceholderButton] = []
 
-        // Reload retries the failing URL directly (see Coordinator.reload), which
-        // clears the error and, on success, dismisses this overlay. Keep the web
-        // view hidden through the retry until the navigation commits, so the stale
-        // page doesn't flash before a repeated failure.
+        // Reload retries the failing URL directly (see Coordinator.reload), which clears the
+        // error and, on success, dismisses this overlay. reload() raises onRetryStarted, which
+        // keeps the web view hidden through the retry so the stale page doesn't flash.
         buttons.append(PlaceholderButton(title: "Reload") { [weak self] in
-            guard let self else { return }
-            self.awaitingCommit = true
-            self.coordinator?.reload()
+            self?.coordinator?.reload()
         })
 
-        // Provisional failure: navigation failed before committing, previous page is still loaded.
-        // Committed failure: webview navigated away, need goBack() to return.
-        let showGoBack = error.isProvisional ? (webView?.url != nil) : (webView?.canGoBack == true)
-        if showGoBack {
+        // "Go Back" here shares the URL bar's back semantics (see Coordinator.navigateBack):
+        // a provisional failure never committed, so back dismisses the error to reveal the page
+        // still shown beneath it; a committed failure navigated away, so back is history back.
+        if coordinator?.canNavigateBack == true {
             buttons.append(PlaceholderButton(title: "Go Back") { [weak self] in
-                if !error.isProvisional {
-                    webView?.goBack()
-                }
-                self?.coordinator?.navigationError = nil
+                self?.coordinator?.navigateBack()
             })
         }
 
