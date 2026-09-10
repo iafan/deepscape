@@ -11,6 +11,7 @@ Open Settings with **Cmd+,** (or via the app menu). The Defaults tab contains:
 - **Default window geometry** — X, Y, Width, and Height percentages (relative to the screen) applied to windows that are not opened from a configuration file. The defaults are X 25%, Y 25%, Width 50%, Height 50%.
 - **Window inset** — shrinks each window by this many points on all sides. The default of 1 pt gives flush tiling.
 - **Expanded window size** — the size of the focused window created when detaching a tab with ⌘⌥Enter, as a percentage of the screen. Default is 95%.
+- **Block ads and trackers** — when enabled (default), browser tabs filter ads, trackers, and cosmetic clutter using the filter lists in `~/.deepscape/adblock-rules` (see [Ad Blocking](ad-blocking.md)). Toggling this does **not** reload your open tabs: each affected tab shows a small "reload to apply" notice below its URL bar, with a Reload button — or just reload the page yourself (⌘R / context menu) and the notice clears.
 
 ## Register as Default Browser
 

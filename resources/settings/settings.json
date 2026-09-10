@@ -194,6 +194,18 @@
     ]
   },
   {
+    "name": "Browsing",
+    "settings": [
+      {
+        "key": "enableAdblock",
+        "name": "Block ads and trackers",
+        "description": "Filter ads, trackers, and cosmetic clutter in browser tabs using built-in filter lists. Changing this shows a \"reload to apply\" notice on open tabs rather than reloading them.",
+        "control": "toggle",
+        "default": true
+      }
+    ]
+  },
+  {
     "name": "Leader Key (<ds-leader-key></ds-leader-key>)",
     "settings": [
       {

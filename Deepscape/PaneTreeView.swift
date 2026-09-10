@@ -562,6 +562,15 @@ struct PaneView: View, ThemeResolvingHost {
                                             }
                                         )
                                     }
+                                    // Ad-block "reload to apply" notice, below the URL bar and
+                                    // above the web view so it pushes content down. Renders
+                                    // nothing (zero height) until the tab's page is out of sync
+                                    // with the ad-block setting.
+                                    BrowserAdBlockNotice(
+                                        store: store,
+                                        surfaceID: tab.surfaceID,
+                                        theme: contentTheme
+                                    )
                                     ZStack {
                                         TabContentContainerView(
                                             store: store,

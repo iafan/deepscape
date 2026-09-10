@@ -433,7 +433,7 @@ struct TabBar: View {
     /// button (which then owns its own hover/pressed feedback and fires `onClose`).
     @ViewBuilder
     private func closeButton(index: Int, diameter: CGFloat, color: Color, visible: Bool) -> some View {
-        TabCloseButton(diameter: diameter, color: color) { onClose?(index) }
+        CloseButton(diameter: diameter, color: color) { onClose?(index) }
             .opacity(visible ? 1 : 0)
             .allowsHitTesting(visible)
             .background(
@@ -1056,41 +1056,6 @@ private struct AttentionOutline: View {
 /// pressed. Owns its own hover state; the pressed state comes from the button style. In real
 /// strips the tab-drag overlay lets clicks on this button fall through (see
 /// `TabDragAreaView.hitTest`), so its hover/press feedback and action fire normally.
-private struct TabCloseButton: View {
-    let diameter: CGFloat
-    /// The resolved tab foreground color — the X mark and its hover/press wash.
-    let color: Color
-    let action: () -> Void
-
-    @State private var hovering = false
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "xmark")
-                .font(.system(size: diameter * 0.5, weight: .semibold))
-                .foregroundStyle(color.opacity(0.85))
-                .frame(width: diameter, height: diameter)
-                .contentShape(Circle())
-        }
-        .buttonStyle(CloseButtonStyle(color: color, hovering: hovering))
-        .onHover { hovering = $0 }
-    }
-}
-
-/// Draws the close circle's background: clear at rest, `color` at low opacity on hover, and
-/// at higher opacity while pressed — so the round button darkens/lightens against the pill.
-private struct CloseButtonStyle: ButtonStyle {
-    let color: Color
-    let hovering: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        let fill = configuration.isPressed ? color.opacity(0.28)
-            : hovering ? color.opacity(0.14) : Color.clear
-        return configuration.label
-            .background(Circle().fill(fill))
-    }
-}
-
 private struct TabBarPreview: View {
     static let items: [TabBar.Item] = [
         .init(content: .text("YouTube")),

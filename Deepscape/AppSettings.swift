@@ -32,6 +32,7 @@ class AppSettings {
     let terminalStyle = Setting(key: "terminalStyle")
     let roundedPaneCorners = Setting(key: "roundedPaneCorners")
     let showSplitLines = Setting(key: "showSplitLines")
+    let enableAdblock = Setting(key: "enableAdblock")
 
     // MARK: - Helpers
 
@@ -140,9 +141,14 @@ class AppSettings {
         store.save()
 
         // Notify all window controllers when any setting changes
-        store.onExternalChange = {
+        store.onExternalChange = { [weak self] in
             GhosttyConfigSync.sync()
             DispatchQueue.main.async {
+                // Apply an ad-block enable/disable toggle to live tabs (idempotent — a no-op
+                // when the flag is unchanged, so it's safe on every settings write).
+                if let self {
+                    AdBlockManager.shared.setEnabled(self.enableAdblock.boolValue)
+                }
                 for wc in WindowController.allControllers {
                     wc.objectWillChange.send()
                 }

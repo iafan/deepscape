@@ -63,11 +63,13 @@
 			membershipExceptions = (
 				AboutWindow.swift,
 				BuildInfo.swift,
+				CloseButton.swift,
 				DebugLog.swift,
 				FindBar.swift,
 				FocusGrabber.swift,
 				FSEventDebouncer.swift,
 				FSEventWatcher.swift,
+				NoticePanel.swift,
 				PlaceholderPanel.swift,
 				StartPane.swift,
 				TabBar.swift,

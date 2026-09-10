@@ -79,9 +79,14 @@ code:
   scheme handler, and the `logger` handler don't route through the website data store. If
   any persists state keyed by tab (history, visited URLs, file access), audit whether an
   incognito tab should be excluded.
-- **Ad-block rule lists.** `AdBlockManager` compiles into a `WKContentRuleListStore` —
-  read-only rule data, safe to share across normal and incognito tabs. No change needed;
-  keep applying them.
+- **Ad-block.** `AdBlockManager` applies two tiers to a tab's `WKUserContentController`:
+  tier-1 `WKContentRuleList`s compiled into a `WKContentRuleListStore`, and tier-2 injected
+  `WKUserScript`s (cosmetic + scriptlet). Both are read-only rule data / stateless injected
+  JS — no per-tab persistent state, so they're safe to share across normal and incognito
+  tabs; keep applying them. The runtime on/off setting (`enableAdblock`) is global and lives
+  on the manager, not the data store, so it's orthogonal to incognito. Incognito tabs are
+  still built through `createWebView`, so they register with the manager like any browser
+  tab and pick all of this up unchanged.
 - **Custom user agent.** The fixed `customUserAgent` is good — incognito tabs should *not*
   carry a distinct fingerprint. Leave it identical to normal tabs.
 - **Process pool.** Don't try to share a `WKProcessPool` across the persistent and
@@ -132,4 +137,4 @@ createWebView(dataStore:)  →  config.websiteDataStore = <that store>
 - [ ] Make `AuthChallenge.submit` use `.forSession` persistence for ephemeral tabs.
 - [ ] Exclude incognito tabs from tab/session restore and from any history recording.
 - [ ] Add a visual marker for incognito tabs.
-- [ ] Confirm ad-block rule lists still apply to incognito tabs.
+- [ ] Confirm ad blocking (both tiers) still applies to incognito tabs.

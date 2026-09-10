@@ -169,6 +169,18 @@ enum WebView {
         }
     }
 
+    /// Rebuild a live controller's entire user-script set: drop every script and re-add the
+    /// base + inject scripts (message handlers are untouched — `removeAllUserScripts` only
+    /// clears scripts). Used by `AdBlockManager` when toggling ad blocking, which must be
+    /// able to *remove* the tier-2 engine scripts — WebKit has no single-script removal, so
+    /// the only way is to clear all and reinstall the ones that should stay. The caller
+    /// re-adds the tier-2 scripts afterwards when ad blocking is on. Only affects the next
+    /// navigation; scripts already executed on the live page are unaffected.
+    static func reinstallUserScripts(on controller: WKUserContentController, injectScripts: [URL]) {
+        controller.removeAllUserScripts()
+        addAllScripts(to: controller, injectScripts: injectScripts)
+    }
+
     static func load(_ url: URL, in webView: WKWebView) {
         debugLog("WebView: loading \(url.absoluteString)")
         if url.isFileURL {
@@ -220,10 +232,14 @@ enum WebView {
         config.userContentController.addScriptMessageHandler(coordinator.fileSystemBridge, contentWorld: .page, name: "fileSystemAPI")
         addAllScripts(to: config.userContentController, injectScripts: injectScripts)
 
-        // Ad blocking (browser tabs only): add the compiled content rule lists and register
-        // the controller so a change to ~/.deepscape/adblock-rules refreshes this tab live.
+        // Ad blocking (browser tabs only): register the coordinator so the manager can add
+        // the compiled lists / tier-2 scripts and keep this tab in sync when the rules folder
+        // changes or the user toggles ad blocking in Settings. The controller and inject
+        // scripts are stashed on the coordinator first so a live toggle can rebuild them.
+        coordinator.contentController = config.userContentController
+        coordinator.currentInjectScripts = injectScripts
         if enableAdBlock {
-            AdBlockManager.shared.register(controller: config.userContentController)
+            AdBlockManager.shared.register(coordinator: coordinator)
         }
 
         if let schemeHandler, config.urlSchemeHandler(forURLScheme: "deepscape") == nil {
@@ -240,9 +256,10 @@ enum WebView {
         if let url {
             // Gate a browser tab's very first navigation on the ad-block engine being ready, so
             // the first page load isn't served before blocking is active. On a warm cache this
-            // is a sub-second wait; only a cold recompile makes it noticeable. Non-adblock tabs
-            // and tabs created once the engine is ready load immediately.
-            if enableAdBlock && !AdBlockManager.shared.engineReady {
+            // is a sub-second wait; only a cold recompile makes it noticeable. Non-adblock tabs,
+            // tabs created once the engine is ready, and tabs created while ad blocking is off
+            // load immediately.
+            if enableAdBlock && AdBlockManager.shared.enabled && !AdBlockManager.shared.engineReady {
                 Task { @MainActor in
                     await AdBlockManager.shared.awaitEngineReady()
                     load(url, in: webView)
@@ -309,6 +326,55 @@ enum WebView {
         let downloadManager = DownloadManager()
         let bridge = DeepscapeBridge()
         let fileSystemBridge = FileSystemAPIBridge()
+
+        // MARK: - Ad blocking (browser surfaces only)
+
+        /// The tab's content controller, stashed so `AdBlockManager` can reconfigure this
+        /// tab's lists/scripts on a live toggle even before `wkWebView` is set.
+        weak var contentController: WKUserContentController?
+        /// Whether this coordinator was registered with `AdBlockManager` (i.e. a browser tab
+        /// with ad blocking wired). Gates the reload notice so non-browser surfaces never
+        /// show it.
+        var adBlockRegistered = false
+        /// Whether the tier-2 injected scripts are currently on this tab's controller — kept
+        /// here (not in the manager) so a recompile's gap-fill and a toggle's rebuild agree.
+        var tier2ScriptsInjected = false
+        /// The ad-block enabled state the currently-loaded page was served under, refreshed
+        /// on each navigation commit. When it differs from `AdBlockManager.shared.enabled`,
+        /// the tab needs a reload for the setting change to take effect.
+        var appliedAdBlockEnabled = false
+        /// Set when the user dismisses (X) the ad-block reload notice, so it stays hidden for
+        /// this mismatch. Reset by a new toggle or a navigation commit.
+        var adBlockNoticeDismissed = false
+        /// Fired whenever the ad-block reload notice's visibility may have changed, so the
+        /// SwiftUI notice view can re-evaluate.
+        var onAdBlockNoticeChanged: (() -> Void)?
+
+        /// Whether the "reload to apply ad-block change" notice should be shown for this tab:
+        /// a registered browser tab whose loaded page is one ad blocking actually applies to
+        /// (not an internal `deepscape://`/`file:`/… page — that decision is owned by
+        /// `AdBlockManager.isApplicable`, never re-derived here), whose applied state no longer
+        /// matches the current setting, and the user hasn't dismissed it.
+        var adBlockReloadPending: Bool {
+            guard adBlockRegistered, !adBlockNoticeDismissed,
+                  AdBlockManager.shared.isApplicable(to: wkWebView?.url) else { return false }
+            return appliedAdBlockEnabled != AdBlockManager.shared.enabled
+        }
+
+        /// Recompute the notice after a setting toggle: a fresh mismatch un-dismisses so the
+        /// notice reappears even if the user had closed a previous one.
+        func refreshAdBlockNotice() {
+            if appliedAdBlockEnabled != AdBlockManager.shared.enabled {
+                adBlockNoticeDismissed = false
+            }
+            onAdBlockNoticeChanged?()
+        }
+
+        /// Mark the notice dismissed (X pressed) and notify observers.
+        func dismissAdBlockNotice() {
+            adBlockNoticeDismissed = true
+            onAdBlockNoticeChanged?()
+        }
 
         var navigationError: NavigationError? {
             didSet { onNavigationErrorChanged?() }
@@ -432,6 +498,13 @@ enum WebView {
             debugLog("WebView: committed – \(Coordinator.redactedURL(webView.url))")
             let isInternal = Coordinator.isInternalURL(webView.url)
             webView.setValue(!isInternal, forKey: "drawsBackground")
+            // This navigation loaded under whatever ad-block state the controller now carries,
+            // so the page is back in sync with the setting — clear any pending reload notice.
+            if adBlockRegistered {
+                appliedAdBlockEnabled = AdBlockManager.shared.enabled
+                adBlockNoticeDismissed = false
+                onAdBlockNoticeChanged?()
+            }
             onNavigationCommitted?()
         }
 
@@ -510,6 +583,13 @@ enum WebView {
                 onOpenNewTab(url, /*background:*/ true)
                 decisionHandler(.cancel, preferences)
                 return
+            }
+            // A real main-frame page load is about to proceed (the cancel cases above have
+            // returned). If a Settings ad-block toggle left this tab out of sync, apply it
+            // now — so the page that loads is fully under the current setting, while the page
+            // it replaces stayed fully under the old one. No-op unless a toggle is pending.
+            if navigationAction.targetFrame?.isMainFrame ?? true {
+                AdBlockManager.shared.applyPendingStateIfNeeded(for: self)
             }
             downloadManager.handleNavigationAction(navigationAction, preferences: preferences, decisionHandler: decisionHandler)
         }

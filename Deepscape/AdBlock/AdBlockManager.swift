@@ -71,16 +71,16 @@ final class AdBlockManager {
     private let watcher = FSEventWatcher()
     private let debouncer = FSEventDebouncer()
 
-    /// Browser userContentControllers we've added lists to, so a folder change can refresh
-    /// them. Weak so closed tabs don't leak.
-    private let controllers = NSHashTable<WKUserContentController>.weakObjects()
+    /// Live browser coordinators we've applied ad blocking to, so a folder change (recompile)
+    /// or a settings toggle can refresh them. Weak so closed tabs don't leak. A coordinator
+    /// (rather than a raw controller) is tracked because a live toggle needs the tab's inject
+    /// scripts and its per-tab notice state, both of which hang off the coordinator.
+    private let coordinators = NSHashTable<WebView.Coordinator>.weakObjects()
 
-    /// Controllers that already have the tier-2 user scripts. WebKit's user-script API is
-    /// all-or-nothing (`removeAllUserScripts` would clobber a tab's other scripts), so we
-    /// only ever *add* the tier-2 scripts, and never twice to the same controller. This lets
-    /// a tab created before the first compile finished still pick them up once they're built,
-    /// without disturbing the logger/find/bridge scripts already installed on it.
-    private let tier2Injected = NSHashTable<WKUserContentController>.weakObjects()
+    /// Whether ad blocking is currently on. Seeded from settings in `start()` and flipped by
+    /// `setEnabled` when the user toggles the setting. When off, tabs get no content rule
+    /// lists and no tier-2 scripts, but they're still tracked so a later enable reaches them.
+    private(set) var enabled = true
 
     private var started = false
 
@@ -104,6 +104,16 @@ final class AdBlockManager {
         }
     }
 
+    /// Whether ad-block rules are applicable to content at `url`. Internal / local pages
+    /// (`deepscape://`, `file:`, `data:`, `about:`, `localhost`, raw IPs) carry no third-party
+    /// ads and are never matched by the rules, so ad blocking is a no-op there regardless of
+    /// the setting. This is the single authority for that policy — it defers to the one
+    /// `isInternalURL` classifier rather than re-listing schemes — so the reload notice (and
+    /// any other page-scoped decision) never diverges or duplicates the scheme list.
+    func isApplicable(to url: URL?) -> Bool {
+        !WebView.Coordinator.isInternalURL(url)
+    }
+
     // MARK: - Lifecycle
 
     /// Called once at app launch. Compiles the current rules (async) and starts watching.
@@ -113,9 +123,52 @@ final class AdBlockManager {
     func start() {
         guard !started else { return }
         started = true
-        debugLog("AdBlockManager: start() — scheduling background compile")
-        Task(priority: .utility) { await recompile() }
+        enabled = AppSettings.shared.enableAdblock.boolValue
+        // Only compile when ad blocking is on — a disabled launch does no conversion work.
+        // The watcher still starts so edits made while off are seen once it's re-enabled.
+        if enabled {
+            debugLog("AdBlockManager: start() — enabled, scheduling background compile")
+            Task(priority: .utility) { await recompile() }
+        } else {
+            debugLog("AdBlockManager: start() — disabled, skipping compile")
+        }
         startWatching()
+    }
+
+    /// Apply an enable/disable toggle from Settings. Deliberately touches **no** live tab's
+    /// content controller: ad blocking is all-or-nothing *per page*, so a page that's already
+    /// loaded keeps its behavior entirely until it reloads — never a mix of the old and new
+    /// setting. Each tab reconfigures itself lazily, at the start of its next main-frame
+    /// navigation (`applyPendingStateIfNeeded`), so the page that loads next is fully under
+    /// the new setting. Here we only surface the "reload to apply" notice on every affected
+    /// tab. Idempotent: a no-op when the flag is unchanged, so it's safe to call on every
+    /// settings write.
+    func setEnabled(_ newValue: Bool) {
+        guard newValue != enabled else { return }
+        enabled = newValue
+        debugLog("AdBlockManager: setEnabled(\(newValue)) — notifying \(coordinators.allObjects.count) tab(s) (deferred to reload)")
+        for coordinator in coordinators.allObjects {
+            coordinator.refreshAdBlockNotice()
+        }
+        // Turning on: reconcile against the rules folder — the first compile if we launched
+        // disabled, or picking up any edits made while off (both were skipped while disabled).
+        // Cheap on a warm cache. This does not disturb pages awaiting a reload (see
+        // `refreshRegisteredControllers`), only tabs already showing an ad-blocked page.
+        if newValue {
+            Task(priority: .utility) { await recompile() }
+        }
+    }
+
+    /// Called by a browser tab just before a new main-frame navigation. When the tab's applied
+    /// state is out of sync with the current setting (a toggle happened since its page loaded),
+    /// reconfigure its controller *now* so the page about to load is fully under the current
+    /// setting. A no-op otherwise — including for the initial load of a fresh tab, which
+    /// `register` already put in sync. The `didCommit` that follows records the new applied
+    /// state, clearing the notice.
+    func applyPendingStateIfNeeded(for coordinator: WebView.Coordinator) {
+        guard coordinator.adBlockRegistered, coordinator.appliedAdBlockEnabled != enabled else { return }
+        debugLog("AdBlockManager: applying deferred ad-block state (enabled=\(enabled)) to a reloading tab")
+        reapplyState(to: coordinator)
     }
 
     private func startWatching() {
@@ -126,6 +179,8 @@ final class AdBlockManager {
             let dir = self.rulesDir.path
             guard paths.contains(where: { $0.hasPrefix(dir) }) else { return }
             self.debouncer.debounce(path: dir) {
+                // Ignore folder edits while disabled — nothing consumes the result, and a
+                // re-enable recompiles from scratch anyway. (recompile() also guards on this.)
                 Task { await self.recompile() }
             }
         }
@@ -133,21 +188,34 @@ final class AdBlockManager {
 
     // MARK: - Registration (called from WebView.createWebView for browser tabs)
 
-    /// Add the current compiled lists and tier-2 injected scripts to a browser tab's
-    /// controller and remember it for future refreshes.
-    func register(controller: WKUserContentController) {
-        controllers.add(controller)
+    /// Track a browser tab's coordinator and, when ad blocking is on, add the current
+    /// compiled lists and tier-2 injected scripts to its controller. Tracked even when off
+    /// so a later `setEnabled(true)` reaches it. Seeds the coordinator's applied state to
+    /// the current setting so a freshly created tab shows no stale notice.
+    func register(coordinator: WebView.Coordinator) {
+        coordinators.add(coordinator)
+        coordinator.adBlockRegistered = true
+        coordinator.appliedAdBlockEnabled = enabled
+        guard let controller = coordinator.contentController, enabled else { return }
         for list in compiledLists {
             controller.add(list)
         }
-        injectTier2Scripts(into: controller)
+        injectTier2Scripts(into: controller, coordinator: coordinator)
     }
 
     private func refreshRegisteredControllers() {
         // The first compile (fresh or cached) is now done and its lists are being applied —
         // release any tab whose initial navigation is gated on `awaitEngineReady`.
         engineReady = true
-        for controller in controllers.allObjects {
+        guard enabled else { return }
+        for coordinator in coordinators.allObjects {
+            guard let controller = coordinator.contentController else { continue }
+            // Skip tabs still awaiting a reload after an enable toggle: their page loaded
+            // while blocking was off and must stay fully unblocked until it reloads (which
+            // reconfigures it via `applyPendingStateIfNeeded`). Only tabs already in the
+            // enabled state get a live rule refresh — the "edits picked up live" behavior,
+            // which keeps a page fully-on, just with updated rules.
+            guard coordinator.appliedAdBlockEnabled == enabled else { continue }
             // Tier-1 lists refresh live (the content-rule-list API is list-specific, so this
             // leaves user scripts untouched).
             controller.removeAllContentRuleLists()
@@ -158,22 +226,52 @@ final class AdBlockManager {
             // compile finished. Already-injected controllers keep their (possibly stale)
             // scripts — updating them would mean clobbering the tab's other user scripts, so
             // tier-2 rule *changes* take effect on newly created tabs / the next page load.
-            injectTier2Scripts(into: controller)
+            injectTier2Scripts(into: controller, coordinator: coordinator)
         }
     }
 
-    /// Add the tier-2 user scripts to `controller` exactly once, if they're built.
-    private func injectTier2Scripts(into controller: WKUserContentController) {
+    /// Add the tier-2 user scripts to `controller` exactly once, if they're built, recording
+    /// the fact on the coordinator so a recompile's gap-fill doesn't double-inject.
+    private func injectTier2Scripts(into controller: WKUserContentController, coordinator: WebView.Coordinator) {
         guard cosmeticUserScript != nil || scriptletUserScript != nil else { return }
-        guard !tier2Injected.contains(controller) else { return }
+        guard !coordinator.tier2ScriptsInjected else { return }
         if let cosmetic = cosmeticUserScript { controller.addUserScript(cosmetic) }
         if let scriptlet = scriptletUserScript { controller.addUserScript(scriptlet) }
-        tier2Injected.add(controller)
+        coordinator.tier2ScriptsInjected = true
+    }
+
+    /// Fully reconfigure one tab's controller to the current `enabled` state — called from
+    /// `applyPendingStateIfNeeded` at the start of the navigation that adopts a toggled
+    /// setting (and only there, since it's the one path that must *remove* the tier-2 scripts,
+    /// not just add them). Tier-1 lists are swapped wholesale; the tier-2 scripts are rebuilt
+    /// by reinstalling the tab's entire user-script set (WebKit offers no way to remove a
+    /// single script), preserving the tab's own inject scripts. It's invoked as the new page
+    /// is about to load, so that page is fully under the new setting while the page navigated
+    /// away from stayed fully under the old one.
+    private func reapplyState(to coordinator: WebView.Coordinator) {
+        guard let controller = coordinator.contentController else { return }
+        controller.removeAllContentRuleLists()
+        if enabled {
+            for list in compiledLists { controller.add(list) }
+        }
+        coordinator.tier2ScriptsInjected = false
+        WebView.reinstallUserScripts(on: controller, injectScripts: coordinator.currentInjectScripts)
+        if enabled {
+            injectTier2Scripts(into: controller, coordinator: coordinator)
+        }
     }
 
     // MARK: - Compilation
 
     private func recompile() async {
+        // Single choke point: never do conversion work while ad blocking is off. Covers the
+        // folder watcher firing on an edit made while disabled; `setEnabled(true)` flips this
+        // before it schedules a compile, and `start()` only schedules one when enabled.
+        guard enabled else {
+            debugLog("AdBlockManager: recompile skipped — ad blocking disabled")
+            return
+        }
+
         let t0 = Date()
         debugLog("AdBlockManager: recompile starting")
 

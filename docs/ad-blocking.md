@@ -33,6 +33,20 @@ simply off.
 Ad blocking applies to **browser tabs only**. Terminal and plugin-app surfaces are never
 filtered.
 
+## Turning it on and off
+
+Ad blocking is on by default and controlled by the **Block ads and trackers** toggle in
+[Settings](ui-settings-window.md). (It is also simply off whenever the
+`~/.deepscape/adblock-rules` folder is missing or empty, regardless of the toggle.)
+
+Toggling the setting never reloads your open tabs on its own. Instead, each browser tab
+whose current page was loaded under the old setting shows a small notice below its URL bar —
+"Ad-block setting changed. Reload this page for it to take effect." — with a **Reload**
+button and an **✕** to dismiss it. You can press Reload, dismiss the notice and keep
+browsing, or reload the page yourself (⌘R or the context menu); any reload applies the new
+setting to that tab and clears the notice. New tabs and new navigations always use the
+current setting.
+
 ## How it works
 
 Blocking uses two tiers, mirroring how uBlock Origin / AdGuard work on Safari:

@@ -4,7 +4,14 @@ import SwiftUI
 struct DeepscapePreviewApp: App {
     var body: some Scene {
         WindowGroup {
-            URLBarPreview()
+            // A simple switcher over the standalone view harnesses, so each dumb view can be
+            // exercised in isolation from the DeepscapePreview scheme.
+            TabView {
+                URLBarPreview()
+                    .tabItem { Text("URL Bar") }
+                NoticePanelPreview()
+                    .tabItem { Text("Notice Panel") }
+            }
         }
     }
 }
