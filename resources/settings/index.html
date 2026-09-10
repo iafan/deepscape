@@ -55,7 +55,8 @@
       row.appendChild(control);
       section.appendChild(row);
 
-      const searchText = (group.name + ' ' + setting.name).toLowerCase();
+      const searchText = (group.name + ' ' + setting.name + ' ' + setting.key
+        + ' ' + (setting.description || '')).toLowerCase();
       sectionRows.push({ el: row, searchText });
       rows.push({ el: row, searchText });
     }
