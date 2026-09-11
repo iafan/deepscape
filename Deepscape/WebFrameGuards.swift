@@ -44,14 +44,41 @@ enum WebFrameGuards {
         return false
     }
 
-    /// The canonical origin key for a frame: host, plus `:port` only when non-default —
-    /// matching what JS `location.host` reports (`example.com`, `localhost:12345`). Used
-    /// as the per-origin permission key. Consent is only ever offered on secure contexts,
-    /// so scheme is not folded in.
+    /// The canonical origin key for a frame, used as the per-origin permission key. For a
+    /// normal host it is host + `:port` when non-default — matching JS `location.host`
+    /// (`example.com`, `localhost:12345`). A `file:` page has no host, so it is keyed by its
+    /// full path (`file:///Users/…/page.html`) — each file is its own origin. Other hostless
+    /// schemes fall back to their scheme. Consent is only offered on secure contexts, so a
+    /// host origin doesn't fold in its scheme.
     static func originKey(_ frame: WKFrameInfo) -> String {
         let origin = frame.securityOrigin
         let host = origin.host.lowercased()
-        // WKSecurityOrigin reports the default port as 0.
-        return origin.port != 0 ? "\(host):\(origin.port)" : host
+        if !host.isEmpty {
+            return origin.port != 0 ? "\(host):\(origin.port)" : host
+        }
+        // Hostless origin (file:, data:, …): derive from the frame's own URL.
+        if let url = frame.request.url {
+            if url.isFileURL { return "file://\(url.path)" }
+            if let scheme = url.scheme?.lowercased() { return "\(scheme)://" }
+        }
+        return "unknown"
+    }
+
+    /// A human-readable subject for consent copy, and its sentence-start capitalization.
+    /// A host shows quoted (`“example.com”`); a `file:` page shows "this file" (browsers do
+    /// the same, since a path is noisy and every local file shares the look); anything else
+    /// "this page".
+    static func originDisplay(_ frame: WKFrameInfo) -> (subject: String, capitalized: String) {
+        let origin = frame.securityOrigin
+        let host = origin.host.lowercased()
+        if !host.isEmpty {
+            let h = origin.port != 0 ? "\(host):\(origin.port)" : host
+            let quoted = "\u{201C}\(h)\u{201D}"
+            return (quoted, quoted)
+        }
+        if let url = frame.request.url, url.isFileURL {
+            return ("this file", "This file")
+        }
+        return ("this page", "This page")
     }
 }

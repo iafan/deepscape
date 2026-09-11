@@ -126,25 +126,99 @@ final class SystemNotificationForwarder: NSObject, UNUserNotificationCenterDeleg
         guard !title.isEmpty || !body.isEmpty else { return }
         let surfaceID = event.payload["surfaceID"].flatMap { UUID(uuidString: $0) }
         let jsId = event.payload["notificationId"]
+        let tag = event.payload["tag"]
+        let silent = event.payload["silent"] == "true"
+        let icon = event.payload["icon"]
 
         ensureAuthorized { [weak self] granted in
             guard granted, let self else { return }
-            let requestID = UUID().uuidString
+            // tag coalescing: notifications sharing a tag within a tab reuse one identifier, so
+            // a newer one replaces the older banner (matching the web `tag` semantics). Without
+            // a tag, each notification is unique.
+            let requestID: String
+            if let tag, let surfaceID {
+                requestID = "tag:\(surfaceID.uuidString):\(tag)"
+            } else {
+                requestID = UUID().uuidString
+            }
             self.routes[requestID] = Route(surfaceID: surfaceID, jsNotificationId: jsId)
             if let jsId { self.requestForJSId[jsId] = requestID }
 
             let content = UNMutableNotificationContent()
             content.title = title
             content.body = body
-            content.sound = .default
+            content.sound = silent ? nil : .default
 
-            let request = UNNotificationRequest(identifier: requestID, content: content, trigger: nil)
-            UNUserNotificationCenter.current().add(request) { error in
-                if let error {
-                    debugLog("SystemNotificationForwarder: add failed: \(error.localizedDescription)")
+            // Icon (URL or data:) becomes a banner thumbnail. Loading may hit the network, so
+            // build the attachment first, then post — degrading to no thumbnail on any failure.
+            Self.loadAttachment(icon: icon) { attachment in
+                if let attachment { content.attachments = [attachment] }
+                let request = UNNotificationRequest(identifier: requestID, content: content, trigger: nil)
+                UNUserNotificationCenter.current().add(request) { error in
+                    if let error {
+                        debugLog("SystemNotificationForwarder: add failed: \(error.localizedDescription)")
+                    }
                 }
             }
         }
+    }
+
+    // MARK: - Icon attachments
+
+    /// Resolve an `options.icon` string to a `UNNotificationAttachment`, or nil. Handles
+    /// `data:` URLs inline and fetches http(s) URLs; anything else (an emoji, a bad URL, a
+    /// failed fetch) yields nil so the banner just has no thumbnail.
+    private static func loadAttachment(icon: String?, completion: @escaping (UNNotificationAttachment?) -> Void) {
+        guard let icon, let url = URL(string: icon) else { completion(nil); return }
+        switch url.scheme?.lowercased() {
+        case "data":
+            completion(attachmentFromDataURL(icon))
+        case "http", "https":
+            URLSession.shared.dataTask(with: url) { data, response, _ in
+                guard let data else { completion(nil); return }
+                completion(writeAttachment(data: data, ext: fileExtension(url: url, mime: response?.mimeType)))
+            }.resume()
+        default:
+            completion(nil)
+        }
+    }
+
+    private static func attachmentFromDataURL(_ string: String) -> UNNotificationAttachment? {
+        guard string.hasPrefix("data:"), let comma = string.firstIndex(of: ",") else { return nil }
+        let meta = string[string.index(string.startIndex, offsetBy: 5)..<comma]
+        let payload = String(string[string.index(after: comma)...])
+        let mime = meta.split(separator: ";").first.map(String.init)
+        let data: Data? = meta.contains(";base64")
+            ? Data(base64Encoded: payload)
+            : payload.removingPercentEncoding?.data(using: .utf8)
+        guard let data else { return nil }
+        return writeAttachment(data: data, ext: fileExtension(url: nil, mime: mime))
+    }
+
+    private static func writeAttachment(data: Data, ext: String) -> UNNotificationAttachment? {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("ds-notif-icons", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let fileURL = dir.appendingPathComponent(UUID().uuidString + (ext.isEmpty ? "" : ".\(ext)"))
+        do {
+            try data.write(to: fileURL)
+            return try UNNotificationAttachment(identifier: UUID().uuidString, url: fileURL, options: nil)
+        } catch {
+            debugLog("SystemNotificationForwarder: icon attachment failed: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
+    private static func fileExtension(url: URL?, mime: String?) -> String {
+        switch mime?.lowercased() {
+        case "image/png": return "png"
+        case "image/jpeg", "image/jpg": return "jpg"
+        case "image/gif": return "gif"
+        case "image/webp": return "webp"
+        case "image/heic": return "heic"
+        default: break
+        }
+        if let ext = url?.pathExtension, !ext.isEmpty { return ext }
+        return "png"
     }
 
     /// Withdraw a still-showing banner when the page calls `notification.close()`.

@@ -19,12 +19,23 @@ gate) and `Deepscape/SystemNotificationForwarder.swift` (the banner + click rout
 
 ## What's supported
 
-- `window.Notification` constructor: `new Notification(title, { body, icon, tag, data, … })`
+- `window.Notification` constructor: `new Notification(title, options)`
 - `Notification.permission` — `'default'`, `'granted'`, or `'denied'`
 - `Notification.requestPermission()` — Promise and legacy callback forms
 - Instance events: `onshow`, `onclick`, `onclose`, `onerror`, plus
   `addEventListener` / `removeEventListener`
 - `notification.close()`
+
+Supported `options`:
+
+- **`body`** — the banner's secondary text.
+- **`icon`** — a URL (`http`/`https` or `data:`) shown as the banner thumbnail. An
+  emoji is not an image, so it's ignored (as in Chrome/Safari).
+- **`tag`** — notifications sharing a tag *within the same tab* replace each other, so
+  a repeated reminder updates its banner instead of stacking.
+- **`silent`** — suppresses the notification sound.
+- **`data`** — arbitrary value carried on the notification; read it in `onclick` via
+  `event.target.data` (or `this.data`). Stays in the page; never sent natively.
 
 Clicking a banner focuses the tab that posted it and fires that notification's
 `onclick`.
@@ -36,8 +47,8 @@ Two separate layers:
 **Per-origin consent (the web permission).** Each website origin must be granted
 permission once before it can post anything — a highlight or a banner. This is what
 `Notification.permission` and `Notification.requestPermission()` report. The decision
-is remembered per origin (host, plus `:port` when non-default) in
-`~/.deepscape/permissions.db3`.
+is remembered per origin (host, plus `:port` when non-default; a `file:` page is keyed
+by its full path) in `~/.deepscape/permissions.db3`.
 
 - The consent prompt appears on an explicit `Notification.requestPermission()` **and**
   lazily on the first `new Notification(...)` from an undecided origin.
@@ -79,10 +90,15 @@ thing.
 
 ## What's not supported
 
-- **Notification icons** (`options.icon`) — accepted but not yet rendered on the
-  banner.
-- **`tag` coalescing, `actions`, `renotify`, `requireInteraction`, `silent`,
-  `vibrate`** — accepted for compatibility but not applied.
+These are accepted (so nothing throws) but not applied — mostly because macOS itself
+doesn't support them for web notifications, so Chrome and Safari ignore them on macOS too:
+
+- **`requireInteraction`** — macOS has no API to pin a banner until interaction; the
+  banner-vs-persistent choice is a per-app user setting in System Settings.
+- **`badge`** — a mobile status-bar glyph with no desktop equivalent.
+- **`timestamp`** — the banner always shows its delivery time.
+- **`renotify`, `actions`, `image`, `vibrate`** — not applied. (`actions`/`image` are
+  spec'd only for *persistent* service-worker notifications anyway, below.)
 - **The Push API / service-worker notifications**
   (`ServiceWorkerRegistration.showNotification`, `PushManager`). Only page-context
   `new Notification(...)` is supported.

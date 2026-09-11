@@ -322,8 +322,12 @@ sink or a custom per-origin permission UI. The bridge slots into the existing
 - [x] Recompiles (`BUILD SUCCEEDED`). Needs an in-app test with Google Calendar.
 - [x] Docs: `docs/webapi/notifications-api.md` + row in `docs/webapi.md`.
 
-**Deferred (accepted for v1, noted in the web-api doc):** notification icons,
-`tag` coalescing, `actions`/`renotify`/`requireInteraction`/`silent`, and the
-Push/service-worker path.
+**Options supported:** `body`, `icon` (URL/`data:` → `UNNotificationAttachment`),
+`tag` (coalesce-within-tab by reusing the request identifier), `silent`
+(`content.sound`), and `data` (JS-side, read in `onclick`).
+
+**Not supported — macOS limitations, so Chrome/Safari drop them on macOS too:**
+`requireInteraction`, `badge`, `timestamp`, `renotify`, and constructor `actions`/`image`
+(the latter are service-worker-only per spec). The Push/service-worker path is out of scope.
 ```
 

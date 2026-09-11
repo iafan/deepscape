@@ -85,14 +85,14 @@ final class SurfaceRegistry {
     /// its own delivery closure on its `TabViewStore` facade (suppression + EventBus post);
     /// we invoke the host's. Dropped if no window currently references the surface.
     func deliverNotification(surfaceID: UUID, title: String, body: String, transient: Bool,
-                             webNotificationId: String? = nil) {
+                             web: WebNotificationMeta? = nil) {
         guard let host = WindowController.allControllers.first(where: { controller in
             controller.allTabs.contains { $0.surfaceID == surfaceID }
         }) else {
             debugLog("SurfaceRegistry: notification for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
             return
         }
-        host.tabViewStore?.onTabNotification?(surfaceID, title, body, transient, webNotificationId)
+        host.tabViewStore?.onTabNotification?(surfaceID, title, body, transient, web)
     }
 
     /// Bring a surface to the foreground: focus its owning tab in whichever window currently

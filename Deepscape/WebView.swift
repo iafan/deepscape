@@ -425,9 +425,10 @@ enum WebView {
 
         /// Fired (browser surfaces only) when a page's `new Notification(...)` clears the
         /// per-origin consent gate, so the host emits it into the notification pipeline
-        /// (tab highlight + system banner). `jsNotificationId` lets a banner click route
-        /// back to the page's `onclick`. Wired in `TabViewStore.wireBrowserCoordinator`.
-        var onWebNotification: ((_ title: String, _ body: String, _ jsNotificationId: String) -> Void)?
+        /// (tab highlight + system banner). `meta` carries the JS notification id (for click
+        /// routing) plus the icon/tag/silent options macOS supports. Wired in
+        /// `TabViewStore.wireBrowserCoordinator`.
+        var onWebNotification: ((_ title: String, _ body: String, _ meta: WebNotificationMeta) -> Void)?
 
         /// Fired (browser surfaces only) whenever the page title or URL changes, with an
         /// auto-title suitable for the tab: the page title, or the URL sans scheme when the

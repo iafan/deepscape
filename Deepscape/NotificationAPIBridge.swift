@@ -18,6 +18,21 @@
 
 import WebKit
 
+/// Web-notification metadata that travels with a granted notification through the pipeline,
+/// so the system-notification forwarder can apply the options macOS supports. Terminal
+/// notifications carry none of this (their pipeline entries pass `web: nil`).
+struct WebNotificationMeta {
+    /// The JS `Notification` instance id, so a banner click can fire the page's `onclick`.
+    let jsId: String
+    /// `options.icon` — a URL (http/https or data:) to show as the banner thumbnail. nil/empty
+    /// or an emoji (not an image) yields no thumbnail, matching Chrome/Safari.
+    let icon: String?
+    /// `options.tag` — notifications sharing a tag (within a tab) replace each other.
+    let tag: String?
+    /// `options.silent` — suppress the notification sound.
+    let silent: Bool
+}
+
 final class NotificationAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
     weak var webView: WKWebView?
     /// The owning coordinator, so an emitted notification reaches the browser surface's
@@ -55,18 +70,22 @@ final class NotificationAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
             replyHandler(["permission": permissionString(for: origin)], nil)
 
         case "requestPermission":
-            resolvePermission(origin: origin) { status in
+            resolvePermission(origin: origin, frame: message.frameInfo) { status in
                 replyHandler(["permission": Self.string(status)], nil)
             }
 
         case "show":
-            resolvePermission(origin: origin) { [weak self] status in
+            resolvePermission(origin: origin, frame: message.frameInfo) { [weak self] status in
                 if status == .granted {
                     let title = body["title"] as? String ?? ""
                     let options = body["options"] as? [String: Any]
                     let notifBody = options?["body"] as? String ?? ""
                     let jsId = body["id"] as? String ?? UUID().uuidString
-                    self?.coordinator?.onWebNotification?(title, notifBody, jsId)
+                    let icon = (options?["icon"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+                    let tag = (options?["tag"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+                    let silent = options?["silent"] as? Bool ?? false
+                    let meta = WebNotificationMeta(jsId: jsId, icon: icon, tag: tag, silent: silent)
+                    self?.coordinator?.onWebNotification?(title, notifBody, meta)
                 }
                 replyHandler(["permission": Self.string(status)], nil)
             }
@@ -100,23 +119,24 @@ final class NotificationAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
     /// A decided origin resolves immediately; an undecided one shows a native consent
     /// sheet and persists the answer. This is what makes both an explicit
     /// `requestPermission()` and a lazy first `new Notification(...)` prompt exactly once.
-    private func resolvePermission(origin: String, completion: @escaping (PermissionStatus) -> Void) {
+    private func resolvePermission(origin: String, frame: WKFrameInfo, completion: @escaping (PermissionStatus) -> Void) {
         let current = PermissionStore.shared.status(origin: origin, feature: .notifications)
         guard current == .default else {
             completion(current)
             return
         }
-        promptForConsent(origin: origin) { granted in
+        promptForConsent(frame: frame) { granted in
             let status: PermissionStatus = granted ? .granted : .denied
             PermissionStore.shared.set(status, origin: origin, feature: .notifications)
             completion(status)
         }
     }
 
-    private func promptForConsent(origin: String, completion: @escaping (Bool) -> Void) {
+    private func promptForConsent(frame: WKFrameInfo, completion: @escaping (Bool) -> Void) {
+        let display = WebFrameGuards.originDisplay(frame)
         let alert = NSAlert()
-        alert.messageText = "Allow “\(origin)” to send notifications?"
-        alert.informativeText = "\(origin) wants to show notifications. You can change this later."
+        alert.messageText = "Allow \(display.subject) to send notifications?"
+        alert.informativeText = "\(display.capitalized) wants to show notifications. You can change this later."
         alert.addButton(withTitle: "Allow")
         alert.addButton(withTitle: "Don’t Allow")
 
