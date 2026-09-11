@@ -289,38 +289,41 @@ sink or a custom per-origin permission UI. The bridge slots into the existing
 
 **The forwarder (benefits terminal + web):**
 
-- [ ] Add a per-event signal to `EventBus.post` (e.g. `PassthroughSubject<Event,
-      Never>`) so subscribers get clean delivery; leave `$events` for the highlighter.
-- [ ] `SystemNotificationForwarder` — subscribes to `"notification"` events, lazily
-      requests `UNUserNotificationCenter` authorization, posts banners; skips
-      gracefully when unauthorized.
-- [ ] Forwarder as `UNUserNotificationCenterDelegate` (set at app launch) for
-      `didReceive` (focus tab via `SurfaceRegistry`, fire web `onclick`) and
-      `willPresent`. Keep `requestIdentifier ↔ (sourceTabID, jsId)` map.
-- [ ] Verify a Terminal `desktop_notification` now also produces an OS banner.
+- [x] Per-event signal on `EventBus.post` (`published: PassthroughSubject<Event,
+      Never>`); `$events` left for the highlighter.
+- [x] `SystemNotificationForwarder` — subscribes to `"notification"` events, lazily
+      requests (and silently reads) `UNUserNotificationCenter` authorization, posts
+      banners; skips gracefully when unauthorized.
+- [x] Forwarder as `UNUserNotificationCenterDelegate` (started in `DeepscapeApp`) for
+      `didReceive` (focus tab via `SurfaceRegistry.revealSurface`, fire web `onclick`)
+      and `willPresent`. `requestIdentifier → (surfaceID, jsId)` map + `close` withdraw.
+- [ ] Verify a Terminal `desktop_notification` now also produces an OS banner. *(needs
+      in-app test)*
 
 **The browser bridge:**
 
-- [ ] `NotificationAPIBridge.swift` — `WKScriptMessageHandlerWithReply` + JS shim
-      (model on `FileSystemAPIBridge.swift`); consent gate only, no OS calls.
-- [ ] Register `notificationAPI` message handler in `WebView.swift`
-      (~lines 230–233) and add `notificationBridge` to `Coordinator`.
-- [ ] Extract shared `isFrameAllowed` / `isSecureContext` guards (currently in
-      `FileSystemAPIBridge`) — raise the dedup with the user first.
-- [ ] `~/.deepscape/permissions.db3` (SQLite, mirror `URLHistoryStore`) with a single
-      `permissions(origin, feature, status, updated_at, PK(origin, feature))` table,
-      wrapped by a thin `NotificationPermissionStore` scoped to `feature =
-      'notifications'` (`default/granted/denied`, UPSERT).
-- [ ] Per-origin consent prompt UI (`NSAlert` sheet or `NoticePanel`).
-- [ ] `onWebNotification` closure on `Coordinator`, wired in
-      `TabViewStore.createView` (browser case) → `SurfaceRegistry.deliverNotification`,
-      called only past the consent gate.
-- [ ] `transient` decision for web notifications (recommended `true`).
+- [x] `NotificationAPIBridge.swift` — `WKScriptMessageHandlerWithReply` + JS shim;
+      consent gate only, no OS calls.
+- [x] Register `notificationAPI` message handler in `WebView.swift` and add
+      `notificationBridge` to `Coordinator`.
+- [x] Extracted shared guards into `WebFrameGuards` (`isAllowed` / `isSecureContext` /
+      `originKey`); `FileSystemAPIBridge` now delegates to it.
+- [x] `~/.deepscape/permissions.db3` (SQLite, mirrors `URLHistoryStore`) — single
+      `permissions(origin, feature, status, updated_at, PK(origin, feature))` table via
+      `PermissionStore`, scoped by callers to `feature = .notifications`.
+- [x] Per-origin consent prompt (`NSAlert` sheet), on explicit `requestPermission()`
+      and lazily on first `new Notification()` from an undecided origin.
+- [x] `onWebNotification` closure on `Coordinator`, wired in
+      `TabViewStore.wireBrowserCoordinator` → `SurfaceRegistry.deliverNotification`,
+      called only past the consent gate. Web notifications use `transient: true`.
 
 **Finish:**
 
-- [ ] Recompile (see CLAUDE.md build command) and test with Google Calendar.
-- [ ] Docs: add a `docs/webapi/notifications-api.md` page and a row in
-      `docs/webapi.md` (mirroring the File System Access API entry).
+- [x] Recompiles (`BUILD SUCCEEDED`). Needs an in-app test with Google Calendar.
+- [x] Docs: `docs/webapi/notifications-api.md` + row in `docs/webapi.md`.
+
+**Deferred (accepted for v1, noted in the web-api doc):** notification icons,
+`tag` coalescing, `actions`/`renotify`/`requireInteraction`/`silent`, and the
+Push/service-worker path.
 ```
 

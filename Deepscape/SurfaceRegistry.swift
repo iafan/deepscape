@@ -84,14 +84,28 @@ final class SurfaceRegistry {
     /// surface that has been moved/attached notifies the right window. Each window installs
     /// its own delivery closure on its `TabViewStore` facade (suppression + EventBus post);
     /// we invoke the host's. Dropped if no window currently references the surface.
-    func deliverNotification(surfaceID: UUID, title: String, body: String, transient: Bool) {
+    func deliverNotification(surfaceID: UUID, title: String, body: String, transient: Bool,
+                             webNotificationId: String? = nil) {
         guard let host = WindowController.allControllers.first(where: { controller in
             controller.allTabs.contains { $0.surfaceID == surfaceID }
         }) else {
             debugLog("SurfaceRegistry: notification for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
             return
         }
-        host.tabViewStore?.onTabNotification?(surfaceID, title, body, transient)
+        host.tabViewStore?.onTabNotification?(surfaceID, title, body, transient, webNotificationId)
+    }
+
+    /// Bring a surface to the foreground: focus its owning tab in whichever window currently
+    /// hosts it, make that window key, and activate the app. Used when a system-notification
+    /// banner is clicked. Dropped if no window references the surface.
+    func revealSurface(surfaceID: UUID) {
+        guard let host = WindowController.allControllers.first(where: { controller in
+            controller.allTabs.contains { $0.surfaceID == surfaceID }
+        }) else {
+            debugLog("SurfaceRegistry: reveal for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
+            return
+        }
+        host.focusSurface(surfaceID)
     }
 
     /// Open `url` in a new tab next to the source surface, in whichever window currently

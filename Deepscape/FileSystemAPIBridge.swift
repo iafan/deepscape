@@ -209,34 +209,14 @@ class FileSystemAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
 
     // MARK: - Frame gating
 
-    /// Whether the requesting frame may use the API. The main frame always may;
-    /// a nested frame may only when its origin matches the top document's, so a
-    /// cross-origin embed cannot trigger native file dialogs.
+    /// Whether the requesting frame may use the API (shared rule; see `WebFrameGuards`).
     private func isFrameAllowed(_ frame: WKFrameInfo) -> Bool {
-        if frame.isMainFrame { return true }
-        guard let top = webView?.url else { return false }
-        let origin = frame.securityOrigin
-        // WKSecurityOrigin reports the default port as 0; normalize both sides.
-        let topScheme = top.scheme?.lowercased() ?? ""
-        let topHost = top.host?.lowercased() ?? ""
-        let topPort = top.port ?? 0
-        return origin.protocol.lowercased() == topScheme
-            && origin.host.lowercased() == topHost
-            && origin.port == topPort
+        WebFrameGuards.isAllowed(frame, topURL: webView?.url)
     }
 
-    /// Whether the frame's origin is a secure context. Secure schemes qualify
-    /// outright; plaintext http only on loopback hosts.
+    /// Whether the frame's origin is a secure context (shared rule; see `WebFrameGuards`).
     private func isSecureContext(_ frame: WKFrameInfo) -> Bool {
-        let origin = frame.securityOrigin
-        let scheme = origin.protocol.lowercased()
-        if ["https", "file", "deepscape"].contains(scheme) { return true }
-        if scheme == "http" {
-            let host = origin.host.lowercased()
-            return host == "localhost" || host.hasSuffix(".localhost")
-                || host == "127.0.0.1" || host == "::1"
-        }
-        return false
+        WebFrameGuards.isSecureContext(frame)
     }
 
     // MARK: - Permissions

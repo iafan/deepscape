@@ -24,6 +24,11 @@ class EventBus: ObservableObject {
     static let shared = EventBus()
     @Published private(set) var events: [Event] = []
 
+    /// Per-event signal for non-UI subscribers (e.g. `SystemNotificationForwarder`) that
+    /// want each event once as it is posted, rather than diffing the `@Published` array the
+    /// tab-highlight UI observes. Both are driven from the same `post(...)`.
+    let published = PassthroughSubject<Event, Never>()
+
     func post(
         type: String,
         sourceTabID: UUID? = nil,
@@ -40,6 +45,7 @@ class EventBus: ObservableObject {
         )
         debugLog("EventBus: \(type) from tab \(sourceTabID?.uuidString ?? "nil") config: \(configPath ?? "nil") — \(payload)")
         events.append(event)
+        published.send(event)
     }
 
     func clear(id: UUID) {

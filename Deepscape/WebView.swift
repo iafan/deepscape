@@ -161,6 +161,7 @@ enum WebView {
         controller.addUserScript(findHelperScript)
         controller.addUserScript(DeepscapeBridge.userScript)
         controller.addUserScript(FileSystemAPIBridge.userScript)
+        controller.addUserScript(NotificationAPIBridge.userScript)
         for script in DownloadManager.userScripts() {
             controller.addUserScript(script)
         }
@@ -213,7 +214,7 @@ enum WebView {
             // so the re-add below can't raise a duplicate-handler exception or double-inject.
             config.userContentController.removeAllUserScripts()
             config.userContentController.removeAllContentRuleLists()
-            for name in ["logger", "deepscape", "fileSystemAPI"] {
+            for name in ["logger", "deepscape", "fileSystemAPI", "notificationAPI"] {
                 config.userContentController.removeScriptMessageHandler(forName: name)
                 config.userContentController.removeScriptMessageHandler(forName: name, contentWorld: .page)
             }
@@ -230,6 +231,7 @@ enum WebView {
         config.userContentController.add(coordinator, name: "logger")
         config.userContentController.addScriptMessageHandler(coordinator.bridge, contentWorld: .page, name: "deepscape")
         config.userContentController.addScriptMessageHandler(coordinator.fileSystemBridge, contentWorld: .page, name: "fileSystemAPI")
+        config.userContentController.addScriptMessageHandler(coordinator.notificationBridge, contentWorld: .page, name: "notificationAPI")
         addAllScripts(to: config.userContentController, injectScripts: injectScripts)
 
         // Ad blocking (browser tabs only): register the coordinator so the manager can add
@@ -275,6 +277,8 @@ enum WebView {
         coordinator.wkWebView = webView
         coordinator.bridge.webView = webView
         coordinator.fileSystemBridge.webView = webView
+        coordinator.notificationBridge.webView = webView
+        coordinator.notificationBridge.coordinator = coordinator
         coordinator.currentURL = url
         coordinator.currentInjectScripts = injectScripts
         return (container, webView, coordinator)
@@ -326,6 +330,7 @@ enum WebView {
         let downloadManager = DownloadManager()
         let bridge = DeepscapeBridge()
         let fileSystemBridge = FileSystemAPIBridge()
+        let notificationBridge = NotificationAPIBridge()
 
         // MARK: - Ad blocking (browser surfaces only)
 
@@ -417,6 +422,12 @@ enum WebView {
         /// Fired when the page calls `window.close()` (browser surfaces only), so the host
         /// can close the owning tab/window — e.g. an OAuth popup dismissing itself.
         var onClose: (() -> Void)?
+
+        /// Fired (browser surfaces only) when a page's `new Notification(...)` clears the
+        /// per-origin consent gate, so the host emits it into the notification pipeline
+        /// (tab highlight + system banner). `jsNotificationId` lets a banner click route
+        /// back to the page's `onclick`. Wired in `TabViewStore.wireBrowserCoordinator`.
+        var onWebNotification: ((_ title: String, _ body: String, _ jsNotificationId: String) -> Void)?
 
         /// Fired (browser surfaces only) whenever the page title or URL changes, with an
         /// auto-title suitable for the tab: the page title, or the URL sans scheme when the

@@ -52,6 +52,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         LeaderKeyManager.shared.start()
         AdBlockManager.shared.start()
         URLHistoryStore.shared.start()
+        SystemNotificationForwarder.shared.start()
 
         // Register Apple Event handler for warm-start URL events
         NSAppleEventManager.shared().setEventHandler(
@@ -104,6 +105,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidBecomeActive(_ notification: Notification) {
         DefaultBrowserStatus.shared.refresh()
+        // The user may have changed notification permission in System Settings while away.
+        SystemNotificationForwarder.shared.refreshAuthorization()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -239,6 +242,8 @@ struct DeepscapeApp: App {
     @StateObject private var layoutHistory = AppLayoutHistory.shared
     /// Observed so the "Register as Default Browser…" item hides once Deepscape is the default.
     @StateObject private var defaultBrowser = DefaultBrowserStatus.shared
+    /// Observed so the "Allow Notifications…" item hides once macOS notifications are authorized.
+    @StateObject private var notifications = SystemNotificationForwarder.shared
 
     /// The window controller for the current key window, used by menu commands.
     static func keyController() -> WindowController? {
@@ -261,6 +266,14 @@ struct DeepscapeApp: App {
                         AppDelegate.shared.registerAsDefaultBrowser()
                     } label: {
                         Label("Register as Default Browser\u{2026}", systemImage: "globe")
+                    }
+                }
+
+                if !notifications.isAuthorized {
+                    Button {
+                        SystemNotificationForwarder.shared.requestOrOpenSettings()
+                    } label: {
+                        Label("Allow Notifications\u{2026}", systemImage: "bell")
                     }
                 }
             }

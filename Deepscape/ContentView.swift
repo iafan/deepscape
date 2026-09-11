@@ -187,18 +187,22 @@ struct ContentView: View, ThemeResolvingHost {
 
     /// Store callbacks (search match info, tab notifications). Set once per layout.
     private func configureStoreCallbacks() {
-        tabViewStore.onTabNotification = { [weak windowController] surfaceID, title, body, transient in
+        tabViewStore.onTabNotification = { [weak windowController] surfaceID, title, body, transient, webNotificationId in
             // The store identifies the source by surface id; map it back to the owning tab.
             let sourceTabID = windowController?.tabID(forSurface: surfaceID)
             if transient, windowController?.selectedSurfaceID == surfaceID, windowController?.isWindowFocused == true {
                 debugLog("ContentView: suppressed notification from surface \(surfaceID) — title: \(title), body: \(body) (tab is active and window is focused)")
                 return
             }
+            // surfaceID lets the system-notification forwarder focus the tab (and, for web,
+            // fire onclick) when its banner is clicked; the web notification id routes onclick.
+            var payload = ["title": title, "body": body, "surfaceID": surfaceID.uuidString]
+            if let webNotificationId { payload["notificationId"] = webNotificationId }
             EventBus.shared.post(
                 type: "notification",
                 sourceTabID: sourceTabID,
                 configPath: windowController?.configPath,
-                payload: ["title": title, "body": body]
+                payload: payload
             )
         }
         tabViewStore.onOpenNewTab = { [weak windowController] sourceSurfaceID, url, background in

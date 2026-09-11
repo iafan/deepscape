@@ -27,7 +27,7 @@ class TabViewStore {
     var projectDir: String?
     var appOverrides: [String: AppOverride]?
 
-    var onTabNotification: ((_ surfaceID: UUID, _ title: String, _ body: String, _ transient: Bool) -> Void)?
+    var onTabNotification: ((_ surfaceID: UUID, _ title: String, _ body: String, _ transient: Bool, _ webNotificationId: String?) -> Void)?
 
     /// A browser surface asked to open `url` in a new tab (new-window link, middle-/command-
     /// click). Routed through `SurfaceRegistry` so it reaches the window that currently hosts
@@ -514,6 +514,13 @@ class TabViewStore {
         // window.close(): dismiss the tab/window (e.g. an OAuth popup closing itself).
         coordinator.onClose = {
             SurfaceRegistry.shared.closePopup(surfaceID: surfaceID)
+        }
+        // A consent-granted web Notification: emit into the same pipeline a terminal uses,
+        // so it highlights the tab and the system forwarder mirrors it to Notification Center.
+        coordinator.onWebNotification = { title, body, jsNotificationId in
+            SurfaceRegistry.shared.deliverNotification(
+                surfaceID: surfaceID, title: title, body: body,
+                transient: true, webNotificationId: jsNotificationId)
         }
         // Relay page title/URL changes so an auto-titled browser tab re-labels itself, and
         // feed the URL bar's history: a URL change records a visit, a real page title keeps

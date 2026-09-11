@@ -126,6 +126,21 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         tabViewStore?.focusView(for: activeGroup.selectedTab?.surfaceID)
     }
 
+    /// Bring a surface to the foreground: select its owning tab, make that pane active,
+    /// raise the window, and activate the app. Used when a system-notification banner for
+    /// this surface is clicked. No-op if this window no longer owns the surface.
+    func focusSurface(_ surfaceID: UUID) {
+        guard let group = rootPane.allGroups.first(where: { group in
+                  group.tabs.contains { $0.surfaceID == surfaceID }
+              }),
+              let tab = group.tabs.first(where: { $0.surfaceID == surfaceID }) else { return }
+        group.selectedTabID = tab.id
+        activeGroupID = group.id
+        window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        tabViewStore?.focusView(for: surfaceID)
+    }
+
     /// Make `group` the active pane and focus its selected tab's surface. Used by
     /// keyboard navigation so panes behave like windows.
     func activatePane(_ group: TabGroup) {

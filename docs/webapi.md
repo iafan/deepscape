@@ -9,4 +9,5 @@ Each API is documented separately:
 | API | Availability | Description |
 |-----|--------------|-------------|
 | [File System Access API](webapi/file-system-access-api.md) | All pages | `showOpenFilePicker` / `showSaveFilePicker`, backed by native macOS open/save panels. Polyfills the Chromium API that WebKit does not ship. |
+| [Notifications API](webapi/notifications-api.md) | Secure contexts, per-origin consent | `window.Notification`, backed by tab highlighting and the macOS Notification Center. Polyfills the Web Notifications API that WKWebView does not ship. |
 | [Deepscape Bridge](webapi/deepscape-bridge.md) | `deepscape://` pages | `window.deepscape` — read/write app settings and open the native color picker. |
