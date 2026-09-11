@@ -38,7 +38,7 @@ class ExternalLinkDialog: NSPanel {
         messageLabel.maximumNumberOfLines = 0
 
         urlLabel.font = .systemFont(ofSize: NSFont.systemFontSize)
-        urlLabel.lineBreakMode = .byTruncatingMiddle
+        urlLabel.lineBreakMode = .byTruncatingTail
         urlLabel.maximumNumberOfLines = 2
         urlLabel.cell?.truncatesLastVisibleLine = true
 
@@ -63,6 +63,9 @@ class ExternalLinkDialog: NSPanel {
         }
 
         let p: CGFloat = 24
+        // Pin the panel to a fixed width so a long URL (which has no spaces to wrap on)
+        // truncates inside the dialog rather than stretching it horizontally.
+        container.widthAnchor.constraint(equalToConstant: 480).isActive = true
         NSLayoutConstraint.activate([
             headingLabel.topAnchor.constraint(equalTo: container.topAnchor, constant: p),
             headingLabel.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: p),
