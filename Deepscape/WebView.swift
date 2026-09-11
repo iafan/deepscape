@@ -348,13 +348,6 @@ enum WebView {
         let fileSystemBridge = FileSystemAPIBridge()
         let notificationBridge = NotificationAPIBridge()
 
-        deinit {
-            // Diagnostic: the coordinator is retained only by its web view's content controller,
-            // so this firing means the WKWebView has deallocated and its web content process
-            // should terminate. Used to tell a real leak from WebKit's process cache.
-            debugLog("WebView.Coordinator: deinit \(Coordinator.redactedURL(currentURL)) — web view released")
-        }
-
         // MARK: - Ad blocking (browser surfaces only)
 
         /// The tab's content controller, stashed so `AdBlockManager` can reconfigure this

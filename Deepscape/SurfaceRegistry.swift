@@ -213,6 +213,13 @@ final class SurfaceRegistry {
                 webView.stopLoading()
                 webView.loadHTMLString("", baseURL: nil)
                 webView.removeFromSuperview()
+                // Deterministically tear the page down (private `_close` SPI) so WebKit releases
+                // the web content process now, instead of parking it warm in its process cache.
+                // Guarded — a harmless no-op if the selector ever disappears.
+                let closeSelector = NSSelectorFromString("_close")
+                if webView.responds(to: closeSelector) {
+                    webView.perform(closeSelector)
+                }
                 coordinator.wkWebView = nil
             }
         }
