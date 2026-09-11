@@ -11,6 +11,17 @@ import AppKit
 private let customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5.2 Safari/605.1.15"
 
 enum WebView {
+    /// When true, every page's `console.*` output and uncaught errors are forwarded to the host
+    /// and written to the debug log (see `consoleLoggerScript` + the `logger` message handler).
+    /// Off by default; enable by launching with the environment variable
+    /// `DEBUG_SEND_CONSOLE_MESSAGES_TO_HOST=1` (e.g. via the Xcode scheme's Run → Arguments).
+    static let sendConsoleMessagesToHost: Bool = {
+        guard let value = ProcessInfo.processInfo.environment["DEBUG_SEND_CONSOLE_MESSAGES_TO_HOST"] else {
+            return false
+        }
+        return ["1", "true", "yes"].contains(value.lowercased())
+    }()
+
     private static let consoleLoggerScript = WKUserScript(
         source: """
             (function() {
@@ -157,7 +168,9 @@ enum WebView {
     }
 
     private static func addAllScripts(to controller: WKUserContentController, injectScripts: [URL]) {
-        controller.addUserScript(consoleLoggerScript)
+        if sendConsoleMessagesToHost {
+            controller.addUserScript(consoleLoggerScript)
+        }
         controller.addUserScript(injectCSSScript)
         controller.addUserScript(findHelperScript)
         controller.addUserScript(DeepscapeBridge.userScript)
@@ -229,7 +242,9 @@ enum WebView {
         // gated by the macOS Screen Recording TCC prompt on first use. Camera/mic capture is
         // additionally gated by our requestMediaCapturePermission delegate below.
         config.preferences.setValue(true, forKey: "screenCaptureEnabled")
-        config.userContentController.add(coordinator, name: "logger")
+        if sendConsoleMessagesToHost {
+            config.userContentController.add(coordinator, name: "logger")
+        }
         config.userContentController.addScriptMessageHandler(coordinator.bridge, contentWorld: .page, name: "deepscape")
         config.userContentController.addScriptMessageHandler(coordinator.fileSystemBridge, contentWorld: .page, name: "fileSystemAPI")
         config.userContentController.addScriptMessageHandler(coordinator.notificationBridge, contentWorld: .page, name: "notificationAPI")
@@ -576,7 +591,7 @@ enum WebView {
 
         func userContentController(_ userContentController: WKUserContentController,
                                    didReceive message: WKScriptMessage) {
-            NSLog("[WebView JS] %@", String(describing: message.body))
+            debugLog("WebView: JS console \(String(describing: message.body))")
         }
 
         /// URL without query/fragment, so the chatty navigation traces don't leak
