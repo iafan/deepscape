@@ -6,6 +6,7 @@
 //
 
 import WebKit
+import AppKit
 
 private let customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5.2 Safari/605.1.15"
 
@@ -423,6 +424,11 @@ enum WebView {
         /// can close the owning tab/window — e.g. an OAuth popup dismissing itself.
         var onClose: (() -> Void)?
 
+        /// Sheet asking whether to hand an external-scheme link (zoom://, slack://, mailto:,
+        /// …) to another application. Created lazily on the first external link and kept so
+        /// repeated prompts reuse one panel.
+        private lazy var externalLinkDialog = ExternalLinkDialog()
+
         /// Fired (browser surfaces only) when a page's `new Notification(...)` clears the
         /// per-origin consent gate, so the host emits it into the notification pipeline
         /// (tab highlight + system banner). `meta` carries the JS notification id (for click
@@ -586,7 +592,6 @@ enum WebView {
         }
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-            debugLog("WebView: provisional start – \(Coordinator.redactedURL(webView.url))")
             // A new navigation is underway: `url` now tracks the destination again, any prior
             // failure no longer describes where the tab is headed, and a synthetic forward entry
             // is superseded by this real navigation. Clear both (dismissing the error overlay and
@@ -627,7 +632,6 @@ enum WebView {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            debugLog("WebView: finished – \(Coordinator.redactedURL(webView.url))")
             navigationError = nil
         }
 
@@ -667,6 +671,19 @@ enum WebView {
             }
         }
 
+        // MARK: - External Links
+
+        /// Ask whether to open `url` in another application, and hand it to the system on
+        /// confirmation. Presented as a sheet on the web view's window; if there is none
+        /// (unhosted view), skip the prompt and don't open silently.
+        private func presentExternalLinkPrompt(for url: URL, in webView: WKWebView) {
+            guard let window = webView.window else { return }
+            externalLinkDialog.present(relativeTo: window, url: url) {
+                debugLog("WebView: opening external link in system handler")
+                NSWorkspace.shared.open(url)
+            }
+        }
+
         // MARK: - Download Policy
 
         func webView(_ webView: WKWebView,
@@ -683,6 +700,16 @@ enum WebView {
                !["deepscape", "blob", "data"].contains(targetScheme) {
                 debugLog("WebView: cancelling cross-scheme nav from deepscape:// → \(targetScheme)")
                 decisionHandler(.cancel, preferences)
+                return
+            }
+            // A link to a scheme WebKit can't load (zoommtg://, slack://, mailto:, …) is meant
+            // for another app. WebKit would otherwise silently swallow it, so cancel the
+            // navigation and ask the user whether to hand it off to the system.
+            if let url = navigationAction.request.url,
+               Coordinator.isExternalAppScheme(url) {
+                debugLog("WebView: external-scheme link → \(Coordinator.redactedURL(url))")
+                decisionHandler(.cancel, preferences)
+                presentExternalLinkPrompt(for: url, in: webView)
                 return
             }
             // Middle-click or command-click on a link opens it in a new tab instead of
@@ -791,6 +818,18 @@ enum WebView {
         // MARK: - Navigation Errors
 
         // MARK: - Internal URL Detection
+
+        /// Schemes WebKit can load itself (web content) or that the app handles internally.
+        /// Anything else — zoommtg://, slack://, msteams://, mailto:, tel:, … — is a link
+        /// meant for another application.
+        private static let webHandledSchemes: Set<String> =
+            ["http", "https", "deepscape", "file", "blob", "data", "about", "javascript", "ws", "wss"]
+
+        /// True for a URL whose scheme WebKit can't load, i.e. one destined for another app.
+        static func isExternalAppScheme(_ url: URL?) -> Bool {
+            guard let scheme = url?.scheme?.lowercased() else { return false }
+            return !webHandledSchemes.contains(scheme)
+        }
 
         static func isInternalURL(_ url: URL?) -> Bool {
             guard let url, let scheme = url.scheme else { return true }

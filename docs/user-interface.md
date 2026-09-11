@@ -61,6 +61,10 @@ When a page opens a link in a new tab or window, Deepscape follows what the page
 - **Middle-click** or **⌘-click** a link to open it in a new **background** tab (added next to the current tab without switching to it).
 - A script popup that requests a specific size — sign-in dialogs such as "Continue with Google" — opens as its own window, sized to the request and centered on screen. It keeps its connection back to the page that opened it, so completing the sign-in updates the original tab, and the popup closes itself when it's done.
 
+### Links that open another app
+
+Some links don't point at a web page but at another application — a `zoommtg://` Zoom meeting, a `slack://` channel, a `mailto:` address, an `msteams://` call, and so on. When you click one, Deepscape asks first: a dialog names the link and offers **Open** or **Cancel**. Choosing **Open** hands the link to macOS, which launches the matching app; **Cancel** does nothing. Nothing is remembered — you're asked each time — so a page can't silently launch another app behind your back.
+
 ### Removing a tab
 
 Right-click the toolbar area and select **Close current tab** to close the active tab. Closing the last remaining tab replaces it with a fresh New Tab (a group is never left empty). **Close Tab** is disabled when the group holds a single New Tab, since closing it would only recreate it.
