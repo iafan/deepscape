@@ -554,14 +554,15 @@ struct PaneView: View, ThemeResolvingHost {
                                             initialURL: tab.surface?.browser?.initialUrl,
                                             theme: contentTheme,
                                             isActive: isActivePane && windowController.isWindowFocused,
-                                            onCreateSurface: { url, title in
+                                            onCreateSurface: { url in
                                                 // Typing an address into a fresh tab is navigation, not an
                                                 // explicit seed — record it as the live location so
                                                 // `initialUrl` stays unset (the Edit dialog shows it blank).
+                                                // Leave the title alone: the tab stays auto-titled, so the
+                                                // page's real title lands via applyAutoTitle once it loads.
                                                 // Keep the bar shown so it doesn't blink out when the web
                                                 // view appears (matching the navigated-away auto-reveal).
                                                 setSelected {
-                                                    $0.title = title
                                                     $0.showURLBar = true
                                                     $0.updateSurface { $0.browser?.currentUrl = url }
                                                 }

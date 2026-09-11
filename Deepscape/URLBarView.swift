@@ -371,7 +371,7 @@ struct BrowserURLBar: View {
     /// Called when the user submits an address while the tab has no live web view yet (a
     /// fresh browser tab): resolves to a URL + default title and seeds the surface, which
     /// creates and loads the web view. In-place navigation is used once a web view exists.
-    var onCreateSurface: (URL, String) -> Void
+    var onCreateSurface: (URL) -> Void
 
     @StateObject private var nav = BrowserNavState()
 
@@ -420,7 +420,7 @@ struct BrowserURLBar: View {
         if nav.hasWebView {
             nav.loadURL(resolution.url)
         } else {
-            onCreateSurface(resolution.url, resolution.defaultTitle)
+            onCreateSurface(resolution.url)
         }
     }
 }
