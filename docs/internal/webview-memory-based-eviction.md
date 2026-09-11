@@ -1,6 +1,6 @@
 # Webview memory-based eviction
 
-Status: **Proposal / draft** · Last updated: 2026-09-11
+Status: **Manual save/restore shipped; pressure-driven eviction still proposed** · Last updated: 2026-09-11
 
 ## Background
 
@@ -48,10 +48,55 @@ webviews under memory pressure and restore them on demand.**
   ("sweeping expired surface(s)", "recreating view"), and `TabViewStore.view(for:)` rebuilds a
   browser webview from its `Surface` when needed. Eviction is largely *forcing* this teardown
   early and remembering enough to restore.
-- **`Surface` / `Pane`** already persist the tab's URL, title, and `injectScripts`.
+- **`SurfaceRegistry.SurfaceLifecycle`** (open / suspended / closed / orphaned) is now the
+  single source of truth for a surface's state beyond "live and referenced" — it replaced the
+  parallel `closedSurfaceIDs` / `suspendedSurfaceIDs` sets and the `eol` stamp map, so the
+  states are mutually exclusive by construction. `.suspended` is exactly the placeholder state
+  this doc's eviction needs (torn down, indefinite, renders blank so a stale reassert can't
+  rebuild it behind the card); `.closed`/`.orphaned` carry the grace-window timestamp for the
+  reap sweep. `rendersBlank(_:)`, `markSuspended(_:)`, and `wake(_:)` are the entry points.
+- **`interactionState` save/restore is shipped.** `TabViewStore.pendingRestoreState` stashes a
+  torn-down webview's `WKWebView.interactionState` keyed by surface id; `createView` consumes it
+  on rebuild — building the webview with `url: nil` and applying the state instead of loading,
+  so the fresh process lands on the same scroll/form/back-forward state. This is the mechanism
+  the "Restoration" section below described as a proposal; it now backs the manual Suspend and
+  Recycle actions (see **Reload vs. recycle vs. suspend**).
+- **`Surface` / `Pane`** already persist the tab's URL, title, and `injectScripts`; `Tab.suspended`
+  (ephemeral, not serialized) drives showing the "Enter to open" card for a manually-suspended tab.
 - **`WebView.createWebView`** is the single construction path (scheme handler, injected
   scripts, ad-block registration, message handlers) — restoration reuses it as-is.
 - **`SystemHealthMonitor`** is the pressure signal source.
+
+## Reload vs. recycle vs. suspend
+
+Four distinct user-facing actions now exist, differing in whether the web content process
+survives and whether the view is rebuilt. The memory story is the crux: **a plain reload does
+not reclaim the process's resident memory; recycle and suspend do.**
+
+| Action | Process | View | Session state | Memory | Trigger |
+|---|---|---|---|---|---|
+| **Reload** | reused | reused | untouched | not reclaimed | Cmd-R / reload button |
+| **Reload from Origin** | reused | reused | untouched | not reclaimed | Cmd-Opt-R / Option-click reload |
+| **Recycle** | torn down + rebuilt | rebuilt fresh | restored via `interactionState` | reclaimed | Cmd-Ctrl-R / Control-alternate menu item |
+| **Suspend** | torn down, not rebuilt | dropped to open card | stashed, restored on wake | reclaimed | Control-alternate of Close Tab |
+
+- **Reload** (`Coordinator.reload`) re-navigates the current URL in the same process; **Reload
+  from Origin** (`reloadFromOrigin`, Safari's equivalent) additionally bypasses the cache,
+  re-fetching the main document and every subresource from the network. Both keep the process,
+  so neither helps memory — that's the whole reason recycle exists.
+- **Recycle** (`TabViewStore.recycleView`) tears the `WKWebView` and its web content process
+  down and immediately rebuilds a fresh one in place, restoring scroll/form/history through
+  `interactionState`. It returns the old process's resident memory to the OS while leaving the
+  tab looking untouched — a reload that *also* sheds the leaked footprint (the Notion case).
+- **Suspend** (`TabViewStore.suspendView`) does the teardown half of recycle but does **not**
+  rebuild: the tab drops to its "Enter to open" card and stays `.suspended` indefinitely until
+  the user wakes it (`wake`, which clears the lifecycle entry so the next render rebuilds and
+  restores). This is the manual form of the eviction this doc proposes to automate.
+
+Both recycle and suspend refuse a tab that is capturing camera or mic (`cameraCaptureState` /
+`microphoneCaptureState`) — recycle falls back to a plain reload, suspend does nothing — so a
+live call is never dropped. That is the first, already-shipped slice of the eligibility rules
+below; audio/screen-share detection is still open.
 
 ## Design
 
@@ -73,6 +118,13 @@ EvictedTabState {
 The webview and its web content process are torn down (freeing the process's resident memory);
 the tab, its title, and its position in the layout are untouched. The tab chrome shows the
 title (and optionally a subtle "suspended" affordance).
+
+> **Now shipped for the manual path.** `EvictedTabState` is realized concretely as
+> `SurfaceLifecycle.suspended` (the placeholder) plus `TabViewStore.pendingRestoreState` (the
+> stashed `interactionState`); URL / title / `injectScripts` already live on the `Surface`.
+> `Tab.suspended` drives the "Enter to open" card. Automatic pressure-driven eviction (below)
+> reuses this exact machinery — it only adds the *policy* that decides when to call
+> `suspendView` without the user asking.
 
 ### Restoration
 
@@ -149,10 +201,14 @@ These pair with the `SystemHealthMonitor` pressure lines to show cause → actio
 ## Phasing
 
 1. **Phase 0 (done):** `SystemHealthMonitor` — observe pressure, footprint, GPU/helper churn.
-2. **Phase 1:** shared `WKProcessPool`; save/restore plumbing (`interactionState`, placeholder,
-   rebuild-on-select) with a manual/idle-timeout trigger only. No pressure logic yet.
+2. **Phase 1 (largely done):** save/restore plumbing — `interactionState` stash/restore, the
+   `.suspended` placeholder in `SurfaceLifecycle`, and rebuild-on-wake — is shipped and drives
+   the manual **Suspend** and **Recycle** actions (the manual trigger). The camera/mic
+   exemption is in. **Still outstanding:** shared `WKProcessPool`, and an idle-timeout trigger
+   (today suspend/recycle are manual only).
 3. **Phase 2:** wire eviction to `SystemHealthMonitor` pressure events with the eligibility +
-   LRU-by-size policy. This is the change that prevents the incident.
+   LRU-by-size policy, calling the existing `suspendView`. This is the change that prevents the
+   incident.
 4. **Phase 3:** tune thresholds from real footprint data; consider a visible "suspended" tab
    affordance and a user setting to exempt specific tabs.
 
