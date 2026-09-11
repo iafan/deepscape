@@ -7,6 +7,7 @@
 
 import WebKit
 import AppKit
+import SwiftUI
 
 private let customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5.2 Safari/605.1.15"
 
@@ -439,11 +440,6 @@ enum WebView {
         /// can close the owning tab/window — e.g. an OAuth popup dismissing itself.
         var onClose: (() -> Void)?
 
-        /// Sheet asking whether to hand an external-scheme link (zoom://, slack://, mailto:,
-        /// …) to another application. Created lazily on the first external link and kept so
-        /// repeated prompts reuse one panel.
-        private lazy var externalLinkDialog = ExternalLinkDialog()
-
         /// Fired (browser surfaces only) when a page's `new Notification(...)` clears the
         /// per-origin consent gate, so the host emits it into the notification pipeline
         /// (tab highlight + system banner). `meta` carries the JS notification id (for click
@@ -696,14 +692,25 @@ enum WebView {
         // MARK: - External Links
 
         /// Ask whether to open `url` in another application, and hand it to the system on
-        /// confirmation. Presented as a sheet on the web view's window; if there is none
-        /// (unhosted view), skip the prompt and don't open silently.
+        /// confirmation. Presents the SwiftUI `ExternalLinkSheet` as a sheet on the web view's
+        /// window; if there is none (unhosted view), skip the prompt and don't open silently.
         private func presentExternalLinkPrompt(for url: URL, in webView: WKWebView) {
-            guard let window = webView.window else { return }
-            externalLinkDialog.present(relativeTo: window, url: url) {
-                debugLog("WebView: opening external link in system handler")
-                NSWorkspace.shared.open(url)
+            guard let parent = webView.window else { return }
+            var sheet: NSWindow!
+            let dismiss: () -> Void = { [weak parent] in
+                if let parent, let sheet { parent.endSheet(sheet) }
             }
+            let view = ExternalLinkSheet(
+                url: url.absoluteString,
+                onOpen: {
+                    dismiss()
+                    debugLog("WebView: opening external link in system handler")
+                    NSWorkspace.shared.open(url)
+                },
+                onCancel: dismiss
+            )
+            sheet = NSWindow(contentViewController: NSHostingController(rootView: view))
+            parent.beginSheet(sheet)
         }
 
         // MARK: - Download Policy

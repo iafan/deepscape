@@ -11,6 +11,8 @@ struct DeepscapePreviewApp: App {
                     .tabItem { Text("URL Bar") }
                 NoticePanelPreview()
                     .tabItem { Text("Notice Panel") }
+                ExternalLinkSheetPreview()
+                    .tabItem { Text("External Link") }
             }
         }
     }

@@ -66,6 +66,7 @@
 				BuildInfo.swift,
 				CloseButton.swift,
 				DebugLog.swift,
+				ExternalLinkSheet.swift,
 				FindBar.swift,
 				FocusGrabber.swift,
 				FSEventDebouncer.swift,
