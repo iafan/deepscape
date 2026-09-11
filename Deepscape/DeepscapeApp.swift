@@ -295,7 +295,7 @@ struct DeepscapeApp: App {
                 Button {
                     Updater.shared.checkForUpdates(userInitiated: true)
                 } label: {
-                    Label("Check for Updates\u{2026}", systemImage: "arrow.down.circle")
+                    Label("Check for Updates\u{2026}", systemImage: "arrow.up.arrow.down")
                 }
             }
             CommandGroup(replacing: .newItem) {
