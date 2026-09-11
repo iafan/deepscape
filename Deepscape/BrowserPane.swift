@@ -22,6 +22,12 @@ struct BrowserPane<Content: View>: View {
     var browserURL: URL?
     /// Whether a seeded tab loads its URL immediately. False defers to the open card.
     var autoOpen: Bool
+    /// Whether the tab is manually suspended — forces the open card (regardless of `autoOpen`
+    /// or prior open state) until the user wakes it, at which point `onWake` fires.
+    var suspended: Bool
+    /// Called when the user opens the card for a *suspended* tab, to clear the suspension so
+    /// the web view is rebuilt (and its session state restored).
+    var onWake: () -> Void
     var bgColor: Color
     var fgColor: Color
     /// Theme font for the URL text on the open card (resolved at the call site).
@@ -36,13 +42,16 @@ struct BrowserPane<Content: View>: View {
     @State private var didOpen: Bool
 
     init(store: TabViewStore, surfaceID: UUID?, initialUrl: URL?, browserURL: URL?,
-         autoOpen: Bool, bgColor: Color, fgColor: Color, urlFont: Font, isActive: Bool,
+         autoOpen: Bool, suspended: Bool, onWake: @escaping () -> Void,
+         bgColor: Color, fgColor: Color, urlFont: Font, isActive: Bool,
          @ViewBuilder content: @escaping () -> Content) {
         self.store = store
         self.surfaceID = surfaceID
         self.initialUrl = initialUrl
         self.browserURL = browserURL
         self.autoOpen = autoOpen
+        self.suspended = suspended
+        self.onWake = onWake
         self.bgColor = bgColor
         self.fgColor = fgColor
         self.urlFont = urlFont
@@ -52,9 +61,10 @@ struct BrowserPane<Content: View>: View {
                          || store.hasBrowserView(for: surfaceID))
     }
 
-    /// Show the open card only for a seeded, non-auto-open tab that hasn't opened yet.
+    /// Show the open card for a suspended tab (always), or a seeded, non-auto-open tab that
+    /// hasn't opened yet.
     private var showCard: Bool {
-        initialUrl != nil && !autoOpen && !didOpen
+        suspended || (initialUrl != nil && !autoOpen && !didOpen)
     }
 
     var body: some View {
@@ -69,6 +79,9 @@ struct BrowserPane<Content: View>: View {
     }
 
     private func open() {
+        // Waking a suspended tab: clear the suspension so the web view rebuilds (and its
+        // session state is restored). Harmless for a normal deferred-open card.
+        if suspended { onWake() }
         didOpen = true
         // Hand focus to the web view once SwiftUI has inserted it (focusView is a no-op
         // until the view exists, so defer past this render pass).

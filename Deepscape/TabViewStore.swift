@@ -51,7 +51,9 @@ class TabViewStore {
         let key = surface.id
         // A closed surface must not be resurrected by a stale render of a pane being torn
         // down. Return a throwaway blank view without creating/caching a real surface.
-        if reg.closedSurfaceIDs.contains(key) { return NSView() }
+        // Closed (don't flash during teardown) or suspended (torn down deliberately — a stale
+        // reassert / transitional render must not rebuild it behind the open card): blank.
+        if reg.rendersBlank(key) { return NSView() }
         if let cached = reg.cachedSurfaces[key] {
             // App type changed — destroy the stale view so we recreate below.
             if cached.app != surface.app {
@@ -171,6 +173,39 @@ class TabViewStore {
             parent.addSubview(newView)
         }
         debugLog("TabViewStore: recycled browser tab \(tab.title)")
+    }
+
+    /// Suspend a browser tab: tear its `WKWebView` (and web content process) down to reclaim
+    /// memory, stashing session state so a later wake restores it. Unlike recycle it does NOT
+    /// rebuild — the tab drops back to the "Enter to open" card until woken. Returns false
+    /// (nothing suspended) for a tab that isn't a live browser view or is capturing media.
+    @discardableResult
+    func suspendView(for tab: Tab, projectDir: String?) -> Bool {
+        guard case .surface(let surface) = tab.pane, surface.app == .browser,
+              let coordinator = reg.coordinators[surface.id],
+              let oldWebView = coordinator.wkWebView,
+              let oldContainer = reg.views[surface.id] else {
+            return false
+        }
+        if oldWebView.cameraCaptureState != .none || oldWebView.microphoneCaptureState != .none {
+            debugLog("TabViewStore: suspend skipped for \(tab.title) — media capture active")
+            return false
+        }
+        if let state = oldWebView.interactionState { pendingRestoreState[surface.id] = state }
+        // Mark suspended *before* teardown so any reassert racing the teardown sees it and
+        // returns a blank view instead of rebuilding the process.
+        reg.markSuspended(surface.id)
+        oldContainer.removeFromSuperview()
+        reg.removeView(for: surface.id)   // frees the web content process
+        debugLog("TabViewStore: suspended browser tab \(tab.title) — freed web content process")
+        return true
+    }
+
+    /// Wake a suspended surface so `view(for:)` rebuilds its web view (restoring the stashed
+    /// session state) on the next render. Called from the open card.
+    func wake(surfaceID: UUID?) {
+        guard let surfaceID else { return }
+        reg.wake(surfaceID)
     }
 
     /// Update an existing cached view in-place when its config changes.

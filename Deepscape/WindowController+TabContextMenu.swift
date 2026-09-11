@@ -23,6 +23,10 @@ extension WindowController {
         recycleTab(id: tabID, in: activeGroup)
     }
 
+    func suspendTab(id tabID: UUID) {
+        suspendTab(id: tabID, in: activeGroup)
+    }
+
     func editTab(id tabID: UUID) {
         editTab(id: tabID, in: activeGroup)
     }

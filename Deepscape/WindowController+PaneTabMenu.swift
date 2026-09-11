@@ -164,6 +164,15 @@ extension WindowController {
         tabViewStore?.recycleView(for: tab, projectDir: projectDir)
     }
 
+    func suspendTab(id tabID: UUID, in group: TabGroup) {
+        guard let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
+        // Don't yank focus to the card: suspend where it sits (background tabs included), and
+        // only flip the model gate if the web view was actually torn down.
+        if tabViewStore?.suspendView(for: group.tabs[index], projectDir: projectDir) == true {
+            group.tabs[index].suspended = true
+        }
+    }
+
     func editTab(id tabID: UUID, in group: TabGroup) {
         guard let window,
               let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
@@ -706,7 +715,20 @@ extension WindowController {
         // A lone New Tab is the group's fallback state — closing it would only recreate
         // it (see closeTab), so there's nothing to close.
         closeItem.isEnabled = !(group.tabs.count == 1 && tab.isNewTab)
+        closeItem.keyEquivalentModifierMask = []   // base item; Control reveals "Suspend Tab"
         menu.addItem(closeItem)
+
+        let suspendItem = NSMenuItem(title: "Suspend Tab", action: #selector(paneContextSuspend(_:)), keyEquivalent: "")
+        suspendItem.target = self
+        suspendItem.representedObject = info()
+        suspendItem.image = NSImage(systemSymbolName: "moon.zzz", accessibilityDescription: nil)
+        suspendItem.isAlternate = true
+        suspendItem.keyEquivalentModifierMask = .control
+        // Only a live browser tab has a web view worth tearing down; a tab already on the
+        // open card (or non-browser) has nothing to suspend.
+        suspendItem.isEnabled = tab.surface?.app == .browser
+            && tabViewStore?.coordinator(for: tab.surfaceID)?.wkWebView != nil
+        menu.addItem(suspendItem)
 
         return menu
     }
@@ -966,6 +988,11 @@ extension WindowController {
     @objc private func paneContextClose(_ sender: NSMenuItem) {
         guard let group = group(from: sender), let id = tabID(from: sender) else { return }
         closeTab(id: id, in: group)
+    }
+
+    @objc private func paneContextSuspend(_ sender: NSMenuItem) {
+        guard let group = group(from: sender), let id = tabID(from: sender) else { return }
+        suspendTab(id: id, in: group)
     }
 
     @objc private func paneContextDetach(_ sender: NSMenuItem) {

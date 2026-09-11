@@ -34,20 +34,55 @@ final class SurfaceRegistry {
     /// Plugin webview coordinators. A plugin's backing instance is shared app-wide, so
     /// its coordinator must be reachable regardless of which window hosts the surface.
     var pluginCoordinators: [UUID: WebView.Coordinator] = [:]
-    /// Surfaces closed for good (via `closeView`) whose render is blanked so a pane that
-    /// renders one last time while being torn down (e.g. a split collapse) doesn't flash
-    /// the closed content. The underlying view is NOT destroyed immediately — it lives out
-    /// its grace window (`eol`) so an undo can revive it; the sweep destroys it. Cleared on
-    /// revival (the surface being referenced again).
-    var closedSurfaceIDs: Set<UUID> = []
     /// Live match-info state for an in-progress find, keyed by surface id.
     var searchStates: [UUID: SearchState] = [:]
-    /// End-of-life stamp: when a surface became unreferenced (last tab/window closed or
-    /// moved away). Deferred GC (plan decision 6): a stamped surface stays fully live until
-    /// a sweep reaps it `graceInterval` later, so an undo within the window revives it with
-    /// full state by re-referencing it (which clears the stamp). Being referenced again
-    /// clears the stamp; a fresh stamp is only set when it becomes unreferenced.
-    var eol: [UUID: Date] = [:]
+
+    // MARK: Lifecycle state
+
+    /// A surface's lifecycle beyond "live and referenced". Stored only for non-open surfaces
+    /// (absence == `.open`), so it can't drift from `views`/`coordinators` — those stay the
+    /// truth for what's actually materialized — and the states are mutually exclusive by
+    /// construction (a surface can't be, say, both closed and suspended). Replaces the former
+    /// parallel `closedSurfaceIDs` / `suspendedSurfaceIDs` sets and the `eol` stamp map.
+    enum SurfaceLifecycle {
+        /// Live and referenced by a tab — the default, never stored.
+        case open
+        /// Manually suspended (`TabViewStore.suspendView`): the web view was torn down to free
+        /// memory and the tab shows its open card. Rendered blank so a stale render can't
+        /// rebuild it; indefinite — no grace-window reap — until the user wakes it or it closes.
+        case suspended
+        /// Closed by the user (`closeView`): rendered blank so a pane rendering one last time
+        /// during teardown doesn't flash it; media suspended; reaped once the grace window
+        /// (`since`) elapses — unless an undo re-references it first (revival to `.open`).
+        case closed(since: Date)
+        /// Unreferenced by any window (a moved surface's old home, a closing window): media
+        /// suspended and reaped after the grace window (`since`), but still rendered — it may
+        /// be re-homed live in another window.
+        case orphaned(since: Date)
+    }
+
+    private var lifecycles: [UUID: SurfaceLifecycle] = [:]
+
+    /// The surface's lifecycle state (`.open` when it has no entry).
+    func lifecycle(for id: UUID) -> SurfaceLifecycle { lifecycles[id] ?? .open }
+
+    /// Whether `view(for:)` should hand back a blank throwaway rather than build/return the
+    /// real view — true for closed and suspended surfaces; false for open and orphaned (an
+    /// orphan may still be re-homed and rendered live).
+    func rendersBlank(_ id: UUID) -> Bool {
+        switch lifecycle(for: id) {
+        case .closed, .suspended: return true
+        case .open, .orphaned: return false
+        }
+    }
+
+    /// Enter the manual-suspended state (the web view has already been torn down).
+    func markSuspended(_ id: UUID) { lifecycles[id] = .suspended }
+
+    /// Leave the suspended state so the next render rebuilds the view. No-op if not suspended.
+    func wake(_ id: UUID) {
+        if case .suspended = lifecycle(for: id) { lifecycles.removeValue(forKey: id) }
+    }
 
     struct SearchState {
         var total: Int?
@@ -188,7 +223,9 @@ final class SurfaceRegistry {
         }
         cachedSurfaces.removeValue(forKey: surfaceID)
         searchStates.removeValue(forKey: surfaceID)
-        eol.removeValue(forKey: surfaceID)
+        // Deliberately does NOT clear the lifecycle entry: `suspendView` marks `.suspended`
+        // and then calls this to free the process, and that state must survive. The sweep and
+        // wake clear the entry explicitly when a surface is truly gone or revived.
     }
 
     /// Close a surface for good (a tab/pane closed by the user). It is NOT destroyed now:
@@ -197,8 +234,7 @@ final class SurfaceRegistry {
     /// The sweep destroys it once the grace window elapses without a new reference.
     func closeView(for surfaceID: UUID?) {
         guard let surfaceID else { return }
-        closedSurfaceIDs.insert(surfaceID)
-        stamp(surfaceID, now: Date())
+        beginGrace(surfaceID, blanked: true, now: Date())
         sweepExpired()
     }
 
@@ -237,41 +273,63 @@ final class SurfaceRegistry {
         let now = Date()
         for id in views.keys {
             if referenced.contains(id) {
-                if eol.removeValue(forKey: id) != nil {
-                    unsuspend(id)
+                // Revive a surface that was counting down but is referenced again (undo).
+                // A manually-suspended surface has no view (so it isn't iterated here) and is
+                // left alone regardless.
+                switch lifecycle(for: id) {
+                case .closed, .orphaned:
+                    lifecycles.removeValue(forKey: id)
+                    unsuspendMedia(id)
+                case .open, .suspended:
+                    break
                 }
-                closedSurfaceIDs.remove(id)
             } else {
-                stamp(id, now: now)
+                // Unreferenced: start the reap countdown — but never downgrade a user-closed
+                // surface (which stays blanked) to a plain orphan.
+                if case .closed = lifecycle(for: id) { continue }
+                beginGrace(id, blanked: false, now: now)
             }
         }
         sweepExpired(now: now)
     }
 
-    /// Stamp a surface's end-of-life if it isn't already pending, and ensure the sweep
-    /// timer is running so it will eventually be reaped even with no further activity.
-    private func stamp(_ surfaceID: UUID, now: Date) {
-        guard eol[surfaceID] == nil else { return }
-        eol[surfaceID] = now
-        suspend(surfaceID)
-        scheduleSweepIfNeeded()
+    /// Begin (or keep) a surface's grace-window countdown — `.closed` (blanked; user-closed)
+    /// or `.orphaned` (still rendered; unreferenced). On first entry it suspends the surface's
+    /// media and starts the sweep timer; a repeat preserves the original stamp so the reap
+    /// clock isn't reset.
+    private func beginGrace(_ surfaceID: UUID, blanked: Bool, now: Date) {
+        let existing = graceSince(surfaceID)
+        let since = existing ?? now
+        lifecycles[surfaceID] = blanked ? .closed(since: since) : .orphaned(since: since)
+        if existing == nil {
+            suspendMedia(surfaceID)
+            scheduleSweepIfNeeded()
+        }
     }
 
-    // MARK: - Suspension of stamped surfaces
+    /// The grace-window start time for a surface counting down (`.closed`/`.orphaned`), else nil.
+    private func graceSince(_ surfaceID: UUID) -> Date? {
+        switch lifecycle(for: surfaceID) {
+        case .closed(let since), .orphaned(let since): return since
+        case .open, .suspended: return nil
+        }
+    }
 
-    /// Suspend a just-stamped (grace-window) surface so a closed tab stops being audible or
-    /// active while it waits to be reaped or revived. Terminals intentionally keep running —
-    /// an undo should restore the live shell and any running command — so only web surfaces
-    /// are suspended: all media playback is suspended (which stops audio and pauses video),
-    /// and WebKit throttles a windowless view's timers on its own. Idempotent per stamp
-    /// (only ever called when a surface is newly stamped).
-    private func suspend(_ surfaceID: UUID) {
+    // MARK: - Media suspension of grace-window surfaces
+
+    /// Suspend a just-stamped (grace-window) surface's media so a closed tab stops being
+    /// audible or active while it waits to be reaped or revived. Terminals intentionally keep
+    /// running — an undo should restore the live shell and any running command — so only web
+    /// surfaces are affected: all media playback is suspended (stopping audio, pausing video),
+    /// and WebKit throttles a windowless view's timers on its own. Idempotent per stamp (only
+    /// ever called when a surface newly begins its grace window).
+    private func suspendMedia(_ surfaceID: UUID) {
         guard let webView = webView(for: surfaceID) else { return }
         webView.setAllMediaPlaybackSuspended(true)
     }
 
-    /// Resume a surface revived within its grace window (referenced again), undoing `suspend`.
-    private func unsuspend(_ surfaceID: UUID) {
+    /// Resume a surface revived within its grace window (referenced again), undoing `suspendMedia`.
+    private func unsuspendMedia(_ surfaceID: UUID) {
         guard let webView = webView(for: surfaceID) else { return }
         webView.setAllMediaPlaybackSuspended(false)
     }
@@ -284,19 +342,23 @@ final class SurfaceRegistry {
     /// Destroy surfaces whose grace window has elapsed. Called after every GC/close and by
     /// the periodic timer.
     func sweepExpired(now: Date = Date()) {
-        let expired = eol.compactMap { now.timeIntervalSince($0.value) >= graceInterval ? $0.key : nil }
+        let expired = lifecycles.keys.filter { id in
+            guard let since = graceSince(id) else { return false }
+            return now.timeIntervalSince(since) >= graceInterval
+        }
         if !expired.isEmpty {
             debugLog("SurfaceRegistry: sweeping \(expired.count) expired surface(s): \(expired.map { $0.uuidString.prefix(4) })")
         }
         for id in expired {
-            closedSurfaceIDs.remove(id)
-            removeView(for: id)   // clears eol[id]
+            lifecycles.removeValue(forKey: id)
+            removeView(for: id)
         }
         scheduleSweepIfNeeded()
     }
 
     private func scheduleSweepIfNeeded() {
-        if eol.isEmpty {
+        let counting = lifecycles.keys.contains { graceSince($0) != nil }
+        if !counting {
             sweepTimer?.invalidate()
             sweepTimer = nil
         } else if sweepTimer == nil {

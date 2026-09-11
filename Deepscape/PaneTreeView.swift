@@ -534,6 +534,12 @@ struct PaneView: View, ThemeResolvingHost {
                                 initialUrl: tab.surface?.browser?.initialUrl,
                                 browserURL: tab.surface?.browserURL,
                                 autoOpen: tab.surface?.browser?.autoOpen ?? false,
+                                suspended: tab.suspended,
+                                onWake: {
+                                    store.wake(surfaceID: tab.surfaceID)
+                                    setSelected { $0.suspended = false }
+                                    debugLog("PaneView: woke suspended browser tab \(tab.title)")
+                                },
                                 bgColor: contentTheme.bg,
                                 fgColor: contentTheme.fg,
                                 urlFont: ThemeFont.regular(),
