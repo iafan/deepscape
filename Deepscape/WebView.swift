@@ -660,6 +660,13 @@ enum WebView {
             reportNavigationError(error, webView: webView, isProvisional: true)
         }
 
+        /// The tab's web content process died (a crash, or a jetsam kill under memory pressure) —
+        /// the page goes blank until reloaded. Log which tab, then reload to recover it.
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            debugLog("WebView: web content process terminated for \(Coordinator.redactedURL(webView.url)) — reloading")
+            webView.reload()
+        }
+
         // MARK: - Authentication
 
         func webView(_ webView: WKWebView,

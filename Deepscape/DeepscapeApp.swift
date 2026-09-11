@@ -53,6 +53,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         AdBlockManager.shared.start()
         URLHistoryStore.shared.start()
         SystemNotificationForwarder.shared.start()
+        SystemHealthMonitor.shared.start()
 
         // Register Apple Event handler for warm-start URL events
         NSAppleEventManager.shared().setEventHandler(
