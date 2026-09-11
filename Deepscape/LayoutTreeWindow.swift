@@ -179,41 +179,11 @@ final class LayoutTreeModel: ObservableObject {
         )
     }
 
-    /// Bring `controller`'s window to front and activate `group`'s pane. Reveals `group`
-    /// by selecting every ancestor tab on the path to it (so a nested pane isn't left
-    /// hidden behind unselected parents); when `selectTab` is given, selects it too.
+    /// Bring `controller`'s window to front and activate `group`'s pane, revealing it by
+    /// selecting every ancestor tab on the path (so a nested pane isn't left hidden behind
+    /// unselected parents); when `selectTab` is given, selects it too.
     private static func focus(_ group: TabGroup, selectTab: UUID?, in controller: WindowController) {
-        controller.window?.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-        for (ancestor, ancestorTabID) in revealPath(controller.rootPane, target: group) ?? [] {
-            ancestor.select(ancestorTabID)
-        }
-        if let selectTab { group.select(selectTab) }
-        controller.activatePane(group)
-    }
-
-    /// The `(group, tabID)` selections needed to make `target` visible from `node`: at
-    /// each ancestor group on the path, the tab whose pane subtree contains `target`.
-    /// Splits show all children, so they contribute no selection. Returns nil if `target`
-    /// isn't in this subtree; an empty array if `node` already is `target`.
-    private static func revealPath(_ node: PaneNode, target: TabGroup) -> [(TabGroup, UUID)]? {
-        switch node {
-        case .surface:
-            return nil
-        case .group(let group):
-            if group === target { return [] }
-            for tab in group.tabs {
-                if let deeper = revealPath(tab.pane, target: target) {
-                    return [(group, tab.id)] + deeper
-                }
-            }
-            return nil
-        case .split(let split):
-            for child in split.children {
-                if let deeper = revealPath(child, target: target) { return deeper }
-            }
-            return nil
-        }
+        controller.revealGroup(group, selectTab: selectTab)
     }
 
     private static func icon(_ app: TabApp) -> String {

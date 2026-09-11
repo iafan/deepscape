@@ -109,6 +109,31 @@ enum PaneNode: Identifiable, Equatable {
         }
     }
 
+    /// The `(group, tabID)` selections needed to make `target` visible from this node: at
+    /// each ancestor group on the path, the tab whose pane subtree contains `target`.
+    /// Splits show all children, so they contribute no selection. Returns nil if `target`
+    /// isn't in this subtree; an empty array if this node already is `target`. Selecting
+    /// each returned tab reveals a group nested behind unselected parent tabs.
+    func revealPath(to target: TabGroup) -> [(group: TabGroup, tabID: UUID)]? {
+        switch self {
+        case .surface:
+            return nil
+        case .group(let group):
+            if group === target { return [] }
+            for tab in group.tabs {
+                if let deeper = tab.pane.revealPath(to: target) {
+                    return [(group, tab.id)] + deeper
+                }
+            }
+            return nil
+        case .split(let node):
+            for child in node.children {
+                if let deeper = child.revealPath(to: target) { return deeper }
+            }
+            return nil
+        }
+    }
+
     /// Every surface (leaf) id in this subtree, depth-first — the keys under which this
     /// pane's live views live in `SurfaceRegistry`.
     var allSurfaceIDs: [UUID] {

@@ -134,11 +134,22 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
                   group.tabs.contains { $0.surfaceID == surfaceID }
               }),
               let tab = group.tabs.first(where: { $0.surfaceID == surfaceID }) else { return }
-        group.selectedTabID = tab.id
-        activeGroupID = group.id
+        revealGroup(group, selectTab: tab.id)
+    }
+
+    /// Bring `group`'s pane to the foreground: raise and key this window, activate the app,
+    /// and select every ancestor tab on the path to `group` — so a group nested behind
+    /// unselected parent tabs isn't left hidden — then optionally select `selectTab` within
+    /// it and make it the active pane. Shared by banner-click focus (`focusSurface`) and the
+    /// layout-tree navigator.
+    func revealGroup(_ group: TabGroup, selectTab: UUID?) {
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
-        tabViewStore?.focusView(for: surfaceID)
+        for (ancestor, ancestorTabID) in rootPane.revealPath(to: group) ?? [] {
+            ancestor.select(ancestorTabID)
+        }
+        if let selectTab { group.select(selectTab) }
+        activatePane(group)
     }
 
     /// Make `group` the active pane and focus its selected tab's surface. Used by
