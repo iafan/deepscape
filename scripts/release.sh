@@ -112,7 +112,11 @@ rclone copyto --s3-no-check-bucket "$BUILD/manifest.json" "$REMOTE_DIR/manifest.
 
 echo "▸ Pruning old builds on R2 (keeping newest $KEEP)…"
 # List Deepscape-<n>.zip, sort by the numeric build, delete all but the newest N.
-mapfile -t BUILDS < <(rclone lsf "$REMOTE_DIR/" --include "Deepscape-*.zip" 2>/dev/null \
+# (read loop, not mapfile — macOS ships bash 3.2, which has no mapfile.)
+BUILDS=()
+while IFS= read -r n; do
+	BUILDS+=("$n")
+done < <(rclone lsf "$REMOTE_DIR/" --include "Deepscape-*.zip" 2>/dev/null \
 	| sed -E 's/^Deepscape-([0-9]+)\.zip$/\1/' | grep -E '^[0-9]+$' | sort -n)
 total=${#BUILDS[@]}
 if (( total > KEEP )); then
