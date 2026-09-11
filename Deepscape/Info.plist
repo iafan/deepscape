@@ -2,6 +2,16 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- Deepscape is a general-purpose browser: it must be able to load any site the
+	     user navigates to, including plaintext http (legacy or intranet sites, and the
+	     silent http fallback in HTTPSUpgradeManager when https can't be reached). Default
+	     ATS would block every insecure load outright. We disable it and instead prefer
+	     https ourselves via transparent upgrading, mirroring Chrome's default behavior. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Deepscape needs camera access so websites you visit can use video (for example, video calls).</string>
 	<key>NSMicrophoneUsageDescription</key>

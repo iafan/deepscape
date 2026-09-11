@@ -611,6 +611,8 @@ enum WebView {
             // the URL bar back to this URL once a provisional error over it is dismissed.
             committedURL = webView.url
             urlStaleAfterProvisionalFailure = false
+            // An upgraded load that committed neither failed nor needs a fallback; drop its mark.
+            HTTPSUpgradeManager.shared.noteCommitted(webView.url)
             onDisplayURLChanged?(displayURL)
             let isInternal = Coordinator.isInternalURL(webView.url)
             webView.setValue(!isInternal, forKey: "drawsBackground")
@@ -698,6 +700,18 @@ enum WebView {
                let url = navigationAction.request.url {
                 onOpenNewTab(url, /*background:*/ true)
                 decisionHandler(.cancel, preferences)
+                return
+            }
+            // HTTPS upgrade: transparently prefer https for a plaintext http main-frame load,
+            // mirroring Chrome's default. Runs on redirects too (WebKit re-consults this on each
+            // hop), so a server's https→http downgrade redirect gets re-upgraded. Falls back to
+            // http on failure — see reportNavigationError / HTTPSUpgradeManager.
+            if navigationAction.targetFrame?.isMainFrame ?? true,
+               let url = navigationAction.request.url,
+               let https = HTTPSUpgradeManager.shared.upgradeTarget(for: url) {
+                debugLog("WebView: HTTPS-upgrading \(Coordinator.redactedURL(url)) → \(Coordinator.redactedURL(https))")
+                decisionHandler(.cancel, preferences)
+                WebView.load(https, in: webView)
                 return
             }
             // A real main-frame page load is about to proceed (the cancel cases above have
@@ -818,6 +832,17 @@ enum WebView {
 
             let failingURL = nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL
                 ?? webView.url
+
+            // HTTPS-upgrade fallback: an https load *we* synthesized couldn't be reached (this is
+            // a connection-level provisional failure — a 404 would have committed a response, not
+            // landed here), so the site is http-only. Load the original http silently instead of
+            // showing an error — the user only ever asked for http. Only ours falls back; a user's
+            // own failed https navigation surfaces normally.
+            if isProvisional, let fallback = HTTPSUpgradeManager.shared.fallbackTarget(forFailed: failingURL) {
+                debugLog("WebView: HTTPS upgrade unreachable, falling back to \(Coordinator.redactedURL(fallback))")
+                WebView.load(fallback, in: webView)
+                return
+            }
             let displayURL: String
             let message: String
 
