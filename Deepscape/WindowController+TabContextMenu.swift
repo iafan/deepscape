@@ -15,6 +15,14 @@ extension WindowController {
         reloadTab(id: tabID, in: activeGroup)
     }
 
+    func reloadFromOriginTab(id tabID: UUID) {
+        reloadFromOriginTab(id: tabID, in: activeGroup)
+    }
+
+    func recycleTab(id tabID: UUID) {
+        recycleTab(id: tabID, in: activeGroup)
+    }
+
     func editTab(id tabID: UUID) {
         editTab(id: tabID, in: activeGroup)
     }

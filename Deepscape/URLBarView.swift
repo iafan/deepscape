@@ -395,7 +395,16 @@ struct BrowserURLBar: View {
             historyProvider: URLHistoryStore.shared,
             onBack: { nav.goBack() },
             onForward: { nav.goForward() },
-            onReload: { nav.reload() },
+            onReload: {
+                // Option-click bypasses the cache (Reload from Origin), matching Safari; a plain
+                // click is an ordinary reload. (Recycle is ⌘⌃R / the tab menu — Control-click on
+                // the button is a secondary click, so it can't carry that here.)
+                if NSApp.currentEvent?.modifierFlags.contains(.option) == true {
+                    nav.reloadFromOrigin()
+                } else {
+                    nav.reload()
+                }
+            },
             onHome: { if let initialURL { nav.loadURL(initialURL) } },
             onSubmit: { submit($0) }
         )
@@ -487,6 +496,7 @@ final class BrowserNavState: ObservableObject {
     func goBack() { coordinator?.navigateBack() }
     func goForward() { coordinator?.navigateForward() }
     func reload() { coordinator?.reload() }
+    func reloadFromOrigin() { coordinator?.reloadFromOrigin() }
 
     /// Load a known URL in place (e.g. the Home button's initial URL, or a resolved
     /// address) — no input resolution.

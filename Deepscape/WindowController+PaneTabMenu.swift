@@ -152,6 +152,18 @@ extension WindowController {
         tabViewStore?.reloadView(for: tab, projectDir: projectDir)
     }
 
+    func reloadFromOriginTab(id tabID: UUID, in group: TabGroup) {
+        guard let tab = group.tabs.first(where: { $0.id == tabID }) else { return }
+        group.selectedTabID = tabID
+        tabViewStore?.reloadView(for: tab, projectDir: projectDir, fromOrigin: true)
+    }
+
+    func recycleTab(id tabID: UUID, in group: TabGroup) {
+        guard let tab = group.tabs.first(where: { $0.id == tabID }) else { return }
+        group.selectedTabID = tabID
+        tabViewStore?.recycleView(for: tab, projectDir: projectDir)
+    }
+
     func editTab(id tabID: UUID, in group: TabGroup) {
         guard let window,
               let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
@@ -549,7 +561,32 @@ extension WindowController {
         if tab.surface?.app == .browser {
             reloadItem.isEnabled = tabViewStore?.coordinator(for: tab.surfaceID)?.wkWebView != nil
         }
+        // Base item shows with no modifier; Option reveals "Reload from Origin", Control
+        // reveals "Recycle" (AppKit swaps the alternates live as the modifier is held).
+        reloadItem.keyEquivalentModifierMask = []
         menu.addItem(reloadItem)
+
+        let reloadFromOriginItem = NSMenuItem(title: "Reload from Origin", action: #selector(paneContextReloadFromOrigin(_:)), keyEquivalent: "")
+        reloadFromOriginItem.target = self
+        reloadFromOriginItem.representedObject = info()
+        reloadFromOriginItem.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: nil)
+        reloadFromOriginItem.isAlternate = true
+        reloadFromOriginItem.keyEquivalentModifierMask = .option
+        if tab.surface?.app == .browser {
+            reloadFromOriginItem.isEnabled = tabViewStore?.coordinator(for: tab.surfaceID)?.wkWebView != nil
+        }
+        menu.addItem(reloadFromOriginItem)
+
+        let recycleItem = NSMenuItem(title: "Recycle", action: #selector(paneContextRecycle(_:)), keyEquivalent: "")
+        recycleItem.target = self
+        recycleItem.representedObject = info()
+        recycleItem.image = NSImage(systemSymbolName: "arrow.triangle.2.circlepath", accessibilityDescription: nil)
+        recycleItem.isAlternate = true
+        recycleItem.keyEquivalentModifierMask = .control
+        if tab.surface?.app == .browser {
+            recycleItem.isEnabled = tabViewStore?.coordinator(for: tab.surfaceID)?.wkWebView != nil
+        }
+        menu.addItem(recycleItem)
 
         let editItem = NSMenuItem(title: "Edit\u{2026}", action: #selector(paneContextEdit(_:)), keyEquivalent: "")
         editItem.target = self
@@ -894,6 +931,16 @@ extension WindowController {
     @objc private func paneContextReload(_ sender: NSMenuItem) {
         guard let group = group(from: sender), let id = tabID(from: sender) else { return }
         reloadTab(id: id, in: group)
+    }
+
+    @objc private func paneContextReloadFromOrigin(_ sender: NSMenuItem) {
+        guard let group = group(from: sender), let id = tabID(from: sender) else { return }
+        reloadFromOriginTab(id: id, in: group)
+    }
+
+    @objc private func paneContextRecycle(_ sender: NSMenuItem) {
+        guard let group = group(from: sender), let id = tabID(from: sender) else { return }
+        recycleTab(id: id, in: group)
     }
 
     @objc private func paneContextEdit(_ sender: NSMenuItem) {

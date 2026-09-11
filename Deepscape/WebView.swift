@@ -941,6 +941,20 @@ enum WebView {
                 webView.reload()
             }
         }
+
+        /// Reload bypassing the cache (Safari's "Reload From Origin"): re-fetch the main
+        /// document and every subresource from the network, ignoring cached validators.
+        func reloadFromOrigin() {
+            guard let webView = wkWebView else { return }
+            // A failed load has nothing cached to bypass; retry the failing URL like reload().
+            if let retryURL = navigationError?.failingURL {
+                onRetryStarted?()
+                navigationError = nil
+                webView.load(URLRequest(url: retryURL))
+                return
+            }
+            webView.reloadFromOrigin()
+        }
     }
 }
 

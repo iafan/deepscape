@@ -112,7 +112,12 @@ class TabViewStore {
         }
     }
 
-    func reloadView(for tab: Tab, projectDir: String?) {
+    /// Session state (scroll, form fields, back/forward list) captured from a webview about to
+    /// be torn down by `recycleView`, keyed by surface and consumed by `createView` when it
+    /// rebuilds the webview — so a recycled tab returns to exactly where it was.
+    private var pendingRestoreState: [UUID: Any] = [:]
+
+    func reloadView(for tab: Tab, projectDir: String?, fromOrigin: Bool = false) {
         guard case .surface(let surface) = tab.pane, reg.views[surface.id] != nil else { return }
         switch surface.app {
         case .new, .detachedPlaceholder:
@@ -121,8 +126,8 @@ class TabViewStore {
         case .browser:
             guard let coordinator = reg.coordinators[surface.id],
                   coordinator.wkWebView != nil else { return }
-            coordinator.reload()
-            debugLog("TabViewStore: reloaded browser tab \(tab.title)")
+            if fromOrigin { coordinator.reloadFromOrigin() } else { coordinator.reload() }
+            debugLog("TabViewStore: \(fromOrigin ? "reloaded-from-origin" : "reloaded") browser tab \(tab.title)")
 
         case .terminal:
             guard let container = reg.views[surface.id] as? TerminalContainer else { return }
@@ -133,9 +138,39 @@ class TabViewStore {
         case .plugin:
             guard let coordinator = reg.coordinators[surface.id],
                   coordinator.wkWebView != nil else { return }
-            coordinator.reload()
-            debugLog("TabViewStore: reloaded plugin tab \(tab.title)")
+            if fromOrigin { coordinator.reloadFromOrigin() } else { coordinator.reload() }
+            debugLog("TabViewStore: \(fromOrigin ? "reloaded-from-origin" : "reloaded") plugin tab \(tab.title)")
         }
+    }
+
+    /// Recycle a browser tab: tear its `WKWebView` (and web content process) down and rebuild a
+    /// fresh one, restoring scroll/form/history via `interactionState`. Unlike reload, this
+    /// returns the old process's resident memory to the OS. Falls back to a plain reload for a
+    /// tab that isn't a live browser view or is capturing media (recycling would drop a call).
+    func recycleView(for tab: Tab, projectDir: String?) {
+        guard case .surface(let surface) = tab.pane, surface.app == .browser,
+              let coordinator = reg.coordinators[surface.id],
+              let oldWebView = coordinator.wkWebView,
+              let oldContainer = reg.views[surface.id] else {
+            reloadView(for: tab, projectDir: projectDir)
+            return
+        }
+        if oldWebView.cameraCaptureState != .none || oldWebView.microphoneCaptureState != .none {
+            debugLog("TabViewStore: recycle skipped for \(tab.title) — media capture active; reloading instead")
+            reloadView(for: tab, projectDir: projectDir)
+            return
+        }
+        let parent = oldContainer.superview
+        if let state = oldWebView.interactionState { pendingRestoreState[surface.id] = state }
+        oldContainer.removeFromSuperview()
+        reg.removeView(for: surface.id)                       // tears down the old web content process
+        let newView = view(for: tab, projectDir: projectDir)  // rebuilds via createView, restoring state
+        if let parent {
+            newView.frame = parent.bounds
+            newView.autoresizingMask = [.width, .height]
+            parent.addSubview(newView)
+        }
+        debugLog("TabViewStore: recycled browser tab \(tab.title)")
     }
 
     /// Update an existing cached view in-place when its config changes.
@@ -590,10 +625,14 @@ class TabViewStore {
             schemeHandler.projectDir = projectDir
             schemeHandler.appOverrides = appOverrides
             let injectScripts = surface.browser?.injectScripts ?? []
-            let (container, _, coordinator) = WebView.createWebView(
-                url: url, injectScripts: injectScripts, schemeHandler: schemeHandler,
-                enableAdBlock: true
+            // A recycle stashed the prior webview's session state; rebuild without an initial
+            // load and restore it instead, so the fresh process lands where the old one was.
+            let restoreState = pendingRestoreState.removeValue(forKey: surfaceID)
+            let (container, webView, coordinator) = WebView.createWebView(
+                url: restoreState == nil ? url : nil, injectScripts: injectScripts,
+                schemeHandler: schemeHandler, enableAdBlock: true
             )
+            if let restoreState { webView.interactionState = restoreState }
             wireBrowserCoordinator(coordinator, surfaceID: surfaceID, injectScripts: injectScripts)
             return container
 

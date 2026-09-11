@@ -330,6 +330,20 @@ struct DeepscapeApp: App {
                 }
                 .keyboardShortcut("r")
 
+                Button("Reload from Origin") {
+                    guard let controller = WindowController.allControllers.first(where: { $0.window === NSApp.keyWindow }),
+                          let tabID = controller.selectedTabID else { return }
+                    controller.reloadFromOriginTab(id: tabID)
+                }
+                .keyboardShortcut("r", modifiers: [.command, .option])
+
+                Button("Recycle Tab") {
+                    guard let controller = WindowController.allControllers.first(where: { $0.window === NSApp.keyWindow }),
+                          let tabID = controller.selectedTabID else { return }
+                    controller.recycleTab(id: tabID)
+                }
+                .keyboardShortcut("r", modifiers: [.command, .control])
+
                 Divider()
 
                 Button("Zoom In") {
