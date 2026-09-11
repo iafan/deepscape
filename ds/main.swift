@@ -2,8 +2,11 @@ import Foundation
 
 let help = HelpCommand()
 let listCommand = ListCommand(commands: [ListWindowsCommand(), ListDisplaysCommand(), ListDesktopsCommand()])
-let commands: [Command] = [OpenCommand(), CloseCommand(), QuitCommand(), listCommand, help]
-help.commands = commands
+// User-facing commands (shown in `ds help`).
+let visibleCommands: [Command] = [OpenCommand(), CloseCommand(), QuitCommand(), listCommand, help]
+help.commands = visibleCommands
+// Internal commands: dispatchable but hidden from help (used by the self-updater).
+let commands: [Command] = visibleCommands + [UpdateApplyCommand()]
 
 let args = Array(CommandLine.arguments.dropFirst())
 let commandName = args.first

@@ -44,6 +44,36 @@ signs the archived product directly.
 For a quick **local, unsigned** build instead (Gatekeeper blocks first launch — right-click
 → Open), just `ditto` the Release build product from DerivedData into `~/Downloads`.
 
+## Software Updates
+
+Deepscape has an in-house auto-updater (no Sparkle). The app signs each release with an
+Ed25519 key and verifies downloads with CryptoKit; **Deepscape → Check for Updates…** fetches a
+manifest from R2, downloads + verifies the zip, and installs via the `ds apply-update` helper
+(swaps the app in place, with an admin-auth fallback, then relaunches). User docs:
+`docs/updates.md`. Code: `Deepscape/Update/`, `ds/UpdateApplyCommand.swift`.
+
+`scripts/release.sh` publishes the update at the end of a normal release run (set
+`SKIP_UPLOAD=1` to skip). It signs the notarized zip with `scripts/sign-update.mjs`, uploads
+`Deepscape-<build>.zip` then `manifest.json` to R2 via `rclone` (zip first, manifest last), and
+prunes to the newest `KEEP` (default 3) zips. Build numbers are the git commit count.
+
+One-time setup:
+
+1. **Generate the signing key** (once, ever): `node scripts/gen-update-keys.mjs`. It writes the
+   private key to `~/.deepscape-release/update-private-key.pem` (0600, never committed) and prints
+   the base64 public key — paste it into `publicKeyBase64` in `Deepscape/Update/Updater.swift`.
+   Rotating the key invalidates every shipped app's ability to verify updates until they're
+   rebuilt with the new public key.
+2. **Configure rclone** for the R2 bucket: `rclone config` (S3-compatible remote). The release
+   script's defaults are overridable via env vars: `R2_REMOTE` (rclone remote name, default `r2`),
+   `R2_BUCKET` (default `deepscape-autoupdate`), `R2_CHANNEL` (default `tip`), `PUBLIC_BASE_URL`
+   (default the `pub-….r2.dev` host), `KEEP`, `UPDATE_KEY`.
+3. **Confirm the client URL**: the channel manifest URL derived in `UpdateChannel`
+   (`Deepscape/Update/UpdateManifest.swift` — `publicBaseURL` + channel `folder` + `manifest.json`)
+   must match `PUBLIC_BASE_URL`/`R2_CHANNEL` above. `manifest.json` serves with a short/no-cache
+   `Cache-Control` (the script sets it on upload) so version flips propagate; the versioned zips are
+   immutable and can cache forever.
+
 ## Logging
 
 Use `debugLog("message")` (defined in `DebugLog.swift`) for debug logging.

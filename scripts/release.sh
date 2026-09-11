@@ -20,6 +20,18 @@ NOTARY_PROFILE="deepscape-notary"
 IDENTITY="Developer ID Application: Igor Afanasyev (6B85G693M7)"
 ENTITLEMENTS="Deepscape/Deepscape.entitlements"
 
+# --- Self-update publishing (R2) ---------------------------------------------
+# Uploads the notarized zip + a signed manifest so the in-app updater can find it. Requires:
+#   - rclone configured with a remote (see `rclone config`); set R2_REMOTE to its name.
+#   - the Ed25519 private key from `node scripts/gen-update-keys.mjs` at UPDATE_KEY.
+# Set SKIP_UPLOAD=1 to build/notarize only and skip publishing.
+R2_REMOTE="${R2_REMOTE:-deepscape-autoupdate}"     # rclone remote name
+R2_BUCKET="${R2_BUCKET:-deepscape-autoupdate}"     # bucket
+R2_CHANNEL="${R2_CHANNEL:-tip}"                    # channel folder (matches Updater.swift URL)
+PUBLIC_BASE_URL="${PUBLIC_BASE_URL:-https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev}"  # public host serving the bucket
+UPDATE_KEY="${UPDATE_KEY:-$HOME/.deepscape-release/update-private-key.pem}"
+KEEP="${KEEP:-3}"                                  # how many past zips to retain on R2
+
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 BUILD="$ROOT/build"
@@ -61,3 +73,53 @@ spctl -a -vvv --type exec "$APP"
 xcrun stapler validate "$APP"
 
 echo "✅ Notarized & stapled → ~/Downloads/Deepscape.zip"
+
+# --- Publish to R2 for the in-app updater ------------------------------------
+if [ "${SKIP_UPLOAD:-0}" = "1" ]; then
+	echo "▸ SKIP_UPLOAD=1 — not publishing the update."
+	exit 0
+fi
+
+if ! command -v rclone >/dev/null 2>&1; then
+	echo "⚠️  rclone not found — skipping update publish. Install rclone and configure the '$R2_REMOTE' remote, then re-run (or set SKIP_UPLOAD=1)." >&2
+	exit 0
+fi
+if [ ! -f "$UPDATE_KEY" ]; then
+	echo "⚠️  No signing key at $UPDATE_KEY — run 'node scripts/gen-update-keys.mjs' first. Skipping update publish." >&2
+	exit 0
+fi
+
+BUILD_NUM="$(git rev-list --count HEAD)"
+ZIP_NAME="Deepscape-$BUILD_NUM.zip"
+REMOTE_DIR="$R2_REMOTE:$R2_BUCKET/$R2_CHANNEL"
+
+echo "▸ Signing update manifest (build $BUILD_NUM)…"
+cp "$HOME/Downloads/Deepscape.zip" "$BUILD/$ZIP_NAME"
+node "$ROOT/scripts/sign-update.mjs" \
+	--zip "$BUILD/$ZIP_NAME" \
+	--out "$BUILD/manifest.json" \
+	--url "$PUBLIC_BASE_URL/$R2_CHANNEL/$ZIP_NAME" \
+	--app "$APP" \
+	--buildinfo "$ROOT/Deepscape/BuildInfo.swift" \
+	--key "$UPDATE_KEY"
+
+echo "▸ Uploading to R2 ($REMOTE_DIR)…"
+# --s3-no-check-bucket: scoped R2 tokens can't CreateBucket; skip rclone's bucket probe/create.
+# Upload the zip FIRST, then flip the manifest last — the manifest is what triggers clients.
+rclone copyto --s3-no-check-bucket "$BUILD/$ZIP_NAME" "$REMOTE_DIR/$ZIP_NAME"
+rclone copyto --s3-no-check-bucket "$BUILD/manifest.json" "$REMOTE_DIR/manifest.json" \
+	--header-upload "Cache-Control: no-cache"
+
+echo "▸ Pruning old builds on R2 (keeping newest $KEEP)…"
+# List Deepscape-<n>.zip, sort by the numeric build, delete all but the newest N.
+mapfile -t BUILDS < <(rclone lsf "$REMOTE_DIR/" --include "Deepscape-*.zip" 2>/dev/null \
+	| sed -E 's/^Deepscape-([0-9]+)\.zip$/\1/' | grep -E '^[0-9]+$' | sort -n)
+total=${#BUILDS[@]}
+if (( total > KEEP )); then
+	for (( i = 0; i < total - KEEP; i++ )); do
+		echo "  deleting Deepscape-${BUILDS[$i]}.zip"
+		rclone deletefile "$REMOTE_DIR/Deepscape-${BUILDS[$i]}.zip"
+	done
+fi
+
+echo "✅ Published build $BUILD_NUM → $PUBLIC_BASE_URL/$R2_CHANNEL/manifest.json"

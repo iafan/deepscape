@@ -8,21 +8,7 @@ struct AboutView: View {
     let secondaryFgColor: Color
     let linkColor: Color
 
-    private var version: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "–"
-    }
-
-    private var build: String {
-        BuildInfo.commitCount
-    }
-
-    private var commitSHA: String {
-        BuildInfo.commitSHA
-    }
-
-    private var buildTime: String {
-        BuildInfo.buildTime
-    }
+    private var descriptor: BuildDescriptor { .current }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -41,15 +27,15 @@ struct AboutView: View {
 
             // Version
             VStack(spacing: 2) {
-                Text("Version \(version) (\(build))")
+                Text(descriptor.versionLine)
                     .font(.system(size: 12))
                     .foregroundStyle(secondaryFgColor)
-                if !commitSHA.isEmpty {
-                    Text("\(commitSHA)\(buildTime.isEmpty ? "" : " @ \(buildTime)")")
+                if !descriptor.detailLine.isEmpty {
+                    Text(descriptor.detailLine)
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(secondaryFgColor.opacity(0.7))
-                    if BuildInfo.isDirty {
-                        Text("Includes uncommitted changes")
+                    if descriptor.showsUncommitted {
+                        Text(descriptor.uncommittedLine)
                             .font(.system(size: 11, design: .monospaced))
                             .foregroundStyle(secondaryFgColor.opacity(0.7))
                     }

@@ -291,6 +291,12 @@ struct DeepscapeApp: App {
                 } label: {
                     Label("About Deepscape", systemImage: "info.circle")
                 }
+
+                Button {
+                    Updater.shared.checkForUpdates(userInitiated: true)
+                } label: {
+                    Label("Check for Updates\u{2026}", systemImage: "arrow.down.circle")
+                }
             }
             CommandGroup(replacing: .newItem) {
                 Button("New Window") {
