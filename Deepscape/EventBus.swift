@@ -29,11 +29,16 @@ class EventBus: ObservableObject {
     /// tab-highlight UI observes. Both are driven from the same `post(...)`.
     let published = PassthroughSubject<Event, Never>()
 
+    /// Post an event. `persist` controls whether it is stored in `events` (the durable state
+    /// the tab-highlight ring reads via `has(...)`). A non-persisted event is delivered only
+    /// through `published` — used for a notification that should fire a system banner but not
+    /// ring the tab (e.g. one from the already-active tab).
     func post(
         type: String,
         sourceTabID: UUID? = nil,
         configPath: String? = nil,
-        payload: [String: String] = [:]
+        payload: [String: String] = [:],
+        persist: Bool = true
     ) {
         let event = Event(
             id: UUID(),
@@ -43,8 +48,8 @@ class EventBus: ObservableObject {
             payload: payload,
             timestamp: Date()
         )
-        debugLog("EventBus: \(type) from tab \(sourceTabID?.uuidString ?? "nil") config: \(configPath ?? "nil") — \(payload)")
-        events.append(event)
+        debugLog("EventBus: \(type) from tab \(sourceTabID?.uuidString ?? "nil") config: \(configPath ?? "nil") persist: \(persist) — \(payload)")
+        if persist { events.append(event) }
         published.send(event)
     }
 

@@ -190,14 +190,36 @@ struct ContentView: View, ThemeResolvingHost {
         tabViewStore.onTabNotification = { [weak windowController] surfaceID, title, body, transient, webNotificationId in
             // The store identifies the source by surface id; map it back to the owning tab.
             let sourceTabID = windowController?.tabID(forSurface: surfaceID)
-            if transient, windowController?.selectedSurfaceID == surfaceID, windowController?.isWindowFocused == true {
-                debugLog("ContentView: suppressed notification from surface \(surfaceID) — title: \(title), body: \(body) (tab is active and window is focused)")
-                return
-            }
             // surfaceID lets the system-notification forwarder focus the tab (and, for web,
             // fire onclick) when its banner is clicked; the web notification id routes onclick.
             var payload = ["title": title, "body": body, "surfaceID": surfaceID.uuidString]
             if let webNotificationId { payload["notificationId"] = webNotificationId }
+
+            let onActiveTab = windowController?.selectedSurfaceID == surfaceID
+                && windowController?.isWindowFocused == true
+            if transient, onActiveTab {
+                // You're already looking at the tab, so it never needs a highlight ring. Whether
+                // a system banner still fires is the user's choice: "Allow system notifications
+                // even when the tab is active" (requires system notifications to be on).
+                let useSystem = SettingsStore.shared.bool(forKey: "notifications.useSystem")
+                let allowWhenActive = SettingsStore.shared.bool(forKey: "notifications.allowWhenActive")
+                guard useSystem, allowWhenActive else {
+                    debugLog("ContentView: suppressed notification from active tab \(surfaceID) — title: \(title), body: \(body)")
+                    return
+                }
+                // Fire the banner (the forwarder listens to `published`) but leave no ring:
+                // post non-persisted so `EventBus.has` never reports it for the tab strip.
+                payload["fromActiveTab"] = "true"
+                debugLog("ContentView: active-tab notification \(surfaceID) → banner only, no ring")
+                EventBus.shared.post(
+                    type: "notification",
+                    sourceTabID: sourceTabID,
+                    configPath: windowController?.configPath,
+                    payload: payload,
+                    persist: false
+                )
+                return
+            }
             EventBus.shared.post(
                 type: "notification",
                 sourceTabID: sourceTabID,

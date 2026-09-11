@@ -51,6 +51,20 @@ declined, banners are skipped but **tab highlighting still works** — the two a
 independent. Terminal desktop notifications flow through the same forwarder, so they
 appear in Notification Center too.
 
+## Settings
+
+Two toggles in **Settings → Notifications** control the system-notification behavior:
+
+- **Use system notifications** (on by default) — the master switch for the whole
+  system-notification feature: Notification Center banners, the macOS permission
+  request, and the **Allow Notifications…** app-menu item (shown until macOS has
+  authorized Deepscape; when the permission was previously denied, it opens System
+  Settings → Notifications). When off, notifications only highlight their tab.
+- **Notify even when the tab is active** (off by default, requires the above) — by
+  default a notification from the tab you're currently viewing is fully suppressed
+  (it's already in front). Turn this on to still get a system banner for it; the tab
+  ring stays suppressed since you're already there.
+
 Availability:
 
 - **Secure contexts only** — HTTPS, `file:`, `deepscape:`, and `http:` on loopback
@@ -95,8 +109,9 @@ if (Notification.permission === 'granted') {
   uses — so tab highlighting and the system forwarder are ordinary subscribers of one
   event stream.
 - When you're already looking at the posting tab (it's active and its window is
-  focused), the notification is suppressed — no ring and no banner — matching
-  browser behavior.
+  focused), the notification is suppressed by default — no ring and no banner — unless
+  **Notify even when the tab is active** is enabled, which posts a non-persisted event:
+  the forwarder shows a banner but the tab strip never rings.
 - Per-origin grants live in the shared `~/.deepscape/permissions.db3` (a single
   `permissions` table keyed by origin + feature), so other per-origin permissions can
   adopt the same store later.

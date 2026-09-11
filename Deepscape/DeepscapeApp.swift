@@ -269,7 +269,7 @@ struct DeepscapeApp: App {
                     }
                 }
 
-                if !notifications.isAuthorized {
+                if notifications.showAllowNotificationsItem {
                     Button {
                         SystemNotificationForwarder.shared.requestOrOpenSettings()
                     } label: {

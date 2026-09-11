@@ -33,6 +33,8 @@ class AppSettings {
     let roundedPaneCorners = Setting(key: "roundedPaneCorners")
     let showSplitLines = Setting(key: "showSplitLines")
     let enableAdblock = Setting(key: "enableAdblock")
+    let useSystemNotifications = Setting(key: "notifications.useSystem")
+    let allowNotificationsWhenActive = Setting(key: "notifications.allowWhenActive")
 
     // MARK: - Helpers
 
@@ -149,6 +151,8 @@ class AppSettings {
                 if let self {
                     AdBlockManager.shared.setEnabled(self.enableAdblock.boolValue)
                 }
+                // Reflect a notifications-enabled toggle into the "Allow Notifications…" menu item.
+                SystemNotificationForwarder.shared.refreshAuthorization()
                 for wc in WindowController.allControllers {
                     wc.objectWillChange.send()
                 }

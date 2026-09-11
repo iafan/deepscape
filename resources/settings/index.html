@@ -16,6 +16,10 @@
     max-width: 720px;
     margin: 0 auto;
   }
+
+  /* A dependent setting whose prerequisite is off: dimmed to show it's not currently in
+     effect, but still interactive (the user may change it ahead of enabling the parent). */
+  ds-row[dimmed] { opacity: 0.45; }
 </style>
 <script src="ui.js"></script>
 </head>
@@ -30,9 +34,23 @@
   const bridge = window.deepscape || null;
   const schema = await fetch('settings.json').then(r => r.json());
   const values = bridge ? await bridge.getSettings().catch(() => ({})) : {};
+  // Live view of the current values, so a setting can dim its dependents the moment its
+  // toggle changes (before any reload).
+  const liveValues = Object.assign({}, values);
 
   function setSetting(key, value) {
+    liveValues[key] = value;
     if (bridge) bridge.setSettingValue(key, value).catch(() => {});
+    refreshDimming();
+  }
+
+  // Dim any row whose `dependsOn` prerequisite is currently falsy.
+  function refreshDimming() {
+    for (const row of rows) {
+      const dep = row.setting && row.setting.dependsOn;
+      if (!dep) continue;
+      row.el.toggleAttribute('dimmed', !liveValues[dep]);
+    }
   }
 
   const content = document.getElementById('content');
@@ -46,6 +64,7 @@
 
     for (const setting of group.settings) {
       const value = values[setting.key] ?? setting.default;
+      liveValues[setting.key] = value;
       const row = document.createElement('ds-row');
       row.setAttribute('label', setting.name);
       if (setting.description) row.setAttribute('description', setting.description);
@@ -58,12 +77,14 @@
       const searchText = (group.name + ' ' + setting.name + ' ' + setting.key
         + ' ' + (setting.description || '')).toLowerCase();
       sectionRows.push({ el: row, searchText });
-      rows.push({ el: row, searchText });
+      rows.push({ el: row, searchText, setting });
     }
 
     section._rows = sectionRows;
     content.appendChild(section);
   }
+
+  refreshDimming();
 
   function createControl(setting, value) {
     let el;

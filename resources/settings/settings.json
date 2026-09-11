@@ -206,6 +206,26 @@
     ]
   },
   {
+    "name": "Notifications",
+    "settings": [
+      {
+        "key": "notifications.useSystem",
+        "name": "Use system notifications",
+        "description": "Show macOS Notification Center banners for web and terminal notifications, request notification permission when needed, and offer the \"Allow Notifications…\" menu item. When off, notifications only highlight their tab.",
+        "control": "toggle",
+        "default": true
+      },
+      {
+        "key": "notifications.allowWhenActive",
+        "name": "Notify even when the tab is active",
+        "description": "Also show a system notification when the notification comes from the tab you're currently viewing. Normally these are suppressed since the tab is already in front. Requires system notifications.",
+        "control": "toggle",
+        "default": false,
+        "dependsOn": "notifications.useSystem"
+      }
+    ]
+  },
+  {
     "name": "Leader Key (<ds-leader-key></ds-leader-key>)",
     "settings": [
       {

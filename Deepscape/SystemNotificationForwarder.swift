@@ -22,11 +22,18 @@ import WebKit
 final class SystemNotificationForwarder: NSObject, UNUserNotificationCenterDelegate, ObservableObject {
     static let shared = SystemNotificationForwarder()
 
-    /// Whether macOS has explicitly authorized Deepscape to post notifications. Drives the
-    /// "Allow Notifications…" menu item (shown only when this is false). App-wide OS state,
-    /// not per-origin consent — refreshed at launch and whenever the app becomes active,
+    /// Whether macOS has explicitly authorized Deepscape to post notifications. App-wide OS
+    /// state, not per-origin consent — refreshed at launch and whenever the app becomes active,
     /// since the user can change it in System Settings behind our back.
     @Published private(set) var isAuthorized = false
+
+    /// Whether to offer the "Allow Notifications…" menu item: system notifications are enabled
+    /// in Settings *and* macOS has not yet authorized us. Recomputed by `refreshAuthorization`.
+    @Published private(set) var showAllowNotificationsItem = false
+
+    /// The Settings key gating the whole system-notification feature (banners, permission
+    /// requests, the menu item). Tab highlighting is independent and unaffected.
+    static let useSystemKey = "notifications.useSystem"
 
     /// What a delivered banner should focus/notify when clicked.
     private struct Route {
@@ -57,11 +64,14 @@ final class SystemNotificationForwarder: NSObject, UNUserNotificationCenterDeleg
     /// Re-read the OS authorization status (silently) and publish it. Call at launch and on
     /// `applicationDidBecomeActive`, so the menu reflects changes made in System Settings.
     func refreshAuthorization() {
+        let useSystem = SettingsStore.shared.bool(forKey: Self.useSystemKey)
         UNUserNotificationCenter.current().getNotificationSettings { [weak self] settings in
             let authorized = settings.authorizationStatus == .authorized
             DispatchQueue.main.async {
-                guard let self, self.isAuthorized != authorized else { return }
-                self.isAuthorized = authorized
+                guard let self else { return }
+                if self.isAuthorized != authorized { self.isAuthorized = authorized }
+                let show = useSystem && !authorized
+                if self.showAllowNotificationsItem != show { self.showAllowNotificationsItem = show }
             }
         }
     }
@@ -108,6 +118,9 @@ final class SystemNotificationForwarder: NSObject, UNUserNotificationCenterDeleg
     // MARK: - Forwarding
 
     private func forward(_ event: Event) {
+        // System notifications are opt-out via Settings; when off we post no banners and
+        // request no OS permission. Tab highlighting is a separate subscriber, unaffected.
+        guard SettingsStore.shared.bool(forKey: Self.useSystemKey) else { return }
         let title = event.title ?? ""
         let body = event.body ?? ""
         guard !title.isEmpty || !body.isEmpty else { return }
