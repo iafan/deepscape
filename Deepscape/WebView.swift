@@ -696,21 +696,17 @@ enum WebView {
         /// window; if there is none (unhosted view), skip the prompt and don't open silently.
         private func presentExternalLinkPrompt(for url: URL, in webView: WKWebView) {
             guard let parent = webView.window else { return }
-            var sheet: NSWindow!
-            let dismiss: () -> Void = { [weak parent] in
-                if let parent, let sheet { parent.endSheet(sheet) }
+            SheetPresenter.present(on: parent) { dismiss in
+                ExternalLinkSheet(
+                    url: url.absoluteString,
+                    onOpen: {
+                        dismiss()
+                        debugLog("WebView: opening external link in system handler")
+                        NSWorkspace.shared.open(url)
+                    },
+                    onCancel: dismiss
+                )
             }
-            let view = ExternalLinkSheet(
-                url: url.absoluteString,
-                onOpen: {
-                    dismiss()
-                    debugLog("WebView: opening external link in system handler")
-                    NSWorkspace.shared.open(url)
-                },
-                onCancel: dismiss
-            )
-            sheet = NSWindow(contentViewController: NSHostingController(rootView: view))
-            parent.beginSheet(sheet)
         }
 
         // MARK: - Download Policy

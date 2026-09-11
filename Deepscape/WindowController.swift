@@ -288,7 +288,6 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     private var focusObservers: [NSObjectProtocol] = []
     var toolbarMenuItems: [String: NSMenuItem] = [:]
     lazy var menu: NSMenu = buildToolbarMenu()
-    lazy var tabEditDialog = TabEditDialog()
     lazy var personalizationDialog = PersonalizationDialog()
 
     /// Load (or clear) the cached personalization image to match the current value,

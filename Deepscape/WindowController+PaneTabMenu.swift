@@ -10,6 +10,7 @@
 
 import AppKit
 import WebKit
+import SwiftUI
 
 extension WindowController {
 
@@ -189,7 +190,7 @@ extension WindowController {
             let initialURL = tab.surface?.browser?.initialUrl
             let coordinator = tabViewStore?.coordinator(for: tab.surfaceID)
             let liveURL = coordinator?.displayURL
-            tabEditDialog.onSubmit = { [weak self, weak group] (url: URL?, title: String, autoTitle: Bool, autoOpen: Bool) in
+            let onBrowserSubmit: (URL?, String, Bool, Bool) -> Void = { [weak self, weak group] url, title, autoTitle, autoOpen in
                 guard let group,
                       let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
                 let surfaceID = group.tabs[i].surfaceID
@@ -213,13 +214,20 @@ extension WindowController {
                     self?.tabViewStore?.coordinator(for: surfaceID)?.emitAutoTitle()
                 }
             }
-            tabEditDialog.present(relativeTo: window, initialURL: initialURL?.absoluteString ?? "",
-                                  currentURL: liveURL?.absoluteString ?? "",
-                                  title: tab.title, autoTitle: tab.autoTitle,
-                                  currentTitle: coordinator?.currentAutoTitle ?? "",
-                                  autoOpen: tab.surface?.browser?.autoOpen ?? false)
+            SheetPresenter.present(on: window) { dismiss in
+                TabEditSheet(
+                    mode: .browser(initialURL: initialURL?.absoluteString ?? "",
+                                   currentURL: liveURL?.absoluteString ?? "",
+                                   autoOpen: tab.surface?.browser?.autoOpen ?? false),
+                    title: tab.title, autoTitle: tab.autoTitle,
+                    currentTitle: coordinator?.currentAutoTitle ?? "",
+                    resolveURL: { InputResolver.resolve($0).map { ($0.url, $0.defaultTitle) } },
+                    onBrowserSubmit: onBrowserSubmit,
+                    dismiss: dismiss
+                )
+            }
         } else if tab.surface?.app == .terminal {
-            tabEditDialog.onSubmitTerminal = { [weak group] title, initialDirectory, command, autorun, autoTitle in
+            let onTerminalSubmit: (String, String?, String?, Bool, Bool) -> Void = { [weak group] title, initialDirectory, command, autorun, autoTitle in
                 guard let group,
                       let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
                 group.tabs[i].title = title
@@ -230,21 +238,26 @@ extension WindowController {
                     $0.terminal?.autorun = autorun
                 }
             }
-            tabEditDialog.presentTerminal(relativeTo: window, title: tab.title,
-                                          autoTitle: tab.autoTitle,
-                                          defaultTitle: PaneBuilder.defaultTitle(forKind: .terminal),
-                                          initialDirectory: tab.surface?.terminal?.initialWorkingDirectory ?? "",
-                                          defaultDirectory: projectDir ?? "",
-                                          // Live cwd when the terminal is running, else the
-                                          // directory persisted from the last session (an
-                                          // inactive tab has no live surface yet).
-                                          currentDirectory: tabViewStore?.terminalContainer(for: tab.surfaceID)?.currentPwd
-                                              ?? tab.surface?.terminal?.workingDirectory ?? "",
-                                          command: tab.surface?.terminal?.command ?? "",
-                                          autorun: tab.surface?.terminal?.autorun ?? false,
-                                          currentTitle: PaneBuilder.defaultTitle(forKind: .terminal))
+            SheetPresenter.present(on: window) { dismiss in
+                TabEditSheet(
+                    mode: .terminal(initialDirectory: tab.surface?.terminal?.initialWorkingDirectory ?? "",
+                                    defaultDirectory: projectDir ?? "",
+                                    // Live cwd when the terminal is running, else the directory
+                                    // persisted from the last session (an inactive tab has no
+                                    // live surface yet).
+                                    currentDirectory: tabViewStore?.terminalContainer(for: tab.surfaceID)?.currentPwd
+                                        ?? tab.surface?.terminal?.workingDirectory ?? "",
+                                    command: tab.surface?.terminal?.command ?? "",
+                                    autorun: tab.surface?.terminal?.autorun ?? false),
+                    title: tab.title, autoTitle: tab.autoTitle,
+                    currentTitle: PaneBuilder.defaultTitle(forKind: .terminal),
+                    fallbackTitle: PaneBuilder.defaultTitle(forKind: .terminal),
+                    onTerminalSubmit: onTerminalSubmit,
+                    dismiss: dismiss
+                )
+            }
         } else {
-            tabEditDialog.onSubmitTitle = { [weak group] newTitle, autoTitle in
+            let onTitleSubmit: (String, Bool) -> Void = { [weak group] newTitle, autoTitle in
                 guard let group,
                       let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
                 group.tabs[i].title = newTitle
@@ -253,9 +266,14 @@ extension WindowController {
             // The label a cleared field reverts to: the surface kind's default name, or
             // "Group" for a container (split/group) tab.
             let fallbackTitle = tab.surface.map { PaneBuilder.defaultTitle(forKind: $0.app) } ?? "Group"
-            tabEditDialog.presentTitleOnly(relativeTo: window, title: tab.title,
-                                           autoTitle: tab.autoTitle, defaultTitle: fallbackTitle,
-                                           currentTitle: fallbackTitle)
+            SheetPresenter.present(on: window) { dismiss in
+                TabEditSheet(
+                    mode: .titleOnly, title: tab.title, autoTitle: tab.autoTitle,
+                    currentTitle: fallbackTitle, fallbackTitle: fallbackTitle,
+                    onTitleSubmit: onTitleSubmit,
+                    dismiss: dismiss
+                )
+            }
         }
     }
 

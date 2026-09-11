@@ -75,6 +75,7 @@
 				PlaceholderPanel.swift,
 				StartPane.swift,
 				TabBar.swift,
+				TabEditSheet.swift,
 				TabTypeSelectorPane.swift,
 				Tooltip.swift,
 				URLHistory.swift,
