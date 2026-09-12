@@ -27,17 +27,17 @@ import WebKit
 class WebViewContainer: NSView {
     private var errorOverlay: NSView?
     private var authOverlay: NSView?
-    private var _eventBlocker: PaneEventBlocker?
-    /// This pane's event blocker: shows a modal SwiftUI overlay over the web view and blocks its
-    /// events while up (`eventBlocker.present { … }` / `.dismiss()`; see WebView+EventBlocker.swift).
-    /// Created on first use so panes that never raise one pay nothing; it cleans up its own window
-    /// when this container is released. The lifecycle hooks poke `_eventBlocker?.sync()` directly so
-    /// they don't force it into existence.
-    var eventBlocker: PaneEventBlocker {
-        if let _eventBlocker { return _eventBlocker }
-        let blocker = PaneEventBlocker(host: self)
-        _eventBlocker = blocker
-        return blocker
+    private var _blockingOverlay: PaneBlockingOverlay?
+    /// This pane's blocking overlay: shows a modal SwiftUI overlay over the web view and blocks its
+    /// events while up (`blockingOverlay.present { … }` / `.dismiss()`; see
+    /// WebView+BlockingOverlay.swift). Created on first use so panes that never raise one pay
+    /// nothing; it cleans up its own window when this container is released. The lifecycle hooks
+    /// poke `_blockingOverlay?.sync()` directly so they don't force it into existence.
+    var blockingOverlay: PaneBlockingOverlay {
+        if let _blockingOverlay { return _blockingOverlay }
+        let overlay = PaneBlockingOverlay(host: self)
+        _blockingOverlay = overlay
+        return overlay
     }
     /// True while a retry (Reload from an error) is in flight: the web view stays
     /// hidden — even though the error overlay is gone — until the navigation
@@ -83,9 +83,9 @@ class WebViewContainer: NSView {
         for subview in subviews {
             subview.frame = bounds
         }
-        // Keep any event-blocking overlay glued to this pane as it resizes (window resize, split
+        // Keep any blocking overlay glued to this pane as it resizes (window resize, split
         // drag).
-        _eventBlocker?.sync()
+        _blockingOverlay?.sync()
     }
 
     // A WKWebView reparented into another pane/window can keep showing a blank or stale frame
@@ -107,10 +107,10 @@ class WebViewContainer: NSView {
         super.viewDidMoveToWindow()
         scheduleReparentRepaint()
         // This pane's surface is shared and moves between windows/panes: when it leaves the
-        // window (its tab is unselected) hide any event-blocking overlay; when it re-enters,
+        // window (its tab is unselected) hide any blocking overlay; when it re-enters,
         // re-parent it to the new window and show it. That also defers a background tab's dialog
         // until the tab is shown, matching how a browser handles a background-tab dialog.
-        _eventBlocker?.sync()
+        _blockingOverlay?.sync()
     }
 
     private func scheduleReparentRepaint() {
@@ -234,11 +234,16 @@ class WebViewContainer: NSView {
     // MARK: - JavaScript Dialog
 
     /// Present a page-originated dialog (window.alert / confirm / prompt) as a pane-scoped modal:
-    /// a dimmed scrim with a centered MessageSheet card, via this pane's event blocker. The caller
-    /// builds the MessageSheet with callbacks that resolve WebKit's completion handler and dismiss.
-    /// Passes down this pane's own corner rounding so the blocker's dim matches it.
+    /// a dimmed scrim with a MessageSheet card near the top of the pane, via this pane's blocking
+    /// overlay. The caller builds the MessageSheet with callbacks that resolve WebKit's completion
+    /// handler and dismiss. Passes down this pane's own corner rounding so the overlay's dim
+    /// matches it.
     func presentJavaScriptDialog(_ sheet: MessageSheet) {
-        eventBlocker.present(cornerRadii: paneCornerRadii) {
+        blockingOverlay.present(cornerRadii: paneCornerRadii,
+                                layout: { overlay, card in
+                                    // Centered horizontally, a constant gap below the pane's top.
+                                    CGPoint(x: (overlay.width - card.width) / 2, y: 40)
+                                }) {
             JavaScriptDialogCard(theme: ThemeContext(scheme: colorScheme)) { sheet }
         }
     }
@@ -251,7 +256,7 @@ class WebViewContainer: NSView {
     }
 
     func dismissJavaScriptDialog() {
-        _eventBlocker?.dismiss()
+        _blockingOverlay?.dismiss()
     }
 }
 

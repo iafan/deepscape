@@ -1,11 +1,11 @@
 //
-//  WebView+EventBlocker.swift
+//  WebView+BlockingOverlay.swift
 //  Deepscape
 //
 //  A reusable way to put a modal SwiftUI overlay over a single browser pane while blocking mouse
 //  and scroll events from reaching the web view beneath it. A browser surface owns one
-//  `PaneEventBlocker` (its `eventBlocker`): call `present { someCard }` to show an overlay and
-//  block the pane, `dismiss()` to remove it, and read `isActive`.
+//  `PaneBlockingOverlay` (its `blockingOverlay`): call `present { someCard }` to show an overlay
+//  and block the pane, `dismiss()` to remove it, and read `isActive`.
 //
 //  The crucial constraint: a sibling NSView layered over a WKWebView does NOT stop the web
 //  content from receiving mouse events — WebKit picks them up through a path that ignores the
@@ -13,14 +13,16 @@
 //  separate window above the pane: events over a child window route to it, so the parent window's
 //  web view never receives them, while the overlay's own controls (buttons, text fields) work by
 //  normal hit testing inside that window. The page stays visible because the window is
-//  transparent and only the blocker's own dimming scrim shades it.
+//  transparent and only the overlay's own dimming scrim shades it.
 //
-//  The blocker draws the scrim itself — shaped to the pane's rect and to the corner radii the
-//  host passes in (per-corner, so it matches whatever rounding the surface uses) — and centers
-//  the caller's card over the pane. The window is sized to fit the card, so on a small pane the
-//  card shows in full, overflowing the pane, while the scrim stays within the pane and never
-//  bleeds past its rounded corners. The scrim is a plain Shape (no state) framed by AppKit, so a
-//  resize just reframes views, preserving the card's SwiftUI state (e.g. a half-typed prompt).
+//  The overlay draws the scrim itself — shaped to the pane's rect and to the corner radii the
+//  host passes in (per-corner, so it matches whatever rounding the surface uses) — and lets the
+//  content decide where it sits: `present`'s `layout` closure is handed the overlay (pane) size
+//  and the card's own size and returns the card's top-left position within the overlay. The window
+//  is sized to fit the card, so on a small pane the card shows in full, overflowing the pane, while
+//  the scrim stays within the pane and never bleeds past its rounded corners. The scrim is a plain
+//  Shape (no state) framed by AppKit, so a resize just reframes views, preserving the card's
+//  SwiftUI state (e.g. a half-typed prompt).
 //
 //  First use: the window.alert / confirm / prompt dialogs (see `presentJavaScriptDialog`), but
 //  anything that needs a pane-scoped, event-blocking overlay (a permission prompt, an inline
@@ -30,19 +32,32 @@
 import AppKit
 import SwiftUI
 
+/// Decides where a blocking overlay's card is placed. Given the overlay's size (the pane) and the
+/// card's own size, returns the card's top-left corner within the overlay — measured from the
+/// overlay's top-left, y increasing downward. Centering horizontally is `(overlay.width -
+/// card.width) / 2`; a top gap is simply that gap as the `y`.
+typealias PaneOverlayLayout = (_ overlaySize: CGSize, _ cardSize: CGSize) -> CGPoint
+
+/// A card centered both ways over the pane — the default when a caller passes no `layout`.
+let centeredPaneOverlayLayout: PaneOverlayLayout = { overlay, card in
+    CGPoint(x: (overlay.width - card.width) / 2, y: (overlay.height - card.height) / 2)
+}
+
 /// Manages a pane-scoped, event-blocking overlay for one browser surface. Held by the surface as
-/// `eventBlocker`; the surface drives `sync()` from its `layout` / `viewDidMoveToWindow` so the
+/// `blockingOverlay`; the surface drives `sync()` from its `layout` / `viewDidMoveToWindow` so the
 /// overlay stays glued to the pane as it resizes, moves between windows, and shows/hides with its
 /// tab. Frees its window automatically when the surface (and thus this object) is released.
-final class PaneEventBlocker {
+final class PaneBlockingOverlay {
     /// The pane whose web view is being covered. Weak — the surface owns this object.
     private weak var host: NSView?
     /// The borderless child window carrying the overlay, or nil when nothing is showing.
     private var window: NSWindow?
     /// The dimming scrim, clipped to the pane rect; nil when dimming is off.
     private var scrim: NSView?
-    /// The hosting view for the caller's card, sized to the card and centered over the pane.
+    /// The hosting view for the caller's card, sized to the card and placed over the pane.
     private var card: NSView?
+    /// How the current content wants its card placed within the overlay.
+    private var layout: PaneOverlayLayout = centeredPaneOverlayLayout
 
     /// Room left around the card so its drop shadow isn't clipped when the window hugs the card
     /// (on a pane smaller than the card).
@@ -55,18 +70,21 @@ final class PaneEventBlocker {
     /// Whether an overlay is currently up (and thus the pane's events are blocked).
     var isActive: Bool { window != nil }
 
-    /// Show `content` centered over the host pane, blocking mouse/scroll events from reaching its
-    /// web view while it's up. Other panes and tabs stay live. `dim` shades the pane behind the
-    /// card (pass `false` for a plain invisible shield). `cornerRadii` is the host pane's own
-    /// corner rounding (per-corner) — the dim is shaped to match it so it doesn't bleed past the
-    /// pane's corners; pass a zero radii for a square pane. The content keeps its natural size and
-    /// is centered on the pane — it may exceed a small pane and show in full; the dim never does.
-    /// Replaces any overlay already showing.
+    /// Show `content` over the host pane, blocking mouse/scroll events from reaching its web view
+    /// while it's up. Other panes and tabs stay live. `dim` shades the pane behind the card (pass
+    /// `false` for a plain invisible shield). `cornerRadii` is the host pane's own corner rounding
+    /// (per-corner) — the dim is shaped to match it so it doesn't bleed past the pane's corners;
+    /// pass a zero radii for a square pane. `layout` places the card: it's given the overlay (pane)
+    /// size and the card's own size and returns the card's top-left within the overlay (see
+    /// `PaneOverlayLayout`); the default centers it. The card keeps its natural size and may exceed
+    /// a small pane and show in full; the dim never does. Replaces any overlay already showing.
     func present<Content: View>(dim: Bool = true,
                                 cornerRadii: RectangleCornerRadii = RectangleCornerRadii(),
+                                layout: @escaping PaneOverlayLayout = centeredPaneOverlayLayout,
                                 @ViewBuilder _ content: () -> Content) {
         dismiss()
         guard let host else { return }
+        self.layout = layout
         let panel = PaneModalWindow(contentRect: .zero, styleMask: [.borderless],
                                     backing: .buffered, defer: false)
         panel.isOpaque = false          // let the page show through
@@ -120,22 +138,29 @@ final class PaneEventBlocker {
         }
         let paneSize = host.bounds.size
         let cardSize = card.fittingSize
-        // The window fits the card (plus shadow margin) but is never smaller than the pane, so the
-        // card shows in full on a small pane while the dim covers exactly the pane. A contentless
-        // shield (zero-size card) needs no margin — it's exactly the pane.
+
+        // Ask the content where its card goes (top-left origin, y down), then flip into the pane's
+        // own coordinate space (origin at the pane's bottom-left, y up) for AppKit framing.
+        let topLeft = layout(paneSize, cardSize)
+        let cardRect = CGRect(x: topLeft.x, y: paneSize.height - topLeft.y - cardSize.height,
+                              width: cardSize.width, height: cardSize.height)
+
+        // Size the window to the union of the pane rect and the card (grown by a shadow margin), so
+        // the dim always covers exactly the pane while the card shows in full even when it overflows
+        // a small pane. A contentless shield (zero-size card) needs no shadow room — it's the pane.
+        let paneRect = CGRect(origin: .zero, size: paneSize)
         let margin = cardSize == .zero ? 0 : cardMargin
-        let winSize = CGSize(width: max(paneSize.width, cardSize.width + margin * 2),
-                             height: max(paneSize.height, cardSize.height + margin * 2))
+        let contentRect = paneRect.union(cardRect.insetBy(dx: -margin, dy: -margin))
 
-        // Center the window on the pane's center (in screen coordinates).
+        // Position the window so its embedded pane rect lands exactly over the pane on screen.
         let paneScreen = parent.convertToScreen(host.convert(host.bounds, to: nil))
-        let origin = CGPoint(x: paneScreen.midX - winSize.width / 2,
-                             y: paneScreen.midY - winSize.height / 2)
-        panel.setFrame(CGRect(origin: origin, size: winSize), display: true)
+        let origin = CGPoint(x: paneScreen.minX - (paneRect.minX - contentRect.minX),
+                             y: paneScreen.minY - (paneRect.minY - contentRect.minY))
+        panel.setFrame(CGRect(origin: origin, size: contentRect.size), display: true)
 
-        // The scrim covers the pane rect, centered in the window; the card its own size, centered.
-        scrim?.frame = centered(paneSize, in: winSize)
-        card.frame = centered(cardSize, in: winSize)
+        // Frame the scrim and card within the window, offset so the pane rect maps to the pane.
+        scrim?.frame = paneRect.offsetBy(dx: -contentRect.minX, dy: -contentRect.minY)
+        card.frame = cardRect.offsetBy(dx: -contentRect.minX, dy: -contentRect.minY)
 
         // Only (re)attach — and take key/focus — when the parent actually changed. Doing it on
         // every call would fire on each layout pass during a live resize, yanking focus back from
@@ -147,12 +172,6 @@ final class PaneEventBlocker {
         // work; first responder on the card so typing starts immediately.
         panel.makeKeyAndOrderFront(nil)
         panel.makeFirstResponder(card)
-    }
-
-    /// A rect of `size` centered inside a `container`-sized bounds.
-    private func centered(_ size: CGSize, in container: CGSize) -> CGRect {
-        CGRect(x: (container.width - size.width) / 2, y: (container.height - size.height) / 2,
-               width: size.width, height: size.height)
     }
 
     /// The dim's opacity for the pane's theme — heavier in dark, lighter in light.
