@@ -99,6 +99,10 @@ struct TabBar: View {
     /// A leading-edge probe's frame in the scroll viewport's coordinate space; its
     /// negative origin is the scroll offset. Drives the edge fade gradients.
     @State private var scrollProbeFrame: CGRect = .zero
+    /// Each tab's rect in the shared "windowContent" space, collected from the tabs before
+    /// they're clipped to this strip's viewport and published as window-drag cutouts. Kept
+    /// local so scroll-clipping happens here, not in the window-level overlay.
+    @State private var tabHoleFrames: [CGRect] = []
 
     /// Length of an edge fade gradient (shown whenever tabs overflow that edge).
     private let fadeLength: CGFloat = 24
@@ -262,11 +266,11 @@ struct TabBar: View {
                                 key: TabFramePreference.self,
                                 value: [index: geo.frame(in: .named("tabBar"))]
                             )
-                            // Also publish the tab's rect in the window-level space the
-                            // drag overlay lives in, so it can punch a hole where this tab
-                            // sits under its top band (letting hover + clicks reach the
-                            // tab). Strips away from the top band contribute rects the
-                            // overlay simply clips away. See WindowDragStripBar.
+                            // Also publish the tab's rect in the shared "windowContent" space,
+                            // collected by this strip (see `tabHoleFrames`) and turned into a
+                            // window-drag cutout — clipped to the strip's viewport — so hover +
+                            // clicks reach a tab sitting under the window's top band. See
+                            // WindowDragStripBar / titleBarInteractive.
                             .preference(
                                 key: TabHoleFramePreference.self,
                                 value: [geo.frame(in: .named("windowContent"))]
@@ -397,6 +401,10 @@ struct TabBar: View {
                     }
                     .onPreferenceChange(TabFramePreference.self) { tabFrames = $0 }
                     .onPreferenceChange(CloseButtonFramePreference.self) { closeButtonFrames = $0 }
+                    // Collect the tabs' window-space rects here so this strip can clip them to
+                    // its own viewport before publishing drag cutouts (below) — keeping
+                    // scroll-awareness local instead of in the window-level overlay.
+                    .onPreferenceChange(TabHoleFramePreference.self) { tabHoleFrames = $0 }
                     // A 1pt probe pinned to the content's leading edge; its position in
                     // the ScrollView's coordinate space is the scroll offset.
                     .overlay(alignment: axisIsVertical ? .top : .leading) {
@@ -415,12 +423,13 @@ struct TabBar: View {
             // centering inset that clears the traffic lights). Stable against the frame we
             // get, since horizontal tabs keep their natural width, so no relayout loop.
             .background(Color.clear.preference(key: TabContentLengthPreference.self, value: contentLength))
-            // Publish this strip's scroll viewport (the region tabs are clipped to when
-            // scrolled) in the shared window space, so the drag overlay can clip each pill's
-            // cutout to what's actually visible — a scrolled-off pill then punches no hole.
+            // Publish this strip's window-drag cutouts: each tab clipped to the strip's scroll
+            // viewport (this GeometryReader's frame in the shared window space), so a scrolled-
+            // off tab punches no hole and a partly-scrolled one is trimmed to what's visible.
+            // Each cutout carries a capsule radius (half the shorter side) matching the pill.
             .background(Color.clear.preference(
-                key: TabStripViewportPreference.self,
-                value: [geo.frame(in: .named("windowContent"))]
+                key: DragStripCutoutPreference.self,
+                value: tabDragCutouts(viewport: geo.frame(in: .named("windowContent")))
             ))
             // Fade the tabs themselves to transparency at any edge they're scrolled past,
             // revealing whatever sits behind the strip (rather than painting over them).
@@ -463,6 +472,19 @@ struct TabBar: View {
                     )
                 }
             )
+    }
+
+    /// This strip's window-drag cutouts: each collected tab rect intersected with the strip's
+    /// scroll `viewport` (both in the shared "windowContent" space), so a scrolled-away tab
+    /// drops out and a partly-scrolled one is trimmed to its visible part. Tabs keep their
+    /// natural height (the viewport is taller than a pill, so clipping is horizontal); the
+    /// capsule radius is half the shorter side of what remains, matching the drawn pill.
+    private func tabDragCutouts(viewport: CGRect) -> [DragStripCutout] {
+        tabHoleFrames.compactMap { pill in
+            let visible = pill.intersection(viewport)
+            guard !visible.isNull, visible.width > 0, visible.height > 0 else { return nil }
+            return DragStripCutout(rect: visible, cornerRadius: min(visible.width, visible.height) / 2)
+        }
     }
 
     /// Alpha mask for the scroll viewport: opaque everywhere except a `fadeLength` ramp to
@@ -560,22 +582,12 @@ struct TabContentLengthPreference: PreferenceKey {
     }
 }
 
-/// Tab-button frames, published in the shared "windowContent" coordinate space, so the
-/// window-drag overlay can punch holes where tabs sit beneath its top band — letting hover
-/// and clicks reach the tabs there. Aggregated (unioned) across every strip in the window;
-/// the overlay clips each rect to its band, so strips away from the top drop out on their own.
+/// Tab-button frames in the shared "windowContent" coordinate space. Aggregated (unioned)
+/// across the tabs of one strip and consumed by that strip (see `tabHoleFrames`), which clips
+/// each to its own scroll viewport and republishes the result as `DragStripCutoutPreference`
+/// — so scroll-awareness stays local to the strip and the window overlay sees only final
+/// cutouts.
 struct TabHoleFramePreference: PreferenceKey {
-    static var defaultValue: [CGRect] = []
-    static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) {
-        value.append(contentsOf: nextValue())
-    }
-}
-
-/// Each tab strip's scroll viewport, in the shared "windowContent" space — the region its
-/// tabs are clipped to when scrolled. The drag overlay intersects each published pill rect
-/// with the viewport its strip owns, so a scrolled-away pill contributes no cutout and a
-/// partly-scrolled one is clipped to its visible part.
-struct TabStripViewportPreference: PreferenceKey {
     static var defaultValue: [CGRect] = []
     static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) {
         value.append(contentsOf: nextValue())

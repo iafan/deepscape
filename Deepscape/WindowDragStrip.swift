@@ -7,15 +7,26 @@
 
 import SwiftUI
 
+/// One interactive region carved out of the window-drag band: its rect (in the shared
+/// "windowContent" space) and the corner radius of its shape, so the cutout matches the
+/// control it exposes — a capsule tab (radius = half its shorter side), a rounded address
+/// field, or a near-square nav button. Hit-testing and the drawn cutout share this radius.
+/// Any control that can surface under the window's top edge declares one via
+/// `.titleBarInteractive(cornerRadius:)`; the strip knows nothing about who published it.
+struct DragStripCutout: Equatable {
+    var rect: CGRect
+    var cornerRadius: CGFloat
+}
+
 class WindowDragView: NSView {
     var contextMenu: NSMenu?
 
-    /// Tab rects under the band, in the shared "windowContent" SwiftUI space (y-down, origin
-    /// at the band's top-left — the same space `bounds` maps to after the flip below). Where
-    /// the pointer lands in one, `hitTest` returns nil for *every* event type, so the strip
-    /// is physically transparent there and the tab beneath receives hover and clicks. Updated
-    /// from SwiftUI as the tab layout changes.
-    var holes: [CGRect] = [] {
+    /// Interactive regions under the band, in the shared "windowContent" SwiftUI space (y-down,
+    /// origin at the band's top-left — the same space `bounds` maps to after the flip below).
+    /// Where the pointer lands in one, `hitTest` returns nil for *every* event type, so the
+    /// strip is physically transparent there and the control beneath receives hover and clicks.
+    /// Updated from SwiftUI as the layout changes.
+    var holes: [DragStripCutout] = [] {
         didSet { reevaluateHover() }
     }
 
@@ -124,9 +135,9 @@ class WindowDragView: NSView {
     override func mouseMoved(with event: NSEvent) { updateHover(at: event.locationInWindow) }
     override func mouseExited(with event: NSEvent) { setHover(false) }
 
-    /// Whether `sp` (this view's SwiftUI space) falls inside any punched-out tab pill.
+    /// Whether `sp` (this view's SwiftUI space) falls inside any punched-out cutout.
     private func isInHole(_ sp: CGPoint) -> Bool {
-        holes.contains { capsuleContains($0, sp) }
+        holes.contains { roundedRectContains($0.rect, $0.cornerRadius, sp) }
     }
 
     private func updateHover(at windowPoint: NSPoint) {
@@ -152,8 +163,8 @@ class WindowDragView: NSView {
 
 struct WindowDragStrip: NSViewRepresentable {
     var menu: NSMenu?
-    /// Tab rects to punch out of the strip (band coordinate space) — see `WindowDragView.holes`.
-    var holes: [CGRect] = []
+    /// Regions to punch out of the strip (band coordinate space) — see `WindowDragView.holes`.
+    var holes: [DragStripCutout] = []
     /// Reports hover over the draggable region (band minus holes) back to SwiftUI.
     var onHoverChanged: ((Bool) -> Void)?
 
@@ -172,40 +183,52 @@ struct WindowDragStrip: NSViewRepresentable {
     }
 }
 
-/// The top 20pt band with the tab-strip rects cut out of it: a full-band rectangle
+/// The top 20pt band with the interactive regions cut out of it: a full-band rectangle
 /// plus each hole wound in the opposite direction, so under either fill rule the holes
 /// read as cutouts (they subtract from the band). Used to render the band (the debug fill
 /// and the hover highlight mask); the interactive transparency over holes is handled in
 /// `WindowDragView.hitTest`, not by this shape. Holes are given in the band's own coordinate
-/// space (its top-left origin), which equals the shared "windowContent" space the tab rects
+/// space (its top-left origin), which equals the shared "windowContent" space the cutouts
 /// are published in.
 struct HolePunchedBand: Shape {
-    /// Full pill rects (not clipped to the band). Each is drawn as a capsule — corner radius
-    /// = half its shorter side — so the cutout matches the pill exactly, even though the band
-    /// only covers the pill's top portion (the extra is clipped away when the shape is drawn).
-    var holes: [CGRect]
+    /// Full cutout rects (not clipped to the band), each with its corner radius, so the cutout
+    /// matches the control exactly even though the band only covers the control's top portion
+    /// (the extra is clipped away when the shape is drawn).
+    var holes: [DragStripCutout]
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
         path.addRect(rect)
-        for hole in holes where hole.width > 0 && hole.height > 0 {
-            let r = min(hole.width, hole.height) / 2
-            path.addRoundedRect(in: hole, cornerSize: CGSize(width: r, height: r))
-        }
+        for hole in holes { hole.addPath(to: &path) }
         return path
     }
 
-    /// Even-odd, so the capsule subpaths punch holes in the outer band regardless of winding.
+    /// Even-odd, so the rounded-rect subpaths punch holes in the outer band regardless of winding.
     static let fillStyle = FillStyle(eoFill: true)
 }
 
-/// Whether `point` lies inside the capsule inscribed in `rect` (corner radius = half the
-/// shorter side — a horizontal pill). Shared by the drag view's hit-testing and mirrors what
-/// `HolePunchedBand` draws, so the transparent region and the visible cutout coincide.
-func capsuleContains(_ rect: CGRect, _ point: CGPoint) -> Bool {
+extension DragStripCutout {
+    /// The corner radius actually drawn/hit-tested — clamped to half the shorter side, so a
+    /// large radius yields a capsule and never over-rounds a small control.
+    var effectiveRadius: CGFloat { min(cornerRadius, min(rect.width, rect.height) / 2) }
+
+    /// Append this cutout's rounded rect to `path` (a no-op for a degenerate rect). Shared by
+    /// the band shape and the hover highlight so both draw the identical cutout.
+    func addPath(to path: inout Path) {
+        guard rect.width > 0, rect.height > 0 else { return }
+        let r = effectiveRadius
+        path.addRoundedRect(in: rect, cornerSize: CGSize(width: r, height: r))
+    }
+}
+
+/// Whether `point` lies inside the rounded rectangle `rect` with corner radius `radius`
+/// (clamped to half the shorter side — so a large radius yields a capsule / horizontal pill).
+/// Shared by the drag view's hit-testing and mirrors what `HolePunchedBand` draws, so the
+/// transparent region and the visible cutout coincide.
+func roundedRectContains(_ rect: CGRect, _ radius: CGFloat, _ point: CGPoint) -> Bool {
     guard rect.width > 0, rect.height > 0, rect.contains(point) else { return false }
-    let r = min(rect.width, rect.height) / 2
-    // Nearest point on the rect inset by r (the capsule's straight core); within r of it ⇒ in.
+    let r = min(radius, min(rect.width, rect.height) / 2)
+    // Nearest point on the rect inset by r (the rounded rect's straight core); within r of it ⇒ in.
     let cx = min(max(point.x, rect.minX + r), rect.maxX - r)
     let cy = min(max(point.y, rect.minY + r), rect.maxY - r)
     let dx = point.x - cx, dy = point.y - cy
@@ -220,14 +243,14 @@ private let DEBUG_SHOW_WINDOW_DRAG_AREA = false
 /// Highlights a thin bar along its top edge on hover, matching the split-pane
 /// dividers, and exposes the window's context menu on right-click.
 ///
-/// Its interactive geometry is the top band **minus** the tab-strip rects: where a tab
-/// sits under the band a hole is punched, so hover and clicks fall through to the tab
-/// instead of the strip. `holes` come from `TabHoleFramePreference` (see ContentView),
-/// already in this band's coordinate space.
+/// Its interactive geometry is the top band **minus** the declared interactive regions: where
+/// a control sits under the band a hole is punched, so hover and clicks fall through to the
+/// control instead of the strip. `holes` come from `DragStripCutoutPreference` (see
+/// ContentView+WindowDrag), already in this band's coordinate space.
 struct WindowDragStripBar: View {
     var menu: NSMenu?
-    /// Tab rects under the band, punched out of the drag region.
-    var holes: [CGRect] = []
+    /// Interactive regions under the band, punched out of the drag region.
+    var holes: [DragStripCutout] = []
     @State private var hovered = false
 
     /// Height of the drag band along the window's top edge. Shared so ContentView clips
@@ -266,10 +289,7 @@ struct WindowDragStripBar: View {
                     guard hovered else { return }
                     var path = Path()
                     path.addRect(CGRect(origin: .zero, size: size))
-                    for hole in holes where hole.width > 0 && hole.height > 0 {
-                        let r = min(hole.width, hole.height) / 2
-                        path.addRoundedRect(in: hole, cornerSize: CGSize(width: r, height: r))
-                    }
+                    for hole in holes { hole.addPath(to: &path) }
                     ctx.fill(
                         path,
                         with: .color(AppSettings.shared.globalTheme.color("colors.selectionBg")),
