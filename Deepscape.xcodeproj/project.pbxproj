@@ -74,6 +74,7 @@
 				MessageSheet.swift,
 				NoticePanel.swift,
 				PlaceholderPanel.swift,
+				ProcessMonitorView.swift,
 				StartPane.swift,
 				TabBar.swift,
 				TabEditSheet.swift,

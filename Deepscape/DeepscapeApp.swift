@@ -298,6 +298,12 @@ struct DeepscapeApp: App {
                 } label: {
                     Label("Check for Updates\u{2026}", systemImage: "arrow.up.arrow.down")
                 }
+
+                Button {
+                    ProcessMonitorWindowController.shared.show()
+                } label: {
+                    Label("Show Processes", systemImage: "cpu")
+                }
             }
             CommandGroup(replacing: .newItem) {
                 Button("New Window") {
