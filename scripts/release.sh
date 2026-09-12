@@ -24,7 +24,6 @@ ENTITLEMENTS="Deepscape/Deepscape.entitlements"
 # Uploads the notarized zip + a signed manifest so the in-app updater can find it. Requires:
 #   - rclone configured with a remote (see `rclone config`); set R2_REMOTE to its name.
 #   - the Ed25519 private key from `node scripts/gen-update-keys.mjs` at UPDATE_KEY.
-# Set SKIP_UPLOAD=1 to build/notarize only and skip publishing.
 R2_REMOTE="${R2_REMOTE:-deepscape-autoupdate}"     # rclone remote name
 R2_BUCKET="${R2_BUCKET:-deepscape-autoupdate}"     # bucket
 R2_CHANNEL="${R2_CHANNEL:-tip}"                    # channel folder (matches Updater.swift URL)
@@ -75,13 +74,8 @@ xcrun stapler validate "$APP"
 echo "✅ Notarized & stapled → ~/Downloads/Deepscape.zip"
 
 # --- Publish to R2 for the in-app updater ------------------------------------
-if [ "${SKIP_UPLOAD:-0}" = "1" ]; then
-	echo "▸ SKIP_UPLOAD=1 — not publishing the update."
-	exit 0
-fi
-
 if ! command -v rclone >/dev/null 2>&1; then
-	echo "⚠️  rclone not found — skipping update publish. Install rclone and configure the '$R2_REMOTE' remote, then re-run (or set SKIP_UPLOAD=1)." >&2
+	echo "⚠️  rclone not found — skipping update publish. Install rclone and configure the '$R2_REMOTE' remote, then re-run." >&2
 	exit 0
 fi
 if [ ! -f "$UPDATE_KEY" ]; then

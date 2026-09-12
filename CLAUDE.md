@@ -52,8 +52,8 @@ manifest from R2, downloads + verifies the zip, and installs via the `ds apply-u
 (swaps the app in place, with an admin-auth fallback, then relaunches). User docs:
 `docs/updates.md`. Code: `Deepscape/Update/`, `ds/UpdateApplyCommand.swift`.
 
-`scripts/release.sh` publishes the update at the end of a normal release run (set
-`SKIP_UPLOAD=1` to skip). It signs the notarized zip with `scripts/sign-update.mjs`, uploads
+`scripts/release.sh` publishes the update at the end of a normal release run. It signs the
+notarized zip with `scripts/sign-update.mjs`, uploads
 `Deepscape-<build>.zip` then `manifest.json` to R2 via `rclone` (zip first, manifest last), and
 prunes to the newest `KEEP` (default 3) zips. Build numbers are the git commit count.
 
