@@ -73,7 +73,10 @@ extension WindowController {
             // web content ends up exactly the size the page asked for — nothing hardcoded.
             let initial = NSRect(x: vis.midX - contentSize.width / 2, y: vis.midY - contentSize.height / 2,
                                  width: contentSize.width, height: contentSize.height)
-            let win = WindowManager.shared.createWindow(liveTab: tab, frame: initial)
+            // A JS popup window opens chrome-free by default — hide the tab bar so it reads
+            // as a bare popup, not a full Deepscape window. It stays revealable from the
+            // window menu, and grows back automatically if a second tab lands here.
+            let win = WindowManager.shared.createWindow(liveTab: tab, frame: initial, toolbarHidden: true)
             WindowManager.shared.fitPopupWindowToContent(win, surfaceID: tab.surfaceID,
                                                          contentSize: contentSize, on: openerScreen)
             NSApp.activate(ignoringOtherApps: true)

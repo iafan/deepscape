@@ -191,9 +191,13 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         }
     }
 
-    func adoptSingleTab(_ tab: Tab) {
+    /// `toolbarHidden` starts the new window's single-tab group with its tab bar hidden
+    /// (a `window.open()` popup) — safe because the group holds one tab; the invariant
+    /// reveals the bar again if a second tab ever lands here.
+    func adoptSingleTab(_ tab: Tab, toolbarHidden: Bool = false) {
         debugLog("adoptSingleTab: [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") into new window's rootGroup \(ObjectIdentifier(rootGroup).hashValue & 0xffff)")
         rootGroup.tabs = [tab]
+        rootGroup.toolbarHidden = toolbarHidden
         rootGroup.selectedTabID = tab.id
         rootPane = .group(rootGroup)
         activeGroupID = rootGroup.id

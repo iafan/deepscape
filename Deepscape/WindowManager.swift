@@ -40,7 +40,7 @@ class WindowManager {
     /// stable id and installs a captured snapshot synchronously (like `liveTab`) instead of
     /// applying a config, so its live surfaces are reused rather than rebuilt.
     func createWindow(config: WindowConfig? = nil, configPath: String? = nil, liveTab: Tab? = nil,
-                      frame: NSRect? = nil, windowID: UUID? = nil,
+                      frame: NSRect? = nil, windowID: UUID? = nil, toolbarHidden: Bool = false,
                       install: ((WindowController) -> Void)? = nil) -> NSWindow {
         let windowController = WindowController()
         if let windowID { windowController.windowID = windowID }
@@ -80,7 +80,7 @@ class WindowManager {
             // Detached window: install the live tab synchronously (no `apply`, whose scene
             // path reconciles a placeholder New Tab in asynchronously and would clobber it).
             // The window frame is still applied by the deferred applyWindowFrame below.
-            windowController.adoptSingleTab(liveTab)
+            windowController.adoptSingleTab(liveTab, toolbarHidden: toolbarHidden)
         } else {
             windowController.apply(resolvedConfig)
         }
