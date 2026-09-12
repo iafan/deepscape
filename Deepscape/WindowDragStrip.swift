@@ -106,15 +106,21 @@ class WindowDragView: NSView {
     /// server and returns immediately (it does *not* block until mouse-up), so the drag's end is
     /// detected out of band via a `.leftMouseUp` monitor — see `beginSystemDrag`.
     private func trackDragOrClick(from mouseDown: NSEvent, in window: NSWindow) {
-        let start = mouseDown.locationInWindow
+        // Measure the click-vs-drag threshold against the live global cursor (`NSEvent.mouseLocation`),
+        // NOT the drag event's `locationInWindow`. During some drags WebKit/the window server leaves
+        // the event's window-relative location frozen while the pointer actually moves — the cursor
+        // can travel tens of points while `locationInWindow` stays pinned at ~1pt, so a threshold read
+        // from it never trips and the drag (and its shield) never starts. The global cursor position
+        // tracks the true pointer in every case, and is stable under window motion besides.
+        let startGlobal = NSEvent.mouseLocation
         while let peek = NSApp.nextEvent(matching: [.leftMouseUp, .leftMouseDragged],
                                          until: .distantFuture,
                                          inMode: .eventTracking,
                                          dequeue: false) {
             switch peek.type {
             case .leftMouseDragged:
-                let p = peek.locationInWindow
-                if hypot(p.x - start.x, p.y - start.y) > DRAG_CLICK_THRESHOLD {
+                let global = NSEvent.mouseLocation
+                if hypot(global.x - startGlobal.x, global.y - startGlobal.y) > DRAG_CLICK_THRESHOLD {
                     // Past the threshold: it's a drag. Consume this event and hand it to the
                     // system drag (which resyncs to the live pointer anyway).
                     let drag = NSApp.nextEvent(matching: [.leftMouseDragged], until: .distantFuture,
@@ -400,7 +406,7 @@ func roundedRectContains(_ rect: CGRect, _ radius: CGFloat, _ point: CGPoint) ->
 
 /// How far (points) the pointer may move between press and release before the gesture counts
 /// as a drag rather than a click.
-private let DRAG_CLICK_THRESHOLD: CGFloat = 4
+private let DRAG_CLICK_THRESHOLD: CGFloat = 2
 
 /// The full-width strip along the window's top edge used to drag the window.
 /// Highlights a thin bar along its top edge on hover, matching the split-pane
