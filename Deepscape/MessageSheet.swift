@@ -117,7 +117,11 @@ struct MessageSheet: View {
             }
         }
         .padding(20)
-        .frame(width: 460)
+        // Hug the content width rather than pinning it: the texts wrap (they use
+        // `.fixedSize(horizontal: false, vertical: true)`), so the dialog sizes to its ideal
+        // width clamped to this range — narrow for a short line, wider (and wrapping) for a long
+        // message — and the hosting window sizes to fit.
+        .frame(minWidth: 280, maxWidth: 520)
         // A subtle wash over the whole dialog for warning/error kinds; normal leaves the
         // default window background.
         .background(kind.tint?.opacity(0.12))

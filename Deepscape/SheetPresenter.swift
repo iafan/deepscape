@@ -43,10 +43,19 @@ enum SheetPresenter {
                 if let parent { parent.endSheet(sheet) } else { sheet.orderOut(nil) }
                 continuation.resume(returning: value)
             }
-            sheet = NSWindow(contentViewController: NSHostingController(rootView: content(finish)))
+            let hosting = NSHostingController(rootView: content(finish))
             if let parent {
+                sheet = NSWindow(contentViewController: hosting)
                 parent.beginSheet(sheet)
             } else {
+                // Detached: the window uses `.fullSizeContentView` under a transparent title bar,
+                // which otherwise makes the hosting view reserve a safe-area inset the height of the
+                // (invisible) title bar. That inset both pushes the content down and inflates the
+                // view's fittingSize, so the window can't size tight to the content (a fixed gap
+                // above, or below once the content ignores it). Drop the safe area entirely so the
+                // content fills the window and `fittingSize` is exact.
+                (hosting.view as? NSHostingView<Content>)?.safeAreaRegions = []
+                sheet = NSWindow(contentViewController: hosting)
                 presentStandalone(sheet)
             }
         }
