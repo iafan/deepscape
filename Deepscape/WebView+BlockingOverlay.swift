@@ -22,7 +22,8 @@
 //  is sized to fit the card, so on a small pane the card shows in full, overflowing the pane, while
 //  the scrim stays within the pane and never bleeds past its rounded corners. The scrim is a plain
 //  Shape (no state) framed by AppKit, so a resize just reframes views, preserving the card's
-//  SwiftUI state (e.g. a half-typed prompt).
+//  SwiftUI state (e.g. a half-typed prompt). Callers can supply an animation to fade or slide the
+//  card in on show and out on dismiss — the overlay bakes in none (see `PaneOverlayAnimation`).
 //
 //  First use: the window.alert / confirm / prompt dialogs (see `presentJavaScriptDialog`), but
 //  anything that needs a pane-scoped, event-blocking overlay (a permission prompt, an inline
@@ -43,6 +44,25 @@ let centeredPaneOverlayLayout: PaneOverlayLayout = { overlay, card in
     CGPoint(x: (overlay.width - card.width) / 2, y: (overlay.height - card.height) / 2)
 }
 
+/// The entrance and exit animations for a blocking overlay. Both are handed the card's backing
+/// layer and the scrim's (nil when not dimming), both already framed, and add whatever Core
+/// Animation they like; the exit must call `completion` when done so the overlay tears its window
+/// down. Animating the *layers* — rather than a SwiftUI transform around the content — makes the
+/// whole card move as one, including AppKit-drawn control backgrounds (e.g. button pills) that a
+/// SwiftUI opacity/offset leaves behind; and because it touches only `opacity` / `transform`, it
+/// never disturbs the frames `sync()` manages, and the card can still overflow the pane without
+/// being clipped (the overlay's window is sized around it). Callers own the motion; the overlay
+/// bakes in none, and shows/hides instantly when none is supplied. `sheetPaneOverlayAnimation`
+/// (SheetPaneOverlayAnimation.swift) is a ready-made one.
+struct PaneOverlayAnimation {
+    typealias Entrance = (_ cardLayer: CALayer, _ scrimLayer: CALayer?) -> Void
+    typealias Exit = (_ cardLayer: CALayer, _ scrimLayer: CALayer?,
+                      _ completion: @escaping () -> Void) -> Void
+
+    let entrance: Entrance
+    let exit: Exit
+}
+
 /// Manages a pane-scoped, event-blocking overlay for one browser surface. Held by the surface as
 /// `blockingOverlay`; the surface drives `sync()` from its `layout` / `viewDidMoveToWindow` so the
 /// overlay stays glued to the pane as it resizes, moves between windows, and shows/hides with its
@@ -58,6 +78,10 @@ final class PaneBlockingOverlay {
     private var card: NSView?
     /// How the current content wants its card placed within the overlay.
     private var layout: PaneOverlayLayout = centeredPaneOverlayLayout
+    /// The entrance/exit animations the caller supplied, if any; nil shows and hides instantly.
+    private var animation: PaneOverlayAnimation?
+    /// True while an exit animation is playing, so a second dismiss doesn't restart it.
+    private var isClosing = false
 
     /// Room left around the card so its drop shadow isn't clipped when the window hugs the card
     /// (on a pane smaller than the card).
@@ -76,15 +100,19 @@ final class PaneBlockingOverlay {
     /// (per-corner) — the dim is shaped to match it so it doesn't bleed past the pane's corners;
     /// pass a zero radii for a square pane. `layout` places the card: it's given the overlay (pane)
     /// size and the card's own size and returns the card's top-left within the overlay (see
-    /// `PaneOverlayLayout`); the default centers it. The card keeps its natural size and may exceed
-    /// a small pane and show in full; the dim never does. Replaces any overlay already showing.
+    /// `PaneOverlayLayout`); the default centers it. `animation`, if given, animates the card (and
+    /// scrim) in on show and out on `dismiss` — see `PaneOverlayAnimation`; nil shows and hides it
+    /// instantly. The card keeps its natural size and may exceed a small pane and show in full; the
+    /// dim never does. Replaces any overlay already showing.
     func present<Content: View>(dim: Bool = true,
                                 cornerRadii: RectangleCornerRadii = RectangleCornerRadii(),
                                 layout: @escaping PaneOverlayLayout = centeredPaneOverlayLayout,
+                                animation: PaneOverlayAnimation? = nil,
                                 @ViewBuilder _ content: () -> Content) {
-        dismiss()
+        tearDown()
         guard let host else { return }
         self.layout = layout
+        self.animation = animation
         let panel = PaneModalWindow(contentRect: .zero, styleMask: [.borderless],
                                     backing: .buffered, defer: false)
         panel.isOpaque = false          // let the page show through
@@ -99,11 +127,13 @@ final class PaneBlockingOverlay {
                 UnevenRoundedRectangle(cornerRadii: cornerRadii, style: .continuous)
                     .fill(Color.black.opacity(scrimAlpha(for: host)))
             )
+            scrim.wantsLayer = true
             panel.contentView?.addSubview(scrim)
             self.scrim = scrim
         }
 
         let card = NSHostingView(rootView: content())
+        card.wantsLayer = true
         panel.contentView?.addSubview(card)
         self.card = card
         self.window = panel
@@ -111,14 +141,38 @@ final class PaneBlockingOverlay {
         // Position and, if the pane is currently in a window, attach + show. A background tab's
         // pane has no window yet; `sync()` shows it once the tab is selected.
         sync()
+
+        // Play the caller's entrance once, now that the card and scrim are framed.
+        if let animation, let cardLayer = card.layer {
+            animation.entrance(cardLayer, scrim?.layer)
+        }
     }
 
-    /// Tear down the current overlay, if any.
+    /// Dismiss the current overlay, if any. When an `animation` was supplied to `present` and the
+    /// overlay is on screen, its exit plays first and the window is torn down when it finishes;
+    /// otherwise the window is removed immediately.
     func dismiss() {
+        guard let panel = window else { return }
+        if !isClosing, let animation, let cardLayer = card?.layer, panel.isVisible {
+            // Keep the window (and thus event blocking) up while the exit plays; a replacing
+            // `present` or deinit calls `tearDown()` directly, which force-removes it mid-animation.
+            isClosing = true
+            animation.exit(cardLayer, scrim?.layer) { [weak self] in
+                self?.tearDown()
+            }
+            return
+        }
+        tearDown()
+    }
+
+    /// Remove the overlay window and drop its views at once, with no exit animation.
+    private func tearDown() {
         guard let panel = window else { return }
         window = nil
         scrim = nil
         card = nil
+        animation = nil
+        isClosing = false
         panel.parent?.removeChildWindow(panel)
         panel.orderOut(nil)
     }
@@ -180,7 +234,7 @@ final class PaneBlockingOverlay {
     }
 
     deinit {
-        dismiss()
+        tearDown()
     }
 }
 

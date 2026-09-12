@@ -243,7 +243,8 @@ class WebViewContainer: NSView {
                                 layout: { overlay, card in
                                     // Centered horizontally, a constant gap below the pane's top.
                                     CGPoint(x: (overlay.width - card.width) / 2, y: 40)
-                                }) {
+                                },
+                                animation: sheetPaneOverlayAnimation) {
             JavaScriptDialogCard(theme: ThemeContext(scheme: colorScheme)) { sheet }
         }
     }
