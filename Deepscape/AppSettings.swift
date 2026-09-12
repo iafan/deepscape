@@ -29,6 +29,7 @@ class AppSettings {
     let zoomLightbox = Setting(key: "zoomLightbox")
     let highlightWhenNavigating = Setting(key: "highlightWhenNavigating")
     let showNavigationCursor = Setting(key: "showNavigationCursor")
+    let visualizeDragArea = Setting(key: "visualizeDragArea")
     let style = Setting(key: "style")
     let terminalStyle = Setting(key: "terminalStyle")
     let roundedPaneCorners = Setting(key: "roundedPaneCorners")

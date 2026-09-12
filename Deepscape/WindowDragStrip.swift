@@ -398,11 +398,6 @@ func roundedRectContains(_ rect: CGRect, _ radius: CGFloat, _ point: CGPoint) ->
     return dx * dx + dy * dy <= r * r
 }
 
-/// Debug aid: when true, the draggable region (the band minus the tab cutouts) is painted a
-/// semitransparent blue so the pill cutouts are visible, and the per-page drag shield is tinted
-/// red (see WebView.dragShieldScript) so its install/removal is observable. Off by default.
-let DEBUG_SHOW_WINDOW_DRAG_AREA = false
-
 /// How far (points) the pointer may move between press and release before the gesture counts
 /// as a drag rather than a click.
 private let DRAG_CLICK_THRESHOLD: CGFloat = 4
@@ -447,11 +442,12 @@ struct WindowDragStripBar: View {
         // the strip transparent over holes, so the tab beneath gets hover + clicks naturally.
         WindowDragStrip(menu: menu, holes: holes, onProximityChanged: { proximity = $0 })
             .frame(height: Self.bandHeight)
-            // DEBUG: paint the draggable region a semitransparent blue so the pill cutouts
-            // are visible (the holes show through as gaps in the blue band). Clipped to the
-            // band, since each capsule extends below it (the pill is taller than the band).
+            // When the "Visualize draggable area and drag overlays" debug setting is on, paint
+            // the draggable region a semitransparent blue so the pill cutouts are visible (the
+            // holes show through as gaps in the blue band). Clipped to the band, since each
+            // capsule extends below it (the pill is taller than the band).
             .overlay {
-                if DEBUG_SHOW_WINDOW_DRAG_AREA {
+                if AppSettings.shared.visualizeDragArea.boolValue {
                     shape.fill(Color.blue.opacity(0.3), style: HolePunchedBand.fillStyle)
                         .clipped()
                         .allowsHitTesting(false)

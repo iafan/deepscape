@@ -155,21 +155,18 @@ enum WebView {
     /// pointer event, so WebKit's spurious hover/highlight events generated while the window
     /// moves land on an inert overlay instead of the page's real elements.
     ///
-    /// DEBUG: when `DEBUG_SHOW_WINDOW_DRAG_AREA` is on, the overlay is painted semitransparent
-    /// red so its install/removal is visible; otherwise it's fully transparent.
+    /// When the "Visualize draggable area and drag overlays" debug setting is on, the overlay is
+    /// painted semitransparent red so its install/removal is visible; otherwise it's fully
+    /// transparent. `install(debug)` reads the flag at each drag start (the host passes the live
+    /// setting value), so toggling the setting takes effect without rebuilding the web views.
     private static let dragShieldScript: WKUserScript = {
-        // Baked into the generated source rather than passed at call time: no tint line at all
-        // unless the debug flag is set.
-        let tint = DEBUG_SHOW_WINDOW_DRAG_AREA
-            ? "s.background = 'rgba(255,0,0,0.25)'; // DEBUG: visible so install/removal is observable"
-            : ""
         return WKUserScript(
             source: """
                 (function() {
                     if (window.deepscapeDragShield) return;
                     var el = null;
                     window.deepscapeDragShield = {
-                        install: function() {
+                        install: function(debug) {
                             if (el) return;
                             el = document.createElement('div');
                             el.setAttribute('data-deepscape-drag-shield', '');
@@ -181,7 +178,8 @@ enum WebView {
                             s.zIndex = '2147483647';
                             s.cursor = 'default';
                             s.pointerEvents = 'auto';
-                            \(tint)
+                            // DEBUG: tint the shield red so its install/removal is observable.
+                            if (debug) { s.background = 'rgba(255,0,0,0.25)'; }
                             (document.body || document.documentElement).appendChild(el);
                         },
                         remove: function() {

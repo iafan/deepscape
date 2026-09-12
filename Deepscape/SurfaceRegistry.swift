@@ -111,11 +111,15 @@ final class SurfaceRegistry {
     /// window; the shield (`window.deepscapeDragShield`, defined in WebView.dragShieldScript)
     /// covers the page with an inert, top-most, event-swallowing overlay for the duration of the
     /// drag. Scoped to the dragged window's visible surfaces (browser and plugin alike) so other
-    /// windows' pages aren't touched. DEBUG: the overlay is semitransparent red so its
-    /// install/removal is observable.
+    /// windows' pages aren't touched. When the "Visualize draggable area and drag overlays" debug
+    /// setting is on, the overlay is tinted semitransparent red so its install/removal is
+    /// observable.
     func setDragShield(_ active: Bool, surfaceIDs: [UUID]) {
         let verb = active ? "install" : "remove"
-        let call = "window.deepscapeDragShield && window.deepscapeDragShield.\(verb)()"
+        // Pass the live debug-setting value into install() so the tint tracks the setting without
+        // rebuilding the web views' user scripts.
+        let args = active ? (AppSettings.shared.visualizeDragArea.boolValue ? "true" : "false") : ""
+        let call = "window.deepscapeDragShield && window.deepscapeDragShield.\(verb)(\(args))"
         let webViews = surfaceIDs.compactMap { webView(for: $0) }
         for webView in webViews {
             webView.evaluateJavaScript(call) { _, error in

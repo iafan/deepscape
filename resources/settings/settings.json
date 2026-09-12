@@ -1426,6 +1426,13 @@
         "description": "Show a dot at the virtual cursor position used by spatial navigation in command mode.",
         "control": "toggle",
         "default": false
+      },
+      {
+        "key": "visualizeDragArea",
+        "name": "Visualize draggable area and drag overlays",
+        "description": "Tint the window's draggable top band (blue, with the tab cutouts showing through) and the per-page drag shield (red, visible while a window drag is in progress) so their geometry is observable.",
+        "control": "toggle",
+        "default": false
       }
     ]
   }
