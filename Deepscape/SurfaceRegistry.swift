@@ -104,6 +104,28 @@ final class SurfaceRegistry {
     /// (several windows syncing for one edit) collapse into a single sweep.
     private var gcScheduled = false
 
+    // MARK: - Drag shield
+
+    /// Install (or remove) the drag shield on the given surfaces' web views. During a window
+    /// drag WebKit synthesizes spurious hover/highlight events on the page under the moving
+    /// window; the shield (`window.deepscapeDragShield`, defined in WebView.dragShieldScript)
+    /// covers the page with an inert, top-most, event-swallowing overlay for the duration of the
+    /// drag. Scoped to the dragged window's visible surfaces (browser and plugin alike) so other
+    /// windows' pages aren't touched. DEBUG: the overlay is semitransparent red so its
+    /// install/removal is observable.
+    func setDragShield(_ active: Bool, surfaceIDs: [UUID]) {
+        let verb = active ? "install" : "remove"
+        let call = "window.deepscapeDragShield && window.deepscapeDragShield.\(verb)()"
+        let webViews = surfaceIDs.compactMap { webView(for: $0) }
+        for webView in webViews {
+            webView.evaluateJavaScript(call) { _, error in
+                if let error {
+                    debugLog("SurfaceRegistry: drag shield \(verb) eval error: \(error.localizedDescription)")
+                }
+            }
+        }
+    }
+
     // MARK: - Plugin messaging
 
     func postPluginMessage(surfaceID: UUID, json: String) {

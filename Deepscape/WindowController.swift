@@ -215,6 +215,11 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// under which that tab's live view lives in the store.
     var selectedSurfaceID: UUID? { activeGroup.selectedTab?.surfaceID }
 
+    /// Surface ids currently on screen in this window: the selected tab of every visible leaf
+    /// pane (one per pane in a split). These are the surfaces — browser or plugin — whose web
+    /// views the drag shield covers while the window moves.
+    var visibleSurfaceIDs: [UUID] { visibleLeafGroups.compactMap { $0.selectedTab?.surfaceID } }
+
     /// The tab (across all panes) that currently owns the surface with `surfaceID`, if
     /// any. Bridges store callbacks — which speak surface ids — back to the tab-id-keyed
     /// find bar and notification routing. A surface belongs to exactly one tab at a time.

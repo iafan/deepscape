@@ -149,6 +149,54 @@ enum WebView {
         forMainFrameOnly: true
     )
 
+    /// Defines `window.deepscapeDragShield` with `install()` / `remove()`. The host installs
+    /// the shield for the duration of a window drag (see `WindowDragView`) and removes it after.
+    /// The shield is a fixed, full-viewport, top-most div that captures and swallows every
+    /// pointer event, so WebKit's spurious hover/highlight events generated while the window
+    /// moves land on an inert overlay instead of the page's real elements.
+    ///
+    /// DEBUG: when `DEBUG_SHOW_WINDOW_DRAG_AREA` is on, the overlay is painted semitransparent
+    /// red so its install/removal is visible; otherwise it's fully transparent.
+    private static let dragShieldScript: WKUserScript = {
+        // Baked into the generated source rather than passed at call time: no tint line at all
+        // unless the debug flag is set.
+        let tint = DEBUG_SHOW_WINDOW_DRAG_AREA
+            ? "s.background = 'rgba(255,0,0,0.25)'; // DEBUG: visible so install/removal is observable"
+            : ""
+        return WKUserScript(
+            source: """
+                (function() {
+                    if (window.deepscapeDragShield) return;
+                    var el = null;
+                    window.deepscapeDragShield = {
+                        install: function() {
+                            if (el) return;
+                            el = document.createElement('div');
+                            el.setAttribute('data-deepscape-drag-shield', '');
+                            var s = el.style;
+                            s.position = 'fixed';
+                            s.left = '0'; s.top = '0'; s.right = '0'; s.bottom = '0';
+                            s.width = '100vw'; s.height = '100vh';
+                            s.margin = '0'; s.padding = '0'; s.border = '0';
+                            s.zIndex = '2147483647';
+                            s.cursor = 'default';
+                            s.pointerEvents = 'auto';
+                            \(tint)
+                            (document.body || document.documentElement).appendChild(el);
+                        },
+                        remove: function() {
+                            if (!el) return;
+                            el.remove();
+                            el = null;
+                        }
+                    };
+                })();
+                """,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        )
+    }()
+
     private static func userScript(for scriptURL: URL) -> WKUserScript {
         if scriptURL.scheme == nil || scriptURL.scheme == "file" {
             let contents = (try? String(contentsOf: scriptURL, encoding: .utf8)) ?? ""
@@ -174,6 +222,7 @@ enum WebView {
         }
         controller.addUserScript(injectCSSScript)
         controller.addUserScript(findHelperScript)
+        controller.addUserScript(dragShieldScript)
         controller.addUserScript(DeepscapeBridge.userScript)
         controller.addUserScript(FileSystemAPIBridge.userScript)
         controller.addUserScript(NotificationAPIBridge.userScript)

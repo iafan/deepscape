@@ -62,9 +62,16 @@ class WindowDragView: NSView {
     // dragging, double-click zoom, and the window menu keep working. The holes are the same
     // scroll-aware cutouts the overlay draws, so a click over a scrolled-away (clipped) tab
     // correctly stays with the strip — no separate, clip-unaware tab lookup is needed.
+    /// While true, `hitTest` returns nil across the whole band, so the re-posted click events
+    /// in `forwardClickThrough` fall through to the view beneath. Set briefly during forwarding.
+    private var clickThrough = false
+
     override func hitTest(_ point: NSPoint) -> NSView? {
         let normal = super.hitTest(point)
         guard normal === self else { return normal }
+        // While forwarding a click, the whole band is transparent so the re-posted press/release
+        // reach the view beneath instead of us.
+        if clickThrough { return nil }
         // This view's SwiftUI-space point (y-down, origin at the band's top-left).
         let local = convert(point, from: superview)
         let sp = CGPoint(x: local.x, y: bounds.height - local.y)
@@ -78,14 +85,149 @@ class WindowDragView: NSView {
             toggleExpansion()
             return
         }
-        // The window is kept non-movable so a tab press can't drag it (see
-        // WindowManager.createWindow). This strip *is* the sanctioned move handle, so
-        // re-enable movement just for the duration of this drag. `performDrag` runs a
-        // nested loop until mouse-up, so restoring afterward is safe.
-        let wasMovable = window?.isMovable ?? true
-        window?.isMovable = true
-        window?.performDrag(with: event)
-        window?.isMovable = wasMovable
+        guard let window else { return }
+
+        // Distinguish a click from a drag on the active band: a press that lifts in place is
+        // forwarded as a click to the layer beneath, while a press that moves drags the window.
+        trackDragOrClick(from: event, in: window)
+    }
+
+    /// Track the mouse from the initial press: if it moves past `DRAG_CLICK_THRESHOLD` treat
+    /// the gesture as a window drag; if it lifts within the threshold treat it as a click and
+    /// forward it to the layer beneath the strip. Runs a modal peek loop only until the gesture
+    /// is *classified*, then hands off.
+    ///
+    /// We classify click-vs-drag ourselves by PEEKING (`dequeue: false`) at pending events, so
+    /// the live stream is intact when we hand the drag to the system. Once movement clears the
+    /// threshold the system drives the drag (`performDrag`), preserving native snapping, Spaces
+    /// and screen-edge behavior. `performWindowDragWithEvent` transfers tracking to the window
+    /// server and returns immediately (it does *not* block until mouse-up), so the drag's end is
+    /// detected out of band via a `.leftMouseUp` monitor — see `beginSystemDrag`.
+    private func trackDragOrClick(from mouseDown: NSEvent, in window: NSWindow) {
+        let start = mouseDown.locationInWindow
+        while let peek = NSApp.nextEvent(matching: [.leftMouseUp, .leftMouseDragged],
+                                         until: .distantFuture,
+                                         inMode: .eventTracking,
+                                         dequeue: false) {
+            switch peek.type {
+            case .leftMouseDragged:
+                let p = peek.locationInWindow
+                if hypot(p.x - start.x, p.y - start.y) > DRAG_CLICK_THRESHOLD {
+                    // Past the threshold: it's a drag. Consume this event and hand it to the
+                    // system drag (which resyncs to the live pointer anyway).
+                    let drag = NSApp.nextEvent(matching: [.leftMouseDragged], until: .distantFuture,
+                                               inMode: .eventTracking, dequeue: true) ?? peek
+                    beginSystemDrag(with: drag, in: window)
+                    return
+                }
+                // Sub-threshold: consume this event and keep waiting for more movement / release.
+                _ = NSApp.nextEvent(matching: [.leftMouseDragged], until: .distantFuture,
+                                    inMode: .eventTracking, dequeue: true)
+            case .leftMouseUp:
+                // Released within the threshold: a click. Consume the up and forward it beneath.
+                let up = NSApp.nextEvent(matching: [.leftMouseUp], until: .distantFuture,
+                                         inMode: .eventTracking, dequeue: true) ?? peek
+                forwardClickThrough(down: mouseDown, up: up)
+                return
+            default:
+                return
+            }
+        }
+    }
+
+    // Monitors that detect the end of a system window drag (its mouse-up). Non-nil only while a
+    // drag is in flight.
+    private var dragEndLocalMonitor: Any?
+    private var dragEndGlobalMonitor: Any?
+
+    /// Raise the shield and hand the drag to the window server. Because `performWindowDragWithEvent`
+    /// returns immediately (the server tracks the drag), the mouse-up won't come back through our
+    /// normal event handling — so we watch for it with local + global `.leftMouseUp` monitors and
+    /// tear the shield down (and nudge hover) when either fires. Two monitors because the up may
+    /// be delivered to us (local) or consumed by the server (global); whichever fires first wins,
+    /// the other is a no-op.
+    private func beginSystemDrag(with event: NSEvent, in window: NSWindow) {
+        let ids = Self.visibleSurfaceIDs(in: window)
+        SurfaceRegistry.shared.setDragShield(true, surfaceIDs: ids)
+        window.isMovable = true
+
+        removeDragEndMonitors()
+        let finish: () -> Void = { [weak self] in
+            guard let self, self.dragEndLocalMonitor != nil || self.dragEndGlobalMonitor != nil else { return }
+            self.removeDragEndMonitors()
+            // Nudge first, then drop the shield *after the nudge has been delivered* (via the
+            // completion): recomputing hover while the shield still owns the pointer means
+            // removing it leaves no fresh hover event to highlight a stray element. Removing
+            // first — or racing the nudge — produced one parasitic highlight at the drag's end.
+            self.nudgeHover(in: window) {
+                // Extra settle time after the nudge lands before dropping the shield, so any
+                // hover recompute from the nudge is fully done under the shield.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                    SurfaceRegistry.shared.setDragShield(false, surfaceIDs: ids)
+                }
+            }
+        }
+        dragEndLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseUp]) { event in
+            finish(); return event
+        }
+        dragEndGlobalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseUp]) { _ in
+            finish()
+        }
+
+        window.performDrag(with: event)
+    }
+
+    private func removeDragEndMonitors() {
+        if let m = dragEndLocalMonitor { NSEvent.removeMonitor(m); dragEndLocalMonitor = nil }
+        if let m = dragEndGlobalMonitor { NSEvent.removeMonitor(m); dragEndGlobalMonitor = nil }
+    }
+
+    /// The visible surface ids of the window controller hosting `window` (empty if none),
+    /// used to scope the drag shield to just this window's on-screen surfaces.
+    private static func visibleSurfaceIDs(in window: NSWindow) -> [UUID] {
+        WindowController.allControllers.first { $0.window === window }?.visibleSurfaceIDs ?? []
+    }
+
+    /// Nudge WebKit to recompute hover after a drag: synthesize a mouse-moved at the true
+    /// current cursor position so WebKit re-runs its hit-test and clears/updates the stale
+    /// highlight left from the page having moved under a stationary pointer. The band is made
+    /// click-transparent for the moment of delivery, otherwise the strip's hitTest would
+    /// swallow the event before it reaches the web view.
+    ///
+    /// `completion` runs once the posted mouse-move has been delivered (the same point the
+    /// click-through window closes), so a caller can order work — e.g. removing the drag shield —
+    /// strictly *after* the nudge lands, rather than racing it.
+    private func nudgeHover(in window: NSWindow, then completion: (() -> Void)? = nil) {
+        let loc = window.mouseLocationOutsideOfEventStream
+        guard let moved = NSEvent.mouseEvent(with: .mouseMoved,
+                                             location: loc,
+                                             modifierFlags: [],
+                                             timestamp: ProcessInfo.processInfo.systemUptime,
+                                             windowNumber: window.windowNumber,
+                                             context: nil,
+                                             eventNumber: 0,
+                                             clickCount: 0,
+                                             pressure: 0) else { completion?(); return }
+        clickThrough = true
+        NSApp.postEvent(moved, atStart: true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            self?.clickThrough = false
+            completion?()
+        }
+    }
+
+    /// Make the band click-transparent and re-post the press/release so the system routes them
+    /// to the view beneath the strip (a tab, the web view, …), yielding a real click there. The
+    /// band is restored to its draggable state shortly after the events drain.
+    private func forwardClickThrough(down: NSEvent, up: NSEvent) {
+        clickThrough = true
+        // atStart:true pushes to the front of the queue; posting up first then down leaves down
+        // ahead of up, so the beneath-view sees press-then-release.
+        NSApp.postEvent(up, atStart: true)
+        NSApp.postEvent(down, atStart: true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            self?.clickThrough = false
+        }
     }
 
     private func toggleExpansion() {
@@ -236,8 +378,13 @@ func roundedRectContains(_ rect: CGRect, _ radius: CGFloat, _ point: CGPoint) ->
 }
 
 /// Debug aid: when true, the draggable region (the band minus the tab cutouts) is painted a
-/// semitransparent blue so the pill cutouts are visible. Off by default.
-private let DEBUG_SHOW_WINDOW_DRAG_AREA = false
+/// semitransparent blue so the pill cutouts are visible, and the per-page drag shield is tinted
+/// red (see WebView.dragShieldScript) so its install/removal is observable. Off by default.
+let DEBUG_SHOW_WINDOW_DRAG_AREA = false
+
+/// How far (points) the pointer may move between press and release before the gesture counts
+/// as a drag rather than a click.
+private let DRAG_CLICK_THRESHOLD: CGFloat = 4
 
 /// The full-width strip along the window's top edge used to drag the window.
 /// Highlights a thin bar along its top edge on hover, matching the split-pane
@@ -255,7 +402,7 @@ struct WindowDragStripBar: View {
 
     /// Height of the drag band along the window's top edge. Shared so ContentView clips
     /// the published tab rects to the same band the shape cuts them out of.
-    static let bandHeight: CGFloat = 20
+    static let bandHeight: CGFloat = 40
 
     var body: some View {
         let shape = HolePunchedBand(holes: holes)
