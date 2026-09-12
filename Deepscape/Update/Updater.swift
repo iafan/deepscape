@@ -16,6 +16,7 @@
 import AppKit
 import CryptoKit
 import Foundation
+import SwiftUI
 
 @MainActor
 final class Updater {
@@ -63,7 +64,7 @@ final class Updater {
 
             guard remote.build > localBuild else {
                 debugLog("Updater: up to date (local \(localBuild) >= remote \(remote.build))")
-                showUpToDate()
+                await showUpToDate()
                 return
             }
             debugLog("Updater: update available (local \(localBuild) < remote \(remote.build))")
@@ -73,17 +74,17 @@ final class Updater {
                cached.build == remote.build,
                verifyCachedZip(against: cached) {
                 debugLog("Updater: reusing cached download for build \(cached.build)")
-                promptInstall(cached)
+                await promptInstall(cached)
                 return
             }
 
             // Fresh download (manifest first, then delete old zip, then download — see plan).
             try await downloadAndCache(remote)
-            promptInstall(remote)
+            await promptInstall(remote)
         } catch {
             debugLog("Updater: error \(error)")
             progress.hide()
-            showError(error)
+            await showError(error)
         }
     }
 
@@ -165,25 +166,30 @@ final class Updater {
 
     // MARK: UI
 
-    private func showUpToDate() {
-        let alert = NSAlert()
-        alert.messageText = "You're using the latest version."
-        alert.informativeText = BuildDescriptor.current.multilineString
-        alert.addButton(withTitle: "OK")
-        alert.runModal()
+    /// The window to attach update sheets to. These prompts were app-modal NSAlerts with no
+    /// owning window, so any front window will do; SheetPresenter shows a standalone window
+    /// when there is none.
+    private var hostWindow: NSWindow? { NSApp.keyWindow ?? NSApp.mainWindow }
+
+    private func showUpToDate() async {
+        await SheetPresenter.present(on: hostWindow) { (finish: @escaping (Void) -> Void) in
+            MessageSheet(title: "You're using the latest version.",
+                         detail: BuildDescriptor.current.multilineString,
+                         onConfirm: { _ in finish(()) })
+        }
     }
 
-    private func promptInstall(_ manifest: UpdateManifest) {
-        let alert = NSAlert()
-        alert.messageText = "A new version is ready to install."
+    private func promptInstall(_ manifest: UpdateManifest) async {
         var info = manifest.descriptor.multilineString
         if let notes = manifest.notes, !notes.isEmpty {
             info += "\n\n" + notes
         }
-        alert.informativeText = info
-        alert.addButton(withTitle: "Install now")
-        alert.addButton(withTitle: "Cancel")
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let install: Bool = await SheetPresenter.present(on: hostWindow) { finish in
+            MessageSheet(title: "A new version is ready to install.",
+                         detail: info, confirmTitle: "Install now", cancelTitle: "Cancel",
+                         onConfirm: { _ in finish(true) }, onCancel: { finish(false) })
+        }
+        guard install else { return }
 
         progress.show(title: "Installing…")
         progress.update(status: "Preparing…", progress: nil)
@@ -192,17 +198,16 @@ final class Updater {
             // UpdateInstaller quits the app; control won't return here in practice.
         } catch {
             progress.hide()
-            showError(error)
+            await showError(error)
         }
     }
 
-    private func showError(_ error: Error) {
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = "Couldn't check for updates."
-        alert.informativeText = (error as? UpdateError)?.message ?? error.localizedDescription
-        alert.addButton(withTitle: "OK")
-        alert.runModal()
+    private func showError(_ error: Error) async {
+        let message = (error as? UpdateError)?.message ?? error.localizedDescription
+        await SheetPresenter.present(on: hostWindow) { (finish: @escaping (Void) -> Void) in
+            MessageSheet(title: "Couldn't check for updates.", message: message, kind: .error,
+                         onConfirm: { _ in finish(()) })
+        }
     }
 }
 

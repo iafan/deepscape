@@ -4,45 +4,37 @@
 //
 //  WKUIDelegate support for window.alert / confirm / prompt. WKWebView renders
 //  nothing for these unless the app supplies the panels, so we present them as
-//  NSAlert sheets on the tab's window, matching the native file-picker dialogs.
+//  SwiftUI MessageSheet sheets on the tab's window (see MessageSheet / SheetPresenter).
+//  An unhosted view has no window to attach to, so the completion resolves to the
+//  cancelled default rather than blocking.
 //
 
+import SwiftUI
 import WebKit
 
 extension WebView.Coordinator {
-
-    private func jsPanel(_ webView: WKWebView, _ configure: (NSAlert) -> Void,
-                         completion: @escaping (NSApplication.ModalResponse) -> Void) {
-        let alert = NSAlert()
-        configure(alert)
-        if let window = webView.window {
-            alert.beginSheetModal(for: window, completionHandler: completion)
-        } else {
-            completion(alert.runModal())
-        }
-    }
 
     func webView(_ webView: WKWebView,
                  runJavaScriptAlertPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo,
                  completionHandler: @escaping () -> Void) {
-        jsPanel(webView, { alert in
-            alert.messageText = message
-            alert.addButton(withTitle: "OK")
-        }, completion: { _ in completionHandler() })
+        guard let window = webView.window else { completionHandler(); return }
+        SheetPresenter.present(on: window) { dismiss in
+            MessageSheet(title: "This page says", message: message,
+                         onConfirm: { _ in dismiss(); completionHandler() })
+        }
     }
 
     func webView(_ webView: WKWebView,
                  runJavaScriptConfirmPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo,
                  completionHandler: @escaping (Bool) -> Void) {
-        jsPanel(webView, { alert in
-            alert.messageText = message
-            alert.addButton(withTitle: "OK")
-            alert.addButton(withTitle: "Cancel")
-        }, completion: { response in
-            completionHandler(response == .alertFirstButtonReturn)
-        })
+        guard let window = webView.window else { completionHandler(false); return }
+        SheetPresenter.present(on: window) { dismiss in
+            MessageSheet(title: "This page says", message: message, cancelTitle: "Cancel",
+                         onConfirm: { _ in dismiss(); completionHandler(true) },
+                         onCancel: { dismiss(); completionHandler(false) })
+        }
     }
 
     func webView(_ webView: WKWebView,
@@ -50,17 +42,13 @@ extension WebView.Coordinator {
                  defaultText: String?,
                  initiatedByFrame frame: WKFrameInfo,
                  completionHandler: @escaping (String?) -> Void) {
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
-        field.stringValue = defaultText ?? ""
-        jsPanel(webView, { alert in
-            alert.messageText = prompt
-            alert.accessoryView = field
-            alert.addButton(withTitle: "OK")
-            alert.addButton(withTitle: "Cancel")
-            alert.window.initialFirstResponder = field
-        }, completion: { response in
-            completionHandler(response == .alertFirstButtonReturn ? field.stringValue : nil)
-        })
+        guard let window = webView.window else { completionHandler(nil); return }
+        SheetPresenter.present(on: window) { dismiss in
+            MessageSheet(title: "This page says", message: prompt,
+                         promptDefault: defaultText ?? "", cancelTitle: "Cancel",
+                         onConfirm: { text in dismiss(); completionHandler(text) },
+                         onCancel: { dismiss(); completionHandler(nil) })
+        }
     }
 
     // The web-standard file picker: <input type="file"> (or showOpenFilePicker). WebKit

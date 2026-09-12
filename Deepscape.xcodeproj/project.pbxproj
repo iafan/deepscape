@@ -71,6 +71,7 @@
 				FocusGrabber.swift,
 				FSEventDebouncer.swift,
 				FSEventWatcher.swift,
+				MessageSheet.swift,
 				NoticePanel.swift,
 				PlaceholderPanel.swift,
 				StartPane.swift,

@@ -23,4 +23,34 @@ enum SheetPresenter {
         sheet = NSWindow(contentViewController: NSHostingController(rootView: content(dismiss)))
         parent.beginSheet(sheet)
     }
+
+    /// Present `content` and await the single result it reports through the supplied `finish`
+    /// callback. Attaches as a document-modal sheet when `parent` is non-nil; otherwise shows
+    /// a centered standalone window (used by flows with no owning window, e.g. the updater,
+    /// which the app-modal NSAlerts it replaces did not have one either). The first `finish`
+    /// call wins; later ones are ignored.
+    @MainActor
+    static func present<Content: View, Result>(
+        on parent: NSWindow?,
+        @ViewBuilder _ content: @escaping (@escaping (Result) -> Void) -> Content
+    ) async -> Result {
+        await withCheckedContinuation { continuation in
+            var sheet: NSWindow!
+            var resumed = false
+            let finish: (Result) -> Void = { value in
+                guard !resumed else { return }
+                resumed = true
+                if let parent { parent.endSheet(sheet) } else { sheet.orderOut(nil) }
+                continuation.resume(returning: value)
+            }
+            sheet = NSWindow(contentViewController: NSHostingController(rootView: content(finish)))
+            if let parent {
+                parent.beginSheet(sheet)
+            } else {
+                sheet.styleMask = [.titled]
+                sheet.center()
+                sheet.makeKeyAndOrderFront(nil)
+            }
+        }
+    }
 }

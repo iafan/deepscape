@@ -32,14 +32,9 @@ struct ExternalLinkSheet: View {
 
             HStack {
                 Spacer()
-                Button("Cancel", action: onCancel)
-                    .keyboardShortcut(.cancelAction)
-                Button("Open", action: onOpen)
-                    .keyboardShortcut(.defaultAction)
-                    .buttonStyle(.borderedProminent)
+                DialogButton(title: "Cancel", action: onCancel)
+                DialogButton(title: "Open", isDefault: true, action: onOpen)
             }
-            .buttonBorderShape(.capsule)
-            .controlSize(.large)
         }
         .padding(20)
         .frame(width: 460)

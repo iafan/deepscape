@@ -9,6 +9,7 @@
 //  real file URLs and live for the tab's lifetime (no persistence across restarts).
 //
 
+import SwiftUI
 import WebKit
 import UniformTypeIdentifiers
 
@@ -251,26 +252,24 @@ class FileSystemAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
         }
 
         let origin = webView?.url?.absoluteString ?? "This page"
-        let alert = NSAlert()
-        alert.messageText = "Save changes to “\(handle.url.lastPathComponent)”?"
-        alert.informativeText = "\(origin) is requesting permission to save changes to file \(handle.url.path)"
-        alert.alertStyle = .warning
-        // NSAlert has no width knob; it sizes to its widest subview, so a
-        // zero-height spacer widens the whole dialog to fit long file paths.
-        alert.accessoryView = NSView(frame: NSRect(x: 0, y: 0, width: 480, height: 0))
-        alert.addButton(withTitle: "Allow")
-        alert.addButton(withTitle: "Cancel")
-
-        let grant: (NSApplication.ModalResponse) -> Void = { [weak self] response in
-            let allowed = (response == .alertFirstButtonReturn)
+        let grant: (Bool) -> Void = { [weak self] allowed in
             if allowed { self?.handles[id]?.writable = true }
             reply(["state": allowed ? "granted" : "denied"], nil)
         }
 
-        if let window = webView?.window {
-            alert.beginSheetModal(for: window, completionHandler: grant)
-        } else {
-            grant(alert.runModal())
+        guard let window = webView?.window else {
+            grant(false)
+            return
+        }
+        SheetPresenter.present(on: window) { dismiss in
+            MessageSheet(
+                title: "Save changes to “\(handle.url.lastPathComponent)”?",
+                message: "\(origin) is requesting permission to save changes to file:",
+                detail: handle.url.path,
+                kind: .warning, confirmTitle: "Allow", cancelTitle: "Cancel",
+                onConfirm: { _ in dismiss(); grant(true) },
+                onCancel: { dismiss(); grant(false) }
+            )
         }
     }
 

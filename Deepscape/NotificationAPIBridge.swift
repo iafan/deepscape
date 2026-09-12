@@ -16,6 +16,7 @@
 //  See docs/internal/notifications-api-bridge.md.
 //
 
+import SwiftUI
 import WebKit
 
 /// Web-notification metadata that travels with a granted notification through the pipeline,
@@ -134,19 +135,18 @@ final class NotificationAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
 
     private func promptForConsent(frame: WKFrameInfo, completion: @escaping (Bool) -> Void) {
         let display = WebFrameGuards.originDisplay(frame)
-        let alert = NSAlert()
-        alert.messageText = "Allow \(display.subject) to send notifications?"
-        alert.informativeText = "\(display.capitalized) wants to show notifications. You can change this later."
-        alert.addButton(withTitle: "Allow")
-        alert.addButton(withTitle: "Don’t Allow")
-
-        let finish: (NSApplication.ModalResponse) -> Void = { response in
-            completion(response == .alertFirstButtonReturn)
+        guard let window = webView?.window else {
+            completion(false)
+            return
         }
-        if let window = webView?.window {
-            alert.beginSheetModal(for: window, completionHandler: finish)
-        } else {
-            finish(alert.runModal())
+        SheetPresenter.present(on: window) { dismiss in
+            MessageSheet(
+                title: "Allow \(display.subject) to send notifications?",
+                message: "\(display.capitalized) wants to show notifications. You can change this later.",
+                confirmTitle: "Allow", cancelTitle: "Don’t Allow",
+                onConfirm: { _ in dismiss(); completion(true) },
+                onCancel: { dismiss(); completion(false) }
+            )
         }
     }
 }

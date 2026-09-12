@@ -124,14 +124,9 @@ struct TabEditSheet: View {
 
             HStack {
                 Spacer()
-                Button("Cancel", action: dismiss)
-                    .keyboardShortcut(.cancelAction)
-                Button("OK", action: submit)
-                    .keyboardShortcut(.defaultAction)
-                    .buttonStyle(.borderedProminent)
+                DialogButton(title: "Cancel", action: dismiss)
+                DialogButton(title: "OK", isDefault: true, action: submit)
             }
-            .buttonBorderShape(.capsule)
-            .controlSize(.large)
         }
         .textFieldStyle(.roundedBorder)
         .onSubmit(submit)
