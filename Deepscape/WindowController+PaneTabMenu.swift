@@ -696,34 +696,6 @@ extension WindowController {
         duplicateItem.image = NSImage(systemSymbolName: "rectangle.on.rectangle", accessibilityDescription: nil)
         menu.addItem(duplicateItem)
 
-        // Move this tab into another tab group — in this or any other window. Each window
-        // is a section listing its visible panes (tab groups); the tab's own group is
-        // excluded (moving into it is a no-op).
-        let sub = NSMenu()
-        sub.autoenablesItems = false
-        var hasTarget = false
-        for controller in WindowController.allControllers {
-            let targets = controller.visibleLeafGroups.filter { $0 !== group }
-            guard !targets.isEmpty else { continue }
-            hasTarget = true
-            let header = controller === self ? "\(controller.windowMenuLabel) (this window)" : controller.windowMenuLabel
-            sub.addItem(.sectionHeader(title: header))
-            for target in targets {
-                let mi = NSMenuItem(title: Self.groupMoveLabel(target), action: #selector(paneContextMove(_:)), keyEquivalent: "")
-                mi.target = self
-                mi.representedObject = info(["destGroup": target, "destController": controller, "previewArea": "pane"])
-                sub.addItem(mi)
-            }
-        }
-        if hasTarget {
-            let moveItem = NSMenuItem(title: "Move to", action: nil, keyEquivalent: "")
-            moveItem.image = NSImage(systemSymbolName: "arrow.right.to.line", accessibilityDescription: nil)
-            // Moving a lone New Tab is pointless (it would just leave another behind).
-            moveItem.isEnabled = !(group.tabs.count == 1 && tab.isNewTab)
-            moveItem.submenu = sub
-            menu.addItem(moveItem)
-        }
-
         let closeItem = NSMenuItem(title: "Close Tab", action: #selector(paneContextClose(_:)), keyEquivalent: "")
         closeItem.target = self
         closeItem.representedObject = info(["previewArea": "content"])
@@ -1014,25 +986,6 @@ extension WindowController {
     @objc private func paneContextDuplicate(_ sender: NSMenuItem) {
         guard let group = group(from: sender), let id = tabID(from: sender) else { return }
         duplicateTab(id: id, in: group)
-    }
-
-    @objc private func paneContextMove(_ sender: NSMenuItem) {
-        guard let group = group(from: sender), let id = tabID(from: sender),
-              let info = sender.representedObject as? [String: Any],
-              let destGroup = info["destGroup"] as? TabGroup,
-              let dest = info["destController"] as? WindowController else { return }
-        moveTab(id: id, in: group, toGroup: destGroup, in: dest)
-    }
-
-    /// A tab group's label in the "Move to ▸" menu: "{N} tabs ({name}, {name}, …)", the
-    /// first two tab titles (each trimmed to 30 chars) followed by an ellipsis when more.
-    /// The count phrase is localized with proper plural rules (see Localizable.xcstrings).
-    static func groupMoveLabel(_ group: TabGroup) -> String {
-        let n = group.tabs.count
-        let countPhrase = String(localized: "\(n) tabs")
-        var names = group.tabs.prefix(2).map { Tab.truncatedTitle($0.title) }.joined(separator: ", ")
-        if n > 2 { names += ", …" }
-        return names.isEmpty ? countPhrase : "\(countPhrase) (\(names))"
     }
 
     @objc private func paneContextSplitTabHorizontal(_ sender: NSMenuItem) {
