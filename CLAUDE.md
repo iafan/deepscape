@@ -18,6 +18,9 @@ Plugin apps embed their frontend assets into the Go binary, so after any fronten
 
 ## Release
 
+When I say "release" (or "publish"), run `scripts/release.sh` and publish the update —
+this does not mean "commit".
+
 Run the release script to produce a **notarized, stapled** `~/Downloads/Deepscape.zip`
 that opens on any Mac with no Gatekeeper prompt:
 
