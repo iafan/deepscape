@@ -27,6 +27,18 @@ import WebKit
 class WebViewContainer: NSView {
     private var errorOverlay: NSView?
     private var authOverlay: NSView?
+    private var _eventBlocker: PaneEventBlocker?
+    /// This pane's event blocker: shows a modal SwiftUI overlay over the web view and blocks its
+    /// events while up (`eventBlocker.present { … }` / `.dismiss()`; see WebView+EventBlocker.swift).
+    /// Created on first use so panes that never raise one pay nothing; it cleans up its own window
+    /// when this container is released. The lifecycle hooks poke `_eventBlocker?.sync()` directly so
+    /// they don't force it into existence.
+    var eventBlocker: PaneEventBlocker {
+        if let _eventBlocker { return _eventBlocker }
+        let blocker = PaneEventBlocker(host: self)
+        _eventBlocker = blocker
+        return blocker
+    }
     /// True while a retry (Reload from an error) is in flight: the web view stays
     /// hidden — even though the error overlay is gone — until the navigation
     /// commits, so the stale page doesn't flash before a repeated failure.
@@ -71,6 +83,9 @@ class WebViewContainer: NSView {
         for subview in subviews {
             subview.frame = bounds
         }
+        // Keep any event-blocking overlay glued to this pane as it resizes (window resize, split
+        // drag).
+        _eventBlocker?.sync()
     }
 
     // A WKWebView reparented into another pane/window can keep showing a blank or stale frame
@@ -91,6 +106,11 @@ class WebViewContainer: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         scheduleReparentRepaint()
+        // This pane's surface is shared and moves between windows/panes: when it leaves the
+        // window (its tab is unselected) hide any event-blocking overlay; when it re-enters,
+        // re-parent it to the new window and show it. That also defers a background tab's dialog
+        // until the tab is shown, matching how a browser handles a background-tab dialog.
+        _eventBlocker?.sync()
     }
 
     private func scheduleReparentRepaint() {
@@ -209,6 +229,29 @@ class WebViewContainer: NSView {
 
         // Give the hosting view's text field first responder so typing starts immediately.
         window?.makeFirstResponder(hosting)
+    }
+
+    // MARK: - JavaScript Dialog
+
+    /// Present a page-originated dialog (window.alert / confirm / prompt) as a pane-scoped modal:
+    /// a dimmed scrim with a centered MessageSheet card, via this pane's event blocker. The caller
+    /// builds the MessageSheet with callbacks that resolve WebKit's completion handler and dismiss.
+    /// Passes down this pane's own corner rounding so the blocker's dim matches it.
+    func presentJavaScriptDialog(_ sheet: MessageSheet) {
+        eventBlocker.present(cornerRadii: paneCornerRadii) {
+            JavaScriptDialogCard(theme: ThemeContext(scheme: colorScheme)) { sheet }
+        }
+    }
+
+    /// This pane's surface corner rounding, matching `RoundedPaneClip` in PaneTreeView — uniform
+    /// on all four corners, zero when the `roundedPaneCorners` setting is off.
+    private var paneCornerRadii: RectangleCornerRadii {
+        let r = AppSettings.shared.roundedPaneCorners.boolValue ? PaneView.paneCornerRadius : 0
+        return RectangleCornerRadii(topLeading: r, bottomLeading: r, bottomTrailing: r, topTrailing: r)
+    }
+
+    func dismissJavaScriptDialog() {
+        _eventBlocker?.dismiss()
     }
 }
 

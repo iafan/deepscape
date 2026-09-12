@@ -3,10 +3,12 @@
 //  Deepscape
 //
 //  WKUIDelegate support for window.alert / confirm / prompt. WKWebView renders
-//  nothing for these unless the app supplies the panels, so we present them as
-//  SwiftUI MessageSheet sheets on the tab's window (see MessageSheet / SheetPresenter).
-//  An unhosted view has no window to attach to, so the completion resolves to the
-//  cancelled default rather than blocking.
+//  nothing for these unless the app supplies the panels, so we hand them to the
+//  originating WebViewContainer, which shows a MessageSheet card in a child window over
+//  its pane (see WebViewContainer.presentJavaScriptDialog / JavaScriptDialogCard). That
+//  makes the dialog modal to just its tab — other tabs and split panes in the same window
+//  stay usable — rather than the whole-window sheet these used to be. A view with no
+//  container to attach to resolves the completion to the cancelled default rather than blocking.
 //
 
 import SwiftUI
@@ -18,23 +20,23 @@ extension WebView.Coordinator {
                  runJavaScriptAlertPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo,
                  completionHandler: @escaping () -> Void) {
-        guard let window = webView.window else { completionHandler(); return }
-        SheetPresenter.present(on: window) { dismiss in
+        guard let container = webView.superview as? WebViewContainer else { completionHandler(); return }
+        container.presentJavaScriptDialog(
             MessageSheet(title: "This page says", message: message,
-                         onConfirm: { _ in dismiss(); completionHandler() })
-        }
+                         onConfirm: { _ in container.dismissJavaScriptDialog(); completionHandler() })
+        )
     }
 
     func webView(_ webView: WKWebView,
                  runJavaScriptConfirmPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo,
                  completionHandler: @escaping (Bool) -> Void) {
-        guard let window = webView.window else { completionHandler(false); return }
-        SheetPresenter.present(on: window) { dismiss in
+        guard let container = webView.superview as? WebViewContainer else { completionHandler(false); return }
+        container.presentJavaScriptDialog(
             MessageSheet(title: "This page says", message: message, cancelTitle: "Cancel",
-                         onConfirm: { _ in dismiss(); completionHandler(true) },
-                         onCancel: { dismiss(); completionHandler(false) })
-        }
+                         onConfirm: { _ in container.dismissJavaScriptDialog(); completionHandler(true) },
+                         onCancel: { container.dismissJavaScriptDialog(); completionHandler(false) })
+        )
     }
 
     func webView(_ webView: WKWebView,
@@ -42,13 +44,13 @@ extension WebView.Coordinator {
                  defaultText: String?,
                  initiatedByFrame frame: WKFrameInfo,
                  completionHandler: @escaping (String?) -> Void) {
-        guard let window = webView.window else { completionHandler(nil); return }
-        SheetPresenter.present(on: window) { dismiss in
+        guard let container = webView.superview as? WebViewContainer else { completionHandler(nil); return }
+        container.presentJavaScriptDialog(
             MessageSheet(title: "This page says", message: prompt,
                          promptDefault: defaultText ?? "", cancelTitle: "Cancel",
-                         onConfirm: { text in dismiss(); completionHandler(text) },
-                         onCancel: { dismiss(); completionHandler(nil) })
-        }
+                         onConfirm: { text in container.dismissJavaScriptDialog(); completionHandler(text) },
+                         onCancel: { container.dismissJavaScriptDialog(); completionHandler(nil) })
+        )
     }
 
     // The web-standard file picker: <input type="file"> (or showOpenFilePicker). WebKit
