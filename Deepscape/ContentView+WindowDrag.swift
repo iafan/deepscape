@@ -35,13 +35,20 @@ extension View {
     /// address field). `cornerRadius` shapes the cutout to match the control (a capsule tab
     /// passes half its shorter side; a rounded field passes its radius; a square button ~0).
     /// A control far from the top edge still publishes — the overlay simply clips it away.
-    func titleBarInteractive(cornerRadius: CGFloat) -> some View {
+    ///
+    /// `active` gates the cutout: when false no hole is carved, so the band there stays a drag
+    /// handle (and a click is forwarded beneath via the strip's click-through). Use it for a
+    /// control that should only claim the band under a condition — e.g. the URL field carving
+    /// out only while focused, so the first click still reaches it to focus, and text
+    /// selection/cursor placement then interact natively.
+    func titleBarInteractive(cornerRadius: CGFloat, active: Bool = true) -> some View {
         background(
             GeometryReader { geo in
                 Color.clear.preference(
                     key: DragStripCutoutPreference.self,
-                    value: [DragStripCutout(rect: geo.frame(in: .named("windowContent")),
-                                            cornerRadius: cornerRadius)]
+                    value: active ? [DragStripCutout(rect: geo.frame(in: .named("windowContent")),
+                                                     cornerRadius: cornerRadius)]
+                                  : []
                 )
             }
         )
