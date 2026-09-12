@@ -214,8 +214,7 @@ final class ProcessMonitorWindowController: NSObject, NSWindowDelegate {
         }
         // Force Deepscape's preferred light/dark style, like the Layout Tree / About windows,
         // and re-inject the current theme colors so a style change since last show applies.
-        let isLight = AppSettings.shared.style.stringValue == "light"
-        window?.appearance = NSAppearance(named: isLight ? .aqua : .darkAqua)
+        window?.appearance = AppSettings.shared.globalTheme.appearance
         hostingView?.rootView = makeView()
         model.start()
         window?.makeKeyAndOrderFront(nil)

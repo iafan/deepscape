@@ -71,8 +71,7 @@ final class ThemedProgressPanel {
 
         // Force Deepscape's preferred light/dark style, like the Layout Tree window, so the themed
         // colors and the progress bar render for the right scheme.
-        let isLight = AppSettings.shared.style.stringValue == "light"
-        p.appearance = NSAppearance(named: isLight ? .aqua : .darkAqua)
+        p.appearance = AppSettings.shared.globalTheme.appearance
 
         p.contentView = NSHostingView(rootView: ThemedProgressView(model: model))
         p.center()

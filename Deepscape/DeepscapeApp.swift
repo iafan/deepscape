@@ -291,9 +291,8 @@ struct DeepscapeApp: App {
             CommandGroup(replacing: .appInfo) {
                 Button {
                     let theme = AppSettings.shared.globalTheme
-                    let isLight = theme.scheme == .light
                     AboutWindowController.shared.show(
-                        appearance: NSAppearance(named: isLight ? .aqua : .darkAqua)!,
+                        appearance: theme.appearance!,
                         bgColor: theme.bg,
                         fgColor: theme.fg,
                         secondaryFgColor: theme.fg.opacity(0.5),

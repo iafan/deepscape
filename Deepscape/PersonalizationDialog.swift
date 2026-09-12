@@ -375,8 +375,7 @@ class PersonalizationDialog: NSPanel, NSWindowDelegate {
     func present(relativeTo parentWindow: NSWindow, personalization: Personalization?) {
         // Follow the app's light/dark theme setting (as the About window does); the
         // appearance governs control chrome, while the card paints the theme colors.
-        let isLight = AppSettings.shared.style.stringValue == "light"
-        appearance = NSAppearance(named: isLight ? .aqua : .darkAqua)
+        appearance = AppSettings.shared.globalTheme.appearance
 
         // The color panel is shared app-wide; make sure alpha editing is available while
         // this panel is up.

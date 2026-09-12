@@ -13,7 +13,16 @@
 //  `toolbarTheme(...)` and pass it down.
 //
 
+import AppKit
 import SwiftUI
+
+extension ColorScheme {
+    /// The AppKit appearance Deepscape forces for this scheme. Windows and plain NSViews can't
+    /// inherit a SwiftUI `ColorScheme`, so every site that pins the app's light/dark style
+    /// (dialogs, tool windows, the About box, standalone overlays, web views) maps through here
+    /// rather than re-deriving `.aqua`/`.darkAqua` itself.
+    var nsAppearance: NSAppearance? { NSAppearance(named: self == .light ? .aqua : .darkAqua) }
+}
 
 /// The resolved theme for a context: its effective `ColorScheme` plus the colors it
 /// implies. Only `scheme` is stored (so equality is by scheme); colors are read live
@@ -35,6 +44,10 @@ struct ThemeContext: Equatable {
 
     /// The scheme as the `"light"`/`"dark"` string some AppKit-facing APIs expect.
     var styleName: String { scheme == .light ? "light" : "dark" }
+
+    /// This theme's forced AppKit appearance — for pinning a window or view to the resolved
+    /// light/dark style (see `ColorScheme.nsAppearance`).
+    var appearance: NSAppearance? { scheme.nsAppearance }
 }
 
 extension AppSettings {

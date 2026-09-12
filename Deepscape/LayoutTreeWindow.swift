@@ -374,8 +374,7 @@ final class LayoutTreeWindowController: NSObject, NSWindowDelegate {
         // Force the window to Deepscape's preferred light/dark style (like the About
         // window), instead of following the OS appearance. Re-applied on each show so a
         // theme change picks up next time it's opened.
-        let isLight = AppSettings.shared.style.stringValue == "light"
-        window?.appearance = NSAppearance(named: isLight ? .aqua : .darkAqua)
+        window?.appearance = AppSettings.shared.globalTheme.appearance
         model.rebuild()
         window?.makeKeyAndOrderFront(nil)
     }

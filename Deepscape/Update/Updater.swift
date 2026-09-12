@@ -166,13 +166,13 @@ final class Updater {
 
     // MARK: UI
 
-    /// The window to attach update sheets to. These prompts were app-modal NSAlerts with no
-    /// owning window, so any front window will do; SheetPresenter shows a standalone window
-    /// when there is none.
-    private var hostWindow: NSWindow? { NSApp.keyWindow ?? NSApp.mainWindow }
+    // Update prompts are app-level, not tied to any particular document window. Presenting them
+    // with `on: nil` gives each one its own independent, centered window (via SheetPresenter),
+    // rather than latching onto whatever window happens to be frontmost — an About box, a tool
+    // window — the way attaching them as a sheet on the key window would.
 
     private func showUpToDate() async {
-        await SheetPresenter.present(on: hostWindow) { (finish: @escaping () -> Void) -> MessageSheet in
+        await SheetPresenter.present(on: nil) { (finish: @escaping () -> Void) -> MessageSheet in
             MessageSheet(title: "You're using the latest version.",
                          detail: BuildDescriptor.current.multilineString,
                          onConfirm: { _ in finish() })
@@ -184,7 +184,7 @@ final class Updater {
         if let notes = manifest.notes, !notes.isEmpty {
             info += "\n\n" + notes
         }
-        let install: Bool = await SheetPresenter.present(on: hostWindow) { finish in
+        let install: Bool = await SheetPresenter.present(on: nil) { finish in
             MessageSheet(title: "A new version is ready to install.",
                          detail: info, confirmTitle: "Install now", cancelTitle: "Cancel",
                          onConfirm: { _ in finish(true) }, onCancel: { finish(false) })
@@ -204,7 +204,7 @@ final class Updater {
 
     private func showError(_ error: Error) async {
         let message = (error as? UpdateError)?.message ?? error.localizedDescription
-        await SheetPresenter.present(on: hostWindow) { (finish: @escaping () -> Void) -> MessageSheet in
+        await SheetPresenter.present(on: nil) { (finish: @escaping () -> Void) -> MessageSheet in
             MessageSheet(title: "Couldn't check for updates.", message: message, kind: .error,
                          onConfirm: { _ in finish() })
         }

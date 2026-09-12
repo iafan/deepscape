@@ -49,7 +49,7 @@ struct TabContentContainerView: NSViewRepresentable {
         // becomes visible, to avoid a flash of the previous theme color.
         // Set on the container (for NSHostingView error overlays) and
         // on the WKWebView directly (for prefers-color-scheme).
-        let desired = NSAppearance(named: style == "light" ? .aqua : .darkAqua)
+        let desired = (style == "light" ? ColorScheme.light : .dark).nsAppearance
         if child.appearance?.name != desired?.name {
             child.appearance = desired
         }

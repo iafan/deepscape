@@ -47,9 +47,7 @@ enum SheetPresenter {
             if let parent {
                 parent.beginSheet(sheet)
             } else {
-                sheet.styleMask = [.titled]
-                sheet.center()
-                sheet.makeKeyAndOrderFront(nil)
+                presentStandalone(sheet)
             }
         }
     }
@@ -64,5 +62,30 @@ enum SheetPresenter {
         let _: Bool = await present(on: parent) { finish in
             content { finish(true) }
         }
+    }
+
+    /// Show `window` as a self-contained, centered dialog for flows with no owning window (e.g.
+    /// the software updater). The MessageSheet content fills the window under a transparent,
+    /// title-less title bar, so it reads as the same floating panel a document-modal sheet would —
+    /// just standing on its own rather than latched onto whatever window happens to be frontmost.
+    private static func presentStandalone(_ window: NSWindow) {
+        window.styleMask = [.titled, .fullSizeContentView]
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.isMovableByWindowBackground = true
+        // A document-modal sheet inherits its light/dark appearance from the parent window; a
+        // detached dialog has no window to inherit from, so force it from the global config style
+        // (the same source every Deepscape window uses). This drives the hosted SwiftUI content's
+        // colorScheme too, so MessageSheet renders for the right theme.
+        window.appearance = AppSettings.shared.globalTheme.appearance
+        // Size the window to its content before centering — otherwise `center()` positions the
+        // window's initial (pre-layout) frame and it lands off-center once the content lays out.
+        // `center()` already biases slightly above the vertical center, matching the About dialog.
+        if let content = window.contentView {
+            window.setContentSize(content.fittingSize)
+        }
+        window.center()
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
     }
 }
