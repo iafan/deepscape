@@ -53,4 +53,16 @@ enum SheetPresenter {
             }
         }
     }
+
+    /// Result-less variant of the async `present` for sheets that only need an acknowledgement
+    /// (e.g. an OK button). Awaits until the content calls its `finish` closure.
+    @MainActor
+    static func present<Content: View>(
+        on parent: NSWindow?,
+        @ViewBuilder _ content: @escaping (@escaping () -> Void) -> Content
+    ) async {
+        let _: Bool = await present(on: parent) { finish in
+            content { finish(true) }
+        }
+    }
 }

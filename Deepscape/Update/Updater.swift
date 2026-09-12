@@ -172,10 +172,10 @@ final class Updater {
     private var hostWindow: NSWindow? { NSApp.keyWindow ?? NSApp.mainWindow }
 
     private func showUpToDate() async {
-        await SheetPresenter.present(on: hostWindow) { (finish: @escaping (Void) -> Void) in
+        await SheetPresenter.present(on: hostWindow) { (finish: @escaping () -> Void) -> MessageSheet in
             MessageSheet(title: "You're using the latest version.",
                          detail: BuildDescriptor.current.multilineString,
-                         onConfirm: { _ in finish(()) })
+                         onConfirm: { _ in finish() })
         }
     }
 
@@ -204,9 +204,9 @@ final class Updater {
 
     private func showError(_ error: Error) async {
         let message = (error as? UpdateError)?.message ?? error.localizedDescription
-        await SheetPresenter.present(on: hostWindow) { (finish: @escaping (Void) -> Void) in
+        await SheetPresenter.present(on: hostWindow) { (finish: @escaping () -> Void) -> MessageSheet in
             MessageSheet(title: "Couldn't check for updates.", message: message, kind: .error,
-                         onConfirm: { _ in finish(()) })
+                         onConfirm: { _ in finish() })
         }
     }
 }
