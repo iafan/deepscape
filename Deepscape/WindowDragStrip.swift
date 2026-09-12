@@ -30,14 +30,16 @@ class WindowDragView: NSView {
         didSet { reevaluateHover() }
     }
 
-    /// Reports whether the pointer is over the *draggable* part of the band (inside the
-    /// band, outside every hole). Drives the SwiftUI hover highlight from AppKit — a SwiftUI
-    /// `.onHover` here would install a full-band tracking region that both occludes the tab's
-    /// own hover and lights the strip over holes, which is exactly what we're avoiding.
-    var onHoverChanged: ((Bool) -> Void)?
+    /// Reports how close the pointer is to the window's top edge while over the *draggable*
+    /// part of the band (inside the band, outside every hole): 1 at the very top edge, ramping
+    /// to 0 at the band's bottom, and 0 whenever the pointer is over a hole or off the band.
+    /// Drives the SwiftUI hover highlight's opacity from AppKit — a SwiftUI `.onHover` here
+    /// would install a full-band tracking region that both occludes the tab's own hover and
+    /// lights the strip over holes, which is exactly what we're avoiding.
+    var onProximityChanged: ((CGFloat) -> Void)?
 
-    /// Last reported hover state, so we only fire `onHoverChanged` on an actual change.
-    private var hovering = false
+    /// Last reported proximity, so we only fire `onProximityChanged` on an actual change.
+    private var proximity: CGFloat = 0
     private var trackingArea: NSTrackingArea?
 
     /// The window frame captured the moment we expanded to full screen, so a
@@ -275,7 +277,7 @@ class WindowDragView: NSView {
 
     override func mouseEntered(with event: NSEvent) { updateHover(at: event.locationInWindow) }
     override func mouseMoved(with event: NSEvent) { updateHover(at: event.locationInWindow) }
-    override func mouseExited(with event: NSEvent) { setHover(false) }
+    override func mouseExited(with event: NSEvent) { setProximity(0) }
 
     /// Whether `sp` (this view's SwiftUI space) falls inside any punched-out cutout.
     private func isInHole(_ sp: CGPoint) -> Bool {
@@ -284,22 +286,24 @@ class WindowDragView: NSView {
 
     private func updateHover(at windowPoint: NSPoint) {
         let local = convert(windowPoint, from: nil)
-        guard bounds.contains(local) else { setHover(false); return }
+        guard bounds.contains(local), bounds.height > 0 else { setProximity(0); return }
+        // Top-origin y within the band: 0 at the top edge, `bounds.height` at the bottom.
         let sp = CGPoint(x: local.x, y: bounds.height - local.y)
-        setHover(!isInHole(sp))
+        guard !isInHole(sp) else { setProximity(0); return }
+        setProximity(max(0, min(1, 1 - sp.y / bounds.height)))
     }
 
-    /// Recompute hover against the live pointer — used when the holes change under a
+    /// Recompute proximity against the live pointer — used when the holes change under a
     /// stationary cursor (a tab appearing/disappearing beneath the pointer).
     private func reevaluateHover() {
         guard let window else { return }
         updateHover(at: window.mouseLocationOutsideOfEventStream)
     }
 
-    private func setHover(_ value: Bool) {
-        guard value != hovering else { return }
-        hovering = value
-        onHoverChanged?(value)
+    private func setProximity(_ value: CGFloat) {
+        guard value != proximity else { return }
+        proximity = value
+        onProximityChanged?(value)
     }
 }
 
@@ -307,20 +311,21 @@ struct WindowDragStrip: NSViewRepresentable {
     var menu: NSMenu?
     /// Regions to punch out of the strip (band coordinate space) — see `WindowDragView.holes`.
     var holes: [DragStripCutout] = []
-    /// Reports hover over the draggable region (band minus holes) back to SwiftUI.
-    var onHoverChanged: ((Bool) -> Void)?
+    /// Reports the pointer's proximity to the top edge over the draggable region (band minus
+    /// holes) back to SwiftUI: 1 at the edge, 0 at the band bottom / over a hole / off-band.
+    var onProximityChanged: ((CGFloat) -> Void)?
 
     func makeNSView(context: Context) -> WindowDragView {
         let view = WindowDragView()
         view.contextMenu = menu
-        view.onHoverChanged = onHoverChanged
+        view.onProximityChanged = onProximityChanged
         view.holes = holes
         return view
     }
 
     func updateNSView(_ nsView: WindowDragView, context: Context) {
         nsView.contextMenu = menu
-        nsView.onHoverChanged = onHoverChanged
+        nsView.onProximityChanged = onProximityChanged
         nsView.holes = holes
     }
 }
@@ -398,19 +403,33 @@ struct WindowDragStripBar: View {
     var menu: NSMenu?
     /// Interactive regions under the band, punched out of the drag region.
     var holes: [DragStripCutout] = []
-    @State private var hovered = false
+    /// Pointer proximity to the top edge (1 at the edge, 0 at the band bottom / over a hole /
+    /// off-band), reported by `WindowDragView`. Drives the highlight's opacity.
+    @State private var proximity: CGFloat = 0
 
     /// Height of the drag band along the window's top edge. Shared so ContentView clips
     /// the published tab rects to the same band the shape cuts them out of.
     static let bandHeight: CGFloat = 40
 
+    /// The top-edge glow's opacity for the current pointer position, per the "Top edge glow"
+    /// setting: `none` never shows it, `simple` shows it at full strength whenever the pointer
+    /// is over the draggable band, `proximity` (default) fades it in as the pointer nears the
+    /// very top edge. Falls back to proximity for any unknown value.
+    private var glowOpacity: CGFloat {
+        switch AppSettings.shared.topEdgeGlow.stringValue {
+        case "none": return 0
+        case "simple": return proximity > 0 ? 1 : 0
+        default: return proximity
+        }
+    }
+
     var body: some View {
         let shape = HolePunchedBand(holes: holes)
         // No SwiftUI `.onHover`/`.contentShape` here: either would give this overlay a
         // full-band hover region that occludes the tab's own hover and lights the strip over
-        // holes. Instead WindowDragView reports hover (hole-aware) and its `hitTest` makes the
-        // strip transparent over holes, so the tab beneath gets hover + clicks naturally.
-        WindowDragStrip(menu: menu, holes: holes, onHoverChanged: { hovered = $0 })
+        // holes. Instead WindowDragView reports proximity (hole-aware) and its `hitTest` makes
+        // the strip transparent over holes, so the tab beneath gets hover + clicks naturally.
+        WindowDragStrip(menu: menu, holes: holes, onProximityChanged: { proximity = $0 })
             .frame(height: Self.bandHeight)
             // DEBUG: paint the draggable region a semitransparent blue so the pill cutouts
             // are visible (the holes show through as gaps in the blue band). Clipped to the
@@ -435,9 +454,10 @@ struct WindowDragStripBar: View {
                     holes: holes
                 )
                 .frame(height: 2)
-                // Fade the highlight in/out on hover rather than popping it.
-                .opacity(hovered ? 1 : 0)
-                .animation(.easeInOut(duration: 0.1), value: hovered)
+                // Opacity follows the "Top edge glow" setting (off / full-on / proximity ramp);
+                // the short animation smooths the ramp and fades the bar in/out on enter/leave.
+                .opacity(glowOpacity)
+                .animation(.easeInOut(duration: 0.1), value: glowOpacity)
                 .allowsHitTesting(false)
             }
     }

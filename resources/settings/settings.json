@@ -169,6 +169,27 @@
         "description": "Show a border around the focused window when navigating with keyboard in command mode.",
         "control": "toggle",
         "default": true
+      },
+      {
+        "key": "topEdgeGlow",
+        "name": "Top edge glow",
+        "description": "A colored line that lights up along the window's top edge when you hover the drag strip. Seeing the glow means you can drag the window from there, even though it has no title bar. \"Simple\" shows it at full strength; \"Proximity-based\" fades it in as the pointer nears the very top edge.",
+        "control": "picker",
+        "default": "proximity",
+        "options": [
+          {
+            "label": "None",
+            "value": "none"
+          },
+          {
+            "label": "Simple",
+            "value": "simple"
+          },
+          {
+            "label": "Proximity-based",
+            "value": "proximity"
+          }
+        ]
       }
     ]
   },

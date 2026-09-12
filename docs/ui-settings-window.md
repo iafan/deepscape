@@ -10,6 +10,7 @@ Open Settings with **Cmd+,** (or via the app menu). The Defaults tab contains:
 - **Highlight color** — the color used for the active tab highlight (only effective when the above toggle is on).
 - **Default window geometry** — X, Y, Width, and Height percentages (relative to the screen) applied to windows that are not opened from a configuration file. The defaults are X 25%, Y 25%, Width 50%, Height 50%.
 - **Window inset** — shrinks each window by this many points on all sides. The default of 1 pt gives flush tiling.
+- **Top edge glow** — a colored line that lights up along the window's top edge when you hover the drag strip. Seeing the glow means you can drag the window from there, even though it has no title bar. **None** disables it, **Simple** shows it at full strength while hovering, and **Proximity-based** (default) fades it in as the pointer nears the very top edge.
 - **Expanded window size** — the size of the focused window created when detaching a tab with ⌘⌥Enter, as a percentage of the screen. Default is 95%.
 - **Block ads and trackers** — when enabled (default), browser tabs filter ads, trackers, and cosmetic clutter using the filter lists in `~/.deepscape/adblock-rules` (see [Ad Blocking](ad-blocking.md)). Toggling this does **not** reload your open tabs: each affected tab shows a small "reload to apply" notice below its URL bar, with a Reload button — or just reload the page yourself (⌘R / context menu) and the notice clears.
 

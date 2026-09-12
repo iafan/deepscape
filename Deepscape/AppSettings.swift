@@ -22,6 +22,7 @@ class AppSettings {
     let animateTabSelection = Setting(key: "animateTabSelection")
     let animateHighlightedTabs = Setting(key: "animateHighlightedTabs")
     let windowInset = Setting(key: "windowInset")
+    let topEdgeGlow = Setting(key: "topEdgeGlow")
     let leaderKeyModifier = Setting(key: "leaderKeyModifier")
     let zoomSize = Setting(key: "zoomSize")
     let zoomAnimate = Setting(key: "zoomAnimate")
