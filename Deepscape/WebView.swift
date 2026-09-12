@@ -593,7 +593,12 @@ enum WebView {
                 self.urlStaleAfterProvisionalFailure = false
                 self.pendingForwardURL = nil
                 self.fireAutoTitle()
-                self.onLiveURLChanged?(wv.url)
+                // Skip about:blank: it's not a real destination, and WKWebView reports it while
+                // the web view is torn down (e.g. on suspend). Feeding it to onLiveURLChanged
+                // would spuriously reveal the URL bar and record a bogus history visit.
+                if wv.url?.absoluteString != "about:blank" {
+                    self.onLiveURLChanged?(wv.url)
+                }
                 self.onDisplayURLChanged?(self.displayURL)
             }
             // KVO only fires on *changes*; seed the current value once so a page that's
@@ -601,7 +606,9 @@ enum WebView {
             // so it can't mutate tab state during the render pass that created this view.
             DispatchQueue.main.async { [weak self] in
                 self?.fireAutoTitle()
-                self?.onLiveURLChanged?(self?.wkWebView?.url)
+                if self?.wkWebView?.url?.absoluteString != "about:blank" {
+                    self?.onLiveURLChanged?(self?.wkWebView?.url)
+                }
                 self?.onDisplayURLChanged?(self?.displayURL)
             }
         }
