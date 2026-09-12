@@ -126,10 +126,26 @@ class WindowDragView: NSView {
                 _ = NSApp.nextEvent(matching: [.leftMouseDragged], until: .distantFuture,
                                     inMode: .eventTracking, dequeue: true)
             case .leftMouseUp:
-                // Released within the threshold: a click. Consume the up and forward it beneath.
+                // Released within the threshold: a click. Consume the up.
                 let up = NSApp.nextEvent(matching: [.leftMouseUp], until: .distantFuture,
                                          inMode: .eventTracking, dequeue: true) ?? peek
-                forwardClickThrough(down: mouseDown, up: up)
+                // It may be the first half of a double-click (expand/collapse the window). We must
+                // decide that HERE: once we forward the click beneath, the band goes transparent
+                // (clickThrough) and the second press falls through to the view underneath instead
+                // of reaching `mouseDown`, so the old `clickCount == 2` path can't see it. So peek
+                // up to the double-click interval for a second press the window server counts as a
+                // double-click; if it comes, consume it and toggle expansion, forwarding neither
+                // click. Otherwise it's a lone click — forward it beneath.
+                if let second = NSApp.nextEvent(matching: [.leftMouseDown],
+                                                until: Date(timeIntervalSinceNow: NSEvent.doubleClickInterval),
+                                                inMode: .eventTracking, dequeue: false),
+                   second.clickCount >= 2 {
+                    _ = NSApp.nextEvent(matching: [.leftMouseDown], until: .distantFuture,
+                                        inMode: .eventTracking, dequeue: true)
+                    toggleExpansion()
+                } else {
+                    forwardClickThrough(down: mouseDown, up: up)
+                }
                 return
             default:
                 return
