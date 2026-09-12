@@ -423,27 +423,21 @@ struct WindowDragStripBar: View {
                 }
             }
             .overlay(alignment: .top) {
-                // Hover highlight: a 4pt bar along the top edge, painted over the draggable
-                // band only — the tab pills are punched out so they never light up.
-                //
-                // Drawn with a Canvas (Core Graphics even-odd fill) rather than a SwiftUI
-                // even-odd *mask*. The mask approach rendered correctly on macOS 26 but not on
-                // earlier versions, where the pill sub-paths failed to subtract from the band
-                // and the highlight painted across the tab tops instead — lighting every
-                // band-overlapping pill in the selection color. CGContext honors the even-odd
-                // rule deterministically across OS versions, so the cutouts are reliable.
-                Canvas { ctx, size in
-                    guard hovered else { return }
-                    var path = Path()
-                    path.addRect(CGRect(origin: .zero, size: size))
-                    for hole in holes { hole.addPath(to: &path) }
-                    ctx.fill(
-                        path,
-                        with: .color(AppSettings.shared.globalTheme.color("colors.selectionBg")),
-                        style: HolePunchedBand.fillStyle
-                    )
-                }
-                .frame(height: 4)
+                // Hover highlight: a 2pt bar along the top edge, painted over the draggable
+                // band only — the tab pills are punched out so they never light up, and the
+                // bar fades to transparent at the left/right window edges like the split-pane
+                // dividers (shared `FadingLine`).
+                FadingLine(
+                    axis: .horizontal,
+                    color: AppSettings.shared.globalTheme.color("colors.selectionBg"),
+                    // Twice the dividers' fade — a longer taper across the wide window edge.
+                    fade: 48,
+                    holes: holes
+                )
+                .frame(height: 2)
+                // Fade the highlight in/out on hover rather than popping it.
+                .opacity(hovered ? 1 : 0)
+                .animation(.easeInOut(duration: 0.1), value: hovered)
                 .allowsHitTesting(false)
             }
     }

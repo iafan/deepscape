@@ -157,24 +157,9 @@ struct PaneDivider: View {
     /// A 2px line down the middle of the divider that fades out over the last 24px at
     /// each end, in the given color.
     private func splitLine(color base: Color) -> some View {
-        GeometryReader { g in
-            let vertical = orientation == .vertical
-            let length = vertical ? g.size.height : g.size.width
-            let f = length > 0 ? min(24 / length, 0.5) : 0
-            Rectangle()
-                .fill(LinearGradient(
-                    stops: [
-                        .init(color: .clear, location: 0),
-                        .init(color: base, location: f),
-                        .init(color: base, location: 1 - f),
-                        .init(color: .clear, location: 1),
-                    ],
-                    startPoint: vertical ? .top : .leading,
-                    endPoint: vertical ? .bottom : .trailing
-                ))
-                .frame(width: vertical ? 2 : g.size.width, height: vertical ? g.size.height : 2)
-                .position(x: g.size.width / 2, y: g.size.height / 2)
-        }
+        let vertical = orientation == .vertical
+        return FadingLine(axis: vertical ? .vertical : .horizontal, color: base)
+            .frame(width: vertical ? 2 : nil, height: vertical ? nil : 2)
     }
 
     var body: some View {
