@@ -690,13 +690,11 @@ extension WindowController {
             menu.addItem(.separator())
         }
 
-        let detachItem = NSMenuItem(title: "Detach", action: #selector(paneContextDetach(_:)), keyEquivalent: "")
-        detachItem.target = self
-        detachItem.representedObject = info()
-        detachItem.image = NSImage(systemSymbolName: "rectangle.on.rectangle", accessibilityDescription: nil)
-        // Nothing to detach if this tab is the window's only tab.
-        detachItem.isEnabled = allTabs.count > 1
-        menu.addItem(detachItem)
+        let duplicateItem = NSMenuItem(title: "Duplicate", action: #selector(paneContextDuplicate(_:)), keyEquivalent: "")
+        duplicateItem.target = self
+        duplicateItem.representedObject = info()
+        duplicateItem.image = NSImage(systemSymbolName: "rectangle.on.rectangle", accessibilityDescription: nil)
+        menu.addItem(duplicateItem)
 
         // Move this tab into another tab group — in this or any other window. Each window
         // is a section listing its visible panes (tab groups); the tab's own group is
@@ -1013,9 +1011,9 @@ extension WindowController {
         suspendTab(id: id, in: group)
     }
 
-    @objc private func paneContextDetach(_ sender: NSMenuItem) {
+    @objc private func paneContextDuplicate(_ sender: NSMenuItem) {
         guard let group = group(from: sender), let id = tabID(from: sender) else { return }
-        detachTab(id: id, in: group)
+        duplicateTab(id: id, in: group)
     }
 
     @objc private func paneContextMove(_ sender: NSMenuItem) {

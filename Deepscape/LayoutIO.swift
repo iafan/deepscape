@@ -154,6 +154,31 @@ extension WindowController {
         rootPaneToken = UUID()
     }
 
+    /// Duplicate the tab, inserting an independent copy immediately to its right and
+    /// selecting it. The copy is built from the source tab's serialized config, so it
+    /// gets fresh surface ids (its own live view, not shared with the original) and
+    /// reopens at the source's current URL / working directory. Works for any tab —
+    /// surface or a subdivided (`.split`/`.group`) container, whose whole subtree is
+    /// copied with new ids throughout.
+    func duplicateTab(id tabID: UUID, in group: TabGroup) {
+        guard let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
+        let config = tabConfig(from: group.tabs[index])
+        let defaults = buildDefaults
+        let tab = PaneBuilder.buildTab(
+            config,
+            defaultToolbarHidden: defaults.toolbarHidden,
+            defaultToolbarStyle: defaults.toolbarStyle,
+            defaultToolbarPosition: defaults.toolbarPosition,
+            defaultToolbarWidth: defaults.toolbarWidth
+        )
+        group.tabs.insert(tab, at: index + 1)
+        group.selectedTabID = tab.id
+        // The copied tab may contain nested groups; re-observe so their changes
+        // propagate, and bump the token so surface bookkeeping refreshes.
+        observeGroups()
+        rootPaneToken = UUID()
+    }
+
     // MARK: - Serialization (live tree -> config)
 
     /// Serialize a live pane node into its config form. `title` labels the node when it
