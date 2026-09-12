@@ -265,7 +265,7 @@ extension WindowController {
             }
             // The label a cleared field reverts to: the surface kind's default name, or
             // "Group" for a container (split/group) tab.
-            let fallbackTitle = tab.surface.map { PaneBuilder.defaultTitle(forKind: $0.app) } ?? "Group"
+            let fallbackTitle = tab.surface.map { PaneBuilder.defaultTitle(forKind: $0.app) } ?? PaneBuilder.defaultContainerTitle
             SheetPresenter.present(on: window) { dismiss in
                 TabEditSheet(
                     mode: .titleOnly, title: tab.title, autoTitle: tab.autoTitle,

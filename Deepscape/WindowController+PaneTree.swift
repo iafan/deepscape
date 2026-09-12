@@ -85,8 +85,10 @@ extension WindowController {
         // visible) rather than inheriting the parent tab's toolbar settings.
         // Child A adopts the tab's current surface, moved live so nothing reloads: the
         // surface value (and its stable id) moves into the leaf tab, and the store keys
-        // the live view by that surface id, so no view transfer is needed.
-        let leafTab = Tab(title: tab.title, surface: surface)
+        // the live view by that surface id, so no view transfer is needed. It also carries
+        // the tab's title (and its auto/user-chosen state) — the content's label belongs on
+        // the leaf that now holds it.
+        let leafTab = Tab(title: tab.title, autoTitle: tab.autoTitle, surface: surface)
         let childA = TabGroup(tabs: [leafTab])
         // Child B is a fresh blank pane (Browser/Terminal chooser).
         let childB = TabGroup(tabs: [Tab(title: "New Tab", surface: Surface(content: .new))])
@@ -96,6 +98,11 @@ extension WindowController {
             children: [.group(childA), .group(childB)],
             ratios: nil
         ))
+        // The outer tab is now a container, not the surface it used to be. Its label moved
+        // to the leaf (child A), so reset it to the default container title rather than
+        // leaving the old surface title duplicated on both the container and its leaf.
+        group.tabs[index].title = PaneBuilder.defaultContainerTitle
+        group.tabs[index].autoTitle = true
 
         activeGroupID = childB.id
         observeGroups()
@@ -108,7 +115,7 @@ extension WindowController {
     /// the wrapper tab's title, shared by `wrapTab` and `wrapGroup` so the two entry points
     /// can't drift apart.
     private func groupWrapper(around content: PaneNode) -> TabGroup {
-        TabGroup(tabs: [Tab(title: "Group", pane: content)])
+        TabGroup(tabs: [Tab(title: PaneBuilder.defaultContainerTitle, pane: content)])
     }
 
     /// Wrap a tab's single surface into a nested group holding one tab, giving the tab its

@@ -589,7 +589,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
                 defaultToolbarPosition: defaults.toolbarPosition,
                 defaultToolbarWidth: defaults.toolbarWidth
             )
-            return Tab(id: id, title: child.title ?? "Group",
+            return Tab(id: id, title: child.title ?? PaneBuilder.defaultContainerTitle,
                        autoTitle: child.autoTitle ?? (child.title == nil),
                        configKey: configKey, styleOverride: child.style,
                        detachLinkID: child.detachLinkID.flatMap(UUID.init(uuidString:)),

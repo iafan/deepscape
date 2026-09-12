@@ -202,6 +202,11 @@ final class SplitNode: ObservableObject, Identifiable {
 // MARK: - Building the runtime tree from config
 
 enum PaneBuilder {
+    /// The default label for a container (subdivided `.split` / wrapped `.group`) tab, which
+    /// has no surface to derive a name from. Single source of truth for every site that
+    /// falls back to it (split, wrap, config build, rename revert).
+    static let defaultContainerTitle = "Group"
+
     /// A default tab label for a surface with no explicit title, from its kind.
     static func defaultTitle(forKind kind: TabApp?) -> String {
         switch kind ?? .browser {
@@ -282,7 +287,7 @@ enum PaneBuilder {
                              defaultToolbarWidth: defaultToolbarWidth)
             // A config with an explicit title but no flag is user-chosen (sticky); a
             // defaulted "Group" label is auto-managed.
-            return Tab(title: config.title ?? "Group",
+            return Tab(title: config.title ?? PaneBuilder.defaultContainerTitle,
                        autoTitle: config.autoTitle ?? (config.title == nil),
                        styleOverride: config.style,
                        detachLinkID: config.detachLinkID.flatMap(UUID.init(uuidString:)),
