@@ -197,6 +197,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         debugLog("AppDelegate: applicationShouldHandleReopen hasVisibleWindows=\(flag)")
 
+        // During initial launch the deferred restore in applicationDidFinishLaunching owns
+        // window creation. A reopen event that races ahead of it (e.g. a double-click launch,
+        // where the extra click arrives as a reopen) must not create a window here: it would
+        // suppress session restore (restoreIfNeeded only runs when no window exists yet) and
+        // leave blank windows instead. Stand down and let the restore path handle it.
+        guard didFinishLaunching else {
+            debugLog("AppDelegate: reopen during launch — deferring to session restore")
+            return false
+        }
+
         // Check if any Deepscape window is visible on the active Space
         let visibleOnCurrentSpace = WindowController.allControllers.contains { controller in
             guard let window = controller.window else { return false }
