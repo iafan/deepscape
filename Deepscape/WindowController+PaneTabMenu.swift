@@ -196,6 +196,11 @@ extension WindowController {
             let initialURL = tab.surface?.browser?.initialUrl
             let coordinator = tabViewStore?.coordinator(for: tab.surfaceID)
             let liveURL = coordinator?.displayURL
+            // The live page title when loaded, else the kind's default label as the
+            // placeholder — mirroring the terminal, so an auto-titled browser tab that
+            // hasn't loaded yet still shows "Browser" (what `Tab.displayTitle` renders).
+            let liveTitle = coordinator?.currentAutoTitle ?? ""
+            let browserPlaceholder = liveTitle.isEmpty ? PaneBuilder.defaultTitle(forKind: .browser) : liveTitle
             let onBrowserSubmit: (URL?, String, Bool, Bool) -> Void = { [weak self, weak group] url, title, autoTitle, autoOpen in
                 guard let group,
                       let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
@@ -226,7 +231,7 @@ extension WindowController {
                                    currentURL: liveURL?.absoluteString ?? "",
                                    autoOpen: tab.surface?.browser?.autoOpen ?? false),
                     title: tab.title, autoTitle: tab.autoTitle,
-                    currentTitle: coordinator?.currentAutoTitle ?? "",
+                    currentTitle: browserPlaceholder,
                     resolveURL: { InputResolver.resolve($0).map { ($0.url, $0.defaultTitle) } },
                     onBrowserSubmit: onBrowserSubmit,
                     dismiss: dismiss

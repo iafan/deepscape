@@ -99,7 +99,7 @@ struct TabEditSheet: View {
             case let .browser(_, currentURL, _):
                 fieldRow(label: "Initial URL:",
                          link: currentURL.isEmpty ? nil : ("Use current URL", { urlText = currentURL })) {
-                    TextField(currentURL.isEmpty ? "https://example.com" : currentURL, text: $urlText)
+                    TextField(currentURL, text: $urlText)
                 }
                 Toggle("Auto-open", isOn: $autoOpen)
 
