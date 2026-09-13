@@ -57,22 +57,36 @@ protocol URLHistoryRecording: AnyObject {
 
 /// Pure matching + scoring, shared by every provider so ranking is identical everywhere.
 enum URLHistoryRanker {
-    /// How a candidate matched the query, high to low priority. The raw values order the
-    /// buckets; within a bucket we fall back to hit count, then recency.
-    private enum MatchKind: Int {
-        case hostPrefix = 4      // query is a prefix of the host ("y" → "youtube.com")
-        case hostContains = 3    // query appears inside the host ("tube" → "youtube.com")
-        case urlContains = 2     // query appears elsewhere in the URL (path/query)
-        case titleContains = 1   // query appears in the page title
+    /// How a candidate matched the query. The `weight` is a coefficient on the entry's hit
+    /// count — so match quality and popularity trade off rather than one strictly overriding
+    /// the other: a title match with enough visits can outrank a weaker host match. A prefix
+    /// of the host is the strongest signal; a prefix of the title beats a mere substring of
+    /// either; a plain substring of the URL or title is the weakest.
+    private enum MatchKind {
+        case hostPrefix      // query is a prefix of the host ("y" → "youtube.com")
+        case titlePrefix     // query is a prefix of the page title
+        case hostContains    // query appears inside the host ("tube" → "youtube.com")
+        case urlContains     // query appears elsewhere in the URL (path/query)
+        case titleContains   // query appears inside the page title
+
+        var weight: Double {
+            switch self {
+            case .hostPrefix:    return 2.0
+            case .titlePrefix:   return 1.5
+            case .hostContains:  return 1.1
+            case .urlContains:   return 1.0
+            case .titleContains: return 1.0
+            }
+        }
     }
 
     /// Rank `entries` for `query`, best first, capped at `limit`.
     ///
-    /// - An empty query returns the most-hit entries (then most-recent), so focusing an
-    ///   empty field shows the top sites.
-    /// - Otherwise each entry is classified by its strongest match; non-matches drop out.
-    ///   Buckets sort by match kind, then hit count (the boost that makes a frequently
-    ///   used site win on a single letter), then most-recent visit.
+    /// - An empty query returns the most-hit entries (then most-recent).
+    /// - Otherwise each entry is classified by its strongest match (non-matches drop out) and
+    ///   scored as `matchKind.weight × log(hitCount + 1)`, so a frequently visited weaker
+    ///   match can beat a rarely visited stronger one — but with diminishing returns, so a
+    ///   very high visit count can't run away with the ranking. Ties break on most-recent visit.
     static func rank(_ entries: [URLHistoryEntry], query: String, limit: Int) -> [URLHistoryEntry] {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
 
@@ -83,14 +97,13 @@ enum URLHistoryRanker {
             }.prefix(limit))
         }
 
-        let scored: [(entry: URLHistoryEntry, kind: MatchKind)] = entries.compactMap { entry in
+        let scored: [(entry: URLHistoryEntry, score: Double)] = entries.compactMap { entry in
             guard let kind = matchKind(entry, query: q) else { return nil }
-            return (entry, kind)
+            return (entry, kind.weight * log(Double(entry.hitCount) + 1))
         }
 
         let ordered = scored.sorted { lhs, rhs in
-            if lhs.kind.rawValue != rhs.kind.rawValue { return lhs.kind.rawValue > rhs.kind.rawValue }
-            if lhs.entry.hitCount != rhs.entry.hitCount { return lhs.entry.hitCount > rhs.entry.hitCount }
+            if lhs.score != rhs.score { return lhs.score > rhs.score }
             return lhs.entry.lastVisited > rhs.entry.lastVisited
         }
 
@@ -98,13 +111,16 @@ enum URLHistoryRanker {
     }
 
     /// The strongest way `entry` matches `query` (already lowercased), or nil if it doesn't.
+    /// Checks run in descending weight order, so the first hit is the highest-weighted match.
     /// The host is compared with any leading `www.` dropped so "y" matches "www.youtube.com".
     private static func matchKind(_ entry: URLHistoryEntry, query q: String) -> MatchKind? {
         let host = (entry.url.host ?? "").lowercased().deletingWWWPrefix
+        let title = entry.title.lowercased()
         if host.hasPrefix(q) { return .hostPrefix }
+        if title.hasPrefix(q) { return .titlePrefix }
         if host.contains(q) { return .hostContains }
         if entry.url.absoluteString.lowercased().contains(q) { return .urlContains }
-        if entry.title.lowercased().contains(q) { return .titleContains }
+        if title.contains(q) { return .titleContains }
         return nil
     }
 }
