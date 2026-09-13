@@ -92,6 +92,18 @@ You can interact with the user visually by modifying the Deepscape workspace —
 
 The DeepscapePreview target only syncs the `DeepscapePreview/` folder by default. Files from `Deepscape/` are included individually via `membershipExceptions` in the pbxproj (under "Exceptions for Deepscape folder in DeepscapePreview target"). When adding a new view or file that should be previewable in the DeepscapePreview scheme, add it (and its dependencies) to that `membershipExceptions` list.
 
+## Code Organization
+
+- Avoid god classes. Split code that can be semantically isolated into multiple files —
+  one concern per file. When you notice a file dealing with multiple concerns, suggest
+  refactoring it (offer; don't force — see the global "Architecture" preference).
+- Keep dumb presentation components separate from the business logic that renders them.
+  Make dumb components previewable in the DeepscapePreview target (see below).
+- Follow good established patterns when you notice them. Example: `LeaderKeyManager`
+  keeps only shared state and lifecycle in `LeaderKeyManager.swift`, while each feature
+  lives in a `LeaderKeyManager+<Feature>.swift` extension owning its `register…Bindings()`
+  and its own logic.
+
 ## Git
 
 The `.deepscape/` directory is gitignored — it contains local workspace configs and should not be committed.
