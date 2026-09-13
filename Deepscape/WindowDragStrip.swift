@@ -173,12 +173,20 @@ class WindowDragView: NSView {
     private func beginSystemDrag(with event: NSEvent, in window: NSWindow) {
         let ids = Self.visibleSurfaceIDs(in: window)
         SurfaceRegistry.shared.setDragShield(true, surfaceIDs: ids)
+        // The window is kept non-movable so a tab press can't drag it (see
+        // WindowManager.createWindow). This strip *is* the sanctioned move handle, so re-enable
+        // movement just for this drag and restore it when the drag ends. `performDrag` returns
+        // immediately (the server tracks the move), so the restore can't sit inline after it —
+        // it has to ride the same mouse-up `finish` that drops the shield. Leaving it `true`
+        // would re-arm the window server's hijack of tab press-drags after the first move.
+        let wasMovable = window.isMovable
         window.isMovable = true
 
         removeDragEndMonitors()
         let finish: () -> Void = { [weak self] in
             guard let self, self.dragEndLocalMonitor != nil || self.dragEndGlobalMonitor != nil else { return }
             self.removeDragEndMonitors()
+            window.isMovable = wasMovable
             // Nudge first, then drop the shield *after the nudge has been delivered* (via the
             // completion): recomputing hover while the shield still owns the pointer means
             // removing it leaves no fresh hover event to highlight a stray element. Removing
