@@ -156,6 +156,19 @@ final class SurfaceRegistry {
         host.tabViewStore?.onTabNotification?(surfaceID, title, body, transient, web)
     }
 
+    /// Deliver a JS-dialog attention cue to the window that currently hosts the surface (which
+    /// may differ from the one that created it), mirroring `deliverNotification`'s routing. The
+    /// host rings the owning tab unless it's the tab in view. Dropped if no window references it.
+    func deliverDialogAttention(surfaceID: UUID) {
+        guard let host = WindowController.allControllers.first(where: { controller in
+            controller.allTabs.contains { $0.surfaceID == surfaceID }
+        }) else {
+            debugLog("SurfaceRegistry: dialog attention for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
+            return
+        }
+        host.tabViewStore?.onTabDialog?(surfaceID)
+    }
+
     /// Bring a surface to the foreground: focus its owning tab in whichever window currently
     /// hosts it, make that window key, and activate the app. Used when a system-notification
     /// banner is clicked. Dropped if no window references the surface.

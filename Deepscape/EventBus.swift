@@ -22,6 +22,14 @@ struct Event: Identifiable {
 
 class EventBus: ObservableObject {
     static let shared = EventBus()
+
+    /// The event types that ring a tab: a notification (terminal / web `Notification`) and a
+    /// waiting JS dialog (alert / confirm / prompt). The tab strip highlights on either, and both
+    /// are cleared when the tab comes into view. A dialog is a separate type so it rings the tab
+    /// without `SystemNotificationForwarder` (which filters `type == "notification"`) mirroring it
+    /// to a system banner — alert/confirm/prompt aren't consent-gated.
+    static let tabAttentionTypes = ["notification", "dialog"]
+
     @Published private(set) var events: [Event] = []
 
     /// Per-event signal for non-UI subscribers (e.g. `SystemNotificationForwarder`) that

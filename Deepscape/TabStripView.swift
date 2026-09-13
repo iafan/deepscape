@@ -58,12 +58,18 @@ struct TabStripView: View {
         })
     }
 
-    /// True if the tab has a notification itself, or — for a tab that hosts a
+    /// Whether a tab has an attention cue — a notification or a waiting JS dialog (see
+    /// `EventBus.tabAttentionTypes`); both ring the tab identically.
+    private func hasAttention(_ tabID: UUID) -> Bool {
+        EventBus.tabAttentionTypes.contains { eventBus.has(sourceTabID: tabID, type: $0) }
+    }
+
+    /// True if the tab has an attention cue itself, or — for a tab that hosts a
     /// nested split/group — if any of its descendant tabs does.
     private func hasNotification(_ tab: Tab) -> Bool {
-        if eventBus.has(sourceTabID: tab.id, type: "notification") { return true }
+        if hasAttention(tab.id) { return true }
         return tab.pane.allGroups.contains { group in
-            group.tabs.contains { eventBus.has(sourceTabID: $0.id, type: "notification") }
+            group.tabs.contains { hasAttention($0.id) }
         }
     }
 

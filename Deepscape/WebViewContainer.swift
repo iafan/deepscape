@@ -239,6 +239,10 @@ class WebViewContainer: NSView {
     /// handler and dismiss. Passes down this pane's own corner rounding so the overlay's dim
     /// matches it.
     func presentJavaScriptDialog(_ sheet: MessageSheet) {
+        // Let the host ring this pane's tab when it isn't the one in view (a background tab or a
+        // backgrounded window) — the overlay itself is deferred until the tab is shown, so the
+        // ring is the only cue that a dialog is waiting.
+        coordinator?.onJavaScriptDialogPresented?()
         blockingOverlay.present(cornerRadii: paneCornerRadii,
                                 layout: { overlay, card in
                                     // Centered horizontally, a constant gap below the pane's top.

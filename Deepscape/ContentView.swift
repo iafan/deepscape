@@ -39,7 +39,7 @@ struct ContentView: View, ThemeResolvingHost {
             .onChange(of: windowController.selectedTabID) { _, newID in
                 if let newID {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                        EventBus.shared.clear(sourceTabID: newID, type: "notification")
+                        Self.clearTabAttention(newID)
                     }
                     windowController.isFindBarVisible = find.isVisible(newID)
                 } else {
@@ -49,7 +49,7 @@ struct ContentView: View, ThemeResolvingHost {
             .onChange(of: windowController.isWindowFocused) { _, focused in
                 if focused, let id = windowController.selectedTabID {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                        EventBus.shared.clear(sourceTabID: id, type: "notification")
+                        Self.clearTabAttention(id)
                     }
                 }
             }
@@ -185,6 +185,14 @@ struct ContentView: View, ThemeResolvingHost {
         }
     }
 
+    /// Clear both tab-attention event types (`EventBus.tabAttentionTypes`) for a tab that just
+    /// came into view.
+    static func clearTabAttention(_ tabID: UUID) {
+        for type in EventBus.tabAttentionTypes {
+            EventBus.shared.clear(sourceTabID: tabID, type: type)
+        }
+    }
+
     /// Store callbacks (search match info, tab notifications). Set once per layout.
     private func configureStoreCallbacks() {
         tabViewStore.onTabNotification = { [weak windowController] surfaceID, title, body, transient, web in
@@ -231,6 +239,22 @@ struct ContentView: View, ThemeResolvingHost {
                 sourceTabID: sourceTabID,
                 configPath: windowController?.configPath,
                 payload: payload
+            )
+        }
+        tabViewStore.onTabDialog = { [weak windowController] surfaceID in
+            // Ring the owning tab only when it isn't the one in view: an active, focused tab shows
+            // the dialog inline (and takes keyboard focus), so it needs no cue. Posted as a
+            // distinct "dialog" event — the tab strip rings on it just like a notification, but
+            // SystemNotificationForwarder ignores it, so an un-consented alert()/confirm()/prompt()
+            // never becomes a system banner. The ring clears when you select/focus the tab (below),
+            // by which point the deferred overlay has appeared.
+            let onActiveTab = windowController?.selectedSurfaceID == surfaceID
+                && windowController?.isWindowFocused == true
+            guard !onActiveTab else { return }
+            EventBus.shared.post(
+                type: "dialog",
+                sourceTabID: windowController?.tabID(forSurface: surfaceID),
+                configPath: windowController?.configPath
             )
         }
         tabViewStore.onOpenNewTab = { [weak windowController] sourceSurfaceID, url, background in

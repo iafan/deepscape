@@ -494,6 +494,13 @@ enum WebView {
         /// `TabViewStore.wireBrowserCoordinator`.
         var onWebNotification: ((_ title: String, _ body: String, _ meta: WebNotificationMeta) -> Void)?
 
+        /// Fired (browser surfaces only) when the page raises a JS dialog (alert / confirm /
+        /// prompt). Lets the host highlight the owning tab when it isn't the one in view — a
+        /// dialog on a background tab or a backgrounded window is otherwise invisible until you
+        /// switch to it. Unlike `onWebNotification` this rings the tab only (no system banner);
+        /// wired in `TabViewStore.wireBrowserCoordinator`.
+        var onJavaScriptDialogPresented: (() -> Void)?
+
         /// Fired (browser surfaces only) whenever the page title or URL changes, with an
         /// auto-title suitable for the tab: the page title, or the URL sans scheme when the
         /// page has no title. The host applies it only to tabs whose title is auto-managed.

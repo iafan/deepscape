@@ -29,6 +29,11 @@ class TabViewStore {
 
     var onTabNotification: ((_ surfaceID: UUID, _ title: String, _ body: String, _ transient: Bool, _ web: WebNotificationMeta?) -> Void)?
 
+    /// A surface raised a JS dialog (alert / confirm / prompt). The host rings the owning tab
+    /// when it isn't the one in view (a background tab or a backgrounded window), so a waiting
+    /// dialog is visible before you switch to it. Rings only — no system banner.
+    var onTabDialog: ((_ surfaceID: UUID) -> Void)?
+
     /// A browser surface asked to open `url` in a new tab (new-window link, middle-/command-
     /// click). Routed through `SurfaceRegistry` so it reaches the window that currently hosts
     /// the source surface; the host installs this to insert the tab next to the source.
@@ -591,6 +596,12 @@ class TabViewStore {
             SurfaceRegistry.shared.deliverNotification(
                 surfaceID: surfaceID, title: title, body: body,
                 transient: true, web: meta)
+        }
+        // A page raised a JS dialog: route through the same host-resolving path a notification
+        // uses so whichever window currently shows this surface can ring its tab (only when it
+        // isn't the tab in view).
+        coordinator.onJavaScriptDialogPresented = {
+            SurfaceRegistry.shared.deliverDialogAttention(surfaceID: surfaceID)
         }
         // Relay page title/URL changes so an auto-titled browser tab re-labels itself, and
         // feed the URL bar's history: a URL change records a visit, a real page title keeps
