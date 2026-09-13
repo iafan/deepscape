@@ -93,6 +93,19 @@ struct Tab: Identifiable, Hashable {
         title.count <= 30 ? title : String(title.prefix(29)) + "…"
     }
 
+    /// The title to show wherever this tab is presented to the user (tab pills, menus,
+    /// the "Move to" section header). When `title` is empty — the canonical state of an
+    /// auto-titled tab that has no explicit label yet, e.g. a fresh Browser/Terminal tab
+    /// or one whose title the user cleared — it falls back to the surface kind's default
+    /// name ("Browser"/"Terminal"/…), or "Group" for a container (`.split`/`.group`) tab.
+    /// A browser tab re-labels itself from its page as it loads (see `applyAutoTitle`), so
+    /// this fallback is only what shows before then. Single source of truth for the default
+    /// label, so the stored `title` can stay empty rather than duplicating the label string.
+    var displayTitle: String {
+        if !title.isEmpty { return title }
+        return surface.map { PaneBuilder.defaultTitle(forKind: $0.app) } ?? PaneBuilder.defaultContainerTitle
+    }
+
     /// The surface this tab shows, or nil when the tab is subdivided (`.split`).
     var surface: Surface? {
         if case .surface(let s) = pane { return s }

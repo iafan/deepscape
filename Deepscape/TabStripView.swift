@@ -83,9 +83,10 @@ struct TabStripView: View {
             // Pills show a title trimmed to 30 chars; the full title is a hover tooltip
             // (only when actually truncated, so short tabs get no redundant tooltip).
             items: tabs.map { tab in
-                let display = Tab.truncatedTitle(tab.title)
+                let full = tab.displayTitle
+                let display = Tab.truncatedTitle(full)
                 return .init(content: .text(display),
-                             tooltip: display == tab.title ? nil : tab.title)
+                             tooltip: display == full ? nil : full)
             },
             selectedIndex: tabs.firstIndex { $0.id == selectedTabID },
             highlightBgColor: highlightActive ? theme.color("colors.selectionBg") : nil,

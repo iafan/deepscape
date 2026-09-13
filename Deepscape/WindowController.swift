@@ -191,7 +191,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// title, falling back to the active pane's selected tab title.
     var windowMenuLabel: String {
         if let title = window?.title, !title.isEmpty { return title }
-        return activeGroup.selectedTab?.title ?? "Window"
+        return activeGroup.selectedTab?.displayTitle ?? "Window"
     }
 
     /// Receive a live `tab` moved in from another (or the same) window, appending it to

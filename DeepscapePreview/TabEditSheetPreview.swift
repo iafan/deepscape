@@ -74,7 +74,7 @@ struct TabEditSheetPreview: View {
             TabEditSheet(
                 mode: .terminal(initialDirectory: "", defaultDirectory: "~/Projects/Deepscape",
                                 currentDirectory: "~/Projects/Deepscape/app", command: "npm run dev", autorun: true),
-                title: "", autoTitle: true, currentTitle: "Terminal", fallbackTitle: "Terminal",
+                title: "", autoTitle: true, currentTitle: "Terminal",
                 onTerminalSubmit: { title, dir, cmd, run, auto in
                     lastAction = "Terminal: title=\(title) dir=\(dir ?? "nil") cmd=\(cmd ?? "nil") run=\(run) auto=\(auto)"
                 }
@@ -82,7 +82,7 @@ struct TabEditSheetPreview: View {
         case .titleOnly:
             TabEditSheet(
                 mode: .titleOnly, title: "Group", autoTitle: false,
-                currentTitle: "Group", fallbackTitle: "Group",
+                currentTitle: "Group",
                 onTitleSubmit: { title, auto in lastAction = "Title: \(title) auto=\(auto)" }
             )
         }

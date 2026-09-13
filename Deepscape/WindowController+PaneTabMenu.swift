@@ -257,7 +257,6 @@ extension WindowController {
                                     autorun: tab.surface?.terminal?.autorun ?? false),
                     title: tab.title, autoTitle: tab.autoTitle,
                     currentTitle: PaneBuilder.defaultTitle(forKind: .terminal),
-                    fallbackTitle: PaneBuilder.defaultTitle(forKind: .terminal),
                     onTerminalSubmit: onTerminalSubmit,
                     dismiss: dismiss
                 )
@@ -269,13 +268,14 @@ extension WindowController {
                 group.tabs[i].title = newTitle
                 group.tabs[i].autoTitle = autoTitle
             }
-            // The label a cleared field reverts to: the surface kind's default name, or
-            // "Group" for a container (split/group) tab.
-            let fallbackTitle = tab.surface.map { PaneBuilder.defaultTitle(forKind: $0.app) } ?? PaneBuilder.defaultContainerTitle
+            // The field's placeholder (shown while auto-titled): the surface kind's default
+            // name, or "Group" for a container (split/group) tab — the same label an empty
+            // title resolves to via `Tab.displayTitle`.
+            let placeholderTitle = tab.surface.map { PaneBuilder.defaultTitle(forKind: $0.app) } ?? PaneBuilder.defaultContainerTitle
             SheetPresenter.present(on: window) { dismiss in
                 TabEditSheet(
                     mode: .titleOnly, title: tab.title, autoTitle: tab.autoTitle,
-                    currentTitle: fallbackTitle, fallbackTitle: fallbackTitle,
+                    currentTitle: placeholderTitle,
                     onTitleSubmit: onTitleSubmit,
                     dismiss: dismiss
                 )
@@ -761,7 +761,7 @@ extension WindowController {
         // drag-strip menu, which surfaces tabs the hidden bar can't).
         if paneToolbarHidden(group) && !group.tabs.isEmpty {
             for (i, tab) in group.tabs.enumerated() {
-                let item = NSMenuItem(title: tab.title, action: #selector(paneContextSelectTab(_:)), keyEquivalent: "")
+                let item = NSMenuItem(title: tab.displayTitle, action: #selector(paneContextSelectTab(_:)), keyEquivalent: "")
                 item.target = self
                 item.representedObject = ["group": group, "index": i]
                 let isSelected = tab.id == group.selectedTabID

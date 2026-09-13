@@ -27,9 +27,6 @@ struct TabEditSheet: View {
     /// The tab's current automatic title: shown as the title field's placeholder and offered
     /// via a "Use current title" link. Empty when there is none.
     private let currentTitle: String
-    /// The title a cleared field reverts to (terminal / titleOnly). Browser derives it from
-    /// the resolved URL instead.
-    private let fallbackTitle: String
     /// Resolves a browser URL string to a URL + default title; nil when the input is invalid
     /// (submit is then blocked and the sheet stays open). Injected so this view needn't
     /// depend on InputResolver, keeping it buildable in the preview target.
@@ -50,7 +47,6 @@ struct TabEditSheet: View {
     @FocusState private var titleFocused: Bool
 
     init(mode: Mode, title: String, autoTitle: Bool, currentTitle: String = "",
-         fallbackTitle: String = "",
          resolveURL: @escaping (String) -> (url: URL, defaultTitle: String)? = { _ in nil },
          onBrowserSubmit: @escaping (URL?, String, Bool, Bool) -> Void = { _, _, _, _ in },
          onTerminalSubmit: @escaping (String, String?, String?, Bool, Bool) -> Void = { _, _, _, _, _ in },
@@ -60,7 +56,6 @@ struct TabEditSheet: View {
         self.originalTitle = title
         self.originalAutoTitle = autoTitle
         self.currentTitle = currentTitle
-        self.fallbackTitle = fallbackTitle
         self.resolveURL = resolveURL
         self.onBrowserSubmit = onBrowserSubmit
         self.onTerminalSubmit = onTerminalSubmit
@@ -158,13 +153,14 @@ struct TabEditSheet: View {
     }
 
     /// Resolve the title field into a final title and its auto-managed flag:
-    /// - cleared   → `defaultWhenEmpty`, auto-managed (the tab reverts to auto-labeling)
+    /// - cleared   → empty + auto-managed (the tab reverts to auto-labeling; the empty
+    ///               title shows the kind's default label via `Tab.displayTitle`)
     /// - edited    → the typed title, sticky (user-chosen)
     /// - unchanged → the original title, keeping whatever flag it had
-    private func resolveTitle(defaultWhenEmpty: String) -> (title: String, autoTitle: Bool) {
+    private func resolveTitle() -> (title: String, autoTitle: Bool) {
         let typed = titleText.trimmingCharacters(in: .whitespaces)
         if typed.isEmpty {
-            return (defaultWhenEmpty, true)
+            return ("", true)
         } else if typed != originalTitle {
             return (typed, false)
         } else {
@@ -180,12 +176,12 @@ struct TabEditSheet: View {
             // resolve to a valid URL, otherwise keep the sheet open.
             let resolved = input.isEmpty ? nil : resolveURL(input)
             if !input.isEmpty, resolved == nil { return }
-            let (title, autoTitle) = resolveTitle(defaultWhenEmpty: resolved?.defaultTitle ?? "")
+            let (title, autoTitle) = resolveTitle()
             onBrowserSubmit(resolved?.url, title, autoTitle, autoOpen)
             dismiss()
 
         case .terminal:
-            let (title, autoTitle) = resolveTitle(defaultWhenEmpty: fallbackTitle)
+            let (title, autoTitle) = resolveTitle()
             let trimmedDir = dirText.trimmingCharacters(in: .whitespaces)
             // Store an absolute path so it round-trips regardless of the app's cwd; expand a
             // leading ~ the way the shell would.
@@ -196,7 +192,7 @@ struct TabEditSheet: View {
             dismiss()
 
         case .titleOnly:
-            let (title, autoTitle) = resolveTitle(defaultWhenEmpty: fallbackTitle)
+            let (title, autoTitle) = resolveTitle()
             onTitleSubmit(title, autoTitle)
             dismiss()
         }
@@ -215,11 +211,11 @@ struct TabEditSheet: View {
     TabEditSheet(
         mode: .terminal(initialDirectory: "", defaultDirectory: "~/Projects/Deepscape",
                         currentDirectory: "~/Projects/Deepscape/app", command: "npm run dev", autorun: true),
-        title: "", autoTitle: true, currentTitle: "Terminal", fallbackTitle: "Terminal"
+        title: "", autoTitle: true, currentTitle: "Terminal"
     )
 }
 
 #Preview("Title only") {
     TabEditSheet(mode: .titleOnly, title: "Group", autoTitle: false,
-                 currentTitle: "Group", fallbackTitle: "Group")
+                 currentTitle: "Group")
 }
