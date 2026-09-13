@@ -81,6 +81,26 @@ final class URLHistoryStore: URLHistoryProviding, URLHistoryRecording {
         dirtyKeys.insert(key)
     }
 
+    /// Forget a history entry entirely — drop it from the in-memory cache and delete its row
+    /// now (not via the dirty-set flush, which only upserts). A no-op for a URL not in history.
+    func removeEntry(url: URL) {
+        let key = url.absoluteString
+        guard cache.removeValue(forKey: key) != nil else { return }
+        dirtyKeys.remove(key)
+        guard let db else { return }
+        let sql = "DELETE FROM visits WHERE url = ?;"
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            debugLog("URLHistoryStore: failed to prepare delete: \(lastErrorMessage)")
+            return
+        }
+        defer { sqlite3_finalize(stmt) }
+        sqlite3_bind_text(stmt, 1, key, -1, SQLITE_TRANSIENT)
+        if sqlite3_step(stmt) != SQLITE_DONE {
+            debugLog("URLHistoryStore: delete failed for \(key): \(lastErrorMessage)")
+        }
+    }
+
     /// Set a title on an already-cached entry without counting a hit — a page whose title
     /// arrived after its visit was recorded. A no-op for a URL not already in history, so a
     /// redirect/auto-open page's title can't create an entry the visit itself wouldn't.

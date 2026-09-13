@@ -51,6 +51,8 @@ protocol URLHistoryRecording: AnyObject {
     /// Update just the stored title for an already-recorded URL (a page whose title
     /// arrives after the visit was recorded), without counting another hit.
     func updateTitle(url: URL, title: String)
+    /// Forget a history entry entirely (e.g. the user deleted it from the suggestions popup).
+    func removeEntry(url: URL)
 }
 
 // MARK: - Ranking

@@ -46,6 +46,9 @@ struct URLBarView: View {
     var onReload: () -> Void
     var onHome: () -> Void
     var onSubmit: (String) -> Void
+    /// Forget a history entry (forward-delete on a highlighted suggestion). No-op by default
+    /// so contexts without history wiring can omit it.
+    var onDeleteSuggestion: (URLHistoryEntry) -> Void = { _ in }
 
     /// The text being edited. Kept in sync with `urlString` while the field is unfocused,
     /// so live navigation updates the address, but never clobbered mid-edit.
@@ -101,6 +104,15 @@ struct URLBarView: View {
             let next = i + delta
             selectedIndex = (next < 0 || next >= suggestions.count) ? nil : next
         }
+    }
+
+    /// Forget the highlighted suggestion: remove it from history and drop it from the list,
+    /// keeping the highlight on the row that slides into its place so repeated deletes work.
+    private func deleteSelectedSuggestion() {
+        guard let i = selectedIndex, suggestions.indices.contains(i) else { return }
+        onDeleteSuggestion(suggestions[i])
+        suggestions.remove(at: i)
+        selectedIndex = suggestions.isEmpty ? nil : min(i, suggestions.count - 1)
     }
 
     /// Commit: if a suggestion is highlighted, navigate to it; otherwise submit the typed
@@ -204,6 +216,12 @@ struct URLBarView: View {
                 .onKeyPress(.escape) {
                     guard showSuggestions else { return .ignored }
                     dismissSuggestions(); return .handled
+                }
+                // Forward-delete (fn+Delete) on a highlighted suggestion forgets that history
+                // entry. Only intercepted while one is highlighted — otherwise it edits text.
+                .onKeyPress(.deleteForward) {
+                    guard showSuggestions, selectedIndex != nil else { return .ignored }
+                    deleteSelectedSuggestion(); return .handled
                 }
                 .onSubmit { commit() }
         }
@@ -411,7 +429,8 @@ struct BrowserURLBar: View {
                 }
             },
             onHome: { if let initialURL { nav.loadURL(initialURL) } },
-            onSubmit: { submit($0) }
+            onSubmit: { submit($0) },
+            onDeleteSuggestion: { URLHistoryStore.shared.removeEntry(url: $0.url) }
         )
         .onAppear { nav.attach(store: store, surfaceID: surfaceID) }
         .onChange(of: surfaceID) { _, _ in nav.attach(store: store, surfaceID: surfaceID) }
