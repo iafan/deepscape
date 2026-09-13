@@ -603,6 +603,11 @@ class TabViewStore {
         coordinator.onJavaScriptDialogPresented = {
             SurfaceRegistry.shared.deliverDialogAttention(surfaceID: surfaceID)
         }
+        // The dialog was dismissed: refocus its surface in place so its tab goes active and the
+        // pending-dialog highlight clears, without raising the window.
+        coordinator.onJavaScriptDialogDismissed = {
+            SurfaceRegistry.shared.focusDialogOwner(surfaceID: surfaceID)
+        }
         // Relay page title/URL changes so an auto-titled browser tab re-labels itself, and
         // feed the URL bar's history: a URL change records a visit, a real page title keeps
         // the stored title fresh (the auto-title fallback is a URL string, so read the web

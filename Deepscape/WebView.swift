@@ -501,6 +501,12 @@ enum WebView {
         /// wired in `TabViewStore.wireBrowserCoordinator`.
         var onJavaScriptDialogPresented: (() -> Void)?
 
+        /// Fired (browser surfaces only) when a JS dialog is dismissed, so the host can return
+        /// keyboard focus to the owning surface in place (without raising its window). That
+        /// re-focus is what makes its tab the active one and clears the pending-dialog highlight.
+        /// Wired in `TabViewStore.wireBrowserCoordinator`.
+        var onJavaScriptDialogDismissed: (() -> Void)?
+
         /// Fired (browser surfaces only) whenever the page title or URL changes, with an
         /// auto-title suitable for the tab: the page title, or the URL sans scheme when the
         /// page has no title. The host applies it only to tabs whose title is auto-managed.

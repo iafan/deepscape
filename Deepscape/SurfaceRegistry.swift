@@ -169,6 +169,17 @@ final class SurfaceRegistry {
         host.tabViewStore?.onTabDialog?(surfaceID)
     }
 
+    /// A surface's JS dialog was dismissed: return keyboard focus to it in whichever window now
+    /// hosts it, without raising that window (see `WindowController.focusSurfaceInPlace`). Focus
+    /// returning to the owning surface is what makes its tab the active one and clears its
+    /// pending-dialog highlight. Dropped if no window references the surface.
+    func focusDialogOwner(surfaceID: UUID) {
+        guard let host = WindowController.allControllers.first(where: { controller in
+            controller.allTabs.contains { $0.surfaceID == surfaceID }
+        }) else { return }
+        host.focusSurfaceInPlace(surfaceID)
+    }
+
     /// Bring a surface to the foreground: focus its owning tab in whichever window currently
     /// hosts it, make that window key, and activate the app. Used when a system-notification
     /// banner is clicked. Dropped if no window references the surface.

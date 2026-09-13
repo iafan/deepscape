@@ -262,6 +262,9 @@ class WebViewContainer: NSView {
 
     func dismissJavaScriptDialog() {
         _blockingOverlay?.dismiss()
+        // Return keyboard focus to this surface (in place, no window raise): that makes its tab
+        // the active one, which is what clears the pending-dialog highlight.
+        coordinator?.onJavaScriptDialogDismissed?()
     }
 }
 

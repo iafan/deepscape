@@ -130,21 +130,43 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// raise the window, and activate the app. Used when a system-notification banner for
     /// this surface is clicked. No-op if this window no longer owns the surface.
     func focusSurface(_ surfaceID: UUID) {
-        guard let group = rootPane.allGroups.first(where: { group in
-                  group.tabs.contains { $0.surfaceID == surfaceID }
-              }),
-              let tab = group.tabs.first(where: { $0.surfaceID == surfaceID }) else { return }
+        guard let (group, tab) = groupAndTab(forSurface: surfaceID) else { return }
         revealGroup(group, selectTab: tab.id)
     }
 
+    /// Focus a surface *without* raising the window or activating the app: select its owning
+    /// tab (and any ancestor tabs on the path to it), make its pane active, and give its view
+    /// keyboard focus. Used on JS-dialog dismiss to return focus to the page that owned the
+    /// dialog — which is what makes its tab the active one and clears the pending-dialog
+    /// highlight — while leaving the window ordering the user already chose untouched. No-op if
+    /// this window no longer owns the surface.
+    func focusSurfaceInPlace(_ surfaceID: UUID) {
+        guard let (group, tab) = groupAndTab(forSurface: surfaceID) else { return }
+        focusGroup(group, selectTab: tab.id)
+    }
+
+    /// The group and tab hosting `surfaceID` in this window's pane tree, or nil if absent.
+    private func groupAndTab(forSurface surfaceID: UUID) -> (TabGroup, Tab)? {
+        guard let group = rootPane.allGroups.first(where: { group in
+                  group.tabs.contains { $0.surfaceID == surfaceID }
+              }),
+              let tab = group.tabs.first(where: { $0.surfaceID == surfaceID }) else { return nil }
+        return (group, tab)
+    }
+
     /// Bring `group`'s pane to the foreground: raise and key this window, activate the app,
-    /// and select every ancestor tab on the path to `group` — so a group nested behind
-    /// unselected parent tabs isn't left hidden — then optionally select `selectTab` within
-    /// it and make it the active pane. Shared by banner-click focus (`focusSurface`) and the
+    /// then focus the group in place. Used by banner-click focus (`focusSurface`) and the
     /// layout-tree navigator.
     func revealGroup(_ group: TabGroup, selectTab: UUID?) {
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        focusGroup(group, selectTab: selectTab)
+    }
+
+    /// Select every ancestor tab on the path to `group` — so a group nested behind unselected
+    /// parent tabs isn't left hidden — then optionally select `selectTab` within it and make it
+    /// the active pane. The in-place part of `revealGroup`, without raising the window.
+    func focusGroup(_ group: TabGroup, selectTab: UUID?) {
         for (ancestor, ancestorTabID) in rootPane.revealPath(to: group) ?? [] {
             ancestor.select(ancestorTabID)
         }
