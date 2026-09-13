@@ -98,14 +98,14 @@ struct TabEditSheet: View {
             switch mode {
             case let .browser(_, currentURL, _):
                 fieldRow(label: "Initial URL:",
-                         link: currentURL.isEmpty ? nil : ("Use current URL", { urlText = currentURL })) {
+                         link: currentURL.isEmpty || urlText == currentURL ? nil : ("Use current URL", { urlText = currentURL })) {
                     TextField(currentURL, text: $urlText)
                 }
                 Toggle("Auto-open", isOn: $autoOpen)
 
             case let .terminal(_, defaultDirectory, currentDirectory, _, _):
                 fieldRow(label: "Initial working directory:",
-                         link: currentDirectory.isEmpty ? nil : ("Use current directory", { dirText = currentDirectory })) {
+                         link: currentDirectory.isEmpty || dirText == currentDirectory ? nil : ("Use current directory", { dirText = currentDirectory })) {
                     TextField(currentDirectory.isEmpty ? defaultDirectory : currentDirectory, text: $dirText)
                 }
                 fieldRow(label: "Command:", link: nil) {
