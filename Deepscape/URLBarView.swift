@@ -75,15 +75,15 @@ struct URLBarView: View {
     /// Whether the popup should currently be visible.
     private var showSuggestions: Bool { isFocused && !suggestions.isEmpty }
 
-    /// Re-query the provider for the current text. An empty field yields the top sites
-    /// (focusing an empty field surfaces the most-visited sites); anything typed is matched.
+    /// Re-query the provider for the current text. An empty field shows nothing — the popup
+    /// only appears once something is typed; anything typed is matched.
     private func refreshSuggestions() {
-        guard isFocused, let historyProvider else {
+        let query = editText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isFocused, !query.isEmpty, let historyProvider else {
             suggestions = []
             selectedIndex = nil
             return
         }
-        let query = editText.trimmingCharacters(in: .whitespacesAndNewlines)
         suggestions = historyProvider.suggestions(for: query, limit: suggestionLimit)
         // Keep the highlight in range; default to no highlight so Return submits the typed
         // text unless the user has explicitly arrowed into the list.

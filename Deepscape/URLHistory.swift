@@ -35,8 +35,8 @@ struct URLHistoryEntry: Identifiable, Equatable {
 /// queries it on every keystroke, so a conforming store serves from an in-memory cache.
 protocol URLHistoryProviding: AnyObject {
     /// Ranked suggestions for `query` (already trimmed by the caller is fine), best first,
-    /// capped at `limit`. An empty query yields the most-hit entries (the "most visited"
-    /// behavior when the field is focused but empty).
+    /// capped at `limit`. An empty query yields the most-hit entries; the URL bar doesn't
+    /// query with an empty field (it shows no popup until something is typed).
     func suggestions(for query: String, limit: Int) -> [URLHistoryEntry]
 }
 
