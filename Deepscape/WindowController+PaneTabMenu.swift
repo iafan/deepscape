@@ -51,6 +51,9 @@ extension WindowController {
         // seed, auto-open doesn't apply, so the tab loads immediately (no open card).
         let surface = Surface(content: .browser(.init(currentUrl: url,
                               injectScripts: source.surface?.browser?.injectScripts ?? [])))
+        // Opening a link in a new tab is explicit navigation (like a same-tab link click), so
+        // record its first load in history — unlike a config seed or restored tab.
+        tabViewStore?.markUserInitiatedInitialLoad(surface.id)
         let tab = Tab(title: title, surface: surface, styleOverride: source.styleOverride)
         group.tabs.insert(tab, at: sourceIndex + 1)
         guard !background else { return }

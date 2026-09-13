@@ -51,7 +51,7 @@ Right-click a browser tab and choose **Show URL Bar** to reveal an in-content ad
 
 As you type in the address field, a popup suggests places you've been before, matched against the site's domain, URL, and page title. Suggestions are ranked by how often you've visited them, so a frequently used site surfaces from a single letter — type `y` and `youtube.com` leads the list once it's your most-visited `y…` site. Focusing an empty field shows your most-visited sites. Use ↑/↓ to move through the list and Return to open the highlighted suggestion (or press Return with nothing highlighted to go to exactly what you typed); Esc dismisses the popup, and clicking a row opens it.
 
-History is kept in `~/.deepscape/browser-history.db3` (created automatically) and records the URL, last known page title, when it was first and last visited, and a visit count. Every web page (`http`/`https`) and local file (`file://`) you open is remembered, except search-result pages; the database is updated in the background a few minutes after changes and once more at quit.
+History is kept in `~/.deepscape/browser-history.db3` (created automatically) and records the URL, last known page title, when it was first and last visited, and a visit count. History records only pages you navigate to explicitly — a web page (`http`/`https`) or local file (`file://`) you go to from the address bar, the Home button, a suggestion, a link, or a form submission (a redirect records where it lands). Pages that open on their own aren't counted: automatic redirects, tabs restored from your last session, and workspace-configured tabs — nor are search-result pages. The database is updated in the background a few minutes after changes and once more at quit.
 
 ### Links that open new tabs or windows
 

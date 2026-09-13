@@ -608,10 +608,11 @@ class TabViewStore {
         coordinator.onJavaScriptDialogDismissed = {
             SurfaceRegistry.shared.focusDialogOwner(surfaceID: surfaceID)
         }
-        // Relay page title/URL changes so an auto-titled browser tab re-labels itself, and
-        // feed the URL bar's history: a URL change records a visit, a real page title keeps
-        // the stored title fresh (the auto-title fallback is a URL string, so read the web
-        // view's actual title rather than the relayed value).
+        // Relay page title/URL changes so an auto-titled browser tab re-labels itself, and keep
+        // the stored history title fresh: a real page title updates the entry recorded for its
+        // URL (a no-op if that URL was never explicitly visited, so a redirect/auto-open page's
+        // title can't create an entry). The auto-title fallback is a URL string, so read the web
+        // view's actual title rather than the relayed value.
         coordinator.onAutoTitle = { [weak coordinator] title in
             SurfaceRegistry.shared.deliverAutoTitle(surfaceID: surfaceID, title: title)
             if let url = coordinator?.wkWebView?.url,
@@ -619,11 +620,14 @@ class TabViewStore {
                 URLHistoryStore.shared.updateTitle(url: url, title: pageTitle)
             }
         }
-        coordinator.onLiveURLChanged = { [weak coordinator] url in
+        coordinator.onLiveURLChanged = { url in
             SurfaceRegistry.shared.deliverLiveURL(surfaceID: surfaceID, url: url)
-            if let url {
-                URLHistoryStore.shared.recordVisit(url: url, title: coordinator?.wkWebView?.title)
-            }
+        }
+        // Grow the URL bar's history — but only for pages the user navigated to explicitly (an
+        // address-bar / Home / suggestion load, a link click or form submit), never a page-driven
+        // redirect or an auto-opened / restored tab. Fired at commit with the URL landed on.
+        coordinator.onExplicitNavigation = { [weak coordinator] url in
+            URLHistoryStore.shared.recordVisit(url: url, title: coordinator?.wkWebView?.title)
         }
         coordinator.observeAutoTitle()
         reg.coordinators[surfaceID] = coordinator
@@ -661,6 +665,17 @@ class TabViewStore {
         return webView
     }
 
+    /// Surface IDs whose initial browser load is user-initiated (a URL typed into a fresh tab).
+    /// Consumed once when the web view is built, so that first load is recorded in history while
+    /// config-seeded and session-restored auto-opens are not.
+    private var userInitiatedInitialLoads: Set<UUID> = []
+
+    /// Mark a fresh tab's first browser load as user-initiated (called when the user submits a
+    /// URL into a URL-less tab), so it's recorded in history once its web view loads.
+    func markUserInitiatedInitialLoad(_ surfaceID: UUID) {
+        userInitiatedInitialLoads.insert(surfaceID)
+    }
+
     private func createView(surfaceID: UUID, title: String, surface: Surface, projectDir: String?) -> NSView {
         switch surface.app {
         case .new, .detachedPlaceholder:
@@ -679,9 +694,12 @@ class TabViewStore {
             // A recycle stashed the prior webview's session state; rebuild without an initial
             // load and restore it instead, so the fresh process lands where the old one was.
             let restoreState = pendingRestoreState.removeValue(forKey: surfaceID)
+            // Record this first load in history only when the user typed it into a fresh tab —
+            // never a config seed or a restored session (both are auto-opens).
+            let userInitiated = userInitiatedInitialLoads.remove(surfaceID) != nil
             let (container, webView, coordinator) = WebView.createWebView(
                 url: restoreState == nil ? url : nil, injectScripts: injectScripts,
-                schemeHandler: schemeHandler, enableAdBlock: true
+                schemeHandler: schemeHandler, enableAdBlock: true, userInitiatedLoad: userInitiated
             )
             if let restoreState { webView.interactionState = restoreState }
             wireBrowserCoordinator(coordinator, surfaceID: surfaceID, injectScripts: injectScripts)

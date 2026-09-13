@@ -31,10 +31,6 @@ final class URLHistoryStore: URLHistoryProviding, URLHistoryRecording {
     private let flushInterval: TimeInterval = 300  // 5 minutes
     private var isTerminating = false
 
-    /// The most recently recorded URL and when — collapses the burst of identical URL
-    /// changes a single navigation can emit (redirects, KVO re-fires) into one hit.
-    private var lastRecorded: (key: String, at: Date)?
-
     /// SQLite wants to copy bound text (the Swift string's buffer is transient).
     private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
@@ -68,14 +64,6 @@ final class URLHistoryStore: URLHistoryProviding, URLHistoryRecording {
         let key = url.absoluteString
         let now = Date()
 
-        // Collapse a single navigation's repeated URL notifications into one hit.
-        if let last = lastRecorded, last.key == key, now.timeIntervalSince(last.at) < 2 {
-            // Still let a title that arrived after the visit land.
-            if let title, !title.isEmpty { applyTitle(title, to: key, at: now) }
-            return
-        }
-        lastRecorded = (key, now)
-
         if var entry = cache[key] {
             entry.hitCount += 1
             entry.lastVisited = now
@@ -93,18 +81,14 @@ final class URLHistoryStore: URLHistoryProviding, URLHistoryRecording {
         dirtyKeys.insert(key)
     }
 
+    /// Set a title on an already-cached entry without counting a hit — a page whose title
+    /// arrived after its visit was recorded. A no-op for a URL not already in history, so a
+    /// redirect/auto-open page's title can't create an entry the visit itself wouldn't.
     func updateTitle(url: URL, title: String) {
         guard shouldRecord(url), !title.isEmpty else { return }
-        applyTitle(title, to: url.absoluteString, at: nil)
-    }
-
-    /// Set a title on an already-cached entry without counting a hit. `at`, when given,
-    /// also freshens the last-visited time (used when a title lands during the dedupe
-    /// window of a just-recorded visit).
-    private func applyTitle(_ title: String, to key: String, at date: Date?) {
+        let key = url.absoluteString
         guard var entry = cache[key], entry.title != title else { return }
         entry.title = title
-        if let date { entry.lastVisited = date }
         cache[key] = entry
         dirtyKeys.insert(key)
     }

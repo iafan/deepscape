@@ -45,7 +45,8 @@ protocol URLHistoryProviding: AnyObject {
 protocol URLHistoryRecording: AnyObject {
     /// Record a visit to `url`, bumping its hit count and last-visited time (and creating
     /// the entry on first sight). `title`, when non-nil and non-empty, updates the stored
-    /// title. Safe to call repeatedly for the same live URL — see `recordVisit`'s dedupe.
+    /// title. Each call counts one visit, so the caller invokes it once per navigation the
+    /// user made explicitly (a committed link/address load), not on every URL change.
     func recordVisit(url: URL, title: String?)
     /// Update just the stored title for an already-recorded URL (a page whose title
     /// arrives after the visit was recorded), without counting another hit.

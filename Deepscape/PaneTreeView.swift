@@ -547,6 +547,12 @@ struct PaneView: View, ThemeResolvingHost {
                                                 // page's real title lands via applyAutoTitle once it loads.
                                                 // Keep the bar shown so it doesn't blink out when the web
                                                 // view appears (matching the navigated-away auto-reveal).
+                                                // Typing into a fresh tab is explicit navigation, so
+                                                // record this first load in history (unlike a config
+                                                // seed or a restored tab, whose loads are auto-opens).
+                                                if let id = tab.surfaceID {
+                                                    store.markUserInitiatedInitialLoad(id)
+                                                }
                                                 setSelected {
                                                     $0.showURLBar = true
                                                     $0.updateSurface { $0.browser?.currentUrl = url }

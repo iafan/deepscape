@@ -504,11 +504,10 @@ final class BrowserNavState: ObservableObject {
     func reloadFromOrigin() { coordinator?.reloadFromOrigin() }
 
     /// Load a known URL in place (e.g. the Home button's initial URL, or a resolved
-    /// address) — no input resolution.
+    /// address) — no input resolution. Goes through `loadUserRequested` so it's treated as an
+    /// explicit, user-initiated navigation and recorded in history when it commits.
     func loadURL(_ url: URL) {
-        guard let webView else { return }
-        coordinator?.currentURL = url
-        WebView.load(url, in: webView)
+        coordinator?.loadUserRequested(url)
     }
 
     deinit { observations.forEach { $0.invalidate() } }

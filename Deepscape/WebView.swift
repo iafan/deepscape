@@ -265,6 +265,7 @@ enum WebView {
         injectScripts: [URL] = [],
         schemeHandler: WKURLSchemeHandler? = nil,
         enableAdBlock: Bool = false,
+        userInitiatedLoad: Bool = false,
         configuration: WKWebViewConfiguration? = nil
     ) -> (WebViewContainer, WKWebView, Coordinator) {
         let coordinator = Coordinator()
@@ -320,6 +321,9 @@ enum WebView {
         webView.navigationDelegate = coordinator
         webView.uiDelegate = coordinator
         if let url {
+            // A user-typed fresh tab's first load is explicit (recorded in history); a config
+            // seed or a restored session is an auto-open and isn't.
+            coordinator.explicitLoadPending = userInitiatedLoad
             // Gate a browser tab's very first navigation on the ad-block engine being ready, so
             // the first page load isn't served before blocking is active. On a warm cache this
             // is a sub-second wait; only a cold recompile makes it noticeable. Non-adblock tabs,
@@ -515,6 +519,23 @@ enum WebView {
         /// view's current URL. The host uses it to auto-reveal the URL bar once the page has
         /// navigated away from the tab's initial (seed) URL.
         var onLiveURLChanged: ((URL?) -> Void)?
+        /// Fired at `didCommit` with the committed URL when the navigation was user-initiated —
+        /// a link click or form submit, or an address-bar / Home / suggestion / fresh-tab load
+        /// (see `explicitLoadPending`). This is the single hook that grows URL-bar history, so
+        /// page-driven redirects, back/forward, reloads and auto-opened tabs never count. The
+        /// committed URL is where any server-redirect chain actually landed.
+        var onExplicitNavigation: ((URL) -> Void)?
+        /// True from when the user explicitly asks for a load — an address-bar submit, the Home
+        /// button, or a chosen suggestion (see `loadUserRequested`), or a user-typed fresh tab's
+        /// first load (see `createWebView(userInitiatedLoad:)`) — until that navigation commits.
+        /// It's what lets `decidePolicyFor` treat the resulting `.other`-typed load, and any
+        /// HTTPS upgrade or server redirect within it, as user-initiated. A page-driven `.other`
+        /// navigation (a JS redirect, a meta refresh) and a config-seeded or session-restored
+        /// auto-open never set it, so they aren't recorded in history.
+        var explicitLoadPending = false
+        /// The explicit classification of the in-flight main-frame navigation, decided in
+        /// `decidePolicyFor` and read at `didCommit` to gate `onExplicitNavigation`.
+        private var pendingNavigationIsExplicit = false
         /// Fired whenever `displayURL` or `canNavigateBack` may have changed — a live URL
         /// change, a commit, or a navigation error being set or cleared — so a bound URL bar
         /// can refresh. Reacting to error changes (not just URL changes) is what keeps a
@@ -589,6 +610,24 @@ enum WebView {
             }
         }
 
+        /// Load a URL the user explicitly asked for (address-bar submit, Home button, or a
+        /// chosen history suggestion), marking the navigation so — unlike a page-driven redirect
+        /// or a seeded auto-open — it's recorded in history when it commits.
+        func loadUserRequested(_ url: URL) {
+            guard let webView = wkWebView else { return }
+            explicitLoadPending = true
+            currentURL = url
+            WebView.load(url, in: webView)
+        }
+
+        /// Clear the explicit-navigation intent when a navigation ends without committing — a
+        /// surfaced failure or a download — so a stale flag can't misclassify a later page-driven
+        /// load as explicit.
+        private func clearNavigationIntent() {
+            explicitLoadPending = false
+            pendingNavigationIsExplicit = false
+        }
+
         /// Start relaying page title/URL changes through `onAutoTitle`. Called once, after
         /// `wkWebView` is set, for browser surfaces only.
         func observeAutoTitle() {
@@ -606,7 +645,7 @@ enum WebView {
                 self.fireAutoTitle()
                 // Skip about:blank: it's not a real destination, and WKWebView reports it while
                 // the web view is torn down (e.g. on suspend). Feeding it to onLiveURLChanged
-                // would spuriously reveal the URL bar and record a bogus history visit.
+                // would spuriously reveal the URL bar.
                 if wv.url?.absoluteString != "about:blank" {
                     self.onLiveURLChanged?(wv.url)
                 }
@@ -693,6 +732,13 @@ enum WebView {
             // The reliable record of where the page actually is (see committedURL). Also drives
             // the URL bar back to this URL once a provisional error over it is dismissed.
             committedURL = webView.url
+            // Grow URL-bar history only for a user-initiated arrival (see explicitLoadPending);
+            // the committed URL is where any server-redirect chain actually landed. Then reset
+            // the intent flags so a later page-driven navigation isn't misread as explicit.
+            if pendingNavigationIsExplicit, let url = webView.url {
+                onExplicitNavigation?(url)
+            }
+            clearNavigationIntent()
             urlStaleAfterProvisionalFailure = false
             // An upgraded load that committed neither failed nor needs a fallback; drop its mark.
             HTTPSUpgradeManager.shared.noteCommitted(webView.url)
@@ -839,6 +885,19 @@ enum WebView {
             // it replaces stayed fully under the old one. No-op unless a toggle is pending.
             if navigationAction.targetFrame?.isMainFrame ?? true {
                 AdBlockManager.shared.applyPendingStateIfNeeded(for: self)
+                // Classify this navigation for history (read at didCommit). A link click or form
+                // submit is inherently explicit: raise the sticky intent flag so it survives a
+                // server redirect or our own HTTPS-upgrade re-load — both re-enter here typed
+                // `.other` — through to commit. A user load (address bar / Home / suggestion /
+                // fresh tab) already raised it; a page-driven `.other` navigation never does, so
+                // it stays unrecorded. Back/forward and reload revisit an already-recorded page.
+                switch navigationAction.navigationType {
+                case .linkActivated, .formSubmitted:
+                    explicitLoadPending = true
+                default:
+                    break
+                }
+                pendingNavigationIsExplicit = explicitLoadPending
             }
             downloadManager.handleNavigationAction(navigationAction, preferences: preferences, decisionHandler: decisionHandler)
         }
@@ -856,6 +915,7 @@ enum WebView {
         func webView(_ webView: WKWebView,
                       navigationAction: WKNavigationAction,
                       didBecome download: WKDownload) {
+            clearNavigationIntent()
             downloadManager.attachToDownload(download)
         }
 
@@ -863,6 +923,7 @@ enum WebView {
                       navigationResponse: WKNavigationResponse,
                       didBecome download: WKDownload) {
             debugLog("WebView: response became download – \(Coordinator.redactedURL(navigationResponse.response.url))")
+            clearNavigationIntent()
             downloadManager.attachToDownload(download)
         }
 
@@ -974,6 +1035,10 @@ enum WebView {
                 WebView.load(fallback, in: webView)
                 return
             }
+            // A genuine, surfaced failure (not the benign -999 supersede or a download, both
+            // returned above, nor the HTTPS-upgrade fallback just continued): this navigation is
+            // over without committing, so drop any explicit intent it carried.
+            clearNavigationIntent()
             let displayURL: String
             let message: String
 
