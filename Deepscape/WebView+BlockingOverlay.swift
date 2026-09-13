@@ -173,8 +173,15 @@ final class PaneBlockingOverlay {
         card = nil
         animation = nil
         isClosing = false
-        panel.parent?.removeChildWindow(panel)
+        let parent = panel.parent
+        let wasKey = panel.isKeyWindow
+        parent?.removeChildWindow(panel)
         panel.orderOut(nil)
+        // Ordering out a key window lets AppKit choose the next key window, and it may pick a
+        // *different* Deepscape window rather than this overlay's parent — so a user who switched to
+        // this window to answer its dialog would see another window pop forward as it closes. If the
+        // overlay held key, hand it back to the parent so the window the user was just in stays key.
+        if wasKey { parent?.makeKey() }
     }
 
     /// Keep the overlay window matched to the host pane's window, size, position, and visibility.
@@ -222,10 +229,28 @@ final class PaneBlockingOverlay {
         guard panel.parent !== parent else { return }
         panel.parent?.removeChildWindow(panel)
         parent.addChildWindow(panel, ordered: .above)
-        // Key so the content's buttons' key equivalents (Return / Escape) and any text field
-        // work; first responder on the card so typing starts immediately.
-        panel.makeKeyAndOrderFront(nil)
+
+        // Take keyboard focus into the card — but only when this pane's own surface currently holds
+        // it in the frontmost window. `addChildWindow` above already shows the overlay above its
+        // pane; if we're not the focused surface we stop here, so the dialog appears without
+        // stealing focus from another pane in this window, another window, or another app (a page
+        // that alerts from a background tab or a backgrounded window shouldn't yank focus). We
+        // `makeKey` rather than `makeKeyAndOrderFront` so even when we do take focus we don't reorder
+        // the window stack and pull the whole window forward. When focused, key status lets the
+        // card's buttons' Return / Escape equivalents fire and its text field type; first responder
+        // on the card starts typing immediately.
+        guard parent.isKeyWindow, hostHoldsKeyboardFocus else { return }
+        panel.makeKey()
         panel.makeFirstResponder(card)
+    }
+
+    /// Whether the host pane's own view tree currently holds its window's keyboard focus — the first
+    /// responder is the host or a descendant of it (a focused WKWebView's content view is nested
+    /// inside the pane). Used to decide whether a freshly attached overlay may take focus: it should
+    /// only do so when the surface that raised it was the one that had focus.
+    private var hostHoldsKeyboardFocus: Bool {
+        guard let host, let responder = host.window?.firstResponder as? NSView else { return false }
+        return responder === host || responder.isDescendant(of: host)
     }
 
     /// The dim's opacity for the pane's theme — heavier in dark, lighter in light.
