@@ -21,10 +21,5 @@ extension LeaderKeyManager {
         registerBinding(keyCode: 42, action: LeaderAction(name: "splitHorizontal") { controller in
             controller.splitActiveTab(.horizontal)
         })
-
-        // Backspace → toggle between the two most recently focused panes
-        registerBinding(keyCode: 51, action: LeaderAction(name: "togglePrevious", isNavigation: true) { [weak self] _ in
-            self?.toggleToPreviousPane()
-        })
     }
 }

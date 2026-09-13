@@ -35,8 +35,9 @@ class LeaderKeyManager {
     private weak var lastFocusedWindow: NSWindow?
     private weak var togglePrevious: WindowController?
     private weak var toggleCurrent: WindowController?
-    private weak var togglePreviousGroup: TabGroup?
-    private weak var toggleCurrentGroup: TabGroup?
+    /// Tracks the two most recently focused tabs for the leader+Backspace toggle. Isolated
+    /// tracker; the toggle binding and navigation live in `LeaderKeyManager+FocusHistory`.
+    let focusHistory = FocusHistoryTracker()
     private var indicatorPanel: NSPanel?
     private var indicatorState = LeaderKeyState()
     /// Pane-border highlight for navigation — the focused pane in a multi-pane window, or
@@ -64,6 +65,7 @@ class LeaderKeyManager {
         registerDefaultBindings()
         registerSpatialNavigationBindings()
         registerSequentialNavigationBindings()
+        registerFocusHistoryBindings()
     }
 
     func registerBinding(keyCode: UInt16, action: LeaderAction) {
@@ -192,7 +194,10 @@ class LeaderKeyManager {
         // have no panes — raising the window (above) is the whole focus action.
         if case .pane(let controller, let group) = target.kind {
             controller.activatePane(group)
-            recordActivePane(group)
+            // Leader-driven focus: the tracker's subscription is bound to the *previous*
+            // key window (and, during leader mode, didBecomeKey is suppressed), so record
+            // the landed tab here. The no-op-if-unchanged guard absorbs the later rebind.
+            focusHistory.record(group.selectedTabID)
         }
         lastFocusedWindow = window
         showHighlight(for: target)
@@ -203,7 +208,7 @@ class LeaderKeyManager {
     /// go through the shared `paneOverlay`: passing the window frame as both the traced
     /// rect and the window bounds makes its corner-radius logic round all four corners,
     /// i.e. draw a whole-window highlight.
-    private func showHighlight(for target: PaneTarget) {
+    func showHighlight(for target: PaneTarget) {
         guard let window = target.window,
               isActive, AppSettings.shared.highlightWhenNavigating.boolValue else { return }
         if target.isMultiPane {
@@ -220,25 +225,6 @@ class LeaderKeyManager {
         paneOverlay.hide()
         // The cursor dot accompanies the pane overlay, so hide it alongside.
         hideCursorDot()
-    }
-
-    /// Track the two most recently activated panes for `\` toggle-to-previous.
-    private func recordActivePane(_ group: TabGroup) {
-        if group !== toggleCurrentGroup {
-            togglePreviousGroup = toggleCurrentGroup
-            toggleCurrentGroup = group
-        }
-    }
-
-    /// Toggle focus to the previously active pane; falls back to window-level toggle
-    /// when there's no valid previous pane.
-    func toggleToPreviousPane() {
-        if let prev = togglePreviousGroup,
-           let target = paneTargets().first(where: { $0.group === prev }) {
-            focusPaneTarget(target)
-            return
-        }
-        toggleToPreviousWindow()
     }
 
     // MARK: - Bindings
@@ -322,7 +308,16 @@ class LeaderKeyManager {
                 self.togglePrevious = self.toggleCurrent
                 self.toggleCurrent = controller
             }
-            self.recordActivePane(controller.activeGroup)
+            // Follow the newly key window for tab-focus tracking. (Leader-driven window
+            // moves are recorded explicitly instead — this observer is gated on !isActive.)
+            self.focusHistory.track(controller)
+        }
+        // Bind to whatever window is already key at startup, so the first tab is tracked
+        // before any focus change occurs.
+        if let window = NSApp.keyWindow,
+           let controller = WindowController.allControllers.first(where: { $0.window === window }),
+           controller.focusable {
+            focusHistory.track(controller)
         }
         debugLog("LeaderKeyManager: started")
     }
@@ -397,7 +392,7 @@ class LeaderKeyManager {
         lastFocusedWindow = NSApp.keyWindow
         if let target = currentPaneTarget() {
             navigationCursor = CGPoint(x: target.frame.midX, y: target.frame.midY)
-            if let group = target.group { recordActivePane(group) }
+            // Focus tracking is already live via the subscription; no need to record here.
             showHighlight(for: target)
         } else if let window = lastFocusedWindow {
             navigationCursor = CGPoint(x: window.frame.midX, y: window.frame.midY)
@@ -419,6 +414,15 @@ class LeaderKeyManager {
            controller !== toggleCurrent {
             togglePrevious = toggleCurrent
             toggleCurrent = controller
+        }
+        // Leader navigation may have changed the key window while didBecomeKey was
+        // suppressed (it's gated on !isActive). Re-point tab tracking at the window we're
+        // leaving focus on, so subsequent direct focus changes there are tracked. The
+        // no-op-if-unchanged guard means re-recording the already-focused tab is harmless.
+        if let current = lastFocusedWindow,
+           let controller = WindowController.allControllers.first(where: { $0.window === current }),
+           controller.focusable {
+            focusHistory.track(controller)
         }
         isActive = false
         isSticky = false
