@@ -763,6 +763,7 @@ struct PaneFrameReporter: NSViewRepresentable {
     private final class FrameReportingView: NSView {
         var onFrame: (CGRect) -> Void
         private var lastReported: CGRect = .zero
+        private var resizeObserver: NSObjectProtocol?
 
         init(onFrame: @escaping (CGRect) -> Void) {
             self.onFrame = onFrame
@@ -771,6 +772,10 @@ struct PaneFrameReporter: NSViewRepresentable {
 
         @available(*, unavailable)
         required init?(coder: NSCoder) { fatalError() }
+
+        deinit {
+            if let resizeObserver { NotificationCenter.default.removeObserver(resizeObserver) }
+        }
 
         // A measurement-only background: stay out of hit-testing so it never swallows events.
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -782,6 +787,19 @@ struct PaneFrameReporter: NSViewRepresentable {
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            if let resizeObserver {
+                NotificationCenter.default.removeObserver(resizeObserver)
+                self.resizeObserver = nil
+            }
+            // Our *window-space* frame also shifts when an ancestor resizes without changing our
+            // own local frame — e.g. a top-anchored control when the window grows only in height
+            // (a `window.open()` popup fitting its content). AppKit skips our `layout()` then, so
+            // the cached frame would stay stale; observe the window's own resize to re-measure.
+            if let window {
+                resizeObserver = NotificationCenter.default.addObserver(
+                    forName: NSWindow.didResizeNotification, object: window, queue: .main
+                ) { [weak self] _ in self?.report() }
+            }
             report()
         }
 
