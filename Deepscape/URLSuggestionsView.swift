@@ -56,8 +56,8 @@ struct URLSuggestionsView: View {
         }
     }
 
-    /// One suggestion row: title (or the URL when untitled) with the URL dimmed beside it,
-    /// and the hit count trailing. The highlighted row gets a subtle fill.
+    /// One suggestion row: title (or the URL when untitled) with the URL dimmed beside it.
+    /// The highlighted row gets a subtle fill.
     private func row(_ entry: URLHistoryEntry, isSelected: Bool) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "clock.arrow.circlepath")
@@ -77,15 +77,6 @@ struct URLSuggestionsView: View {
             }
 
             Spacer(minLength: 8)
-
-            if entry.hitCount > 1 {
-                Text("\(entry.hitCount)")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(fg.opacity(0.4))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 1)
-                    .background(Capsule().fill(fg.opacity(0.08)))
-            }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
