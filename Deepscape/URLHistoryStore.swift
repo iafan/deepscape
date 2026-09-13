@@ -109,10 +109,11 @@ final class URLHistoryStore: URLHistoryProviding, URLHistoryRecording {
         dirtyKeys.insert(key)
     }
 
-    /// Only real web pages become history: http/https, and never a search-results page
-    /// (the query the user typed, not a place they chose to go).
+    /// Only real destinations become history: http/https web pages and file:// paths, and
+    /// never a search-results page (the query the user typed, not a place they chose to go).
     private func shouldRecord(_ url: URL) -> Bool {
-        guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
+        guard let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" || scheme == "file" else {
             return false
         }
         if let host = url.host?.lowercased(), host.contains("duckduckgo.com"),
