@@ -310,6 +310,16 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// Set by ContentView so pane context-menu actions (reload) can reach surfaces.
     weak var tabViewStore: TabViewStore?
 
+    /// The browsing session this window's browser tabs share (cookies, storage, cache).
+    /// A normal window uses the default persistent session; a privacy window uses the
+    /// shared ephemeral one. Assigned once at creation by `WindowManager`; children reach
+    /// it through this controller (e.g. `TabViewStore` hands its data store to new tabs).
+    var session: BrowsingSession = BrowsingSessionManager.shared.defaultSession
+
+    /// Whether this is a privacy (incognito) window. Drives the privacy-mode marker in the
+    /// new-tab chooser and, in the future, other window chrome.
+    var isPrivacy: Bool { session.kind == .privacy }
+
     /// Project directory (parent of `.deepscape/`), derived from the config path.
     var projectDir: String? {
         guard let configPath else { return nil }

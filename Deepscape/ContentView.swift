@@ -173,6 +173,7 @@ struct ContentView: View, ThemeResolvingHost {
         windowController.tabViewStore = tabViewStore
         tabViewStore.projectDir = projectDir
         tabViewStore.appOverrides = windowController.apps
+        tabViewStore.session = windowController.session
         // Find state is keyed by tab id (per-window). Surface GC is global: the shared
         // registry reaps only surfaces no window references (union across all windows),
         // so this window's sync never tears down another window's surfaces. GC is

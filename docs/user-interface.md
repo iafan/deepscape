@@ -13,7 +13,13 @@ I created this tool initially because my favorite browser, Helium, does not supp
 
 When the app launches, it opens a single window with a blank page showing the Deepscape logo. The window uses a dark color scheme.
 
-You can open additional windows using the `ds` command-line tool (see [Command Line Interface](command-line-interface.md)).
+You can open additional windows using the `ds` command-line tool (see [Command Line Interface](command-line-interface.md)), or with **⌘N** (New Window).
+
+### Privacy windows
+
+Press **⌘⇧N** (or **File → New Privacy Window**) to open a *privacy window*. Its browser tabs share a single ephemeral session that keeps nothing on disk — no cookies, `localStorage`, cache, or saved credentials — and is isolated from your normal browsing. All privacy windows share that one session while the app runs, so a login you make in one privacy tab carries to another, and everything is discarded when Deepscape quits. Privacy windows aren't restored on the next launch.
+
+The new-tab chooser in a privacy window shows a **"You are in privacy mode."** marker above the Browser / Terminal buttons. Terminal tabs behave exactly as they do in a normal window.
 
 ### Dock icon behavior
 

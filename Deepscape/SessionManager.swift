@@ -118,6 +118,9 @@ final class SessionManager {
             WindowController.allControllers.first { $0.window === window }
         }
         return ordered.compactMap { controller in
+            // Privacy windows are ephemeral by definition — never persist or restore them,
+            // or we'd try to rehydrate a session whose in-memory store no longer exists.
+            guard !controller.isPrivacy else { return nil }
             if let path = controller.configPath {
                 return Entry(configPath: path, layout: nil)
             }

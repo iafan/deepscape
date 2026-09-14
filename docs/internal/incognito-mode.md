@@ -4,7 +4,43 @@ An isolated "incognito" mode for a specific `WKWebView` instance (a browser tab,
 set of tabs) — no cookies, `localStorage`, cache, or credentials shared with normal tabs,
 and nothing written to disk.
 
-**Status: not started.** This is a design/plan document.
+**Status: implemented** (as "privacy windows"). The plan below is preserved for context;
+"How it shipped" at the top records what was actually built.
+
+## How it shipped
+
+Incognito is scoped to a **whole window** (a "privacy window"), opened with **⌘⇧N** /
+**File → New Privacy Window** (`WindowManager.createPrivacyWindow`).
+
+- **Browsing sessions** (`BrowsingSession.swift`). A `BrowsingSession` owns a
+  `WKWebsiteDataStore` and is identified by `BrowsingSessionKind` — `.default`, `.privacy`,
+  or `.named(String)` (named sessions are reserved for future multi-profile work). The
+  `.privacy` session's store is `WKWebsiteDataStore.nonPersistent()`. `BrowsingSessionManager`
+  is the singleton that vends sessions by kind; the privacy session is created on first use
+  and retained for the app's lifetime, so **all** privacy windows share one in-memory store
+  (Safari/Chrome-style). It never touches disk regardless. The type — not a bare data store —
+  is what the app references, so future per-session state can be added without touching callers.
+- **Window → session.** `WindowController.session` holds the window's `BrowsingSession`
+  (assigned by `WindowManager.createWindow(session:)` before the config is applied);
+  `WindowController.isPrivacy` is the convenience flag. `TabViewStore.session` is kept in sync
+  by `ContentView.syncStore`, and browser tabs are built with
+  `WebView.createWebView(dataStore: session.websiteDataStore)`.
+- **createWebView** takes `dataStore:` and sets `config.websiteDataStore` (skipped when
+  adopting a popup `configuration`, which already carries the opener's store). It records
+  `coordinator.usesEphemeralStore` from `config.websiteDataStore.isPersistent`.
+- **HTTP credentials.** `AuthChallenge` carries an `ephemeral` flag; `submit` uses
+  `.forSession` (in-memory) persistence for ephemeral tabs instead of `.permanent`.
+- **UI.** The new-tab chooser (`TabTypeSelectorPane` via `StartPane`) shows a
+  "You are in privacy mode." marker (with the `PrivacyMode` asset icon) when
+  `windowController.isPrivacy`.
+- **Restore.** `SessionManager` (window persistence) skips privacy windows in
+  `currentEntries()`, so they aren't serialized or rehydrated.
+- **Ad-block** applies to privacy tabs unchanged (they're built through `createWebView`).
+- **Terminal** tabs in a privacy window are unchanged.
+
+---
+
+*(Original plan below.)*
 
 ## Where we are today
 

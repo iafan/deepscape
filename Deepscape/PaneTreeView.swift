@@ -708,6 +708,8 @@ struct PaneView: View, ThemeResolvingHost {
                 bgColor: contentTheme.bg,
                 fgColor: contentTheme.fg,
                 isActive: isActivePane && windowController.isWindowFocused,
+                privacyMode: windowController.isPrivacy,
+                colorScheme: contentColorScheme,
                 // Leave the title empty and auto-managed: it shows the kind's default label
                 // via `Tab.displayTitle`, and a browser tab re-labels itself from its page as
                 // it navigates (see `applyAutoTitle`) instead of staying stuck on "Browser".

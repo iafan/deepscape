@@ -26,6 +26,9 @@ class TabViewStore {
     /// Window-level state, kept in sync by ContentView.
     var projectDir: String?
     var appOverrides: [String: AppOverride]?
+    /// The window's browsing session. Every browser surface this store creates is handed the
+    /// session's data store, so a privacy window's tabs stay isolated from normal browsing.
+    var session: BrowsingSession = BrowsingSessionManager.shared.defaultSession
 
     var onTabNotification: ((_ surfaceID: UUID, _ title: String, _ body: String, _ transient: Bool, _ web: WebNotificationMeta?) -> Void)?
 
@@ -577,6 +580,10 @@ class TabViewStore {
     /// currently hosts the surface (it may have moved), mirroring notification delivery.
     /// `injectScripts` are inherited by any popup this surface opens.
     private func wireBrowserCoordinator(_ coordinator: WebView.Coordinator, surfaceID: UUID, injectScripts: [URL]) {
+        // A privacy (ephemeral) session must leave no trace on disk: skip every write to the
+        // persistent URL history — both new visits and title updates. Captured once here; a
+        // surface's session doesn't change under it.
+        let recordHistory = !session.isEphemeral
         coordinator.onOpenNewTab = { url, background in
             SurfaceRegistry.shared.openNewTab(fromSurface: surfaceID, url: url, background: background)
         }
@@ -615,7 +622,8 @@ class TabViewStore {
         // view's actual title rather than the relayed value.
         coordinator.onAutoTitle = { [weak coordinator] title in
             SurfaceRegistry.shared.deliverAutoTitle(surfaceID: surfaceID, title: title)
-            if let url = coordinator?.wkWebView?.url,
+            if recordHistory,
+               let url = coordinator?.wkWebView?.url,
                let pageTitle = coordinator?.wkWebView?.title, !pageTitle.isEmpty {
                 URLHistoryStore.shared.updateTitle(url: url, title: pageTitle)
             }
@@ -627,6 +635,7 @@ class TabViewStore {
         // address-bar / Home / suggestion load, a link click or form submit), never a page-driven
         // redirect or an auto-opened / restored tab. Fired at commit with the URL landed on.
         coordinator.onExplicitNavigation = { [weak coordinator] url in
+            guard recordHistory else { return }
             URLHistoryStore.shared.recordVisit(url: url, title: coordinator?.wkWebView?.title)
         }
         coordinator.observeAutoTitle()
@@ -699,7 +708,8 @@ class TabViewStore {
             let userInitiated = userInitiatedInitialLoads.remove(surfaceID) != nil
             let (container, webView, coordinator) = WebView.createWebView(
                 url: restoreState == nil ? url : nil, injectScripts: injectScripts,
-                schemeHandler: schemeHandler, enableAdBlock: true, userInitiatedLoad: userInitiated
+                schemeHandler: schemeHandler, enableAdBlock: true, userInitiatedLoad: userInitiated,
+                dataStore: session.websiteDataStore
             )
             if let restoreState { webView.interactionState = restoreState }
             wireBrowserCoordinator(coordinator, surfaceID: surfaceID, injectScripts: injectScripts)

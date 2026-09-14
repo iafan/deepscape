@@ -41,10 +41,14 @@ class WindowManager {
     /// applying a config, so its live surfaces are reused rather than rebuilt.
     func createWindow(config: WindowConfig? = nil, configPath: String? = nil, liveTab: Tab? = nil,
                       frame: NSRect? = nil, windowID: UUID? = nil, toolbarHidden: Bool = false,
+                      session: BrowsingSession? = nil,
                       install: ((WindowController) -> Void)? = nil) -> NSWindow {
         let windowController = WindowController()
         if let windowID { windowController.windowID = windowID }
         windowController.configPath = configPath
+        // Assign the browsing session before applying the config, so tabs built during
+        // `apply` already see the right session (default persistent, or a privacy session).
+        if let session { windowController.session = session }
 
         let contentView = ContentView(windowController: windowController)
         let hostingController = DeepscapeHostingController(windowController: windowController, rootView: contentView)
@@ -179,6 +183,14 @@ class WindowManager {
             .surface(.init(title: title, content: .browser(.init(currentUrl: url))))
         ])))
         createWindow(config: config)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// Open a new privacy (incognito) window: an ordinary blank window whose tabs share the
+    /// shared ephemeral browsing session, so nothing they do touches disk or normal browsing.
+    /// Starts on the new-tab chooser, which shows the privacy-mode marker.
+    func createPrivacyWindow() {
+        createWindow(session: BrowsingSessionManager.shared.session(for: .privacy))
         NSApp.activate(ignoringOtherApps: true)
     }
 

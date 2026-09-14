@@ -260,12 +260,17 @@ enum WebView {
     /// for a `window.open()` popup — reusing it (not a fresh one) is what preserves the
     /// `window.opener` link back to the page that opened it. In that case `url` is left nil:
     /// WebKit drives the popup's initial navigation itself once the web view is returned.
+    /// Pass `dataStore` to isolate this tab's storage in a specific browsing session (e.g.
+    /// a privacy window's ephemeral, in-memory store). `nil` uses WebKit's default persistent
+    /// store. Ignored when adopting a popup `configuration`, which already carries the
+    /// opener's store (see `createWebViewWith`).
     static func createWebView(
         url: URL? = nil,
         injectScripts: [URL] = [],
         schemeHandler: WKURLSchemeHandler? = nil,
         enableAdBlock: Bool = false,
         userInitiatedLoad: Bool = false,
+        dataStore: WKWebsiteDataStore? = nil,
         configuration: WKWebViewConfiguration? = nil
     ) -> (WebViewContainer, WKWebView, Coordinator) {
         let coordinator = Coordinator()
@@ -282,6 +287,15 @@ enum WebView {
                 config.userContentController.removeScriptMessageHandler(forName: name, contentWorld: .page)
             }
         }
+        // Browsing-session isolation: a non-default store (e.g. a privacy window's ephemeral
+        // in-memory store) keeps this tab's cookies/storage/cache out of normal browsing. A
+        // popup adopts its opener's `configuration`, which already carries the right store, so
+        // never override that. Record whether the resulting store is ephemeral, so credential
+        // handling below can avoid writing to disk.
+        if let dataStore, configuration == nil {
+            config.websiteDataStore = dataStore
+        }
+        coordinator.usesEphemeralStore = !config.websiteDataStore.isPersistent
         config.preferences.isElementFullscreenEnabled = true
         config.preferences.setValue(true, forKey: "developerExtrasEnabled")
         // Expose getDisplayMedia (screen sharing). WKWebView hides screen capture behind an
@@ -360,18 +374,24 @@ enum WebView {
         let realm: String?
         /// True when a prior credential was rejected, so the prompt can say so.
         let failed: Bool
+        /// True for a tab in an ephemeral (privacy) session. Its credential is kept only
+        /// in memory (`.forSession`) rather than written to the shared, persistent
+        /// credential storage, which would otherwise outlive and leak past the session.
+        let ephemeral: Bool
         private let completion: (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
 
-        init(host: String, realm: String?, failed: Bool,
+        init(host: String, realm: String?, failed: Bool, ephemeral: Bool,
              completion: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
             self.host = host
             self.realm = realm
             self.failed = failed
+            self.ephemeral = ephemeral
             self.completion = completion
         }
 
         func submit(username: String, password: String) {
-            completion(.useCredential, URLCredential(user: username, password: password, persistence: .permanent))
+            let persistence: URLCredential.Persistence = ephemeral ? .forSession : .permanent
+            completion(.useCredential, URLCredential(user: username, password: password, persistence: persistence))
         }
 
         func cancel() {
@@ -395,6 +415,10 @@ enum WebView {
         weak var wkWebView: WKWebView?
         var currentURL: URL?
         var currentInjectScripts: [URL] = []
+        /// True when this tab's website data store is non-persistent (a privacy session).
+        /// Set at creation from the resolved configuration; read when handling HTTP auth so
+        /// credentials aren't written to the shared persistent store.
+        var usesEphemeralStore = false
         let downloadManager = DownloadManager()
         let bridge = DeepscapeBridge()
         let fileSystemBridge = FileSystemAPIBridge()
@@ -791,6 +815,7 @@ enum WebView {
                     host: space.host,
                     realm: space.realm,
                     failed: challenge.previousFailureCount > 0,
+                    ephemeral: usesEphemeralStore,
                     completion: { [weak self] disposition, credential in
                         self?.authChallenge = nil
                         completionHandler(disposition, credential)

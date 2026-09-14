@@ -321,6 +321,11 @@ struct DeepscapeApp: App {
                 }
                 .keyboardShortcut("n")
 
+                Button("New Privacy Window") {
+                    WindowManager.shared.createPrivacyWindow()
+                }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
+
                 Button("New Tab") {
                     guard let controller = WindowController.allControllers.first(where: { $0.window === NSApp.keyWindow }) else { return }
                     controller.addTab(to: controller.activeGroup)
