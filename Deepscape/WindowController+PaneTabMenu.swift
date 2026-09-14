@@ -79,7 +79,11 @@ extension WindowController {
             // A JS popup window opens chrome-free by default — hide the tab bar so it reads
             // as a bare popup, not a full Deepscape window. It stays revealable from the
             // window menu, and grows back automatically if a second tab lands here.
-            let win = WindowManager.shared.createWindow(liveTab: tab, frame: initial, toolbarHidden: true)
+            // Inherit the opener's browsing session so the popup window keeps the same profile
+            // (a privacy popup stays privacy): its web view already adopted the opener's store,
+            // and this makes any further tabs, the badge, and restore-exclusion agree.
+            let win = WindowManager.shared.createWindow(liveTab: tab, frame: initial,
+                                                        toolbarHidden: true, session: session)
             WindowManager.shared.fitPopupWindowToContent(win, surfaceID: tab.surfaceID,
                                                          contentSize: contentSize, on: openerScreen)
             NSApp.activate(ignoringOtherApps: true)
@@ -301,7 +305,9 @@ extension WindowController {
         let tab = group.tabs[index]
         debugLog("detachTab: [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") into a new window")
 
-        _ = WindowManager.shared.createWindow(liveTab: tab, frame: frame)
+        // Inherit this window's browsing session, so detaching a privacy tab yields a
+        // privacy window (matching badge, new-tab profile, and restore-exclusion).
+        _ = WindowManager.shared.createWindow(liveTab: tab, frame: frame, session: session)
 
         let wasSelected = tabID == group.selectedTabID
         group.tabs.remove(at: index)
@@ -340,7 +346,7 @@ extension WindowController {
         // Open the detached window first (referencing the live surfaces) before swapping the
         // source pane, so the surfaces are never unreferenced in between. Centered at the
         // configured zoom size, matching the "focused mode" this replaces.
-        _ = WindowManager.shared.createWindow(liveTab: detached, frame: focusWindowFrame())
+        _ = WindowManager.shared.createWindow(liveTab: detached, frame: focusWindowFrame(), session: session)
 
         // Replace the source tab's content in place with the placeholder — same tab id,
         // position, and title, so only the content changes.
