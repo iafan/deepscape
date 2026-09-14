@@ -32,3 +32,54 @@ class FocusGrabberView: NSView {
         }
     }
 }
+
+/// Invisible NSViewRepresentable that selects all text in the focused field whenever
+/// `isFocused` transitions to true. SwiftUI's `TextField` places the caret at the click
+/// point (or end) on focus; this reaches the window's field editor once focus has settled
+/// and selects its whole contents, so focusing the URL bar highlights the address ready to
+/// be overtyped (matching a browser's address bar).
+struct SelectAllOnFocus: NSViewRepresentable {
+    var isFocused: Bool
+
+    func makeNSView(context: Context) -> NSView {
+        context.coordinator.wasFocused = isFocused
+        return NSView()
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        let coordinator = context.coordinator
+        // Only act on the rising edge (unfocused → focused), not on every re-render while
+        // the field stays focused, so we don't clobber a selection the user is adjusting.
+        guard isFocused, !coordinator.wasFocused else {
+            coordinator.wasFocused = isFocused
+            return
+        }
+        coordinator.wasFocused = isFocused
+        coordinator.selectAllWhenSettled(anchor: nsView)
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    final class Coordinator {
+        var wasFocused = false
+
+        /// Select the field editor's whole contents, ordered *after* the click that focused
+        /// the field has fully landed. A mouse-down on the field runs the field editor's own
+        /// nested event-tracking loop (in `.eventTracking` mode) which, on mouse-up, sets the
+        /// caret at the click point — clobbering any selection we make before it. A plain
+        /// `DispatchQueue.main.async` is drained *inside* that tracking loop, so it fires too
+        /// early. Scheduling in `.default` mode instead does not run until the tracking loop
+        /// exits, so our selection is applied last and sticks. For keyboard/programmatic focus
+        /// there's no tracking loop and it simply runs on the next default-mode pass.
+        func selectAllWhenSettled(anchor: NSView?) {
+            RunLoop.main.perform(inModes: [.default]) {
+                Coordinator.selectAll(in: anchor)
+            }
+        }
+
+        private static func selectAll(in anchor: NSView?) {
+            guard let editor = anchor?.window?.firstResponder as? NSText else { return }
+            editor.selectAll(nil)
+        }
+    }
+}

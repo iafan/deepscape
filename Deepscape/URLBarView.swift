@@ -174,6 +174,8 @@ struct URLBarView: View {
                 // onAppear in the mixed SwiftUI/AppKit host). Disabled otherwise so toggling
                 // the bar on a loaded page doesn't steal focus from the web view.
                 .background(FocusGrabber(isFocused: $isFocused, isEnabled: autofocus))
+                // Highlight the whole address on focus so it can be overtyped in one go.
+                .background(SelectAllOnFocus(isFocused: isFocused))
                 // Anchor for the predictive-lookup popup. It floats in a borderless child
                 // panel (not a SwiftUI overlay) so it renders above the WKWebView below the
                 // bar, positioned under this field.

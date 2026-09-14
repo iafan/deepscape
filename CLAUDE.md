@@ -84,6 +84,12 @@ Logs are written to `~/.deepscape/debug.log` with millisecond timestamps and
 auto-cleared on each app launch. Messages should start with the class name,
 e.g. `debugLog("ConfigSyncManager: loaded 3 config(s)")`.
 
+When debugging event loops or UI timing issues (focus, first-responder, mouse
+up/down, ordering of callbacks), add `debugLog` instrumentation to capture the
+actual sequence of events before guessing at a fix — the millisecond timestamps
+make the ordering explicit. Remove the temporary instrumentation only once the
+user confirms the issue is resolved — not merely when you believe it is fixed.
+
 ## Workspace Interaction
 
 You can interact with the user visually by modifying the Deepscape workspace — show files for review, open URLs, display status banners, etc. by creating or editing JSON configs in the project's `.deepscape/` directory. See `docs/skill.md` for the full config schema and examples.
