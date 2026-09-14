@@ -202,8 +202,12 @@ struct URLBarView: View {
                     }
                     refreshSuggestions()
                 }
+                // Focusing alone doesn't open the popup — only editing does (see
+                // refreshSuggestions, called from editText's onChange). So clicking into a bar
+                // that already holds a URL just selects it, without a redundant self-match
+                // dropdown. Losing focus always dismisses.
                 .onChange(of: isFocused) { _, focused in
-                    if focused { refreshSuggestions() } else { dismissSuggestions() }
+                    if !focused { dismissSuggestions() }
                 }
                 // Keyboard-drive the popup: arrows move the highlight, Esc dismisses it.
                 // Return is handled by onSubmit → commit().
