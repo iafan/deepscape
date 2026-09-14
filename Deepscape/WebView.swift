@@ -327,7 +327,12 @@ enum WebView {
             config.setURLSchemeHandler(schemeHandler, forURLScheme: "deepscape")
         }
 
-        let webView = WKWebView(frame: .zero, configuration: config)
+        let webView = DeepscapeWebView(frame: .zero, configuration: config)
+        // Observe the link context menu so `createWebViewWith` can tell an explicit
+        // "Open Link in New Window" (open while the menu is up) from a page-driven popup.
+        webView.onLinkContextMenu = { [weak coordinator] open in
+            coordinator?.contextMenuCanOpenWindow = open
+        }
         webView.isInspectable = true
         webView.customUserAgent = customUserAgent
         webView.setValue(false, forKey: "drawsBackground")
@@ -502,6 +507,18 @@ enum WebView {
         /// nil for surfaces that should keep loading such links in place (e.g. plugins).
         /// `background` opens the tab without selecting it (middle-/command-clicks).
         var onOpenNewTab: ((_ url: URL, _ background: Bool) -> Void)?
+
+        /// Open `url` in a new *window* — the explicit "Open Link in New Window" context-menu
+        /// action. `sourceFrame` is the originating window's frame (screen coords), so the new
+        /// window can match its size. Installed for browser surfaces; left nil for plugins
+        /// (which keep loading in place). See `contextMenuCanOpenWindow`.
+        var onOpenLinkInNewWindow: ((_ url: URL, _ sourceFrame: NSRect?) -> Void)?
+
+        /// True while a link context menu offering "Open Link in New Window" is open, set by
+        /// `DeepscapeWebView`. A `createWebViewWith` that fires in that window is the user's
+        /// explicit new-window request (not a page-driven popup), so it opens a real window.
+        /// One-shot: consumed by `createWebViewWith` and cleared when the menu closes.
+        var contextMenuCanOpenWindow = false
 
         /// Handle a real `window.open()` / `target="_blank"` popup (browser surfaces only).
         /// The host builds a live web view from the child `configuration` WebKit supplies —
@@ -958,6 +975,18 @@ enum WebView {
                       createWebViewWith configuration: WKWebViewConfiguration,
                       for navigationAction: WKNavigationAction,
                       windowFeatures: WKWindowFeatures) -> WKWebView? {
+            // Explicit "Open Link in New Window" (WebKit context menu): the user asked for a
+            // real new window, so open a normal browser window seeded with the link (the host
+            // inherits this window's session) rather than adopting a popup tab. Consume the
+            // one-shot flag set while the link menu was open. A user-initiated open needs no
+            // window.opener, so returning nil (WebKit creates nothing) is correct.
+            if contextMenuCanOpenWindow, let onOpenLinkInNewWindow,
+               let url = navigationAction.request.url {
+                contextMenuCanOpenWindow = false
+                debugLog("WebView: open link in new window → \(Coordinator.redactedURL(url))")
+                onOpenLinkInNewWindow(url, webView.window?.frame)
+                return nil
+            }
             // A real `window.open()` / `target="_blank"`: adopt the child configuration into
             // a live web view hosted in a new tab or window, keeping `window.opener` wired so
             // popup-based auth flows (Google Identity Services, etc.) can relay back. WebKit

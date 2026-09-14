@@ -597,6 +597,13 @@ class TabViewStore {
         coordinator.onClose = {
             SurfaceRegistry.shared.closePopup(surfaceID: surfaceID)
         }
+        // "Open Link in New Window" (context menu): open a normal browser window on the link,
+        // inheriting this window's browsing session so a privacy tab's new window stays private.
+        coordinator.onOpenLinkInNewWindow = { [weak self] url, sourceFrame in
+            guard let self else { return }
+            WindowManager.shared.createBrowserWindow(url: url, title: url.host ?? "Browser",
+                                                     session: self.session, matchingFrame: sourceFrame)
+        }
         // A consent-granted web Notification: emit into the same pipeline a terminal uses,
         // so it highlights the tab and the system forwarder mirrors it to Notification Center.
         coordinator.onWebNotification = { title, body, meta in

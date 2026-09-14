@@ -1,0 +1,55 @@
+//
+//  DeepscapeWebView.swift
+//  Deepscape
+//
+//  A WKWebView subclass that observes its own context menu so the host can tell an
+//  explicit "Open Link in New Window" apart from a page-driven `target="_blank"` /
+//  `window.open`. All three route through the same `createWebViewWith` UI-delegate
+//  callback with no distinguishing field, but only the context-menu item exists while a
+//  link menu is open — so a `createWebViewWith` that fires then is the user's explicit
+//  request, which the coordinator turns into a real new window instead of a tab.
+//
+
+import WebKit
+import AppKit
+
+final class DeepscapeWebView: WKWebView {
+    /// Called with `true` when a link context menu offering "Open Link in New Window" opens,
+    /// and `false` when it closes. The coordinator uses it to gate the new-window path in
+    /// `createWebViewWith`.
+    var onLinkContextMenu: ((_ open: Bool) -> Void)?
+
+    /// Pending "clear the flag" work scheduled at menu close, cancelable so a new menu opening
+    /// doesn't get clobbered by the previous menu's clear.
+    private var clearWork: DispatchWorkItem?
+
+    /// Whether a menu item is one of WebKit's "Open … in New Window" actions (link, image,
+    /// frame, media). Matched by identifier — stable across versions and locale-independent,
+    /// unlike the item's title. These are the only default menu items that route through
+    /// `createWebViewWith`, so their presence marks a menu whose new-view action is explicit.
+    private static func opensInNewWindow(_ item: NSMenuItem) -> Bool {
+        guard let id = item.identifier?.rawValue else { return false }
+        return id.hasPrefix("WKMenuItemIdentifier") && id.hasSuffix("InNewWindow")
+    }
+
+    override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
+        super.willOpenMenu(menu, with: event)
+        clearWork?.cancel()   // a fresh menu supersedes any pending clear from the last one
+        let offers = menu.items.contains(where: Self.opensInNewWindow)
+        onLinkContextMenu?(offers)
+    }
+
+    override func didCloseMenu(_ menu: NSMenu, with event: NSEvent?) {
+        super.didCloseMenu(menu, with: event)
+        // The "Open Link in New Window" action's `createWebViewWith` is dispatched a runloop
+        // turn or two AFTER this close, so clearing immediately would wipe the flag before it's
+        // read. Clear after a short delay instead — long enough to cover that latency, short
+        // enough that a later page-driven popup isn't misread as the menu action. `createWebViewWith`
+        // still consumes the flag the moment it uses it, so this only cleans up the
+        // menu-dismissed-without-choosing case (Copy Link, Escape).
+        clearWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.onLinkContextMenu?(false) }
+        clearWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: work)
+    }
+}

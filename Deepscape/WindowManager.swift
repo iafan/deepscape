@@ -178,12 +178,29 @@ class WindowManager {
     /// Central builder for every "new browser window" path — the New Browser Window command,
     /// default-browser link routing, and the Settings / theme-preview panels — so they all
     /// construct the same scene instead of hand-rolling the config tree.
-    func createBrowserWindow(url: URL? = nil, title: String = "Browser") {
+    func createBrowserWindow(url: URL? = nil, title: String = "Browser", session: BrowsingSession? = nil,
+                             matchingFrame: NSRect? = nil) {
         let config = WindowConfig(scene: .group(.init(children: [
             .surface(.init(title: title, content: .browser(.init(currentUrl: url))))
         ])))
-        createWindow(config: config)
+        // When opening from an existing window (e.g. "Open Link in New Window"), match its
+        // size and cascade slightly so the new window doesn't perfectly occlude the source.
+        createWindow(config: config, frame: matchingFrame.map(cascadedFrame), session: session)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// A frame the same size as `source`, offset by a small cascade and clamped to stay fully
+    /// within the visible area of the screen it sits on.
+    private func cascadedFrame(from source: NSRect) -> NSRect {
+        let offset: CGFloat = 26
+        var frame = NSRect(x: source.minX + offset, y: source.minY - offset,
+                           width: source.width, height: source.height)
+        let screen = NSScreen.screens.first { $0.frame.intersects(source) } ?? NSScreen.main
+        if let vis = screen?.visibleFrame {
+            frame.origin.x = min(max(frame.origin.x, vis.minX), max(vis.minX, vis.maxX - frame.width))
+            frame.origin.y = min(max(frame.origin.y, vis.minY), max(vis.minY, vis.maxY - frame.height))
+        }
+        return frame
     }
 
     /// Open a new privacy (incognito) window: an ordinary blank window whose tabs share the

@@ -65,6 +65,7 @@ When a page opens a link in a new tab or window, Deepscape follows what the page
 
 - A link that opens in a new tab (a `target="_blank"` link, or a script `window.open` with no size) lands as a new tab next to the current one and becomes active.
 - **Middle-click** or **⌘-click** a link to open it in a new **background** tab (added next to the current tab without switching to it).
+- **Right-click a link → Open Link in New Window** opens it in a new browser window (not a tab), inheriting the current window's session (a privacy window's link opens in a privacy window).
 - A script popup that requests a specific size — sign-in dialogs such as "Continue with Google" — opens as its own window, sized to the request and centered on screen. It keeps its connection back to the page that opened it, so completing the sign-in updates the original tab, and the popup closes itself when it's done.
 
 ### Links that open another app
