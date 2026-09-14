@@ -82,3 +82,10 @@ final class BrowsingSessionManager {
         return session
     }
 }
+
+extension BrowsingSession {
+    /// Asset-catalog image name for the privacy-mode marker — the single source of truth
+    /// shared by the new-tab chooser badge (`TabTypeSelectorPane`) and the tab-pill badge
+    /// (`TabStripView`). The asset carries light/dark appearance variants.
+    static let privacyIconAssetName = "PrivacyMode"
+}

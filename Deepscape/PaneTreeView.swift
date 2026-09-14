@@ -645,6 +645,7 @@ struct PaneView: View, ThemeResolvingHost {
                 colorScheme: toolbarColorScheme,
                 // Only the active pane of a focused window shows the focused highlight.
                 isWindowFocused: windowController.isWindowFocused && isActivePane,
+                isPrivacy: windowController.isPrivacy,
                 accentedIndex: group.accentedIndex,
                 tabBarColors: tabBarColors,
                 // Inset the tabs from the pane edges *inside* the strip, so the strip's

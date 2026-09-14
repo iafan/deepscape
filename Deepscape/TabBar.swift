@@ -20,6 +20,10 @@ struct TabBar: View {
         /// Full text shown as a hover tooltip when the displayed label is truncated (the
         /// pill trims long titles). `nil` for items that need no tooltip (e.g. icons).
         var tooltip: String? = nil
+        /// An asset-catalog image resource name rendered as a small badge at the pill's
+        /// leading edge, before the label (e.g. the privacy-mode icon on incognito tabs).
+        /// `nil` for no badge. Light/dark asset variants resolve via `imageColorScheme`.
+        var leadingImageName: String? = nil
     }
 
     var style: Style
@@ -39,6 +43,10 @@ struct TabBar: View {
     var selectionColor: Color = .white
     /// Whether to animate the moving selection pill. Passed in from the app's settings.
     var animateSelection: Bool = false
+    /// The color scheme forced onto a tab's leading badge image, so an asset with light/dark
+    /// variants matches the strip's theme rather than the window's OS appearance. `nil` leaves
+    /// badges to the ambient environment.
+    var imageColorScheme: ColorScheme? = nil
     /// Per-window color overrides (from window personalization). Each is `nil` to keep the
     /// default: the panel behind the tabs, the rest fill behind non-selected tabs (none by
     /// default), the non-selected label color, the selected pill fill, and the selected
@@ -215,6 +223,9 @@ struct TabBar: View {
                     onSelect(index)
                 }) {
                     HStack(spacing: horizontalPadding * 0.4) {
+                        if let badge = item.leadingImageName {
+                            leadingBadge(named: badge)
+                        }
                         Group {
                             switch item.content {
                             case .text(let title):
@@ -450,6 +461,24 @@ struct TabBar: View {
         // and fill the available height, so they impose no minimum here.
         .frame(minHeight: axisIsVertical ? nil : Self.intrinsicHeight(for: style) + contentInset * 2)
         .onAppear { DispatchQueue.main.async { animationsEnabled = true } }
+    }
+
+    /// A small leading badge image (an asset-catalog resource) drawn before a tab's label,
+    /// sized to roughly the label's cap height and scaled with the strip style. Its light/dark
+    /// asset variant is pinned to `imageColorScheme` when given, so it follows the strip's theme
+    /// rather than the window's OS appearance.
+    @ViewBuilder
+    private func leadingBadge(named name: String) -> some View {
+        let diameter = fontSize * 1.15
+        let image = Image(name)
+            .resizable()
+            .aspectRatio(contentMode: .fit)
+            .frame(width: diameter, height: diameter)
+        if let imageColorScheme {
+            image.environment(\.colorScheme, imageColorScheme)
+        } else {
+            image
+        }
     }
 
     /// A round close (X) button for a closeable tab, `diameter` across in the theme's `color`.
@@ -1103,6 +1132,14 @@ private struct TabBarPreview: View {
         .init(content: .text("Hacker News")),
     ]
 
+    /// The same tabs, each carrying the privacy-mode badge — mirrors how a privacy
+    /// (incognito) window badges its browser tabs. Uses the "PrivacyMode" asset.
+    static let privacyItems: [TabBar.Item] = items.map {
+        var item = $0
+        item.leadingImageName = "PrivacyMode"
+        return item
+    }
+
     /// The tab bar's selection accent and the surface it sits on — passed to every
     /// TabBar so the attention outline reads as it would in the app (selection-colored
     /// outer stroke, background-colored inner spacer).
@@ -1149,6 +1186,7 @@ private struct TabBarPreview: View {
     ]
     @State private var showNotification = false
     @State private var animateSelection = true
+    @State private var showPrivacyBadge = true
 
     var body: some View {
         VStack(spacing: 40) {
@@ -1159,7 +1197,7 @@ private struct TabBarPreview: View {
                         .foregroundStyle(.secondary)
                     TabBar(
                         style: style,
-                        items: Self.items,
+                        items: showPrivacyBadge ? Self.privacyItems : Self.items,
                         selectedIndex: selectedIndices[style],
                         highlightBgColor: style == .compact ? Self.selection : nil,
                         fgColor: foreground,
@@ -1167,6 +1205,7 @@ private struct TabBarPreview: View {
                         backgroundColor: background,
                         selectionColor: Self.selection,
                         animateSelection: animateSelection,
+                        imageColorScheme: colorScheme,
                         highlightedTabs: showNotification ? [0, 1] : [],
                         onSelect: { selectedIndices[style] = $0 },
                         accentedIndex: style == .large ? 2 : nil,
@@ -1195,6 +1234,9 @@ private struct TabBarPreview: View {
                 showNotification.toggle()
             }
             Toggle("Animate tab selection", isOn: $animateSelection)
+                .toggleStyle(.checkbox)
+                .fixedSize()
+            Toggle("Show privacy badge", isOn: $showPrivacyBadge)
                 .toggleStyle(.checkbox)
                 .fixedSize()
         }
