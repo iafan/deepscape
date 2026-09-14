@@ -26,9 +26,6 @@ class TabViewStore {
     /// Window-level state, kept in sync by ContentView.
     var projectDir: String?
     var appOverrides: [String: AppOverride]?
-    /// The window's browsing session. Every browser surface this store creates is handed the
-    /// session's data store, so a privacy window's tabs stay isolated from normal browsing.
-    var session: BrowsingSession = BrowsingSessionManager.shared.defaultSession
 
     var onTabNotification: ((_ surfaceID: UUID, _ title: String, _ body: String, _ transient: Bool, _ web: WebNotificationMeta?) -> Void)?
 
@@ -579,11 +576,12 @@ class TabViewStore {
     /// goes through `SurfaceRegistry` keyed by `surfaceID`, so it reaches whichever window
     /// currently hosts the surface (it may have moved), mirroring notification delivery.
     /// `injectScripts` are inherited by any popup this surface opens.
-    private func wireBrowserCoordinator(_ coordinator: WebView.Coordinator, surfaceID: UUID, injectScripts: [URL]) {
-        // A privacy (ephemeral) session must leave no trace on disk: skip every write to the
-        // persistent URL history — both new visits and title updates. Captured once here; a
-        // surface's session doesn't change under it.
-        let recordHistory = !session.isEphemeral
+    private func wireBrowserCoordinator(_ coordinator: WebView.Coordinator, surfaceID: UUID,
+                                        injectScripts: [URL], profile: Profile) {
+        // A privacy (ephemeral) profile must leave no trace on disk: skip every write to the
+        // persistent URL history — both new visits and title updates. Captured once here from
+        // the surface's own profile, so it's correct wherever the tab is later moved.
+        let recordHistory = !profile.isEphemeral
         coordinator.onOpenNewTab = { url, background in
             SurfaceRegistry.shared.openNewTab(fromSurface: surfaceID, url: url, background: background)
         }
@@ -599,10 +597,9 @@ class TabViewStore {
         }
         // "Open Link in New Window" (context menu): open a normal browser window on the link,
         // inheriting this window's browsing session so a privacy tab's new window stays private.
-        coordinator.onOpenLinkInNewWindow = { [weak self] url, sourceFrame in
-            guard let self else { return }
+        coordinator.onOpenLinkInNewWindow = { url, sourceFrame in
             WindowManager.shared.createBrowserWindow(url: url, title: url.host ?? "Browser",
-                                                     session: self.session, matchingFrame: sourceFrame)
+                                                     profile: profile, matchingFrame: sourceFrame)
         }
         // A consent-granted web Notification: emit into the same pipeline a terminal uses,
         // so it highlights the tab and the system forwarder mirrors it to Notification Center.
@@ -663,14 +660,20 @@ class TabViewStore {
             enableAdBlock: true, configuration: configuration
         )
         let newID = UUID()
+        // The popup inherits the opener's profile: its web view already adopted the opener's
+        // store (via the child `configuration`), so stamp the surface to match and keep them
+        // consistent (badge, isolation, restore-exclusion).
+        let profileKind = reg.cachedSurfaces[sourceSurfaceID]?.profileKind ?? .default
+        let profile = ProfileManager.shared.profile(for: profileKind)
         // The popup's live location isn't known yet (WebKit drives the navigation), so the
         // surface starts URL-less. Pre-registering its live view means view(for:) returns it
         // as-is rather than trying to rebuild one from a (nonexistent) seed; the live URL is
         // snapshotted into currentUrl at save time (see LayoutIO.liveURL).
-        let surface = Surface(id: newID, content: .browser(.init(injectScripts: injectScripts)))
+        let surface = Surface(id: newID, content: .browser(.init(injectScripts: injectScripts)),
+                              profileKind: profileKind)
         reg.views[newID] = container
         reg.cachedSurfaces[newID] = surface
-        wireBrowserCoordinator(coordinator, surfaceID: newID, injectScripts: injectScripts)
+        wireBrowserCoordinator(coordinator, surfaceID: newID, injectScripts: injectScripts, profile: profile)
 
         let tab = Tab(title: "New Tab", surface: surface)
         // An explicit width/height means a genuine popup window (auth dialogs); otherwise a
@@ -713,13 +716,16 @@ class TabViewStore {
             // Record this first load in history only when the user typed it into a fresh tab —
             // never a config seed or a restored session (both are auto-opens).
             let userInitiated = userInitiatedInitialLoads.remove(surfaceID) != nil
+            // The tab's own profile decides the browser data store — so a private tab stays
+            // isolated wherever it lives, independent of the host window.
+            let profile = ProfileManager.shared.profile(for: surface.profileKind)
             let (container, webView, coordinator) = WebView.createWebView(
                 url: restoreState == nil ? url : nil, injectScripts: injectScripts,
                 schemeHandler: schemeHandler, enableAdBlock: true, userInitiatedLoad: userInitiated,
-                dataStore: session.websiteDataStore
+                dataStore: profile.browser.websiteDataStore
             )
             if let restoreState { webView.interactionState = restoreState }
-            wireBrowserCoordinator(coordinator, surfaceID: surfaceID, injectScripts: injectScripts)
+            wireBrowserCoordinator(coordinator, surfaceID: surfaceID, injectScripts: injectScripts, profile: profile)
             return container
 
         case .terminal:

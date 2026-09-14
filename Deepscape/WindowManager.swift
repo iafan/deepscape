@@ -41,14 +41,14 @@ class WindowManager {
     /// applying a config, so its live surfaces are reused rather than rebuilt.
     func createWindow(config: WindowConfig? = nil, configPath: String? = nil, liveTab: Tab? = nil,
                       frame: NSRect? = nil, windowID: UUID? = nil, toolbarHidden: Bool = false,
-                      session: BrowsingSession? = nil,
+                      profile: Profile? = nil,
                       install: ((WindowController) -> Void)? = nil) -> NSWindow {
         let windowController = WindowController()
         if let windowID { windowController.windowID = windowID }
         windowController.configPath = configPath
-        // Assign the browsing session before applying the config, so tabs built during
-        // `apply` already see the right session (default persistent, or a privacy session).
-        if let session { windowController.session = session }
+        // Assign the default profile before applying the config, so tabs built during `apply`
+        // are stamped with the right profile (default persistent, or a privacy profile).
+        if let profile { windowController.profile = profile }
 
         let contentView = ContentView(windowController: windowController)
         let hostingController = DeepscapeHostingController(windowController: windowController, rootView: contentView)
@@ -178,14 +178,14 @@ class WindowManager {
     /// Central builder for every "new browser window" path — the New Browser Window command,
     /// default-browser link routing, and the Settings / theme-preview panels — so they all
     /// construct the same scene instead of hand-rolling the config tree.
-    func createBrowserWindow(url: URL? = nil, title: String = "Browser", session: BrowsingSession? = nil,
+    func createBrowserWindow(url: URL? = nil, title: String = "Browser", profile: Profile? = nil,
                              matchingFrame: NSRect? = nil) {
         let config = WindowConfig(scene: .group(.init(children: [
             .surface(.init(title: title, content: .browser(.init(currentUrl: url))))
         ])))
         // When opening from an existing window (e.g. "Open Link in New Window"), match its
         // size and cascade slightly so the new window doesn't perfectly occlude the source.
-        createWindow(config: config, frame: matchingFrame.map(cascadedFrame), session: session)
+        createWindow(config: config, frame: matchingFrame.map(cascadedFrame), profile: profile)
         NSApp.activate(ignoringOtherApps: true)
     }
 
@@ -203,11 +203,11 @@ class WindowManager {
         return frame
     }
 
-    /// Open a new privacy (incognito) window: an ordinary blank window whose tabs share the
-    /// shared ephemeral browsing session, so nothing they do touches disk or normal browsing.
-    /// Starts on the new-tab chooser, which shows the privacy-mode marker.
+    /// Open a new privacy (incognito) window: an ordinary blank window whose new tabs get the
+    /// shared ephemeral profile, so nothing they do touches disk or normal browsing. Starts on
+    /// the new-tab chooser, which shows the privacy-mode marker.
     func createPrivacyWindow() {
-        createWindow(session: BrowsingSessionManager.shared.session(for: .privacy))
+        createWindow(profile: ProfileManager.shared.profile(for: .privacy))
         NSApp.activate(ignoringOtherApps: true)
     }
 

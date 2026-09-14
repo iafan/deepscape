@@ -645,7 +645,6 @@ struct PaneView: View, ThemeResolvingHost {
                 colorScheme: toolbarColorScheme,
                 // Only the active pane of a focused window shows the focused highlight.
                 isWindowFocused: windowController.isWindowFocused && isActivePane,
-                isPrivacy: windowController.isPrivacy,
                 accentedIndex: group.accentedIndex,
                 tabBarColors: tabBarColors,
                 // Inset the tabs from the pane edges *inside* the strip, so the strip's
@@ -714,7 +713,9 @@ struct PaneView: View, ThemeResolvingHost {
                 // Leave the title empty and auto-managed: it shows the kind's default label
                 // via `Tab.displayTitle`, and a browser tab re-labels itself from its page as
                 // it navigates (see `applyAutoTitle`) instead of staying stuck on "Browser".
-                onBrowser: { setSelected { $0.title = ""; $0.autoTitle = true; $0.updateSurface { $0.app = .browser } } },
+                // Choosing Browser commits the blank tab to the window's default profile, so a
+                // browser tab born in a privacy window is private (and stays private if moved).
+                onBrowser: { setSelected { $0.title = ""; $0.autoTitle = true; $0.updateSurface { $0.profileKind = windowController.profile.kind; $0.app = .browser } } },
                 onTerminal: { setSelected { $0.title = ""; $0.autoTitle = true; $0.updateSurface { $0.app = .terminal } } },
                 onLoadLayout: { windowController.loadLayoutIntoTab(in: group) },
                 onPasteLayout: { windowController.pasteLayoutIntoTab(in: group) }

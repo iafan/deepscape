@@ -9,22 +9,33 @@ and nothing written to disk.
 
 ## How it shipped
 
-Incognito is scoped to a **whole window** (a "privacy window"), opened with **⌘⇧N** /
-**File → New Privacy Window** (`WindowManager.createPrivacyWindow`).
+Incognito is opened as a **privacy window** with **⌘⇧N** / **File → New Privacy Window**
+(`WindowManager.createPrivacyWindow`), but the profile is a **per-tab** property, not a
+window one: the window's profile is only the *default for new tabs*. `Surface.profileKind`
+(a `ProfileKind`) carries each tab's profile, stamped from the window at browser birth (the
+chooser, `makeTab` for config-built browser surfaces, `openURL`/`openURLInNewTab` from the
+source tab, and `buildPopup` from the opener). Because a surface keeps its `profileKind` when
+its live view moves between windows (the registry reuses it by id), a private tab dragged onto
+a normal window **stays private and keeps its badge**; the data store, history suppression,
+and "Open Link in New Window" profile all derive from the tab's own `profileKind`, not the
+host window. Serialization (`LayoutIO.surfaceConfig`) blanks a private surface to a `.new`
+chooser so no private URL is written to disk, and whole privacy windows are still skipped by
+session restore.
 
-- **Browsing sessions** (`BrowsingSession.swift`). A `BrowsingSession` owns a
-  `WKWebsiteDataStore` and is identified by `BrowsingSessionKind` — `.default`, `.privacy`,
-  or `.named(String)` (named sessions are reserved for future multi-profile work). The
-  `.privacy` session's store is `WKWebsiteDataStore.nonPersistent()`. `BrowsingSessionManager`
-  is the singleton that vends sessions by kind; the privacy session is created on first use
-  and retained for the app's lifetime, so **all** privacy windows share one in-memory store
-  (Safari/Chrome-style). It never touches disk regardless. The type — not a bare data store —
-  is what the app references, so future per-session state can be added without touching callers.
-- **Window → session.** `WindowController.session` holds the window's `BrowsingSession`
-  (assigned by `WindowManager.createWindow(session:)` before the config is applied);
-  `WindowController.isPrivacy` is the convenience flag. `TabViewStore.session` is kept in sync
-  by `ContentView.syncStore`, and browser tabs are built with
-  `WebView.createWebView(dataStore: session.websiteDataStore)`.
+- **Profiles** (`Profile.swift`). A `Profile` is the per-tab identity, identified by
+  `ProfileKind` — `.default`, `.privacy`, or `.named(String)` (named reserved for future
+  multi-profile work). It is deliberately **not** browser-specific: it owns per-app-domain
+  sessions, today just `browser` (a `BrowserSession` holding the `WKWebsiteDataStore`), with
+  room for a terminal (or other) session later. The `.privacy` profile's browser store is
+  `WKWebsiteDataStore.nonPersistent()`. `ProfileManager` is the singleton that vends profiles
+  by kind; the privacy profile is created on first use and retained for the app's lifetime, so
+  **all** private tabs share one in-memory profile (Safari/Chrome-style). It never touches
+  disk regardless.
+- **Window → default profile.** `WindowController.profile` holds the profile new tabs get
+  (assigned by `WindowManager.createWindow(profile:)` before the config is applied);
+  `WindowController.isPrivacy` is the convenience flag for the chooser marker. Browser tabs are
+  built (in `TabViewStore.createView`) with
+  `WebView.createWebView(dataStore: profile.browser.websiteDataStore)` using the *tab's* profile.
 - **createWebView** takes `dataStore:` and sets `config.websiteDataStore` (skipped when
   adopting a popup `configuration`, which already carries the opener's store). It records
   `coordinator.usesEphemeralStore` from `config.websiteDataStore.isPersistent`.

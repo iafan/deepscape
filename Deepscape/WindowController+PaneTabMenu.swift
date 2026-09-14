@@ -17,6 +17,8 @@ extension WindowController {
     // MARK: - Operations
 
     func addTab(to group: TabGroup) {
+        // A blank tab has no committed profile yet; it inherits the window's default when the
+        // chooser turns it into a browser (see PaneTreeView). So nothing to stamp here.
         let tab = Tab.newTab()
         group.tabs.append(tab)
         group.selectedTabID = tab.id
@@ -27,7 +29,7 @@ extension WindowController {
     func openURL(_ url: URL) {
         let group = activeGroup
         let title = url.port.map { "\(url.host ?? "New Tab"):\($0)" } ?? url.host ?? "New Tab"
-        let surface = Surface(content: .browser(.init(currentUrl: url)))
+        let surface = Surface(content: .browser(.init(currentUrl: url)), profileKind: profile.kind)
         let tab = Tab(title: title, surface: surface)
         group.tabs.append(tab)
         group.selectedTabID = tab.id
@@ -49,8 +51,11 @@ extension WindowController {
         // Opening a link in a new tab is navigation, not an explicit seed — record it as the
         // live location so `initialUrl` stays unset (matches the start-pane behavior). With no
         // seed, auto-open doesn't apply, so the tab loads immediately (no open card).
+        // Opening a link in a new tab inherits the source tab's profile, so a private tab's
+        // links stay private (and keep the badge).
         let surface = Surface(content: .browser(.init(currentUrl: url,
-                              injectScripts: source.surface?.browser?.injectScripts ?? [])))
+                              injectScripts: source.surface?.browser?.injectScripts ?? [])),
+                              profileKind: source.surface?.profileKind ?? .default)
         // Opening a link in a new tab is explicit navigation (like a same-tab link click), so
         // record its first load in history — unlike a config seed or restored tab.
         tabViewStore?.markUserInitiatedInitialLoad(surface.id)
@@ -79,11 +84,11 @@ extension WindowController {
             // A JS popup window opens chrome-free by default — hide the tab bar so it reads
             // as a bare popup, not a full Deepscape window. It stays revealable from the
             // window menu, and grows back automatically if a second tab lands here.
-            // Inherit the opener's browsing session so the popup window keeps the same profile
-            // (a privacy popup stays privacy): its web view already adopted the opener's store,
-            // and this makes any further tabs, the badge, and restore-exclusion agree.
+            // Inherit the opener's profile so the popup window keeps the same one (a privacy
+            // popup stays privacy): its web view already adopted the opener's store, and this
+            // makes any further tabs, the badge, and restore-exclusion agree.
             let win = WindowManager.shared.createWindow(liveTab: tab, frame: initial,
-                                                        toolbarHidden: true, session: session)
+                                                        toolbarHidden: true, profile: profile)
             WindowManager.shared.fitPopupWindowToContent(win, surfaceID: tab.surfaceID,
                                                          contentSize: contentSize, on: openerScreen)
             NSApp.activate(ignoringOtherApps: true)
@@ -305,9 +310,9 @@ extension WindowController {
         let tab = group.tabs[index]
         debugLog("detachTab: [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") into a new window")
 
-        // Inherit this window's browsing session, so detaching a privacy tab yields a
-        // privacy window (matching badge, new-tab profile, and restore-exclusion).
-        _ = WindowManager.shared.createWindow(liveTab: tab, frame: frame, session: session)
+        // Inherit this window's default profile, so detaching a privacy tab yields a privacy
+        // window (matching badge, new-tab profile, and restore-exclusion).
+        _ = WindowManager.shared.createWindow(liveTab: tab, frame: frame, profile: profile)
 
         let wasSelected = tabID == group.selectedTabID
         group.tabs.remove(at: index)
@@ -346,7 +351,7 @@ extension WindowController {
         // Open the detached window first (referencing the live surfaces) before swapping the
         // source pane, so the surfaces are never unreferenced in between. Centered at the
         // configured zoom size, matching the "focused mode" this replaces.
-        _ = WindowManager.shared.createWindow(liveTab: detached, frame: focusWindowFrame(), session: session)
+        _ = WindowManager.shared.createWindow(liveTab: detached, frame: focusWindowFrame(), profile: profile)
 
         // Replace the source tab's content in place with the placeholder — same tab id,
         // position, and title, so only the content changes.

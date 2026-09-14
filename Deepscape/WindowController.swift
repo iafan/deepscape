@@ -310,15 +310,15 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// Set by ContentView so pane context-menu actions (reload) can reach surfaces.
     weak var tabViewStore: TabViewStore?
 
-    /// The browsing session this window's browser tabs share (cookies, storage, cache).
-    /// A normal window uses the default persistent session; a privacy window uses the
-    /// shared ephemeral one. Assigned once at creation by `WindowManager`; children reach
-    /// it through this controller (e.g. `TabViewStore` hands its data store to new tabs).
-    var session: BrowsingSession = BrowsingSessionManager.shared.defaultSession
+    /// The profile new tabs in this window get by default. A normal window uses the default
+    /// persistent profile; a privacy window uses the shared ephemeral one. Assigned once at
+    /// creation by `WindowManager`. It only seeds *new* tabs — each tab then carries its own
+    /// profile (see `Surface.profileKind`), so a moved tab keeps its own.
+    var profile: Profile = ProfileManager.shared.defaultProfile
 
-    /// Whether this is a privacy (incognito) window. Drives the privacy-mode marker in the
-    /// new-tab chooser and, in the future, other window chrome.
-    var isPrivacy: Bool { session.kind == .privacy }
+    /// Whether this window creates private tabs by default. Drives the privacy-mode marker in
+    /// the new-tab chooser.
+    var isPrivacy: Bool { profile.kind == .privacy }
 
     /// Project directory (parent of `.deepscape/`), derived from the config path.
     var projectDir: String? {
@@ -611,7 +611,13 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         let id = oldTab?.id ?? UUID()
         switch child {
         case .surface(let surface):
-            return Tab(id: id, from: surface, configKey: configKey)
+            // A config-built surface inherits this window's default browsing profile. Safe on
+            // reload: only default-profile windows are config-backed (privacy windows are never
+            // config-driven), so this is a no-op there; it's what stamps a privacy window's
+            // initial tab (and a `createBrowserWindow` tab) with its profile.
+            var tab = Tab(id: id, from: surface, configKey: configKey)
+            tab.updateSurface { $0.profileKind = profile.kind }
+            return tab
         case .split, .group:
             if let oldTab, Self.structureMatches(oldTab.pane, child) {
                 reconcilePane(oldTab.pane, child, defaults: defaults)

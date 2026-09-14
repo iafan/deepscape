@@ -23,9 +23,6 @@ struct TabStripView: View {
     /// Toolbar color scheme, from `AppSettings.toolbarColorScheme(forSelectedTab:)`.
     let colorScheme: ColorScheme
     let isWindowFocused: Bool
-    /// Whether the owning window is a privacy (incognito) window. When true, browser tabs
-    /// show the privacy-mode icon as a leading badge in their pill.
-    var isPrivacy: Bool = false
     /// Index accented while its context menu is open, or nil.
     let accentedIndex: Int?
     /// Per-window color overrides for this tab bar; `nil` for each color keeps the theme
@@ -88,9 +85,10 @@ struct TabStripView: View {
             items: tabs.map { tab in
                 let full = tab.displayTitle
                 let display = Tab.truncatedTitle(full)
-                // In a privacy window, browser tabs carry the privacy-mode badge on their pill.
-                let badge = (isPrivacy && tab.surface?.app == .browser)
-                    ? BrowsingSession.privacyIconAssetName : nil
+                // A browser tab carries the privacy-mode badge when its own profile is private —
+                // per-tab, so it follows the tab when moved to another window.
+                let badge = (tab.surface?.app == .browser && tab.surface?.profileKind == .privacy)
+                    ? Profile.privacyIconAssetName : nil
                 return .init(content: .text(display),
                              tooltip: display == full ? nil : full,
                              leadingImageName: badge)

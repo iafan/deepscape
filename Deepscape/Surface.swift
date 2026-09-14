@@ -26,6 +26,12 @@ struct Surface: Equatable, Identifiable {
     /// Runtime args passed to a plugin (and expanded macros); shared metadata, so it
     /// lives outside the kind payload. Empty for surfaces that take no args.
     var args: [String: String]
+    /// The profile this surface belongs to — its own property, not the window's, so it
+    /// survives a move to another window (a private tab stays private, and keeps its badge,
+    /// wherever it's dragged). A new tab inherits its window's default profile at birth (the
+    /// window's profile only decides what *new* tabs get). Only browser surfaces use the
+    /// derived data store today; on other kinds it's inert metadata for now. See [[ProfileKind]].
+    var profileKind: ProfileKind = .default
     /// The kind-specific state. The one place a surface's kind is decided.
     var content: Content
 
@@ -82,10 +88,12 @@ struct Surface: Equatable, Identifiable {
         var sendSequence: [SendStep]?
     }
 
-    init(id: UUID = UUID(), content: Content, args: [String: String] = [:]) {
+    init(id: UUID = UUID(), content: Content, args: [String: String] = [:],
+         profileKind: ProfileKind = .default) {
         self.id = id
         self.content = content
         self.args = args
+        self.profileKind = profileKind
     }
 
     init(from config: PaneConfig.SurfaceConfig) {
