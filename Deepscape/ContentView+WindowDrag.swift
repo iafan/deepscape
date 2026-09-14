@@ -84,13 +84,6 @@ private struct WindowDragStripModifier: ViewModifier {
     }
 }
 
-/// Interactive-region cutouts published by controls under the window's top edge (via
-/// `.titleBarInteractive`), aggregated across the whole window in the shared "windowContent"
-/// space. The drag overlay punches each one out of its band so hover and clicks reach the
-/// control; cutouts away from the top band are clipped away by the overlay.
-struct DragStripCutoutPreference: PreferenceKey {
-    static var defaultValue: [DragStripCutout] = []
-    static func reduce(value: inout [DragStripCutout], nextValue: () -> [DragStripCutout]) {
-        value.append(contentsOf: nextValue())
-    }
-}
+// `DragStripCutoutPreference` and its `DragStripCutout` element type now live in
+// `DragStripCutout.swift`, shared by the producers (TabBar, `.titleBarInteractive`) and the
+// DeepscapePreview target.

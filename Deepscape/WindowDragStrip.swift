@@ -7,16 +7,8 @@
 
 import SwiftUI
 
-/// One interactive region carved out of the window-drag band: its rect (in the shared
-/// "windowContent" space) and the corner radius of its shape, so the cutout matches the
-/// control it exposes — a capsule tab (radius = half its shorter side), a rounded address
-/// field, or a near-square nav button. Hit-testing and the drawn cutout share this radius.
-/// Any control that can surface under the window's top edge declares one via
-/// `.titleBarInteractive(cornerRadius:)`; the strip knows nothing about who published it.
-struct DragStripCutout: Equatable {
-    var rect: CGRect
-    var cornerRadius: CGFloat
-}
+// `DragStripCutout` (the value type this strip consumes) lives in `DragStripCutout.swift`,
+// so it can be shared with the producers and the DeepscapePreview target.
 
 class WindowDragView: NSView {
     var contextMenu: NSMenu?

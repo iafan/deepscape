@@ -67,6 +67,7 @@
 				BuildInfo.swift,
 				CloseButton.swift,
 				DebugLog.swift,
+				DragStripCutout.swift,
 				ExternalLinkSheet.swift,
 				FindBar.swift,
 				FocusGrabber.swift,
