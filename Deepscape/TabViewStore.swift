@@ -644,6 +644,16 @@ class TabViewStore {
         }
         coordinator.observeAutoTitle()
         reg.coordinators[surfaceID] = coordinator
+        attachMediaObserver(coordinator, surfaceID: surfaceID)
+    }
+
+    /// Start publishing a WKWebView-backed surface's mic/camera/audio activity into
+    /// `SurfaceMediaStateStore` (keyed by surface id). Called for both browser and plugin/app
+    /// surfaces — both are web views that can capture or play sound. Torn down in
+    /// `SurfaceRegistry.removeView`.
+    private func attachMediaObserver(_ coordinator: WebView.Coordinator, surfaceID: UUID) {
+        guard let webView = coordinator.wkWebView else { return }
+        coordinator.mediaObserver = SurfaceMediaObserver(webView: webView, surfaceID: surfaceID)
     }
 
     /// Build a live web view for a `window.open()` popup from the child `configuration`
@@ -766,6 +776,7 @@ class TabViewStore {
             let (container, _, coordinator) = WebView.createWebView(schemeHandler: schemeHandler)
             reg.coordinators[surfaceID] = coordinator
             reg.pluginCoordinators[surfaceID] = coordinator
+            attachMediaObserver(coordinator, surfaceID: surfaceID)
 
             // Launch plugin asynchronously and navigate once ready
             let args = surface.args

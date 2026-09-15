@@ -9,9 +9,9 @@
 //
 //  WebKit's own `navigator.wakeLock` covers only a visible tab (it releases the lock as soon
 //  as the tab is hidden), so it can't keep the screen awake for a call once you tab away.
-//  Deepscape therefore owns this assertion itself, driven by `CaptureSleepObserver` (a tab's
-//  live mic/camera — the whole call, visibility-independent) and `MediaWakeBridge` (playing
-//  unmuted video).
+//  Deepscape therefore owns this assertion itself, derived from `SurfaceMediaStateStore` (a
+//  surface's live mic/camera — the whole call, visibility-independent) and driven by
+//  `MediaWakeBridge` (playing unmuted video).
 //
 //  Reasons are reference-counted across every tab in every window (an opaque string key per
 //  owner+kind). The one assertion is created when the first reason appears and released when

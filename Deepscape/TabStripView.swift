@@ -51,6 +51,7 @@ struct TabStripView: View {
     var paneScreenFrame: (() -> CGRect?)? = nil
 
     @ObservedObject private var eventBus = EventBus.shared
+    @ObservedObject private var mediaStore = SurfaceMediaStateStore.shared
 
     private var highlightedTabs: Set<Int> {
         Set(tabs.enumerated().compactMap { i, tab in
@@ -73,6 +74,32 @@ struct TabStripView: View {
         }
     }
 
+    /// The media activity a tab should advertise: its own surface's state unioned with every
+    /// descendant surface's (a group/split tab reflects what its hidden children are doing),
+    /// mirroring how `hasNotification` aggregates the attention ring.
+    private func mediaState(_ tab: Tab) -> SurfaceMediaState {
+        var acc = mediaStore.state(for: tab.surfaceID)
+        for group in tab.pane.allGroups {
+            for child in group.tabs {
+                let s = mediaStore.state(for: child.surfaceID)
+                acc.microphone = acc.microphone || s.microphone
+                acc.camera = acc.camera || s.camera
+                acc.playingAudio = acc.playingAudio || s.playingAudio
+            }
+        }
+        return acc
+    }
+
+    /// The status glyphs (SF Symbols) for a tab's media activity, in a stable order.
+    private func mediaSymbols(_ tab: Tab) -> [String] {
+        let s = mediaState(tab)
+        var symbols: [String] = []
+        if s.microphone { symbols.append("mic.fill") }
+        if s.camera { symbols.append("video.fill") }
+        if s.playingAudio { symbols.append("speaker.wave.2.fill") }
+        return symbols
+    }
+
     var body: some View {
         let settings = AppSettings.shared
         let theme = ThemeContext(scheme: colorScheme)
@@ -88,7 +115,8 @@ struct TabStripView: View {
                 // per-tab, so it follows the tab when moved to another window.
                 let badge = (tab.surface?.app == .browser && tab.surface?.profileKind == .privacy)
                     ? Profile.privacyIconAssetName : nil
-                return .init(content: .text(tab.displayTitle), leadingImageName: badge)
+                return .init(content: .text(tab.displayTitle), leadingImageName: badge,
+                             trailingSymbolNames: mediaSymbols(tab))
             },
             selectedIndex: tabs.firstIndex { $0.id == selectedTabID },
             highlightBgColor: highlightActive ? theme.color("colors.selectionBg") : nil,

@@ -22,7 +22,8 @@ display-sleep assertion (mic/camera only), replacing the standalone observation 
 "Capture" (mic/camera) means an in-progress call: it keeps the screen awake for the whole
 call regardless of tab visibility — the existing behavior. "Playing audio" is the broad
 "this tab is making sound" signal (audio elements, video, WebAudio, games), used only to
-light an icon — background audio must **not** keep the display awake (matching Chrome). The
+light an icon — background audio must **not** keep the display awake (you don't need the
+screen on for music). The
 existing `MediaWakeBridge` video-playback path (keep screen awake while *watching* unmuted
 video) is a separate concern and stays as-is.
 
@@ -124,5 +125,6 @@ plumbing (the observer still stops its KVO).
 - Icon order and whether to show a tooltip naming the state.
 - Whether a muted-but-live mic (`.muted`) shows a distinct icon (e.g. `mic.slash`) or the same
   `mic.fill`. Initial: same icon — a live mic is a live mic.
-- Whether audio should also show on non-browser surfaces (terminals can't play audio; plugins
-  could — out of scope for now, browser surfaces only).
+- Plugin/app surfaces are WKWebView-backed too, so they get the observer and icons on the same
+  footing as browser tabs (attached in `attachMediaObserver`, called from both
+  `wireBrowserCoordinator` and the `.plugin` case). Terminals have no web view and are unaffected.

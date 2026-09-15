@@ -260,10 +260,11 @@ final class SurfaceRegistry {
                 container.destroySurface()
             } else if let coordinator = coordinators[surfaceID],
                       let webView = coordinator.wkWebView {
-                // Drop any capture / video reason this tab held so a closed call/video tab
-                // can't strand the display-sleep assertion (deinit is a backstop, but WebKit
-                // may park the process warm, delaying it).
-                coordinator.captureSleepObserver?.invalidate()
+                // Drop this surface's media state (mic/camera/audio) and any video reason it
+                // held, so a closed call/video tab can't strand the display-sleep assertion or
+                // leave a stale tab icon (deinit is a backstop, but WebKit may park the process
+                // warm, delaying it).
+                coordinator.mediaObserver?.invalidate()
                 coordinator.wakeBridge.releaseAll()
                 webView.stopLoading()
                 webView.loadHTMLString("", baseURL: nil)

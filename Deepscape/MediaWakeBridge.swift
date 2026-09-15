@@ -6,7 +6,7 @@
 //  …), the way a browser does. An injected script reports when such playback starts and stops,
 //  and this bridge maps that to one reference-counted reason on `SleepInhibitor`.
 //
-//  Video calls are handled separately by `CaptureSleepObserver` (mic/camera capture state), and
+//  Video calls are handled separately by `SurfaceMediaObserver` (mic/camera capture state), and
 //  the Screen Wake Lock API is handled natively by WebKit — this bridge covers only the plain
 //  video-playback case, which neither of those does.
 //

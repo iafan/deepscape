@@ -21,6 +21,10 @@ struct TabBar: View {
         /// leading edge, before the label (e.g. the privacy-mode icon on incognito tabs).
         /// `nil` for no badge. Light/dark asset variants resolve via `imageColorScheme`.
         var leadingImageName: String? = nil
+        /// SF Symbol names rendered as small status glyphs at the pill's trailing edge, after
+        /// the label and before the close button (e.g. mic/camera/audio activity). Empty for
+        /// none; multiple show side by side in order.
+        var trailingSymbolNames: [String] = []
     }
 
     var style: Style
@@ -277,6 +281,12 @@ struct TabBar: View {
                             case .image(let name):
                                 Image(systemName: name)
                             }
+                        }
+                        // Live status glyphs (mic/camera/audio), between the label and the X.
+                        ForEach(Array(item.trailingSymbolNames.enumerated()), id: \.offset) { _, symbol in
+                            Image(systemName: symbol)
+                                .font(.system(size: fontSize * 0.85))
+                                .foregroundStyle(tabFg)
                         }
                         // The X is always laid out for a closeable tab (space reserved) but
                         // only shown on hover or while selected, so its appearance never

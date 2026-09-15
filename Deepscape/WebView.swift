@@ -368,7 +368,6 @@ enum WebView {
         coordinator.fileSystemBridge.webView = webView
         coordinator.notificationBridge.webView = webView
         coordinator.notificationBridge.coordinator = coordinator
-        coordinator.captureSleepObserver = CaptureSleepObserver(webView: webView, owner: coordinator.coordinatorID)
         coordinator.currentURL = url
         coordinator.currentInjectScripts = injectScripts
         return (container, webView, coordinator)
@@ -432,10 +431,9 @@ enum WebView {
         let fileSystemBridge = FileSystemAPIBridge()
         let notificationBridge = NotificationAPIBridge()
         let wakeBridge = MediaWakeBridge()
-        /// Stable owner key for `SleepInhibitor` reasons this coordinator drives.
-        let coordinatorID = UUID().uuidString
-        /// Holds a display-sleep assertion while this tab's mic/camera are capturing (a call).
-        var captureSleepObserver: CaptureSleepObserver?
+        /// Publishes this surface's mic/camera/audio activity into `SurfaceMediaStateStore`.
+        /// Created once the surface id is known (`TabViewStore.attachMediaObserver`).
+        var mediaObserver: SurfaceMediaObserver?
 
         // MARK: - Ad blocking (browser surfaces only)
 
