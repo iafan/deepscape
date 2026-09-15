@@ -247,7 +247,7 @@
     ]
   },
   {
-    "name": "Leader Key (<ds-leader-key></ds-leader-key>)",
+    "name": "Leader Key (􀪗)",
     "settings": [
       {
         "key": "leaderKeyModifier",
@@ -273,7 +273,7 @@
     ]
   },
   {
-    "name": "Window Zoom (<ds-leader-key></ds-leader-key> Enter)",
+    "name": "Window Zoom (􀪗 Enter)",
     "settings": [
       {
         "key": "zoomSize",

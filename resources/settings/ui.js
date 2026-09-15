@@ -204,10 +204,6 @@ _styles.textContent = `
   ds-color-pair { display: flex; align-items: center; gap: 0; }
   ds-color-pair > .bg { background: var(--deepscape-bg); padding: 8px 14px; border-radius: 6px; }
 
-  /* ds-leader-key */
-  ds-leader-key { display: inline-block; width: 1em; height: 1em; vertical-align: -0.2em; }
-  ds-leader-key svg { width: 100%; height: 100%; }
-
   /* ds-section-list */
   ds-section-list { display: flex; flex-direction: column; gap: 28px; }
 
@@ -455,19 +451,6 @@ class DsColorPair extends HTMLElement {
   }
 }
 customElements.define('ds-color-pair', DsColorPair);
-
-// --- <ds-leader-key> ---
-
-class DsLeaderKey extends HTMLElement {
-  connectedCallback() {
-    this.innerHTML = `
-      <svg viewBox="0 0 20.2832 19.9316" fill="currentColor" fill-opacity="0.85">
-        <path d="M1.02539 9.96094L18.8965 9.96094C18.8965 4.88281 15.0391 1.02539 9.96094 1.02539C4.88281 1.02539 1.02539 4.88281 1.02539 9.96094ZM9.96094 19.9219C15.459 19.9219 19.9219 15.459 19.9219 9.96094C19.9219 4.46289 15.459 0 9.96094 0C4.46289 0 0 4.46289 0 9.96094C0 15.459 4.46289 19.9219 9.96094 19.9219ZM9.96094 18.2617C5.37109 18.2617 1.66016 14.5508 1.66016 9.96094C1.66016 5.37109 5.37109 1.66016 9.96094 1.66016C14.5508 1.66016 18.2617 5.37109 18.2617 9.96094C18.2617 14.5508 14.5508 18.2617 9.96094 18.2617Z"/>
-      </svg>
-    `;
-  }
-}
-customElements.define('ds-leader-key', DsLeaderKey);
 
 // --- <ds-section-list> ---
 
