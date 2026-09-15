@@ -218,26 +218,24 @@ enum PaneBuilder {
         }
     }
 
-    /// Build a live pane tree from a parsed PaneConfig.
-    /// `defaultToolbarHidden` / `defaultToolbarStyle` are the window-level defaults
-    /// a tab group inherits when it does not override them.
-    static func build(
-        _ config: PaneConfig,
-        defaultToolbarHidden: Bool,
-        defaultToolbarStyle: ToolbarStyle,
-        defaultToolbarPosition: ToolbarPosition,
-        defaultToolbarWidth: CGFloat
-    ) -> PaneNode {
+    /// The window-level chrome defaults a container tab inherits when its config doesn't
+    /// override them. Passed as one value through the build/reconcile paths instead of
+    /// spread across four arguments at every call site.
+    struct BuildDefaults {
+        var toolbarHidden: Bool
+        var toolbarStyle: ToolbarStyle
+        var toolbarPosition: ToolbarPosition
+        var toolbarWidth: CGFloat
+    }
+
+    /// Build a live pane tree from a parsed PaneConfig. `defaults` are the window-level
+    /// defaults a tab group inherits when it does not override them.
+    static func build(_ config: PaneConfig, defaults: BuildDefaults) -> PaneNode {
         switch config {
         case .surface(let cfg):
             return .surface(Surface(from: cfg))
         case .group(let cfg):
-            var tabs = cfg.children.map {
-                buildTab($0, defaultToolbarHidden: defaultToolbarHidden,
-                         defaultToolbarStyle: defaultToolbarStyle,
-                         defaultToolbarPosition: defaultToolbarPosition,
-                         defaultToolbarWidth: defaultToolbarWidth)
-            }
+            var tabs = cfg.children.map { buildTab($0, defaults: defaults) }
             // A group is never empty: an empty group in a config falls back to a single
             // New Tab, just like a new window (see Tab.newTab).
             if tabs.isEmpty { tabs = [Tab.newTab()] }
@@ -250,18 +248,13 @@ enum PaneBuilder {
             return .group(TabGroup(
                 tabs: tabs,
                 selectedTabID: selected,
-                toolbarHidden: cfg.toolbarHidden ?? defaultToolbarHidden,
-                toolbarStyle: cfg.toolbarStyle ?? defaultToolbarStyle,
-                toolbarPosition: cfg.toolbarPosition ?? defaultToolbarPosition,
-                toolbarWidth: cfg.toolbarWidth.map { CGFloat($0) } ?? defaultToolbarWidth
+                toolbarHidden: cfg.toolbarHidden ?? defaults.toolbarHidden,
+                toolbarStyle: cfg.toolbarStyle ?? defaults.toolbarStyle,
+                toolbarPosition: cfg.toolbarPosition ?? defaults.toolbarPosition,
+                toolbarWidth: cfg.toolbarWidth.map { CGFloat($0) } ?? defaults.toolbarWidth
             ))
         case .split(let cfg):
-            let children = cfg.children.map {
-                build($0, defaultToolbarHidden: defaultToolbarHidden,
-                      defaultToolbarStyle: defaultToolbarStyle,
-                      defaultToolbarPosition: defaultToolbarPosition,
-                      defaultToolbarWidth: defaultToolbarWidth)
-            }
+            let children = cfg.children.map { build($0, defaults: defaults) }
             return .split(SplitNode(orientation: cfg.orientation,
                                     children: children, ratios: cfg.ratios))
         }
@@ -270,21 +263,12 @@ enum PaneBuilder {
     /// Build one tab (a group child) from a node config: the child's `title` is the
     /// tab label and the child (surface, split, or nested group) becomes its content.
     /// Nested containers start from the window defaults (a top tab bar, default size).
-    static func buildTab(
-        _ config: PaneConfig,
-        defaultToolbarHidden: Bool,
-        defaultToolbarStyle: ToolbarStyle,
-        defaultToolbarPosition: ToolbarPosition,
-        defaultToolbarWidth: CGFloat
-    ) -> Tab {
+    static func buildTab(_ config: PaneConfig, defaults: BuildDefaults) -> Tab {
         switch config {
         case .surface(let cfg):
             return Tab(from: cfg, configKey: "")  // configKey assigned by reconcile
         case .split, .group:
-            let pane = build(config, defaultToolbarHidden: defaultToolbarHidden,
-                             defaultToolbarStyle: defaultToolbarStyle,
-                             defaultToolbarPosition: defaultToolbarPosition,
-                             defaultToolbarWidth: defaultToolbarWidth)
+            let pane = build(config, defaults: defaults)
             // A config with an explicit title but no flag is user-chosen (sticky); a
             // defaulted "Group" label is auto-managed.
             return Tab(title: config.title ?? PaneBuilder.defaultContainerTitle,

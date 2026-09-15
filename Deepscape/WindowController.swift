@@ -554,15 +554,8 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// The toolbar defaults a group inherits when its node doesn't override them.
     /// Chrome is a per-group concern now, so these come from app-wide settings and
     /// fixed defaults — not from the window config.
-    struct BuildDefaults {
-        var toolbarHidden: Bool
-        var toolbarStyle: ToolbarStyle
-        var toolbarPosition: ToolbarPosition
-        var toolbarWidth: CGFloat
-    }
-
-    var buildDefaults: BuildDefaults {
-        BuildDefaults(
+    var buildDefaults: PaneBuilder.BuildDefaults {
+        PaneBuilder.BuildDefaults(
             toolbarHidden: false,
             toolbarStyle: ToolbarStyle(rawValue: AppSettings.shared.toolbarStyle.stringValue) ?? .large,
             toolbarPosition: .top,
@@ -607,7 +600,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// (and live surface) when the child is a surface, or reconciling its subtree in
     /// place when the child is a structurally-matching container.
     private func makeTab(from child: PaneConfig, configKey: String,
-                         reusing oldTab: Tab?, defaults: BuildDefaults) -> Tab {
+                         reusing oldTab: Tab?, defaults: PaneBuilder.BuildDefaults) -> Tab {
         let id = oldTab?.id ?? UUID()
         switch child {
         case .surface(let surface):
@@ -629,13 +622,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
                            detachLinkID: child.detachLinkID.flatMap(UUID.init(uuidString:)) ?? oldTab.detachLinkID,
                            pane: oldTab.pane)
             }
-            let pane = PaneBuilder.build(
-                child,
-                defaultToolbarHidden: defaults.toolbarHidden,
-                defaultToolbarStyle: defaults.toolbarStyle,
-                defaultToolbarPosition: defaults.toolbarPosition,
-                defaultToolbarWidth: defaults.toolbarWidth
-            )
+            let pane = PaneBuilder.build(child, defaults: defaults)
             return Tab(id: id, title: child.title ?? PaneBuilder.defaultContainerTitle,
                        autoTitle: child.autoTitle ?? (child.title == nil),
                        configKey: configKey, styleOverride: child.style,
@@ -647,7 +634,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// Key-based diffing: match a group's existing tabs to new child configs by config
     /// key, reusing tab identities (and their live surfaces / nested panes) where
     /// possible. Unmatched children get fresh UUIDs; removed tabs drop out.
-    private func reconcileTabs(in group: TabGroup, with children: [PaneConfig], selected: Int?, defaults: BuildDefaults) {
+    private func reconcileTabs(in group: TabGroup, with children: [PaneConfig], selected: Int?, defaults: PaneBuilder.BuildDefaults) {
         let oldTabs = group.tabs
         let newKeys = Self.computeConfigKeys(for: children)
 
@@ -761,13 +748,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         }
 
         appliedRoot = scene
-        rootPane = PaneBuilder.build(
-            scene,
-            defaultToolbarHidden: defaults.toolbarHidden,
-            defaultToolbarStyle: defaults.toolbarStyle,
-            defaultToolbarPosition: defaults.toolbarPosition,
-            defaultToolbarWidth: defaults.toolbarWidth
-        )
+        rootPane = PaneBuilder.build(scene, defaults: defaults)
         // Restore the active (focused) pane from the config's `active` marker, falling
         // back to the first pane.
         activeGroupID = Self.activeGroup(in: rootPane, config: scene)?.id
@@ -819,7 +800,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// Reconcile a structurally-matching tree in place: update each group's tabs,
     /// preserving pane identities and their surfaces. Ratios are left untouched
     /// (ephemeral). Assumes `structureMatches` already returned true.
-    private func reconcilePane(_ node: PaneNode, _ config: PaneConfig, defaults: BuildDefaults) {
+    private func reconcilePane(_ node: PaneNode, _ config: PaneConfig, defaults: PaneBuilder.BuildDefaults) {
         switch (node, config) {
         case let (.group(group), .group(cfg)):
             reconcileTabs(in: group, with: cfg.children, selected: cfg.selected, defaults: defaults)

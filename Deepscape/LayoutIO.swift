@@ -120,14 +120,7 @@ extension WindowController {
             addTab(with: config, to: group)
             return
         }
-        let defaults = buildDefaults
-        let tab = PaneBuilder.buildTab(
-            config,
-            defaultToolbarHidden: defaults.toolbarHidden,
-            defaultToolbarStyle: defaults.toolbarStyle,
-            defaultToolbarPosition: defaults.toolbarPosition,
-            defaultToolbarWidth: defaults.toolbarWidth
-        )
+        let tab = PaneBuilder.buildTab(config, defaults: buildDefaults)
         group.tabs[index] = tab
         group.selectedTabID = tab.id
         // The imported tab may contain nested groups; re-observe so their changes
@@ -138,14 +131,7 @@ extension WindowController {
 
     /// Append a tab whose content is built from `config` and select it.
     func addTab(with config: PaneConfig, to group: TabGroup) {
-        let defaults = buildDefaults
-        let tab = PaneBuilder.buildTab(
-            config,
-            defaultToolbarHidden: defaults.toolbarHidden,
-            defaultToolbarStyle: defaults.toolbarStyle,
-            defaultToolbarPosition: defaults.toolbarPosition,
-            defaultToolbarWidth: defaults.toolbarWidth
-        )
+        let tab = PaneBuilder.buildTab(config, defaults: buildDefaults)
         group.tabs.append(tab)
         group.selectedTabID = tab.id
         // The imported tab may contain nested groups; re-observe so their changes
@@ -163,14 +149,7 @@ extension WindowController {
     func duplicateTab(id tabID: UUID, in group: TabGroup) {
         guard let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
         let config = tabConfig(from: group.tabs[index])
-        let defaults = buildDefaults
-        var tab = PaneBuilder.buildTab(
-            config,
-            defaultToolbarHidden: defaults.toolbarHidden,
-            defaultToolbarStyle: defaults.toolbarStyle,
-            defaultToolbarPosition: defaults.toolbarPosition,
-            defaultToolbarWidth: defaults.toolbarWidth
-        )
+        var tab = PaneBuilder.buildTab(config, defaults: buildDefaults)
         // A tab whose page is already loaded should duplicate into a loaded tab, even when
         // its Auto-open setting is off (the config path serializes the setting, not the live
         // "is opened" state). Seed the copy's already-loaded browsers as opened.
