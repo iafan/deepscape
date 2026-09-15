@@ -15,12 +15,28 @@ struct TabBar: View {
         case image(systemName: String)
     }
 
+    /// The contract for a small template-image badge drawn before a tab's label. A concrete
+    /// badge supplies its asset and the opacity of the foreground tint; the value travels
+    /// with the badge, not the renderer, so it reads at the intended strength wherever it's
+    /// shown.
+    protocol TabBadge {
+        /// Asset-catalog image resource name, rendered as a template image.
+        var assetName: String { get }
+        /// Opacity applied to the foreground tint (0…1).
+        var opacity: Double { get }
+    }
+
+    /// The privacy-mode badge shown before a tab's label on incognito tabs.
+    struct PrivacyBadge: TabBadge {
+        var opacity: Double = 0.5
+        var assetName: String { Profile.privacyIconAssetName }
+    }
+
     struct Item {
         var content: ItemContent
-        /// An asset-catalog image resource name rendered as a small badge at the pill's
-        /// leading edge, before the label (e.g. the privacy-mode icon on incognito tabs).
-        /// `nil` for no badge. Light/dark asset variants resolve via `imageColorScheme`.
-        var leadingImageName: String? = nil
+        /// The badge drawn at the pill's leading edge, before the label (e.g. a
+        /// `PrivacyBadge` on incognito tabs). `nil` for no badge.
+        var leadingBadge: (any TabBadge)? = nil
         /// Clickable status glyphs at the pill's trailing edge, after the label and before the
         /// close button (e.g. mic/camera/audio activity). Empty for none; multiple show side by
         /// side in order. Clicking one navigates to `surfaceID` (see `TabBar.onStatusClick`).
@@ -54,10 +70,6 @@ struct TabBar: View {
     var selectionColor: Color = .white
     /// Whether to animate the moving selection pill. Passed in from the app's settings.
     var animateSelection: Bool = false
-    /// The color scheme forced onto a tab's leading badge image, so an asset with light/dark
-    /// variants matches the strip's theme rather than the window's OS appearance. `nil` leaves
-    /// badges to the ambient environment.
-    var imageColorScheme: ColorScheme? = nil
     /// Per-window color overrides (from window personalization). Each is `nil` to keep the
     /// default: the panel behind the tabs, the rest fill behind non-selected tabs (none by
     /// default), the non-selected label color, the selected pill fill, and the selected
@@ -269,8 +281,8 @@ struct TabBar: View {
                     onSelect(index)
                 }) {
                     HStack(spacing: horizontalPadding * 0.4) {
-                        if let badge = item.leadingImageName {
-                            leadingBadge(named: badge)
+                        if let badge = item.leadingBadge {
+                            leadingBadgeView(badge)
                         }
                         Group {
                             switch item.content {
@@ -540,22 +552,18 @@ struct TabBar: View {
         .onAppear { DispatchQueue.main.async { animationsEnabled = true } }
     }
 
-    /// A small leading badge image (an asset-catalog resource) drawn before a tab's label,
-    /// sized to roughly the label's cap height and scaled with the strip style. Its light/dark
-    /// asset variant is pinned to `imageColorScheme` when given, so it follows the strip's theme
-    /// rather than the window's OS appearance.
-    @ViewBuilder
-    private func leadingBadge(named name: String) -> some View {
+    /// A leading badge drawn before a tab's label, sized to roughly the label's cap height
+    /// and scaled with the strip style. Rendered as a template image tinted with the strip's
+    /// foreground color at the badge's own opacity, so it reads as a muted glyph in either
+    /// theme.
+    private func leadingBadgeView(_ badge: any TabBadge) -> some View {
         let diameter = fontSize * 1.15
-        let image = Image(name)
+        return Image(badge.assetName)
+            .renderingMode(.template)
             .resizable()
             .aspectRatio(contentMode: .fit)
             .frame(width: diameter, height: diameter)
-        if let imageColorScheme {
-            image.environment(\.colorScheme, imageColorScheme)
-        } else {
-            image
-        }
+            .foregroundStyle(fgColor.opacity(badge.opacity))
     }
 
     /// A trailing status glyph (mic/camera/audio) that navigates to the producing surface. Uses
@@ -1266,7 +1274,7 @@ private struct TabBarPreview: View {
     /// (incognito) window badges its browser tabs. Uses the "PrivacyMode" asset.
     static let privacyItems: [TabBar.Item] = items.map {
         var item = $0
-        item.leadingImageName = "PrivacyMode"
+        item.leadingBadge = TabBar.PrivacyBadge()
         return item
     }
 
@@ -1335,7 +1343,6 @@ private struct TabBarPreview: View {
                         backgroundColor: background,
                         selectionColor: Self.selection,
                         animateSelection: animateSelection,
-                        imageColorScheme: colorScheme,
                         highlightedTabs: showNotification ? [0, 1] : [],
                         onSelect: { selectedIndices[style] = $0 },
                         accentedIndex: style == .large ? 2 : nil,

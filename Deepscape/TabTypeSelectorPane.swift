@@ -70,12 +70,10 @@ struct TabTypeSelectorPane: View {
     private var privacyBadge: some View {
         VStack(spacing: 12) {
             Image("PrivacyMode")
+                .renderingMode(.template)
                 .resizable()
                 .aspectRatio(contentMode: .fit)
                 .frame(width: 80, height: 80)
-                // Resolve the asset's light/dark variant from the content theme, not the
-                // window's OS appearance (this overlay isn't wrapped in `.themed`).
-                .environment(\.colorScheme, colorScheme)
             Text("You are in privacy mode.")
                 .font(.system(size: 13, weight: .medium))
         }

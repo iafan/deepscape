@@ -120,9 +120,9 @@ struct TabStripView: View {
             items: tabs.map { tab in
                 // A browser tab carries the privacy-mode badge when its own profile is private —
                 // per-tab, so it follows the tab when moved to another window.
-                let badge = (tab.surface?.app == .browser && tab.surface?.profileKind == .privacy)
-                    ? Profile.privacyIconAssetName : nil
-                return .init(content: .text(tab.displayTitle), leadingImageName: badge,
+                let badge: (any TabBar.TabBadge)? = (tab.surface?.app == .browser && tab.surface?.profileKind == .privacy)
+                    ? TabBar.PrivacyBadge() : nil
+                return .init(content: .text(tab.displayTitle), leadingBadge: badge,
                              trailingStatuses: mediaStatuses(tab))
             },
             selectedIndex: tabs.firstIndex { $0.id == selectedTabID },
@@ -133,7 +133,6 @@ struct TabStripView: View {
             backgroundColor: theme.bg,
             selectionColor: theme.color("colors.selectionBg"),
             animateSelection: settings.animateTabSelection.boolValue,
-            imageColorScheme: colorScheme,
             tabBarBackgroundColor: tabBarColors?.background?.color,
             inactiveButtonBackgroundColor: tabBarColors?.inactiveButtonBackground?.color,
             inactiveButtonTextColor: tabBarColors?.inactiveButtonText?.color,
