@@ -197,6 +197,21 @@ and lock from kicking in) while a tab is doing something you're actively watchin
 The screen is allowed to sleep normally again as soon as the call ends or the video is
 paused or muted.
 
+## Tab Activity Icons
+
+A tab shows small icons for what its page is currently doing with media, so you can tell at
+a glance which tab is on a call or making sound:
+
+- **Microphone** — the tab is capturing the mic.
+- **Camera** — the tab is capturing the camera.
+- **Audio** — the tab is playing sound.
+
+The microphone and camera icons are the same live capture state that keeps the screen awake
+during a call (above); the audio icon is informational only and doesn't affect sleep. A
+group or split tab shows the combined icons of everything nested inside it, so a collapsed
+group still reveals that one of its hidden tabs is on a call or playing audio. The icons
+apply to plugin/app surfaces as well as browser tabs.
+
 ## Saving & Restoring Layouts
 
 The **Layout** menu (in the menu bar, right after **Edit**) exports and imports layouts as JSON files, using the same format as [configuration files](configuration-files.md).

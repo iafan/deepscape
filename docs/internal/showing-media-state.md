@@ -1,6 +1,17 @@
 # Showing Per-Surface Media State on Tabs — Implementation Plan
 
-Status: **in progress**.
+Status: **complete**. Kept as the reference for how the shipped system works.
+
+Deviations from the plan below, as actually built:
+
+- **Assertion (phase 4)** — the store drives `SleepInhibitor` directly (a private
+  `syncSleepAssertion()` called from `set`/`clear`) instead of a separate subscribing adapter.
+  Simpler lifecycle; the store depends on `SleepInhibitor`. Same effect: the assertion is a
+  pure function of the store's capture subset.
+- **Icon field (phase 5)** — `TabBar.Item.trailingSymbolNames: [String]` (SF Symbols), not
+  `trailingImageNames`.
+- **No unit tests** were added for the store (phase 2); its methods are still pure/testable.
+- **Tooltip** naming the state (open question) was not implemented.
 
 ## Goal
 
