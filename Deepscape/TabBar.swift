@@ -115,11 +115,30 @@ struct TabBar: View {
     /// Length of an edge fade gradient (shown whenever tabs overflow that edge).
     private let fadeLength: CGFloat = 24
 
-    /// The widest a horizontal pill's label may grow before it tail-truncates. Bounds one
-    /// long-titled tab from dominating the strip, while a short title still hugs its text.
-    /// (A vertical sidebar row is bounded by the sidebar width instead.) The full title is
-    /// always the caption, so a truncated pill reveals it via `truncationTooltip`.
+    /// The widest a horizontal pill's label may be. A longer title is truncated (with an
+    /// ellipsis) to this point width, so one tab can't dominate the strip while a short title
+    /// still hugs its text. (A vertical sidebar row is bounded by the sidebar width instead.)
     static let maxHorizontalLabelWidth: CGFloat = 220
+
+    /// Truncates `text` with a trailing ellipsis so it fits within `maxWidth` points when drawn
+    /// in `font`, measured synchronously (no layout round-trip, so it tracks the text with no
+    /// resize lag). Returns `text` unchanged when it already fits.
+    static func truncatedToWidth(_ text: String, maxWidth: CGFloat, font: NSFont) -> String {
+        let attrs: [NSAttributedString.Key: Any] = [.font: font]
+        func width(_ s: String) -> CGFloat { (s as NSString).size(withAttributes: attrs).width }
+        guard width(text) > maxWidth else { return text }
+        let ellipsis = "…"
+        let budget = maxWidth - width(ellipsis)
+        guard budget > 0 else { return ellipsis }
+        // Longest prefix whose width fits the budget (binary search; titles are short).
+        let chars = Array(text)
+        var lo = 0, hi = chars.count
+        while lo < hi {
+            let mid = (lo + hi + 1) / 2
+            if width(String(chars[0..<mid])) <= budget { lo = mid } else { hi = mid - 1 }
+        }
+        return String(chars[0..<lo]) + ellipsis
+    }
 
     static func fontSize(for style: Style) -> CGFloat {
         switch style {
@@ -235,19 +254,26 @@ struct TabBar: View {
                         Group {
                             switch item.content {
                             case .text(let title):
-                                // The caption is always the full title; the label just bounds how
-                                // wide it may get before tail-truncating — the sidebar width for a
-                                // vertical row, `maxHorizontalLabelWidth` for a horizontal pill —
-                                // and a truncated label reveals the full title via a tooltip, shown
-                                // only when it actually doesn't fit (measured, not char-counted).
+                                // The caption is the full title, limited per axis: a vertical row
+                                // fills the sidebar and tail-truncates to it; a horizontal pill is
+                                // truncated to `maxHorizontalLabelWidth` points. A clipped label
+                                // shows the full title in a hover tooltip.
                                 let labelFont = Font.system(size: fontSize, weight: .light)
                                 let tipStyle = TooltipStyle(placement: tooltipPlacement)
-                                Text(title).lineLimit(1).truncationMode(.tail)
-                                    .frame(
-                                        maxWidth: axis == .vertical ? .infinity : Self.maxHorizontalLabelWidth,
-                                        alignment: .leading
-                                    )
-                                    .truncationTooltip(title, font: labelFont, style: tipStyle)
+                                Group {
+                                    if axis == .vertical {
+                                        Text(title).lineLimit(1).truncationMode(.tail)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                    } else {
+                                        // A horizontal pill hugs its content, so truncate the
+                                        // string to the point cap rather than bounding the frame.
+                                        let nsFont = NSFont.systemFont(ofSize: fontSize, weight: .light)
+                                        Text(Self.truncatedToWidth(title, maxWidth: Self.maxHorizontalLabelWidth, font: nsFont))
+                                            .lineLimit(1)
+                                            .fixedSize()
+                                    }
+                                }
+                                .truncationTooltip(title, font: labelFont, style: tipStyle)
                             case .image(let name):
                                 Image(systemName: name)
                             }

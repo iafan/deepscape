@@ -265,25 +265,46 @@ extension View {
     }
 }
 
+// MARK: - Natural text width
+
+/// The natural, single-line width of some text in a given font — shared by anything that needs
+/// to know how wide the untruncated text would be. Each measurer carries its own subtree, so a
+/// plain `max`-reduced key stays scoped to that one label.
+private struct NaturalTextWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+extension View {
+    /// Reports the natural, single-line width of `text` rendered in `font`, measured off-screen
+    /// (the same hidden-probe trick `TooltipBubble` uses). Reusable wherever the untruncated
+    /// text width is needed — e.g. detecting truncation to gate a tooltip. `onChange` fires
+    /// whenever the measured width changes.
+    func measuringNaturalWidth(of text: String, font: Font, _ onChange: @escaping (CGFloat) -> Void) -> some View {
+        background(
+            Text(text).font(font).lineLimit(1).fixedSize().hidden()
+                .background(GeometryReader { proxy in
+                    Color.clear.preference(key: NaturalTextWidthKey.self, value: proxy.size.width)
+                })
+        )
+        .onPreferenceChange(NaturalTextWidthKey.self) { onChange($0) }
+    }
+}
+
 // MARK: - Truncation-aware tooltip
 
-/// The width a label is actually laid out at, vs. the natural single-line width of the full
-/// text it's meant to show. Each label carries its own subtree, so a plain `max`-reduced key
+/// The width a label is actually laid out at (its natural width is measured separately via
+/// `measuringNaturalWidth`). Each label carries its own subtree, so a plain `max`-reduced key
 /// stays scoped to that one label.
 private struct AvailableWidthKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
-private struct NaturalWidthKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
-}
 
-/// Shows a `.tooltip` of the full text only when the label it wraps is actually too narrow to
-/// show it — decided by measurement, not by a character count. Measures the width the label is
-/// laid out at (`AvailableWidthKey`) and the full text's natural single-line width in `font`
-/// (`NaturalWidthKey`, via an off-screen probe — the same trick `TooltipBubble` uses), and
-/// reveals the tooltip when the latter exceeds the former.
+/// Shows a `.tooltip` of the full text only when the label it wraps is too narrow to show it.
+/// Measures the width the label is laid out at (`AvailableWidthKey`) against the full text's
+/// natural single-line width in `font` (`measuringNaturalWidth`), and reveals the tooltip when
+/// the latter exceeds the former.
 private struct TruncationTooltipModifier: ViewModifier {
     let fullText: String
     let font: Font
@@ -301,19 +322,9 @@ private struct TruncationTooltipModifier: ViewModifier {
             .background(GeometryReader { proxy in
                 Color.clear.preference(key: AvailableWidthKey.self, value: proxy.size.width)
             })
-            // Off-screen probe: the full text on one line reports its natural width in `font`.
-            .background(
-                Text(fullText)
-                    .font(font)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .hidden()
-                    .background(GeometryReader { proxy in
-                        Color.clear.preference(key: NaturalWidthKey.self, value: proxy.size.width)
-                    })
-            )
             .onPreferenceChange(AvailableWidthKey.self) { available = $0 }
-            .onPreferenceChange(NaturalWidthKey.self) { natural = $0 }
+            // …vs. how wide the full text would be if nothing clipped it.
+            .measuringNaturalWidth(of: fullText, font: font) { natural = $0 }
             .tooltip(isTruncated ? fullText : nil, style: style)
     }
 }

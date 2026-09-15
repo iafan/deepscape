@@ -81,9 +81,8 @@ struct TabStripView: View {
             style: toolbarStyle.tabBarStyle,
             axis: toolbarPosition.isVertical ? .vertical : .horizontal,
             tooltipPlacement: toolbarPosition.tooltipPlacement,
-            // Pills show the full title, tail-truncated by the label's own max width; a
-            // truncated pill reveals the full text on hover (measured, not char-counted; see
-            // `TabBar` / `truncationTooltip`).
+            // Each item carries the full title; TabBar limits and truncates it per axis and
+            // shows the full text in a tooltip when it's clipped.
             items: tabs.map { tab in
                 // A browser tab carries the privacy-mode badge when its own profile is private —
                 // per-tab, so it follows the tab when moved to another window.
