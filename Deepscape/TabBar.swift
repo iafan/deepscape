@@ -17,9 +17,6 @@ struct TabBar: View {
 
     struct Item {
         var content: ItemContent
-        /// Full text shown as a hover tooltip when the displayed label is truncated (the
-        /// pill trims long titles). `nil` for items that need no tooltip (e.g. icons).
-        var tooltip: String? = nil
         /// An asset-catalog image resource name rendered as a small badge at the pill's
         /// leading edge, before the label (e.g. the privacy-mode icon on incognito tabs).
         /// `nil` for no badge. Light/dark asset variants resolve via `imageColorScheme`.
@@ -114,6 +111,12 @@ struct TabBar: View {
 
     /// Length of an edge fade gradient (shown whenever tabs overflow that edge).
     private let fadeLength: CGFloat = 24
+
+    /// The widest a horizontal pill's label may grow before it tail-truncates. Bounds one
+    /// long-titled tab from dominating the strip, while a short title still hugs its text.
+    /// (A vertical sidebar row is bounded by the sidebar width instead.) The full title is
+    /// always the caption, so a truncated pill reveals it via `truncationTooltip`.
+    static let maxHorizontalLabelWidth: CGFloat = 220
 
     static func fontSize(for style: Style) -> CGFloat {
         switch style {
@@ -229,14 +232,18 @@ struct TabBar: View {
                         Group {
                             switch item.content {
                             case .text(let title):
-                                // Horizontal tabs size to their text; vertical rows fill
-                                // the sidebar width and truncate instead.
-                                if axis == .vertical {
-                                    Text(title).lineLimit(1).truncationMode(.tail)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                } else {
-                                    Text(title).lineLimit(1).fixedSize()
-                                }
+                                // The caption is always the full title; the label just bounds how
+                                // wide it may get before tail-truncating — the sidebar width for a
+                                // vertical row, `maxHorizontalLabelWidth` for a horizontal pill —
+                                // and a truncated label reveals the full title via a tooltip, shown
+                                // only when it actually doesn't fit (measured, not char-counted).
+                                let labelFont = Font.system(size: fontSize, weight: .light)
+                                Text(title).lineLimit(1).truncationMode(.tail)
+                                    .frame(
+                                        maxWidth: axis == .vertical ? .infinity : Self.maxHorizontalLabelWidth,
+                                        alignment: .leading
+                                    )
+                                    .truncationTooltip(title, font: labelFont)
                             case .image(let name):
                                 Image(systemName: name)
                             }
@@ -263,7 +270,6 @@ struct TabBar: View {
                     .frame(maxWidth: axis == .vertical ? .infinity : nil, alignment: .leading)
                     .contentShape(Rectangle())
                     .matchedGeometryEffect(id: index, in: highlight, isSource: true)
-                    .tooltip(item.tooltip)
                 }
                 .buttonStyle(.plain)
                 .onHover { inside in

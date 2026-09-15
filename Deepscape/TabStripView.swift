@@ -80,18 +80,15 @@ struct TabStripView: View {
         TabBar(
             style: toolbarStyle.tabBarStyle,
             axis: toolbarPosition.isVertical ? .vertical : .horizontal,
-            // Pills show a title trimmed to 30 chars; the full title is a hover tooltip
-            // (only when actually truncated, so short tabs get no redundant tooltip).
+            // Pills show the full title, tail-truncated by the label's own max width; a
+            // truncated pill reveals the full text on hover (measured, not char-counted; see
+            // `TabBar` / `truncationTooltip`).
             items: tabs.map { tab in
-                let full = tab.displayTitle
-                let display = Tab.truncatedTitle(full)
                 // A browser tab carries the privacy-mode badge when its own profile is private —
                 // per-tab, so it follows the tab when moved to another window.
                 let badge = (tab.surface?.app == .browser && tab.surface?.profileKind == .privacy)
                     ? Profile.privacyIconAssetName : nil
-                return .init(content: .text(display),
-                             tooltip: display == full ? nil : full,
-                             leadingImageName: badge)
+                return .init(content: .text(tab.displayTitle), leadingImageName: badge)
             },
             selectedIndex: tabs.firstIndex { $0.id == selectedTabID },
             highlightBgColor: highlightActive ? theme.color("colors.selectionBg") : nil,

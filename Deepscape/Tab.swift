@@ -87,12 +87,6 @@ struct Tab: Identifiable, Hashable {
         Tab(title: "New Tab", surface: Surface(content: .new))
     }
 
-    /// A tab title trimmed for display in the tab bar and menus: at most 30 characters,
-    /// with an ellipsis when truncated. The full title is shown as a hover tooltip.
-    static func truncatedTitle(_ title: String) -> String {
-        title.count <= 30 ? title : String(title.prefix(29)) + "…"
-    }
-
     /// The title to show wherever this tab is presented to the user (tab pills, menus,
     /// the "Move to" section header). When `title` is empty — the canonical state of an
     /// auto-titled tab that has no explicit label yet, e.g. a fresh Browser/Terminal tab

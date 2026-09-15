@@ -221,6 +221,71 @@ extension View {
     }
 }
 
+// MARK: - Truncation-aware tooltip
+
+/// The width a label is actually laid out at, vs. the natural single-line width of the full
+/// text it's meant to show. Each label carries its own subtree, so a plain `max`-reduced key
+/// stays scoped to that one label.
+private struct AvailableWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+private struct NaturalWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+/// Shows a `.tooltip` of the full text only when the label it wraps is actually too narrow to
+/// show it — decided by measurement, not by a character count. Measures the width the label is
+/// laid out at (`AvailableWidthKey`) and the full text's natural single-line width in `font`
+/// (`NaturalWidthKey`, via an off-screen probe — the same trick `TooltipBubble` uses), and
+/// reveals the tooltip when the latter exceeds the former.
+private struct TruncationTooltipModifier: ViewModifier {
+    let fullText: String
+    let font: Font
+    var style: TooltipStyle
+
+    @State private var available: CGFloat = 0
+    @State private var natural: CGFloat = 0
+
+    /// A sub-point slack so a label that fits exactly doesn't flicker a tooltip on rounding.
+    private var isTruncated: Bool { !fullText.isEmpty && natural > available + 0.5 }
+
+    func body(content: Content) -> some View {
+        content
+            // The width the label is given (its own laid-out width, excluding siblings).
+            .background(GeometryReader { proxy in
+                Color.clear.preference(key: AvailableWidthKey.self, value: proxy.size.width)
+            })
+            // Off-screen probe: the full text on one line reports its natural width in `font`.
+            .background(
+                Text(fullText)
+                    .font(font)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .hidden()
+                    .background(GeometryReader { proxy in
+                        Color.clear.preference(key: NaturalWidthKey.self, value: proxy.size.width)
+                    })
+            )
+            .onPreferenceChange(AvailableWidthKey.self) { available = $0 }
+            .onPreferenceChange(NaturalWidthKey.self) { natural = $0 }
+            .tooltip(isTruncated ? fullText : nil, style: style)
+    }
+}
+
+extension View {
+    /// A hover tooltip that reveals `text` only when the label it's attached to is actually
+    /// truncated — i.e. when `text`'s natural single-line width (in `font`) exceeds the width
+    /// the label is laid out at. Attach to any single-line label (tail-truncating, or fixed to
+    /// a pre-trimmed display string) to get "show the full value only when it doesn't fit" for
+    /// free, independent of how the clipping happens. Pass `nil`/empty `text` for no tooltip.
+    /// `font` must match the label's font so the natural-width probe measures the same glyphs.
+    func truncationTooltip(_ text: String?, font: Font, style: TooltipStyle = .init()) -> some View {
+        modifier(TruncationTooltipModifier(fullText: text ?? "", font: font, style: style))
+    }
+}
+
 // MARK: - Preview
 
 #Preview("Tooltip bubbles") {
