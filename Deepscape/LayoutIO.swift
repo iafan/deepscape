@@ -164,19 +164,50 @@ extension WindowController {
         guard let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
         let config = tabConfig(from: group.tabs[index])
         let defaults = buildDefaults
-        let tab = PaneBuilder.buildTab(
+        var tab = PaneBuilder.buildTab(
             config,
             defaultToolbarHidden: defaults.toolbarHidden,
             defaultToolbarStyle: defaults.toolbarStyle,
             defaultToolbarPosition: defaults.toolbarPosition,
             defaultToolbarWidth: defaults.toolbarWidth
         )
+        // A tab whose page is already loaded should duplicate into a loaded tab, even when
+        // its Auto-open setting is off (the config path serializes the setting, not the live
+        // "is opened" state). Seed the copy's already-loaded browsers as opened.
+        tab.pane = seedLoadedBrowsersOpen(source: group.tabs[index].pane, copy: tab.pane)
         group.tabs.insert(tab, at: index + 1)
         group.selectedTabID = tab.id
         // The copied tab may contain nested groups; re-observe so their changes
         // propagate, and bump the token so surface bookkeeping refreshes.
         observeGroups()
         rootPaneToken = UUID()
+    }
+
+    /// Walk a freshly-duplicated pane tree (`copy`) in lockstep with its source and mark each
+    /// browser surface whose source counterpart currently has a live web view as `startOpened`,
+    /// so the copy loads its page immediately instead of showing the deferred "click to open"
+    /// card. `source` and `copy` are structurally identical (the copy is a fresh-id clone), so
+    /// they descend together. Returns the (possibly mutated) copy node.
+    private func seedLoadedBrowsersOpen(source: PaneNode, copy: PaneNode) -> PaneNode {
+        switch (source, copy) {
+        case (.surface(let src), .surface(var dst)):
+            if dst.browser != nil, tabViewStore?.hasBrowserView(for: src.id) == true {
+                dst.browser?.startOpened = true
+            }
+            return .surface(dst)
+        case (.split(let s), .split(let c)):
+            for i in c.children.indices where s.children.indices.contains(i) {
+                c.children[i] = seedLoadedBrowsersOpen(source: s.children[i], copy: c.children[i])
+            }
+            return .split(c)
+        case (.group(let s), .group(let c)):
+            for i in c.tabs.indices where s.tabs.indices.contains(i) {
+                c.tabs[i].pane = seedLoadedBrowsersOpen(source: s.tabs[i].pane, copy: c.tabs[i].pane)
+            }
+            return .group(c)
+        default:
+            return copy
+        }
     }
 
     // MARK: - Serialization (live tree -> config)

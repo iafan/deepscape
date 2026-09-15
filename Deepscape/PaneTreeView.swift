@@ -519,6 +519,7 @@ struct PaneView: View, ThemeResolvingHost {
                                 initialUrl: tab.surface?.browser?.initialUrl,
                                 browserURL: tab.surface?.browserURL,
                                 autoOpen: tab.surface?.browser?.autoOpen ?? false,
+                                startOpened: tab.surface?.browser?.startOpened ?? false,
                                 suspended: tab.suspended,
                                 onWake: {
                                     store.wake(surfaceID: tab.surfaceID)

@@ -64,6 +64,11 @@ struct Surface: Equatable, Identifiable {
         /// address chooser regardless).
         var autoOpen: Bool = false
         var injectScripts: [URL] = []
+        /// Runtime-only: seed the tab as already-opened even when `autoOpen` is off, so
+        /// duplicating a currently-loaded tab yields a loaded copy. Never serialized (a
+        /// save keeps the user's real `autoOpen`), so it lasts only the session and only
+        /// matters until the copy's web view is first created.
+        var startOpened: Bool = false
 
         /// The URL a browser surface actually loads: the user's seed when set (it always
         /// wins), else its restored live location. nil means the tab has no URL yet (shows

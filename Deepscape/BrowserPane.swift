@@ -22,6 +22,9 @@ struct BrowserPane<Content: View>: View {
     var browserURL: URL?
     /// Whether a seeded tab loads its URL immediately. False defers to the open card.
     var autoOpen: Bool
+    /// Runtime-only override forcing the tab to start opened even when `autoOpen` is off —
+    /// set when duplicating a currently-loaded tab, so the copy loads too.
+    var startOpened: Bool
     /// Whether the tab is manually suspended — forces the open card (regardless of `autoOpen`
     /// or prior open state) until the user wakes it, at which point `onWake` fires.
     var suspended: Bool
@@ -42,7 +45,7 @@ struct BrowserPane<Content: View>: View {
     @State private var didOpen: Bool
 
     init(store: TabViewStore, surfaceID: UUID?, initialUrl: URL?, browserURL: URL?,
-         autoOpen: Bool, suspended: Bool, onWake: @escaping () -> Void,
+         autoOpen: Bool, startOpened: Bool = false, suspended: Bool, onWake: @escaping () -> Void,
          bgColor: Color, fgColor: Color, urlFont: Font, isActive: Bool,
          @ViewBuilder content: @escaping () -> Content) {
         self.store = store
@@ -50,6 +53,7 @@ struct BrowserPane<Content: View>: View {
         self.initialUrl = initialUrl
         self.browserURL = browserURL
         self.autoOpen = autoOpen
+        self.startOpened = startOpened
         self.suspended = suspended
         self.onWake = onWake
         self.bgColor = bgColor
@@ -57,7 +61,7 @@ struct BrowserPane<Content: View>: View {
         self.urlFont = urlFont
         self.isActive = isActive
         self.content = content
-        _didOpen = State(initialValue: autoOpen || initialUrl == nil
+        _didOpen = State(initialValue: autoOpen || startOpened || initialUrl == nil
                          || store.hasBrowserView(for: surfaceID))
     }
 
