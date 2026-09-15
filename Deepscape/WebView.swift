@@ -224,6 +224,7 @@ enum WebView {
         controller.addUserScript(DeepscapeBridge.userScript)
         controller.addUserScript(FileSystemAPIBridge.userScript)
         controller.addUserScript(NotificationAPIBridge.userScript)
+        controller.addUserScript(MediaWakeBridge.userScript)
         for script in DownloadManager.userScripts() {
             controller.addUserScript(script)
         }
@@ -282,7 +283,7 @@ enum WebView {
             // so the re-add below can't raise a duplicate-handler exception or double-inject.
             config.userContentController.removeAllUserScripts()
             config.userContentController.removeAllContentRuleLists()
-            for name in ["logger", "deepscape", "fileSystemAPI", "notificationAPI"] {
+            for name in ["logger", "deepscape", "fileSystemAPI", "notificationAPI", "mediaWake"] {
                 config.userContentController.removeScriptMessageHandler(forName: name)
                 config.userContentController.removeScriptMessageHandler(forName: name, contentWorld: .page)
             }
@@ -311,6 +312,7 @@ enum WebView {
         config.userContentController.addScriptMessageHandler(coordinator.bridge, contentWorld: .page, name: "deepscape")
         config.userContentController.addScriptMessageHandler(coordinator.fileSystemBridge, contentWorld: .page, name: "fileSystemAPI")
         config.userContentController.addScriptMessageHandler(coordinator.notificationBridge, contentWorld: .page, name: "notificationAPI")
+        config.userContentController.add(coordinator.wakeBridge, contentWorld: .page, name: "mediaWake")
         addAllScripts(to: config.userContentController, injectScripts: injectScripts)
 
         // Ad blocking (browser tabs only): register the coordinator so the manager can add
@@ -366,6 +368,7 @@ enum WebView {
         coordinator.fileSystemBridge.webView = webView
         coordinator.notificationBridge.webView = webView
         coordinator.notificationBridge.coordinator = coordinator
+        coordinator.captureSleepObserver = CaptureSleepObserver(webView: webView, owner: coordinator.coordinatorID)
         coordinator.currentURL = url
         coordinator.currentInjectScripts = injectScripts
         return (container, webView, coordinator)
@@ -428,6 +431,11 @@ enum WebView {
         let bridge = DeepscapeBridge()
         let fileSystemBridge = FileSystemAPIBridge()
         let notificationBridge = NotificationAPIBridge()
+        let wakeBridge = MediaWakeBridge()
+        /// Stable owner key for `SleepInhibitor` reasons this coordinator drives.
+        let coordinatorID = UUID().uuidString
+        /// Holds a display-sleep assertion while this tab's mic/camera are capturing (a call).
+        var captureSleepObserver: CaptureSleepObserver?
 
         // MARK: - Ad blocking (browser surfaces only)
 

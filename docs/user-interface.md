@@ -183,6 +183,20 @@ When the toolbar is hidden, the web content fills the entire window. You can sti
 - **Drag the window** by grabbing it near the top edge — the strip highlights along its top edge on hover.
 - **Access the context menu** by right-clicking near the top edge of the window.
 
+## Keeping the Screen Awake
+
+Like a regular browser, Deepscape stops the display from sleeping (and the screensaver
+and lock from kicking in) while a tab is doing something you're actively watching:
+
+- **A video call** — whenever a tab has the microphone or camera live, the screen stays
+  awake for the whole call, even if you switch to another tab or app. (A page's own
+  `navigator.wakeLock`, which some sites use, is released by WebKit the moment its tab is
+  hidden, so this covers the case where you tab away mid-call.)
+- **Playing video** — while a tab is playing unmuted video.
+
+The screen is allowed to sleep normally again as soon as the call ends or the video is
+paused or muted.
+
 ## Saving & Restoring Layouts
 
 The **Layout** menu (in the menu bar, right after **Edit**) exports and imports layouts as JSON files, using the same format as [configuration files](configuration-files.md).
