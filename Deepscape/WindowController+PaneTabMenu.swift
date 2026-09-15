@@ -327,19 +327,28 @@ extension WindowController {
     // MARK: - Focus a tab (detach into its own window, leaving a placeholder)
 
     /// leader+Enter: detach the active tab's content into its own (focused) window and leave
-    /// a placeholder in its place. On a tab that is already a placeholder, just re-focuses the
-    /// detached window (no toggle-back from the key). The detached tab and the placeholder
+    /// a placeholder in its place. An already-detached tab does not detach again: on the
+    /// placeholder side this just re-focuses the detached window, and on the detached content
+    /// side (already its own window) it is a no-op — otherwise repeated presses would chain a
+    /// series of proxy windows each pointing at the next. The detached tab and the placeholder
     /// share a `detachLinkID` token so the two sides can find each other for Show / Bring back
     /// (and so the link round-trips through the session). Content is never lost: the new window
     /// references the live surfaces before the source pane is swapped (mirrors `detachTab`).
     func focusDetachActiveTab() {
+        // Drop any dangling link first (its counterpart may have been closed), so a stale
+        // link on the active tab can't be mistaken for an active pairing and block detaching.
+        Self.reconcileDetachLinks()
         let group = activeGroup
         guard let selectedID = group.selectedTabID,
               let index = group.tabs.firstIndex(where: { $0.id == selectedID }) else { return }
         let source = group.tabs[index]
 
-        if source.isDetachedPlaceholder {
-            if let link = source.detachLinkID { showDetachedContent(linkID: link) }
+        // Already part of a live detach pairing (either side) — don't detach again, or repeated
+        // presses would chain a series of proxy windows each pointing at the next. Post-reconcile
+        // only genuine links remain: on the placeholder re-focus the detached window; on the
+        // detached content (already its own window) do nothing.
+        if let link = source.detachLinkID {
+            if source.isDetachedPlaceholder { showDetachedContent(linkID: link) }
             return
         }
 
@@ -421,28 +430,6 @@ extension WindowController {
         SessionManager.shared.markDirty()
     }
 
-    /// Destroy the detached content linked to `linkID` (used when its placeholder tab is
-    /// closed): remove the detached tab, blank its surfaces (GC reaps them after the grace
-    /// window), and close its window if it becomes empty.
-    func destroyDetachedContent(linkID: UUID) {
-        guard let (cController, cGroup, cIndex) = Self.findDetachedTab(linkID: linkID, placeholder: false) else { return }
-        let content = cGroup.tabs[cIndex]
-        let wasSelected = content.id == cGroup.selectedTabID
-        for id in content.pane.allSurfaceIDs {
-            SurfaceRegistry.shared.closeView(for: id)
-        }
-        cGroup.tabs.remove(at: cIndex)
-        if cController.allTabs.isEmpty {
-            cController.window?.close()
-        } else if cGroup.tabs.isEmpty {
-            cController.addTab(to: cGroup)
-        } else if wasSelected {
-            cGroup.selectedTabID = cGroup.tabs[max(cIndex - 1, 0)].id
-        }
-        cController.observeGroups()
-        cController.rootPaneToken = UUID()
-    }
-
     /// On window close, return any detached-content tabs this window holds to their
     /// placeholders (placeholder-side restore only — this window is already closing, its
     /// tabs are cleared next). Skipped during app termination so the session persists both
@@ -486,6 +473,40 @@ extension WindowController {
             }
         }
         return nil
+    }
+
+    /// Clear detach links that no longer have a live counterpart. A `detachLinkID` is only
+    /// meaningful as one half of a live pair (placeholder ⇄ detached content); if the other
+    /// half is gone — its pane or window was closed, or the tab was moved back by hand — the
+    /// survivor's link is dangling and must be dropped so it isn't treated as still-detached
+    /// (which would block re-detaching it or chain proxy windows). A detached-content survivor
+    /// simply becomes a normal tab; a placeholder survivor (its content destroyed) reverts to a
+    /// blank tab, since a placeholder with no content is an inert dead-end card.
+    ///
+    /// Call only from user-driven restructures (close, detach) — never from config apply /
+    /// session restore, where a cross-window counterpart may not be rebuilt yet and a valid
+    /// link would be wrongly severed.
+    static func reconcileDetachLinks() {
+        for controller in WindowController.allControllers {
+            for group in controller.rootPane.allGroups {
+                var changed = false
+                for i in group.tabs.indices {
+                    guard let link = group.tabs[i].detachLinkID else { continue }
+                    let isPlaceholder = group.tabs[i].isDetachedPlaceholder
+                    // The counterpart is the opposite side of the pair.
+                    if findDetachedTab(linkID: link, placeholder: !isPlaceholder) != nil { continue }
+                    if isPlaceholder {
+                        group.tabs[i].pane = .surface(Surface(content: .new))
+                    }
+                    group.tabs[i].detachLinkID = nil
+                    changed = true
+                }
+                if changed {
+                    controller.observeGroups()
+                    controller.rootPaneToken = UUID()
+                }
+            }
+        }
     }
 
     /// A centered frame sized at the configured zoom percentage of the active screen — the
@@ -567,10 +588,6 @@ extension WindowController {
             bringBackDetachedContent(linkID: link)
             return
         }
-        // Placeholder tab: closing it also destroys the detached content it stands for.
-        if closing.isDetachedPlaceholder, let link = closing.detachLinkID {
-            destroyDetachedContent(linkID: link)
-        }
         // A lone New Tab can't be closed: doing so would only replace it with another
         // New Tab. The context menu disables Close Tab in this state (buildPaneTabMenu),
         // and this guard makes Cmd+W honor it too.
@@ -585,6 +602,10 @@ extension WindowController {
         } else if wasSelected {
             group.selectedTabID = group.tabs[max(index - 1, 0)].id
         }
+        // Closing a placeholder just dissolves the pairing: the detached content stays put as
+        // an ordinary standalone tab. Reconcile after removal so the now-orphaned content link
+        // is dropped. (A detached-content tab was already handled by bringBack above.)
+        if closing.isDetachedPlaceholder { Self.reconcileDetachLinks() }
     }
 
     // MARK: - Menus

@@ -193,6 +193,16 @@ extension WindowController {
         let neighborGroup = parent.children.indices.contains(neighborIndex)
             ? firstGroup(in: parent.children[neighborIndex]) : nil
 
+        // Detached content in this pane returns to its placeholder instead of being destroyed
+        // (mirrors closing the detached window or tab). bringBack removes it from `active`, so
+        // the surface-teardown loop below then skips it. A placeholder in this pane just goes
+        // away with the pane; reconcileDetachLinks() below dissolves its orphaned content link.
+        for tab in active.tabs {
+            guard !tab.isDetachedPlaceholder, let link = tab.detachLinkID,
+                  Self.findDetachedTab(linkID: link, placeholder: true) != nil else { continue }
+            bringBackDetachedContent(linkID: link)
+        }
+
         // Destroy the closed pane's surfaces for good. `closeView` (not `removeView`)
         // tombstones the surface ids so the closing pane rendering one last time during
         // the collapse can't resurrect the just-destroyed terminal/webview.
@@ -203,6 +213,10 @@ extension WindowController {
         // degenerate one-child splits left behind).
         parent.removeChild(at: index)
         collapseIfDegenerate(parent)
+
+        // Closing the pane may have removed one half of a detach pair (its placeholder or its
+        // detached content); drop the now-dangling link on the surviving counterpart.
+        Self.reconcileDetachLinks()
 
         activeGroupID = (neighborGroup ?? rootPane.allGroups.first ?? rootGroup).id
         observeGroups()
