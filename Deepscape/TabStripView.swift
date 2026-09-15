@@ -160,7 +160,8 @@ struct TabStripView: View {
             onDropTab: onDropTab,
             onDetachTab: onDetachTab,
             paneScreenFrame: paneScreenFrame,
-            contentInset: contentInset
+            contentInset: contentInset,
+            visualizeDragAreas: settings.visualizeDragAreas.boolValue
         )
     }
 }

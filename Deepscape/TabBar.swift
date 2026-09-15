@@ -110,16 +110,18 @@ struct TabBar: View {
     /// edges. Hosts pass their edge inset here rather than padding the strip from outside,
     /// which would leave that band unreactive.
     var contentInset: CGFloat = 0
+    /// Debug: when true, tint this strip's tab-drag region yellow with the per-button cutouts
+    /// showing through, mirroring the window band's blue tint. Passed in (rather than read from
+    /// AppSettings) so this view stays previewable. See the "Visualize draggable areas" setting.
+    var visualizeDragAreas: Bool = false
 
     @State private var tabFrames: [Int: CGRect] = [:]
-    /// Close-button frames (in the "tabBar" space), parallel to `tabFrames`, so the drag
-    /// overlay — which owns left-clicks on the strip — can route a click on an X to
-    /// `onClose` instead of selecting the tab.
-    @State private var closeButtonFrames: [Int: CGRect] = [:]
-    /// Status-icon frames (in the "tabBar" space), so the drag overlay routes a click on a
-    /// status glyph to `onStatusClick` instead of selecting the tab. A flat list — the icon's
-    /// own button carries the target surface, so only "is this point on a status icon" matters.
-    @State private var statusIconFrames: [CGRect] = []
+    /// Interactive per-button cutouts (in the "tabBar" space) that the drag overlay — which owns
+    /// left-clicks on the strip — punches out so a click on a close (X) or status glyph falls
+    /// through to that button instead of selecting/dragging the tab. Each button publishes its
+    /// own rounded-rect cutout (the same `DragStripCutout` vocabulary the window-drag band uses);
+    /// the overlay knows nothing about which button a cutout belongs to, only its shape.
+    @State private var buttonCutouts: [DragStripCutout] = []
     /// The tab the pointer is currently over, or nil. Drives showing the close (X) button
     /// on hover (the selected tab shows its X regardless).
     @State private var hoveredIndex: Int? = nil
@@ -300,9 +302,13 @@ struct TabBar: View {
                         // Live status glyphs (mic/camera/audio), between the label and the X.
                         // Each is a button that navigates to the surface actually producing the
                         // signal; its frame is published so the drag overlay routes the click
-                        // through (like the close button), instead of selecting the tab.
-                        ForEach(Array(item.trailingStatuses.enumerated()), id: \.offset) { _, status in
-                            statusIcon(status, color: tabFg)
+                        // through (like the close button), instead of selecting the tab. Grouped
+                        // in their own tight HStack (1pt apart) so the discs sit close together,
+                        // independent of the wider spacing between the label and the group.
+                        HStack(spacing: 1) {
+                            ForEach(Array(item.trailingStatuses.enumerated()), id: \.offset) { _, status in
+                                statusIcon(status, color: tabFg)
+                            }
                         }
                         // The X is always laid out for a closeable tab (space reserved) but
                         // only shown on hover or while selected, so its appearance never
@@ -462,8 +468,7 @@ struct TabBar: View {
                             TabDragArea(
                                 tabFrames: tabFrames,
                                 tabIDs: tabIDs,
-                                closeButtonFrames: closeButtonFrames,
-                                statusIconFrames: statusIconFrames,
+                                cutouts: buttonCutouts,
                                 axis: axis,
                                 indicatorColor: NSColor(selectionColor),
                                 onSelect: onSelect,
@@ -471,11 +476,19 @@ struct TabBar: View {
                                 onDetachTab: onDetachTab,
                                 paneScreenFrame: paneScreenFrame
                             )
+                            // Debug: tint the actual drag region — the tab pills minus the
+                            // per-button cutouts — so the click-through holes are observable.
+                            .overlay {
+                                if visualizeDragAreas {
+                                    TabDragRegionShape(tabFrames: tabFrames, cutouts: buttonCutouts)
+                                        .fill(Color.yellow.opacity(0.35), style: TabDragRegionShape.fillStyle)
+                                        .allowsHitTesting(false)
+                                }
+                            }
                         }
                     }
                     .onPreferenceChange(TabFramePreference.self) { tabFrames = $0 }
-                    .onPreferenceChange(CloseButtonFramePreference.self) { closeButtonFrames = $0 }
-                    .onPreferenceChange(StatusIconFramePreference.self) { statusIconFrames = $0 }
+                    .onPreferenceChange(TabButtonCutoutPreference.self) { buttonCutouts = $0 }
                     // Collect the tabs' window-space rects here so this strip can clip them to
                     // its own viewport before publishing drag cutouts (below) — keeping
                     // scroll-awareness local instead of in the window-level overlay.
@@ -545,25 +558,22 @@ struct TabBar: View {
         }
     }
 
-    /// A trailing status glyph (mic/camera/audio) as a button that navigates to the producing
-    /// surface. Publishes its frame in the "tabBar" space so the drag overlay lets the click
-    /// through to this button rather than selecting the tab (mirrors the close button).
+    /// A trailing status glyph (mic/camera/audio) that navigates to the producing surface. Uses
+    /// the same round-icon button, diameter, and hover/press wash as the close (X) so the two
+    /// read as one family. Publishes a circular cutout in the "tabBar" space so the drag overlay
+    /// lets the click through to this button rather than selecting the tab (like the close X).
     private func statusIcon(_ status: StatusIcon, color: Color) -> some View {
-        Button {
+        let diameter = Self.closeButtonDiameter(for: style)
+        return RoundGlyphButton(symbol: status.symbol, diameter: diameter, color: color) {
             onStatusClick?(status.surfaceID)
-        } label: {
-            Image(systemName: status.symbol)
-                .font(.system(size: fontSize * 0.85))
-                .foregroundStyle(color)
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .disabled(onStatusClick == nil)
         .background(
             GeometryReader { geo in
+                // A circular cutout (radius = half the diameter) matching the disc.
                 Color.clear.preference(
-                    key: StatusIconFramePreference.self,
-                    value: [geo.frame(in: .named("tabBar"))]
+                    key: TabButtonCutoutPreference.self,
+                    value: [DragStripCutout(rect: geo.frame(in: .named("tabBar")), cornerRadius: diameter / 2)]
                 )
             }
         )
@@ -581,11 +591,14 @@ struct TabBar: View {
             .allowsHitTesting(visible)
             .background(
                 GeometryReader { geo in
-                    // Publish the circle's frame only while the X is visible, so the drag
-                    // overlay punches a click-through hole only where a live X actually is.
+                    // Publish the circle as a cutout only while the X is visible, so the drag
+                    // overlay punches a click-through hole only where a live X actually is. The
+                    // radius is half the diameter → a circular cutout matching the disc.
                     Color.clear.preference(
-                        key: CloseButtonFramePreference.self,
-                        value: visible ? [index: geo.frame(in: .named("tabBar"))] : [:]
+                        key: TabButtonCutoutPreference.self,
+                        value: visible
+                            ? [DragStripCutout(rect: geo.frame(in: .named("tabBar")), cornerRadius: diameter / 2)]
+                            : []
                     )
                 }
             )
@@ -674,18 +687,38 @@ private struct TabFramePreference: PreferenceKey {
     }
 }
 
-private struct CloseButtonFramePreference: PreferenceKey {
-    static var defaultValue: [Int: CGRect] = [:]
-    static func reduce(value: inout [Int: CGRect], nextValue: () -> [Int: CGRect]) {
-        value.merge(nextValue(), uniquingKeysWith: { $1 })
+/// Per-button click-through cutouts (in the "tabBar" space) that a tab's interactive glyphs —
+/// the close (X) and each status icon — publish so the drag overlay punches them out and their
+/// clicks fall through. A flat list of `DragStripCutout`s: each cutout carries its own shape, so
+/// the overlay only asks "is this point in a cutout", not which button it belongs to.
+private struct TabButtonCutoutPreference: PreferenceKey {
+    static var defaultValue: [DragStripCutout] = []
+    static func reduce(value: inout [DragStripCutout], nextValue: () -> [DragStripCutout]) {
+        value.append(contentsOf: nextValue())
     }
 }
 
-private struct StatusIconFramePreference: PreferenceKey {
-    static var defaultValue: [CGRect] = []
-    static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) {
-        value.append(contentsOf: nextValue())
+/// Debug shape for the "Visualize draggable areas" setting: the tab-drag region — every tab
+/// pill (a capsule) with the per-button cutouts wound in as holes — so an even-odd fill tints
+/// exactly the area the drag overlay claims, the click-through holes reading as gaps. Mirrors
+/// `HolePunchedBand` for the window band. Frames are in the "tabBar" space, which this overlay
+/// shares, so the rects are used as absolute coordinates.
+private struct TabDragRegionShape: Shape {
+    var tabFrames: [Int: CGRect]
+    var cutouts: [DragStripCutout]
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        for frame in tabFrames.values {
+            let r = min(frame.width, frame.height) / 2   // a pill: corner radius = half height
+            path.addRoundedRect(in: frame, cornerSize: CGSize(width: r, height: r))
+        }
+        for cutout in cutouts { cutout.addPath(to: &path) }
+        return path
     }
+
+    /// Even-odd, so the button cutouts punch holes in the pills regardless of winding.
+    static let fillStyle = FillStyle(eoFill: true)
 }
 
 private struct ScrollContentFramePreference: PreferenceKey {
@@ -772,12 +805,10 @@ enum TabDragPasteboard {
 private struct TabDragArea: NSViewRepresentable {
     var tabFrames: [Int: CGRect]
     var tabIDs: [UUID]
-    /// Visible close-button frames by tab index (SwiftUI "tabBar" space); a left-click
-    /// landing in one falls through to the SwiftUI close button rather than selecting the tab.
-    var closeButtonFrames: [Int: CGRect]
-    /// Status-icon frames (SwiftUI "tabBar" space); a left-click in one falls through to the
-    /// SwiftUI status button rather than selecting the tab.
-    var statusIconFrames: [CGRect]
+    /// Per-button click-through cutouts (SwiftUI "tabBar" space): a left-click landing in one
+    /// falls through to the SwiftUI button beneath (a close X or a status glyph) rather than
+    /// selecting/dragging the tab. Each carries its own rounded-rect shape.
+    var cutouts: [DragStripCutout]
     var axis: Axis
     /// Color of the drop insertion line — the theme's selection color, passed in (rather
     /// than read from AppSettings) so this file stays previewable.
@@ -802,8 +833,7 @@ private struct TabDragArea: NSViewRepresentable {
 private final class TabDragAreaView: NSView, NSDraggingSource {
     private var tabFrames: [Int: CGRect] = [:]
     private var tabIDs: [UUID] = []
-    private var closeButtonFrames: [Int: CGRect] = [:]
-    private var statusIconFrames: [CGRect] = []
+    private var cutouts: [DragStripCutout] = []
     private var axis: Axis = .horizontal
     private var onSelect: ((Int) -> Void)?
     private var onDropTab: ((UUID, Int) -> Void)?
@@ -832,8 +862,7 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
     fileprivate func apply(_ config: TabDragArea) {
         tabFrames = config.tabFrames
         tabIDs = config.tabIDs
-        closeButtonFrames = config.closeButtonFrames
-        statusIconFrames = config.statusIconFrames
+        cutouts = config.cutouts
         axis = config.axis
         indicatorColor = config.indicatorColor
         onSelect = config.onSelect
@@ -852,10 +881,10 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
         switch type {
         case .leftMouseDown:
             let sp = CGPoint(x: local.x, y: bounds.height - local.y)
-            // A click on a visible close (X) button, or a status glyph, falls through to the
-            // SwiftUI button beneath, which owns its own feedback and fires its action.
-            if closeButtonFrames.values.contains(where: { $0.contains(sp) }) { return nil }
-            if statusIconFrames.contains(where: { $0.contains(sp) }) { return nil }
+            // A click on a per-button cutout (a visible close X or a status glyph) falls through
+            // to the SwiftUI button beneath, which owns its own feedback and fires its action —
+            // the same rounded-rect hole-test the window-drag band uses for its cutouts.
+            if cutouts.contains(where: { roundedRectContains($0.rect, $0.cornerRadius, sp) }) { return nil }
             return tabFrames.values.contains { $0.contains(sp) } ? self : nil
         case .leftMouseDragged, .leftMouseUp:
             // Drop-target hit-testing during an active drag session — accept the whole strip.

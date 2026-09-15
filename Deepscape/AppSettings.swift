@@ -29,7 +29,7 @@ class AppSettings {
     let zoomLightbox = Setting(key: "zoomLightbox")
     let highlightWhenNavigating = Setting(key: "highlightWhenNavigating")
     let showNavigationCursor = Setting(key: "showNavigationCursor")
-    let visualizeDragArea = Setting(key: "visualizeDragArea")
+    let visualizeDragAreas = Setting(key: "visualizeDragAreas")
     let style = Setting(key: "style")
     let terminalStyle = Setting(key: "terminalStyle")
     let replaceLastTabWithNewTab = Setting(key: "replaceLastTabWithNewTab")

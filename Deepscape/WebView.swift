@@ -155,7 +155,7 @@ enum WebView {
     /// pointer event, so WebKit's spurious hover/highlight events generated while the window
     /// moves land on an inert overlay instead of the page's real elements.
     ///
-    /// When the "Visualize draggable area and drag overlays" debug setting is on, the overlay is
+    /// When the "Visualize draggable areas and drag overlays" debug setting is on, the overlay is
     /// painted semitransparent red so its install/removal is visible; otherwise it's fully
     /// transparent. `install(debug)` reads the flag at each drag start (the host passes the live
     /// setting value), so toggling the setting takes effect without rebuilding the web views.

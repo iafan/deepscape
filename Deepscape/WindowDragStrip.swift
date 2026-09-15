@@ -376,33 +376,8 @@ struct HolePunchedBand: Shape {
     static let fillStyle = FillStyle(eoFill: true)
 }
 
-extension DragStripCutout {
-    /// The corner radius actually drawn/hit-tested — clamped to half the shorter side, so a
-    /// large radius yields a capsule and never over-rounds a small control.
-    var effectiveRadius: CGFloat { min(cornerRadius, min(rect.width, rect.height) / 2) }
-
-    /// Append this cutout's rounded rect to `path` (a no-op for a degenerate rect). Shared by
-    /// the band shape and the hover highlight so both draw the identical cutout.
-    func addPath(to path: inout Path) {
-        guard rect.width > 0, rect.height > 0 else { return }
-        let r = effectiveRadius
-        path.addRoundedRect(in: rect, cornerSize: CGSize(width: r, height: r))
-    }
-}
-
-/// Whether `point` lies inside the rounded rectangle `rect` with corner radius `radius`
-/// (clamped to half the shorter side — so a large radius yields a capsule / horizontal pill).
-/// Shared by the drag view's hit-testing and mirrors what `HolePunchedBand` draws, so the
-/// transparent region and the visible cutout coincide.
-func roundedRectContains(_ rect: CGRect, _ radius: CGFloat, _ point: CGPoint) -> Bool {
-    guard rect.width > 0, rect.height > 0, rect.contains(point) else { return false }
-    let r = min(radius, min(rect.width, rect.height) / 2)
-    // Nearest point on the rect inset by r (the rounded rect's straight core); within r of it ⇒ in.
-    let cx = min(max(point.x, rect.minX + r), rect.maxX - r)
-    let cy = min(max(point.y, rect.minY + r), rect.maxY - r)
-    let dx = point.x - cx, dy = point.y - cy
-    return dx * dx + dy * dy <= r * r
-}
+// `roundedRectContains` and the `DragStripCutout` geometry helpers (`effectiveRadius`,
+// `addPath`) live in `DragStripCutout.swift`, shared by this band and the tab-drag overlay.
 
 /// How far (points) the pointer may move between press and release before the gesture counts
 /// as a drag rather than a click.
@@ -453,7 +428,7 @@ struct WindowDragStripBar: View {
             // holes show through as gaps in the blue band). Clipped to the band, since each
             // capsule extends below it (the pill is taller than the band).
             .overlay {
-                if AppSettings.shared.visualizeDragArea.boolValue {
+                if AppSettings.shared.visualizeDragAreas.boolValue {
                     shape.fill(Color.blue.opacity(0.3), style: HolePunchedBand.fillStyle)
                         .clipped()
                         .allowsHitTesting(false)
