@@ -80,6 +80,7 @@ struct TabStripView: View {
         TabBar(
             style: toolbarStyle.tabBarStyle,
             axis: toolbarPosition.isVertical ? .vertical : .horizontal,
+            tooltipPlacement: toolbarPosition.tooltipPlacement,
             // Pills show the full title, tail-truncated by the label's own max width; a
             // truncated pill reveals the full text on hover (measured, not char-counted; see
             // `TabBar` / `truncationTooltip`).

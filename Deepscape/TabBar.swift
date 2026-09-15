@@ -26,6 +26,9 @@ struct TabBar: View {
     var style: Style
     /// Layout axis: `.horizontal` (top/bottom edges) or `.vertical` (left/right sidebar).
     var axis: Axis = .horizontal
+    /// Which side of a tab a truncation tooltip appears on — set from the strip's edge so the
+    /// bubble reaches away from the tabs (below a top strip, right of a left sidebar, …).
+    var tooltipPlacement: TooltipPlacement = .bottom
     var items: [Item]
     var selectedIndex: Int?
     var highlightBgColor: Color? = nil
@@ -238,12 +241,13 @@ struct TabBar: View {
                                 // and a truncated label reveals the full title via a tooltip, shown
                                 // only when it actually doesn't fit (measured, not char-counted).
                                 let labelFont = Font.system(size: fontSize, weight: .light)
+                                let tipStyle = TooltipStyle(placement: tooltipPlacement)
                                 Text(title).lineLimit(1).truncationMode(.tail)
                                     .frame(
                                         maxWidth: axis == .vertical ? .infinity : Self.maxHorizontalLabelWidth,
                                         alignment: .leading
                                     )
-                                    .truncationTooltip(title, font: labelFont)
+                                    .truncationTooltip(title, font: labelFont, style: tipStyle)
                             case .image(let name):
                                 Image(systemName: name)
                             }

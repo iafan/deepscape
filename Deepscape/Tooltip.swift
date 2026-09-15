@@ -1,12 +1,38 @@
 import SwiftUI
 import AppKit
 
+// MARK: - Placement
+
+/// Which side of the target the tooltip bubble is placed on. When the chosen side has no room
+/// on screen, the panel flips to the opposite side (see `TooltipPanel.show`). A horizontal tab
+/// strip wants `.bottom`/`.top`; a vertical sidebar wants `.right` (left strip) or `.left`
+/// (right strip) so the bubble reaches away from the tabs into the content.
+enum TooltipPlacement {
+    case top, bottom, left, right
+
+    var opposite: TooltipPlacement {
+        switch self {
+        case .top: return .bottom
+        case .bottom: return .top
+        case .left: return .right
+        case .right: return .left
+        }
+    }
+
+    /// True for placements that live above/below the target (positioned on the y-axis), so the
+    /// screen-fit check and the flip look at the y-axis; false for left/right (x-axis).
+    var isVertical: Bool { self == .top || self == .bottom }
+}
+
 // MARK: - Style
 
 /// Look-and-timing knobs for a tooltip. The defaults give a compact dark bubble that
 /// appears after a short delay — much snappier than SwiftUI's `.help()`, whose system
 /// delay is long and fixed.
 struct TooltipStyle {
+    /// Which side of the target the bubble prefers (flipping to the opposite side when the
+    /// preferred one has no room).
+    var placement: TooltipPlacement = .bottom
     /// Hover time before the tooltip appears.
     var delay: Double = 0.35
     var background: Color = Color(white: 0.14)
@@ -110,23 +136,41 @@ final class TooltipPanel {
         panel.contentView = host
         panel.setContentSize(size)
 
-        // Horizontal: centered on the control's mid-line.
-        var x = target.midX - size.width / 2
-        // Vertical (screen coords are y-up): default below the control; flip above when the
-        // bubble would spill off the bottom of the screen and there's room above.
-        var y = target.minY - style.gap - size.height
+        // Bottom-left origin for a given side of the target (screen coords are y-up): the two
+        // vertical placements center on the target's mid-x and sit a `gap` above/below it; the
+        // two horizontal placements center on its mid-y and sit a `gap` left/right of it.
+        func origin(for placement: TooltipPlacement) -> NSPoint {
+            switch placement {
+            case .bottom: return NSPoint(x: target.midX - size.width / 2, y: target.minY - style.gap - size.height)
+            case .top:    return NSPoint(x: target.midX - size.width / 2, y: target.maxY + style.gap)
+            case .left:   return NSPoint(x: target.minX - style.gap - size.width, y: target.midY - size.height / 2)
+            case .right:  return NSPoint(x: target.maxX + style.gap, y: target.midY - size.height / 2)
+            }
+        }
+
+        var o = origin(for: style.placement)
 
         let screen = NSScreen.screens.first { $0.frame.contains(CGPoint(x: target.midX, y: target.midY)) }
             ?? NSScreen.main
         if let vis = screen?.visibleFrame {
-            if y < vis.minY {
-                let above = target.maxY + style.gap
-                y = (above + size.height <= vis.maxY) ? above : max(y, vis.minY)
+            // Does a candidate clear the screen along its *primary* axis (the one the placement
+            // pushes the bubble along)? The cross axis is centered and clamped separately below.
+            func primaryFits(_ pt: NSPoint) -> Bool {
+                style.placement.isVertical
+                    ? (pt.y >= vis.minY && pt.y + size.height <= vis.maxY)
+                    : (pt.x >= vis.minX && pt.x + size.width <= vis.maxX)
             }
-            x = min(max(x, vis.minX + 4), vis.maxX - size.width - 4)
+            // Flip to the opposite side when the preferred one spills off screen and the flip fits.
+            if !primaryFits(o) {
+                let flipped = origin(for: style.placement.opposite)
+                if primaryFits(flipped) { o = flipped }
+            }
+            // Keep the bubble on screen on both axes (cross-axis centering can overflow a corner).
+            o.x = min(max(o.x, vis.minX + 4), vis.maxX - size.width - 4)
+            o.y = min(max(o.y, vis.minY + 4), vis.maxY - size.height - 4)
         }
 
-        panel.setFrameOrigin(NSPoint(x: x, y: y))
+        panel.setFrameOrigin(o)
         panel.invalidateShadow() // recompute for the new bubble shape/size on reuse
         if panel.alphaValue == 0 || !panel.isVisible {
             panel.alphaValue = 0

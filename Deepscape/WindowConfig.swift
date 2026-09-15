@@ -106,6 +106,18 @@ extension ToolbarStyle {
 enum ToolbarPosition: String, Codable, CaseIterable {
     case top, bottom, left, right
     var isVertical: Bool { self == .left || self == .right }
+
+    /// Which side a tab's tooltip should appear on: the side facing *away* from the strip,
+    /// into the content — below a top strip, above a bottom strip, right of a left sidebar,
+    /// left of a right sidebar.
+    var tooltipPlacement: TooltipPlacement {
+        switch self {
+        case .top: return .bottom
+        case .bottom: return .top
+        case .left: return .right
+        case .right: return .left
+        }
+    }
 }
 
 enum DimensionValue: Codable, Equatable {
