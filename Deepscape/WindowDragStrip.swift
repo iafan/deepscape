@@ -460,16 +460,18 @@ struct WindowDragStripBar: View {
                 }
             }
             .overlay(alignment: .top) {
-                // Hover highlight: a 2pt bar along the top edge, painted over the draggable
-                // band only — the tab pills are punched out so they never light up, and the
-                // bar fades to transparent at the left/right window edges like the split-pane
-                // dividers (shared `FadingLine`).
+                // Hover highlight: a 2pt bar along the top edge, painted continuously across the
+                // whole window edge (over the cutouts too — it's a visual-only, click-through
+                // layer) and fading to transparent at the left/right window edges.
                 FadingLine(
                     axis: .horizontal,
                     color: AppSettings.shared.globalTheme.color("colors.selectionBg"),
                     // Twice the dividers' fade — a longer taper across the wide window edge.
-                    fade: 48,
-                    holes: holes
+                    fade: 48
+                    // No `holes:` here: the top-edge line paints continuously across the whole
+                    // window edge, including over the cutouts. It's a purely visual, click-through
+                    // layer (`.allowsHitTesting(false)`), so painting over a cutout doesn't affect
+                    // the interactivity the cutout grants the control beneath.
                 )
                 .frame(height: 2)
                 // Opacity follows the "Top edge glow" setting (off / full-on / proximity ramp);
