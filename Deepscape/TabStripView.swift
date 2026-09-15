@@ -42,6 +42,10 @@ struct TabStripView: View {
     /// Closing the tab at the given index via its inline X button. `nil` disables the
     /// close affordance entirely (no X shown on any tab).
     var onClose: ((Int) -> Void)? = nil
+    /// Clicking a tab's mic/camera/audio status glyph: navigate to the given surface (the first
+    /// one at/under that tab actually producing the signal). `nil` leaves the glyphs as plain,
+    /// non-interactive indicators.
+    var onNavigateToSurface: ((UUID) -> Void)? = nil
     /// A tab was dropped onto this strip at the given insertion index (drag-and-drop).
     var onDropTab: ((UUID, Int) -> Void)? = nil
     /// A tab dragged out of this strip was dropped in empty space — detach it into a new
@@ -74,30 +78,33 @@ struct TabStripView: View {
         }
     }
 
-    /// The media activity a tab should advertise: its own surface's state unioned with every
-    /// descendant surface's (a group/split tab reflects what its hidden children are doing),
-    /// mirroring how `hasNotification` aggregates the attention ring.
-    private func mediaState(_ tab: Tab) -> SurfaceMediaState {
-        var acc = mediaStore.state(for: tab.surfaceID)
+    /// The first surface at or beneath `tab` whose media state has the given signal on — the
+    /// tab's own surface first, then its descendants (a group/split tab reflects what its hidden
+    /// children are doing), mirroring how `hasNotification` walks the subtree. `nil` if none, so
+    /// a non-nil result both means "show this icon" and names where a click should navigate.
+    private func firstSurface(in tab: Tab, producing signal: KeyPath<SurfaceMediaState, Bool>) -> UUID? {
+        if let sid = tab.surfaceID, mediaStore.state(for: sid)[keyPath: signal] { return sid }
         for group in tab.pane.allGroups {
             for child in group.tabs {
-                let s = mediaStore.state(for: child.surfaceID)
-                acc.microphone = acc.microphone || s.microphone
-                acc.camera = acc.camera || s.camera
-                acc.playingAudio = acc.playingAudio || s.playingAudio
+                if let sid = child.surfaceID, mediaStore.state(for: sid)[keyPath: signal] { return sid }
             }
         }
-        return acc
+        return nil
     }
 
-    /// The status glyphs (SF Symbols) for a tab's media activity, in a stable order.
-    private func mediaSymbols(_ tab: Tab) -> [String] {
-        let s = mediaState(tab)
-        var symbols: [String] = []
-        if s.microphone { symbols.append("mic.fill") }
-        if s.camera { symbols.append("video.fill") }
-        if s.playingAudio { symbols.append("speaker.wave.2.fill") }
-        return symbols
+    /// The clickable status glyphs for a tab's media activity, in a stable order. Each carries
+    /// the surface a click should navigate to.
+    private func mediaStatuses(_ tab: Tab) -> [TabBar.StatusIcon] {
+        var statuses: [TabBar.StatusIcon] = []
+        func add(_ signal: KeyPath<SurfaceMediaState, Bool>, _ symbol: String) {
+            if let sid = firstSurface(in: tab, producing: signal) {
+                statuses.append(.init(symbol: symbol, surfaceID: sid))
+            }
+        }
+        add(\.microphone, "mic.fill")
+        add(\.camera, "video.fill")
+        add(\.playingAudio, "speaker.wave.2.fill")
+        return statuses
     }
 
     var body: some View {
@@ -116,7 +123,7 @@ struct TabStripView: View {
                 let badge = (tab.surface?.app == .browser && tab.surface?.profileKind == .privacy)
                     ? Profile.privacyIconAssetName : nil
                 return .init(content: .text(tab.displayTitle), leadingImageName: badge,
-                             trailingSymbolNames: mediaSymbols(tab))
+                             trailingStatuses: mediaStatuses(tab))
             },
             selectedIndex: tabs.firstIndex { $0.id == selectedTabID },
             highlightBgColor: highlightActive ? theme.color("colors.selectionBg") : nil,
@@ -148,6 +155,7 @@ struct TabStripView: View {
                 tab.isCloseable ? i : nil
             }),
             onClose: onClose,
+            onStatusClick: onNavigateToSurface,
             tabIDs: tabs.map(\.id),
             onDropTab: onDropTab,
             onDetachTab: onDetachTab,

@@ -21,10 +21,17 @@ struct TabBar: View {
         /// leading edge, before the label (e.g. the privacy-mode icon on incognito tabs).
         /// `nil` for no badge. Light/dark asset variants resolve via `imageColorScheme`.
         var leadingImageName: String? = nil
-        /// SF Symbol names rendered as small status glyphs at the pill's trailing edge, after
-        /// the label and before the close button (e.g. mic/camera/audio activity). Empty for
-        /// none; multiple show side by side in order.
-        var trailingSymbolNames: [String] = []
+        /// Clickable status glyphs at the pill's trailing edge, after the label and before the
+        /// close button (e.g. mic/camera/audio activity). Empty for none; multiple show side by
+        /// side in order. Clicking one navigates to `surfaceID` (see `TabBar.onStatusClick`).
+        var trailingStatuses: [StatusIcon] = []
+    }
+
+    /// A small, clickable status glyph on a tab: an SF Symbol plus the surface a click should
+    /// navigate to (the first descendant actually producing that signal).
+    struct StatusIcon: Equatable {
+        var symbol: String
+        var surfaceID: UUID
     }
 
     var style: Style
@@ -81,6 +88,10 @@ struct TabBar: View {
     /// Pressing a tab's close (X) button. Receives the tab index; `nil` disables closing
     /// even for `closeableTabs` (they then render no X).
     var onClose: ((Int) -> Void)? = nil
+    /// Clicking a tab's trailing status glyph (mic/camera/audio). Receives the `surfaceID` the
+    /// glyph points at — the first descendant actually producing that signal — for the host to
+    /// navigate to. `nil` makes the glyphs non-interactive (plain indicators).
+    var onStatusClick: ((UUID) -> Void)? = nil
 
     /// Stable tab ids, parallel to `items`. Supplied by real tab strips to enable
     /// drag-and-drop; empty in previews (which then get no drag overlay).
@@ -105,6 +116,10 @@ struct TabBar: View {
     /// overlay — which owns left-clicks on the strip — can route a click on an X to
     /// `onClose` instead of selecting the tab.
     @State private var closeButtonFrames: [Int: CGRect] = [:]
+    /// Status-icon frames (in the "tabBar" space), so the drag overlay routes a click on a
+    /// status glyph to `onStatusClick` instead of selecting the tab. A flat list — the icon's
+    /// own button carries the target surface, so only "is this point on a status icon" matters.
+    @State private var statusIconFrames: [CGRect] = []
     /// The tab the pointer is currently over, or nil. Drives showing the close (X) button
     /// on hover (the selected tab shows its X regardless).
     @State private var hoveredIndex: Int? = nil
@@ -283,10 +298,11 @@ struct TabBar: View {
                             }
                         }
                         // Live status glyphs (mic/camera/audio), between the label and the X.
-                        ForEach(Array(item.trailingSymbolNames.enumerated()), id: \.offset) { _, symbol in
-                            Image(systemName: symbol)
-                                .font(.system(size: fontSize * 0.85))
-                                .foregroundStyle(tabFg)
+                        // Each is a button that navigates to the surface actually producing the
+                        // signal; its frame is published so the drag overlay routes the click
+                        // through (like the close button), instead of selecting the tab.
+                        ForEach(Array(item.trailingStatuses.enumerated()), id: \.offset) { _, status in
+                            statusIcon(status, color: tabFg)
                         }
                         // The X is always laid out for a closeable tab (space reserved) but
                         // only shown on hover or while selected, so its appearance never
@@ -447,6 +463,7 @@ struct TabBar: View {
                                 tabFrames: tabFrames,
                                 tabIDs: tabIDs,
                                 closeButtonFrames: closeButtonFrames,
+                                statusIconFrames: statusIconFrames,
                                 axis: axis,
                                 indicatorColor: NSColor(selectionColor),
                                 onSelect: onSelect,
@@ -458,6 +475,7 @@ struct TabBar: View {
                     }
                     .onPreferenceChange(TabFramePreference.self) { tabFrames = $0 }
                     .onPreferenceChange(CloseButtonFramePreference.self) { closeButtonFrames = $0 }
+                    .onPreferenceChange(StatusIconFramePreference.self) { statusIconFrames = $0 }
                     // Collect the tabs' window-space rects here so this strip can clip them to
                     // its own viewport before publishing drag cutouts (below) — keeping
                     // scroll-awareness local instead of in the window-level overlay.
@@ -525,6 +543,30 @@ struct TabBar: View {
         } else {
             image
         }
+    }
+
+    /// A trailing status glyph (mic/camera/audio) as a button that navigates to the producing
+    /// surface. Publishes its frame in the "tabBar" space so the drag overlay lets the click
+    /// through to this button rather than selecting the tab (mirrors the close button).
+    private func statusIcon(_ status: StatusIcon, color: Color) -> some View {
+        Button {
+            onStatusClick?(status.surfaceID)
+        } label: {
+            Image(systemName: status.symbol)
+                .font(.system(size: fontSize * 0.85))
+                .foregroundStyle(color)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(onStatusClick == nil)
+        .background(
+            GeometryReader { geo in
+                Color.clear.preference(
+                    key: StatusIconFramePreference.self,
+                    value: [geo.frame(in: .named("tabBar"))]
+                )
+            }
+        )
     }
 
     /// A round close (X) button for a closeable tab, `diameter` across in the theme's `color`.
@@ -639,6 +681,13 @@ private struct CloseButtonFramePreference: PreferenceKey {
     }
 }
 
+private struct StatusIconFramePreference: PreferenceKey {
+    static var defaultValue: [CGRect] = []
+    static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) {
+        value.append(contentsOf: nextValue())
+    }
+}
+
 private struct ScrollContentFramePreference: PreferenceKey {
     static var defaultValue: CGRect = .zero
     static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
@@ -726,6 +775,9 @@ private struct TabDragArea: NSViewRepresentable {
     /// Visible close-button frames by tab index (SwiftUI "tabBar" space); a left-click
     /// landing in one falls through to the SwiftUI close button rather than selecting the tab.
     var closeButtonFrames: [Int: CGRect]
+    /// Status-icon frames (SwiftUI "tabBar" space); a left-click in one falls through to the
+    /// SwiftUI status button rather than selecting the tab.
+    var statusIconFrames: [CGRect]
     var axis: Axis
     /// Color of the drop insertion line — the theme's selection color, passed in (rather
     /// than read from AppSettings) so this file stays previewable.
@@ -751,6 +803,7 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
     private var tabFrames: [Int: CGRect] = [:]
     private var tabIDs: [UUID] = []
     private var closeButtonFrames: [Int: CGRect] = [:]
+    private var statusIconFrames: [CGRect] = []
     private var axis: Axis = .horizontal
     private var onSelect: ((Int) -> Void)?
     private var onDropTab: ((UUID, Int) -> Void)?
@@ -780,6 +833,7 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
         tabFrames = config.tabFrames
         tabIDs = config.tabIDs
         closeButtonFrames = config.closeButtonFrames
+        statusIconFrames = config.statusIconFrames
         axis = config.axis
         indicatorColor = config.indicatorColor
         onSelect = config.onSelect
@@ -798,9 +852,10 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
         switch type {
         case .leftMouseDown:
             let sp = CGPoint(x: local.x, y: bounds.height - local.y)
-            // A click on a visible close (X) button falls through to the SwiftUI button
-            // beneath, which owns its own hover/pressed feedback and fires the close.
+            // A click on a visible close (X) button, or a status glyph, falls through to the
+            // SwiftUI button beneath, which owns its own feedback and fires its action.
             if closeButtonFrames.values.contains(where: { $0.contains(sp) }) { return nil }
+            if statusIconFrames.contains(where: { $0.contains(sp) }) { return nil }
             return tabFrames.values.contains { $0.contains(sp) } ? self : nil
         case .leftMouseDragged, .leftMouseUp:
             // Drop-target hit-testing during an active drag session — accept the whole strip.

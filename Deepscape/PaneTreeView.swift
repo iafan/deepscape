@@ -673,6 +673,9 @@ struct PaneView: View, ThemeResolvingHost {
                     guard index >= 0, index < group.tabs.count else { return }
                     windowController.closeTab(id: group.tabs[index].id, in: group)
                 },
+                // Clicking a mic/camera/audio glyph jumps to the surface producing it —
+                // selecting it and every ancestor tab on the path, without raising the window.
+                onNavigateToSurface: { windowController.focusSurfaceInPlace($0) },
                 onDropTab: { tabID, index in
                     TabDragSession.drop(tabID: tabID, into: group, at: index, in: windowController)
                 },
