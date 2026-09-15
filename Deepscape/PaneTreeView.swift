@@ -126,6 +126,11 @@ struct RatioSplitView<Child: View>: View {
             },
             onEnded: { dragStartRatios = nil }
         )
+        // A split divider that runs under the window's top drag band carves a hole in it, so
+        // hover + the resize drag reach the divider there instead of dragging the window (the
+        // same opt-in tabs and the URL bar use). Square corners match the thin divider; a
+        // divider away from the band publishes too and is simply clipped out by the overlay.
+        .titleBarInteractive(cornerRadius: 0)
     }
 }
 
@@ -443,6 +448,9 @@ struct PaneView: View, ThemeResolvingHost {
             },
             onEnded: { dragStartWidth = nil }
         )
+        // Like the split dividers: where the sidebar divider surfaces under the top drag band,
+        // carve a hole so it stays draggable there rather than moving the window.
+        .titleBarInteractive(cornerRadius: 0)
     }
 
     @ViewBuilder private var paneContent: some View {
