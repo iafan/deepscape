@@ -61,7 +61,13 @@ private enum Column {
     static let cpu: CGFloat = 64
     static let memory: CGFloat = 80
     static let pid: CGFloat = 56
-    static let hPadding: CGFloat = 12
+    /// Symmetric horizontal inset for the header, rows, and footer. Wide enough that the overlay
+    /// scroller — which floats over the content's trailing edge rather than reserving a gutter —
+    /// clears the right-most column instead of overlapping it.
+    static let hPadding: CGFloat = 16
+    /// Vertical breathing room applied symmetrically: top/bottom of the header, top/bottom of the
+    /// footer, and above/below the rows.
+    static let vPadding: CGFloat = 12
 }
 
 // MARK: - View
@@ -77,30 +83,33 @@ struct ProcessMonitorView: View {
     private var secondary: Color { fg.opacity(0.5) }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            Divider().overlay(secondary.opacity(0.3))
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    if let main = model.main {
-                        ProcessRow(sample: main, isMain: true, fg: fg, accent: accent)
-                    }
-                    ForEach(model.children) {
-                        ProcessRow(sample: $0, isMain: false, fg: fg, accent: accent)
-                    }
-                    if model.main == nil && model.children.isEmpty {
-                        Text("No processes")
-                            .foregroundStyle(secondary)
-                            .padding(.vertical, 20)
-                    }
+        // Header and footer are pinned to the top and bottom of the window via safe-area insets,
+        // with only the rows inside the ScrollView. The ScrollView still spans the full window
+        // height, so its scroller runs the whole height; the footer stays planted at the bottom
+        // and the header at the top. Crucially there's no viewport-tracking `minHeight` fill on
+        // the content, so nothing lags or oscillates during a resize — the scroller appears only
+        // when the rows genuinely overflow, never as a transient flash. (A prior design crammed
+        // header + fill + footer into one pinned-header LazyVStack; the fill fought the pinned
+        // header into a bistable layout that flashed the scroller on resize.)
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                if let main = model.main {
+                    ProcessRow(sample: main, isMain: true, fg: fg, accent: accent)
+                }
+                ForEach(model.children) {
+                    ProcessRow(sample: $0, isMain: false, fg: fg, accent: accent)
+                }
+                if model.main == nil && model.children.isEmpty {
+                    Text("No processes")
+                        .foregroundStyle(secondary)
+                        .padding(.vertical, 20)
                 }
             }
-            Divider().overlay(secondary.opacity(0.3))
-            footer
+            .padding(.horizontal, Column.hPadding)
+            .padding(.vertical, Column.vPadding)
         }
-        // One common horizontal inset for the whole client area, so the header/footer
-        // dividers stop short of the window edges by the same amount as the content.
-        .padding(.horizontal, Column.hPadding)
+        .safeAreaInset(edge: .top, spacing: 0) { header }
+        .safeAreaInset(edge: .bottom, spacing: 0) { footer }
         .background(bg)
         .frame(minWidth: 320, minHeight: 220)
     }
@@ -108,32 +117,49 @@ struct ProcessMonitorView: View {
     private var header: some View {
         // Shares Column.spacing with ProcessRow, so the right-anchored columns line up with
         // the values beneath them rather than drifting left column by column.
-        HStack(spacing: Column.spacing) {
-            Text("Process").foregroundStyle(secondary)
-            Spacer()
-            Text("CPU").foregroundStyle(secondary).frame(width: Column.cpu, alignment: .trailing)
-            Text("Memory").foregroundStyle(secondary).frame(width: Column.memory, alignment: .trailing)
-            Text("PID").foregroundStyle(secondary).frame(width: Column.pid, alignment: .trailing)
+        VStack(spacing: 0) {
+            HStack(spacing: Column.spacing) {
+                Text("Process").foregroundStyle(secondary)
+                Spacer()
+                Text("CPU").foregroundStyle(secondary).frame(width: Column.cpu, alignment: .trailing)
+                Text("Memory").foregroundStyle(secondary).frame(width: Column.memory, alignment: .trailing)
+                Text("PID").foregroundStyle(secondary).frame(width: Column.pid, alignment: .trailing)
+            }
+            .font(.caption.weight(.semibold))
+            // Slightly tighter below the labels than above, so they sit a touch closer to the
+            // divider than to the window's top edge.
+            .padding(.top, Column.vPadding)
+            .padding(.bottom, Column.vPadding - 4)
+            Divider().overlay(secondary.opacity(0.3))
         }
-        .font(.caption.weight(.semibold))
-        .padding(.vertical, 8)
+        // Match the rows' horizontal inset so the right-anchored columns line up with the values
+        // beneath them; the background still spans full width (padding is inside the frame).
+        .padding(.horizontal, Column.hPadding)
+        .background(bg)
     }
 
     private var footer: some View {
-        HStack(spacing: Column.spacing) {
-            Text("\(model.processCount) processes")
-                .foregroundStyle(secondary)
-            Spacer()
-            Text(ProcessRow.formatCPU(model.totalCPU))
-                .foregroundStyle(fg).frame(width: Column.cpu, alignment: .trailing)
-            Text(ProcessRow.formatMem(model.totalMem))
-                .foregroundStyle(fg).frame(width: Column.memory, alignment: .trailing)
-            // Empty PID column: a Text (not Color.clear) so it takes only its intrinsic
-            // height and doesn't greedily stretch the footer vertically.
-            Text("").frame(width: Column.pid)
+        VStack(spacing: 0) {
+            Divider().overlay(secondary.opacity(0.3))
+            HStack(spacing: Column.spacing) {
+                Text("\(model.processCount) processes")
+                    .foregroundStyle(secondary)
+                Spacer()
+                Text(ProcessRow.formatCPU(model.totalCPU))
+                    .foregroundStyle(fg).frame(width: Column.cpu, alignment: .trailing)
+                Text(ProcessRow.formatMem(model.totalMem))
+                    .foregroundStyle(fg).frame(width: Column.memory, alignment: .trailing)
+                // Empty PID column: a Text (not Color.clear) so it takes only its intrinsic
+                // height and doesn't greedily stretch the footer vertically.
+                Text("").frame(width: Column.pid)
+            }
+            .font(.system(size: 12).weight(.semibold).monospacedDigit())
+            .padding(.vertical, Column.vPadding)
         }
-        .font(.caption.weight(.semibold).monospacedDigit())
-        .padding(.vertical, 8)
+        // Match the rows' horizontal inset so the totals line up under the columns above; the
+        // background still spans full width (padding is inside the frame).
+        .padding(.horizontal, Column.hPadding)
+        .background(bg)
     }
 }
 
