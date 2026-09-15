@@ -135,22 +135,59 @@ final class ProcessMonitorSampler: ProcessMonitorViewModel {
         return buf.prefix(n).filter { $0 == appPID || responsible($0) == appPID }
     }
 
-    /// Maps each live WebContent process to the titles of the tabs it renders, using
+    /// Maps each live WebContent process to the labels of the surfaces it renders, using
     /// WebKit's `-[WKWebView _webProcessIdentifier]` SPI. Called via a typed IMP guarded by
     /// `responds(to:)`, so a future OS dropping the selector simply yields no matches (and
     /// the generic "WebKit · Web Content" name) rather than crashing. Main thread only.
+    ///
+    /// Browser surfaces are labeled by their live auto-title (the page title). Plugin/app
+    /// surfaces don't have a meaningful page title, so they're labeled `{tab} (app: {type})`
+    /// — e.g. `Tasks (app: notes)` — from the hosting tab's name and the surface's app type.
     private static func webTabTitles() -> [pid_t: [String]] {
         typealias PIDFn = @convention(c) (AnyObject, Selector) -> pid_t
         let sel = NSSelectorFromString("_webProcessIdentifier")
-        var map: [pid_t: [String]] = [:]
         let registry = SurfaceRegistry.shared
-        for coordinator in Array(registry.coordinators.values) + Array(registry.pluginCoordinators.values) {
+        let tabTitles = surfaceTabTitles()
+
+        func pid(of coordinator: WebView.Coordinator) -> pid_t? {
             guard let webView = coordinator.wkWebView,
                   webView.responds(to: sel),
-                  let imp = webView.method(for: sel) else { continue }
-            let pid = unsafeBitCast(imp, to: PIDFn.self)(webView, sel)
-            guard pid > 0 else { continue }
+                  let imp = webView.method(for: sel) else { return nil }
+            let value = unsafeBitCast(imp, to: PIDFn.self)(webView, sel)
+            return value > 0 ? value : nil
+        }
+
+        var map: [pid_t: [String]] = [:]
+        // Browser surfaces: the page title. Plugin coordinators are registered in
+        // `coordinators` too (alongside `pluginCoordinators`), so skip those here and let the
+        // plugin loop below label them — otherwise they'd be double-counted as their page title.
+        for (surfaceID, coordinator) in registry.coordinators where registry.pluginCoordinators[surfaceID] == nil {
+            guard let pid = pid(of: coordinator) else { continue }
             map[pid, default: []].append(coordinator.currentAutoTitle ?? "Web Content")
+        }
+        // Plugin/app surfaces: "{tab} (app: {type})".
+        for (surfaceID, coordinator) in registry.pluginCoordinators {
+            guard let pid = pid(of: coordinator) else { continue }
+            let tab = tabTitles[surfaceID] ?? coordinator.currentAutoTitle ?? "App"
+            let label: String
+            if case .plugin(let appType) = registry.cachedSurfaces[surfaceID]?.content {
+                label = "\(tab) (app: \(appType))"
+            } else {
+                label = tab
+            }
+            map[pid, default: []].append(label)
+        }
+        return map
+    }
+
+    /// The display title of the tab currently hosting each surface, across all windows —
+    /// so a plugin process can be named after the tab the user sees it in.
+    private static func surfaceTabTitles() -> [UUID: String] {
+        var map: [UUID: String] = [:]
+        for controller in WindowController.allControllers {
+            for tab in controller.allTabs {
+                if let id = tab.surfaceID { map[id] = tab.displayTitle }
+            }
         }
         return map
     }
