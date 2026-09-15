@@ -34,7 +34,7 @@ Clicking the Deepscape dock icon when the app is already running:
 
 Tabs appear as a segmented control in the toolbar. Click a segment to switch between tabs.
 
-A new window (or a newly split pane) starts with a single **New Tab** that shows a Browser / Terminal chooser. Closing the last **content** tab drops back to a fresh New Tab rather than leaving the group empty; closing that New Tab — the last tab — closes the window (or, in a split, collapses the pane). So repeated closes wind down naturally: content tab → New Tab → window closed.
+A new window (or a newly split pane) starts with a single **New Tab** that shows a Browser / Terminal chooser. By default, closing the last **content** tab closes the window (or, in a split, collapses the pane). Turn on **Settings › Tab Management › Keep the window open on last tab close** to instead drop back to a fresh New Tab rather than leaving the group empty; closing that New Tab — the last tab — then closes the window. So with it on, repeated closes wind down naturally: content tab → New Tab → window closed.
 
 ### Adding a tab
 

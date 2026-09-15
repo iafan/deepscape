@@ -32,6 +32,7 @@ class AppSettings {
     let visualizeDragArea = Setting(key: "visualizeDragArea")
     let style = Setting(key: "style")
     let terminalStyle = Setting(key: "terminalStyle")
+    let replaceLastTabWithNewTab = Setting(key: "replaceLastTabWithNewTab")
     let roundedPaneCorners = Setting(key: "roundedPaneCorners")
     let showSplitLines = Setting(key: "showSplitLines")
     let enableAdblock = Setting(key: "enableAdblock")

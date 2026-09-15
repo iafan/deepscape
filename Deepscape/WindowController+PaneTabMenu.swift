@@ -592,19 +592,18 @@ extension WindowController {
         SurfaceRegistry.shared.closeView(for: group.tabs[index].surfaceID)
         group.tabs.remove(at: index)
         if group.tabs.isEmpty {
-            if closing.isNewTab {
-                // Closing a New Tab spawns no replacement — the empty group collapses (if the
-                // window has other panes) or, if it was the only pane, the window closes: the
-                // standard "close the last tab, then the window".
-                if rootPane.allGroups.count > 1 {
-                    closeGroup(group)
-                } else {
-                    window?.close()
-                }
-            } else {
-                // Closing the last content tab drops back to a fresh New Tab (never leave a
-                // group empty), which itself can then be closed to close the window.
+            // Closing the last content tab drops back to a fresh New Tab when "keep the window
+            // open on last tab close" is on (the default); that New Tab can then be closed to
+            // close the window. With the setting off — or when closing a New Tab itself, which
+            // never spawns a replacement — the empty group collapses (a split pane) or, if it
+            // was the only pane, the window closes.
+            let keepOpen = !closing.isNewTab && AppSettings.shared.replaceLastTabWithNewTab.boolValue
+            if keepOpen {
                 addTab(to: group)
+            } else if rootPane.allGroups.count > 1 {
+                closeGroup(group)
+            } else {
+                window?.close()
             }
         } else if wasSelected {
             group.selectedTabID = group.tabs[max(index - 1, 0)].id
