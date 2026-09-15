@@ -311,15 +311,11 @@ final class WindowFrameRestorer {
 
 class DeepscapeWindow: NSWindow {
     override func performClose(_ sender: Any?) {
-        guard let controller = WindowController.allControllers.first(where: { $0.window === self }) else { return }
-        // When the window is already down to a single empty New Tab, closing the tab is a
-        // no-op (closeTab would only recreate it). In that state Cmd+W should close the
-        // window — the standard "close last tab, then close the window" behavior.
-        if controller.isEmptyDefault {
-            super.performClose(sender)
-            return
-        }
-        guard let tabID = controller.selectedTabID else { return }
+        guard let controller = WindowController.allControllers.first(where: { $0.window === self }),
+              let tabID = controller.selectedTabID else { return }
+        // Cmd+W always closes the current tab. closeTab handles the tail cases itself:
+        // closing the last content tab drops back to a New Tab, and closing that New Tab
+        // (the last tab) closes the window.
         controller.closeTab(id: tabID)
     }
 }

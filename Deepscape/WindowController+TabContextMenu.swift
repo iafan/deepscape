@@ -32,9 +32,6 @@ extension WindowController {
     }
 
     func closeTab(id tabID: UUID) {
-        // Closing the last tab no longer empties (or closes) the window: closeTab replaces
-        // it with a fresh New Tab, so a group is never left without tabs. The window is
-        // closed via the window controls (red button / Cmd+Shift+W), not by closing tabs.
         closeTab(id: tabID, in: activeGroup)
     }
 

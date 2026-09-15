@@ -588,17 +588,24 @@ extension WindowController {
             bringBackDetachedContent(linkID: link)
             return
         }
-        // A lone New Tab can't be closed: doing so would only replace it with another
-        // New Tab. The context menu disables Close Tab in this state (buildPaneTabMenu),
-        // and this guard makes Cmd+W honor it too.
-        if group.tabs.count == 1 && group.tabs[index].isNewTab { return }
         let wasSelected = tabID == group.selectedTabID
         SurfaceRegistry.shared.closeView(for: group.tabs[index].surfaceID)
         group.tabs.remove(at: index)
         if group.tabs.isEmpty {
-            // Never leave a group without tabs — replace the closed last tab with a
-            // fresh New Tab (mirrors a new window's single tab).
-            addTab(to: group)
+            if closing.isNewTab {
+                // Closing a New Tab spawns no replacement — the empty group collapses (if the
+                // window has other panes) or, if it was the only pane, the window closes: the
+                // standard "close the last tab, then the window".
+                if rootPane.allGroups.count > 1 {
+                    closeGroup(group)
+                } else {
+                    window?.close()
+                }
+            } else {
+                // Closing the last content tab drops back to a fresh New Tab (never leave a
+                // group empty), which itself can then be closed to close the window.
+                addTab(to: group)
+            }
         } else if wasSelected {
             group.selectedTabID = group.tabs[max(index - 1, 0)].id
         }
@@ -743,9 +750,6 @@ extension WindowController {
         closeItem.target = self
         closeItem.representedObject = info(["previewArea": "content"])
         closeItem.image = NSImage(systemSymbolName: "xmark.rectangle", accessibilityDescription: nil)
-        // A lone New Tab is the group's fallback state — closing it would only recreate
-        // it (see closeTab), so there's nothing to close.
-        closeItem.isEnabled = !(group.tabs.count == 1 && tab.isNewTab)
         closeItem.keyEquivalentModifierMask = []   // base item; Control reveals "Suspend Tab"
         menu.addItem(closeItem)
 

@@ -34,7 +34,7 @@ Clicking the Deepscape dock icon when the app is already running:
 
 Tabs appear as a segmented control in the toolbar. Click a segment to switch between tabs.
 
-A tab group always holds at least one tab: a new window (or a newly split pane) starts with a single **New Tab** that shows a Browser / Terminal chooser, and closing the last tab replaces it with a fresh New Tab rather than leaving the group empty. To close a window, use its window controls (red button / **⌘⇧W**) rather than closing tabs.
+A new window (or a newly split pane) starts with a single **New Tab** that shows a Browser / Terminal chooser. Closing the last **content** tab drops back to a fresh New Tab rather than leaving the group empty; closing that New Tab — the last tab — closes the window (or, in a split, collapses the pane). So repeated closes wind down naturally: content tab → New Tab → window closed.
 
 ### Adding a tab
 
@@ -74,9 +74,9 @@ Some links don't point at a web page but at another application — a `zoommtg:/
 
 ### Removing a tab
 
-Right-click the toolbar area and select **Close current tab** to close the active tab. Closing the last remaining tab replaces it with a fresh New Tab (a group is never left empty). **Close Tab** is disabled when the group holds a single New Tab, since closing it would only recreate it.
+Right-click the toolbar area and select **Close current tab**, or press **⌘W**, to close the active tab. Closing the last content tab drops back to a fresh New Tab; closing that New Tab closes the window. **Close Tab** is always available.
 
-Ad-hoc tabs also carry an inline **close (✕) button** at their trailing edge — a Browser opened with no initial URL or a Terminal started with no initial command. The ✕ appears when you hover the tab and stays visible while the tab is active; clicking it closes the tab. Tabs seeded with an initial URL or command (from a config or the Add-tab / Edit dialog) show no ✕, so a configured tab can't be dismissed by a stray click.
+Ad-hoc tabs also carry an inline **close (✕) button** at their trailing edge — the blank New Tab chooser, a Browser opened with no initial URL, or a Terminal started with no initial command. The ✕ appears when you hover the tab and stays visible while the tab is active; clicking it closes the tab. Tabs seeded with an initial URL or command (from a config or the Add-tab / Edit dialog) show no ✕, so a configured tab can't be dismissed by a stray click.
 
 ### Moving a tab
 
