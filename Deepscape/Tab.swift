@@ -122,18 +122,21 @@ struct Tab: Identifiable, Hashable {
     /// shares its `detachLinkID`.
     var isDetachedPlaceholder: Bool { surface?.app == .detachedPlaceholder }
 
-    /// Whether this tab is an "ad-hoc" surface the user spun up in place, carrying no seed
-    /// to reconstruct it from — the blank New Tab chooser, a browser with no initial URL, or
-    /// a terminal with no initial command. Such tabs get a close (X) affordance in the tab
-    /// bar, since closing them discards nothing the user configured. Container tabs
-    /// (`.split`/`.group`), plugin and placeholder surfaces, and any browser/terminal
-    /// carrying an initial URL/command are not closeable this way.
+    /// Whether the tab shows the inline close (X). Every tab is closeable **except a "pinned"
+    /// one** — a tab that carries something the user deliberately set up, judged on the tab's
+    /// own fields only ("directly"), never its descendants. A tab is *not* closeable when it
+    /// has a custom (user-chosen) title, is a browser with a seed `initialUrl`, is a terminal
+    /// with a seed `command`, or is a detached placeholder (a system stub). Everything else — a
+    /// blank New Tab, an auto-titled browser/terminal/plugin, or an un-renamed split/group
+    /// container — is closeable; closing a container this way closes its whole subtree (same
+    /// path as the context-menu Close).
     var isCloseable: Bool {
+        if isDetachedPlaceholder { return false }
+        if !autoTitle { return false }           // a custom, user-chosen (sticky) title
         switch surface?.content {
-        case .new: return true
         case .browser(let b): return b.initialUrl == nil
         case .terminal(let t): return t.command == nil
-        default: return false
+        default: return true                     // .new, .plugin, or a container tab (nil surface)
         }
     }
 
