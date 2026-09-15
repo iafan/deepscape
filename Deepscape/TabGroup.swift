@@ -58,7 +58,7 @@ final class TabGroup: ObservableObject, Identifiable {
 
     /// Default vertical sidebar width, and the drag clamp bounds.
     static let defaultToolbarWidth: CGFloat = 200
-    static let minToolbarWidth: CGFloat = 120
+    static let minToolbarWidth: CGFloat = 60
     static let maxToolbarWidth: CGFloat = 600
 
     var selectedTab: Tab? {
