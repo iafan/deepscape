@@ -52,9 +52,16 @@ struct PaneBorderView: View {
     let outlineColor: Color
     let accentColor: Color
     var borderWidth: CGFloat = 3
+    /// An optional translucent fill inside the border, painted before the strokes so the
+    /// frame reads as the silhouette of a whole window (as the tab-detach preview does),
+    /// not just an outline. `nil` leaves the interior see-through (navigation, hover).
+    var fillColor: Color? = nil
 
     var body: some View {
         ZStack {
+            if let fillColor {
+                UnevenRoundedRectangle(cornerRadii: radii).fill(fillColor)
+            }
             UnevenRoundedRectangle(cornerRadii: radii)
                 .strokeBorder(outlineColor, lineWidth: borderWidth * 2)
             UnevenRoundedRectangle(cornerRadii: radii)
@@ -148,23 +155,30 @@ final class PaneHighlightOverlay {
 
     /// Highlight `group`'s `region` (optionally with a mode decoration) in `window`.
     func show(group: TabGroup, region: Region = .pane,
-              mode: PaneHighlightMode? = nil, in window: NSWindow) {
+              mode: PaneHighlightMode? = nil, filled: Bool = false, in window: NSWindow) {
         let frameInWindow = region == .content ? group.contentFrameInWindow : group.frameInWindow
         guard frameInWindow != .zero else { hide(); return }
         show(screenFrame: window.convertToScreen(frameInWindow),
-             windowFrame: window.frame, mode: mode)
+             windowFrame: window.frame, mode: mode, filled: filled)
     }
 
     /// Highlight an explicit screen-space rect within `windowFrame`. Lets a caller that
     /// already resolved the frame (e.g. navigation's `PaneTarget`) reuse the overlay.
-    func show(screenFrame: CGRect, windowFrame: CGRect, mode: PaneHighlightMode? = nil) {
+    /// `filled` paints the translucent accent interior used to preview a whole window
+    /// (the resize target frame); left off, the interior stays see-through.
+    func show(screenFrame: CGRect, windowFrame: CGRect,
+              mode: PaneHighlightMode? = nil, filled: Bool = false) {
         let radii = PaneHighlightGeometry.cornerRadii(paneFrame: screenFrame, windowFrame: windowFrame)
         // Resolve the colors once, here, and pass them into the dumb views below. The
         // halo is a soft translucent-black band under the accent stroke.
         let outlineColor = Color.black.opacity(0.15)
         let accentColor = AppSettings.shared.globalTheme.color("colors.selectionBg")
+        // Matches `TabDetachPreviewView`'s translucent accent fill, so a resize target and
+        // a detach preview read as the same "window about to appear" silhouette.
+        let fillColor = filled ? accentColor.opacity(0.12) : nil
         let content = ZStack {
-            PaneBorderView(radii: radii, outlineColor: outlineColor, accentColor: accentColor)
+            PaneBorderView(radii: radii, outlineColor: outlineColor,
+                           accentColor: accentColor, fillColor: fillColor)
             if let mode { mode.overlay(outlineColor: outlineColor, accentColor: accentColor) }
         }
         generation += 1

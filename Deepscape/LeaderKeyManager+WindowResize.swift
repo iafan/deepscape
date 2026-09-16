@@ -81,8 +81,10 @@ private final class WindowResizeController {
         let frame = region.insetBy(dx: inset, dy: inset)
 
         pending = (window, frame)
-        // paneFrame == windowFrame → the border rounds all four corners (a whole-window frame).
-        overlay.show(screenFrame: frame, windowFrame: frame)
+        // paneFrame == windowFrame → the border rounds all four corners (a whole-window frame);
+        // filled → the translucent accent interior of a detach preview, since this frame is
+        // likewise standing in for a whole window about to take that size.
+        overlay.show(screenFrame: frame, windowFrame: frame, filled: true)
     }
 
     /// Shift released normally: resize the window to the framed size, then clear the gesture.
