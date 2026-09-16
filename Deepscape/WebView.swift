@@ -1045,6 +1045,21 @@ enum WebView {
                 onOpenLinkInNewWindow(url, webView.window?.frame)
                 return nil
             }
+            // A `window.open()` onto a silent-redirect URL (possibly behind a tracking
+            // redirector, e.g. Google Calendar's `window.open("google.com/url?…zoom…")`) is an
+            // app-handoff link, not a popup that needs `window.opener`. Route it through the
+            // new-tab pipeline so tracking-URL unwrap and the silent-redirect probe apply — the
+            // same treatment a target="_blank" click gets in `decidePolicyFor` — rather than
+            // adopting it as a live tab that would load the page and then prompt for the app
+            // scheme. Narrow by design: only URLs the user opted into probing divert; auth
+            // popups (GIS/OAuth) rely on `window.opener`, never match those patterns, and so
+            // still adopt the child config below.
+            if let onOpenNewTab, let raw = navigationAction.request.url,
+               let target = SilentRedirectProber.probeTarget(for: raw) {
+                debugLog("WebView: window.open → silent-redirect target \(Coordinator.redactedURL(target)) — routing through new-tab probe")
+                onOpenNewTab(target, /*background:*/ false)
+                return nil
+            }
             // A real `window.open()` / `target="_blank"`: adopt the child configuration into
             // a live web view hosted in a new tab or window, keeping `window.opener` wired so
             // popup-based auth flows (Google Identity Services, etc.) can relay back. WebKit
