@@ -193,6 +193,16 @@ final class PaneHighlightOverlay {
         panel.orderFront(nil)
     }
 
+    /// Reposition an already-shown highlight without rebuilding its content — the cheap
+    /// per-frame path for a highlight dragged under the cursor (the tab-detach preview),
+    /// where calling `show` on every mouse-moved event would rebuild the hosting view. The
+    /// border, fill, and corner radii stay those of the last `show`; callers that keep the
+    /// frame congruent — same size, `paneFrame == windowFrame` — keep constant radii, so
+    /// only the panel's position changes. A no-op before the first `show`.
+    func move(to screenFrame: CGRect) {
+        panel?.setFrame(screenFrame, display: true)
+    }
+
     func hide() {
         guard let panel, panel.alphaValue > 0 else { return }
         generation += 1

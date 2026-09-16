@@ -851,10 +851,21 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
 
     private let indicator = CALayer()
 
-    /// The detach-preview overlay shown during a drag that would create a new window,
-    /// plus the geometry that keeps it under the cursor (the grab offset from the source
-    /// pane's origin to the mouse at drag start). Live only for the duration of a drag.
-    private var detachPreview: TabDetachPreviewWindow?
+    /// The detach-preview overlay shown during a drag that would create a new window, plus
+    /// the geometry that keeps it under the cursor (the grab offset from the source pane's
+    /// origin to the mouse at drag start). Live only for the duration of a drag. It reuses
+    /// the shared `PaneHighlightOverlay`, so a detach preview and a resize target draw as the
+    /// same filled window silhouette (see `LeaderKeyManager+WindowResize`).
+    private var detachOverlay: PaneHighlightOverlay?
+    /// The source pane's size — the preview's constant size while it tracks the cursor.
+    private var detachSize: CGSize = .zero
+    /// Whether the preview is currently on screen (shown off a strip, hidden over one), so a
+    /// move can pick the cheap reposition over a content-rebuilding `show`.
+    private var detachVisible = false
+    /// Where a detach drop will place the new window — the preview's current screen frame,
+    /// tracked here since the overlay owns its panel privately. `nil` when no detach is on
+    /// offer (the source window's only tab has nowhere to detach to).
+    private var detachPreviewFrame: CGRect?
     private var grabOffset: CGPoint = .zero
 
     override init(frame frameRect: NSRect) {
@@ -977,14 +988,14 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
               paneFrame.width > 1, paneFrame.height > 1 else { return }
         let mouseScreen = window.convertPoint(toScreen: event.locationInWindow)
         grabOffset = CGPoint(x: mouseScreen.x - paneFrame.minX, y: mouseScreen.y - paneFrame.minY)
-        let preview = TabDetachPreviewWindow(size: paneFrame.size, color: indicatorColor)
-        preview.setFrameOrigin(paneFrame.origin)
-        detachPreview = preview   // created hidden; shown by the first movedTo off a strip
+        // Its own overlay instance at the floating level (like the source window's chrome);
+        // created hidden and revealed by the first movedTo off a strip, since a drop over a
+        // strip reorders rather than detaches.
+        detachOverlay = PaneHighlightOverlay(level: .floating)
+        detachSize = paneFrame.size
+        detachPreviewFrame = CGRect(origin: paneFrame.origin, size: paneFrame.size)
+        detachVisible = false
     }
-
-    /// The detach-preview overlay's current screen frame — where a detach drop will place
-    /// the new window. `nil` when there is no preview (previews / degenerate pane frame).
-    private var detachPreviewFrame: CGRect? { detachPreview?.frame }
 
     /// A snapshot of the strip's rendered content under the tab (its pill + label), clipped
     /// to a capsule so the drag image reads as just the pill — the rectangular strip
@@ -1016,13 +1027,20 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
     /// would detach). It ignores mouse events, so it never blocks the drag from reaching a
     /// strip beneath it — which is what keeps `activeDropTarget` accurate.
     func draggingSession(_ session: NSDraggingSession, movedTo screenPoint: NSPoint) {
-        guard let preview = detachPreview else { return }
+        guard let overlay = detachOverlay else { return }
         let mouse = NSEvent.mouseLocation
-        preview.setFrameOrigin(CGPoint(x: mouse.x - grabOffset.x, y: mouse.y - grabOffset.y))
+        let frame = CGRect(x: mouse.x - grabOffset.x, y: mouse.y - grabOffset.y,
+                           width: detachSize.width, height: detachSize.height)
+        detachPreviewFrame = frame
         if TabDragPasteboard.activeDropTarget {
-            if preview.isVisible { preview.orderOut(nil) }
-        } else if !preview.isVisible {
-            preview.orderFront(nil)
+            if detachVisible { overlay.hide(); detachVisible = false }
+        } else if !detachVisible {
+            // paneFrame == windowFrame → the border rounds all four corners; filled → the
+            // translucent accent interior of the window this drop would create.
+            overlay.show(screenFrame: frame, windowFrame: frame, filled: true)
+            detachVisible = true
+        } else {
+            overlay.move(to: frame)   // cheap reposition while it tracks the cursor
         }
     }
 
@@ -1031,8 +1049,9 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
         let frame = detachPreviewFrame
         TabDragPasteboard.draggedTabID = nil
         TabDragPasteboard.activeDropTarget = false
-        detachPreview?.orderOut(nil)
-        detachPreview = nil
+        detachOverlay?.hide()
+        detachOverlay = nil
+        detachVisible = false
         // No destination accepted the drop (empty space, this window's content, the desktop)
         // → detach the tab into its own new window at the preview frame (a nil frame lets
         // the detach fall back to the default placement).
@@ -1140,50 +1159,6 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
         indicator.backgroundColor = indicatorColor.cgColor
         indicator.isHidden = false
         CATransaction.commit()
-    }
-}
-
-/// A borderless overlay window that previews the detached window a drag will create: a
-/// rounded accent frame the size of the source pane, tracking the cursor while a drop
-/// would detach (no strip accepts it). On drop, its frame becomes the new window's frame.
-/// It ignores mouse events, so it never blocks the drag from reaching a strip beneath it.
-private final class TabDetachPreviewWindow: NSWindow {
-    init(size: NSSize, color: NSColor) {
-        super.init(contentRect: NSRect(origin: .zero, size: size),
-                   styleMask: .borderless, backing: .buffered, defer: false)
-        isReleasedWhenClosed = false
-        isOpaque = false
-        backgroundColor = .clear
-        hasShadow = false
-        ignoresMouseEvents = true
-        level = .floating
-        collectionBehavior = [.transient, .ignoresCycle]
-        let view = TabDetachPreviewView()
-        view.strokeColor = color
-        contentView = view
-    }
-
-    // Borderless windows can't become key by default; be explicit so tracking the drag
-    // never steals focus from the window the tab is leaving.
-    override var canBecomeKey: Bool { false }
-    override var canBecomeMain: Bool { false }
-}
-
-/// The content of `TabDetachPreviewWindow`: a translucent accent fill with a solid rounded
-/// accent border, drawn to read as the outline of the window that will appear on drop.
-private final class TabDetachPreviewView: NSView {
-    var strokeColor: NSColor = .controlAccentColor { didSet { needsDisplay = true } }
-
-    override func draw(_ dirtyRect: NSRect) {
-        let lineWidth: CGFloat = 3
-        let radius: CGFloat = 10
-        let rect = bounds.insetBy(dx: lineWidth / 2, dy: lineWidth / 2)
-        let path = NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
-        strokeColor.withAlphaComponent(0.12).setFill()
-        path.fill()
-        strokeColor.setStroke()
-        path.lineWidth = lineWidth
-        path.stroke()
     }
 }
 
