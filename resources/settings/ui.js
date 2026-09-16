@@ -134,6 +134,26 @@ _styles.textContent = `
   ds-number input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
   ds-number .unit { color: var(--deepscape-text-secondary); font-family: var(--deepscape-font-mono); font-size: 12px; padding-right: 8px; }
 
+  /* ds-textarea — a full-width multi-line control, so its row stacks the label above it. */
+  ds-row.stacked { flex-direction: column; align-items: stretch; gap: 8px; }
+  ds-row.stacked > .control { width: 100%; }
+  ds-textarea textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 76px;
+    resize: vertical;
+    padding: 6px 8px;
+    border: 1px solid color-mix(in srgb, var(--deepscape-bg) 80%, var(--deepscape-fg));
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--deepscape-bg) 95%, var(--deepscape-fg));
+    color: var(--deepscape-fg);
+    font-family: var(--deepscape-font-mono);
+    font-size: 12px;
+    line-height: 1.5;
+    outline: none;
+  }
+  ds-textarea textarea:focus { border-color: color-mix(in srgb, var(--deepscape-bg) 50%, var(--deepscape-fg)); }
+
   /* ds-picker */
   ds-picker select {
     box-sizing: border-box;
@@ -425,6 +445,25 @@ class DsText extends HTMLElement {
   }
 }
 customElements.define('ds-text', DsText);
+
+// --- <ds-textarea> ---
+
+class DsTextarea extends HTMLElement {
+  connectedCallback() {
+    this.innerHTML = `<textarea spellcheck="false" autocomplete="off"></textarea>`;
+    this._input = this.querySelector('textarea');
+    this._input.value = this.getAttribute('value') || '';
+    const ph = this.getAttribute('placeholder');
+    if (ph) this._input.placeholder = ph;
+    // Commit on blur (the native `change` event), not on every keystroke, so a
+    // multi-line list is saved once the user finishes editing it.
+    this._input.addEventListener('change', (e) => {
+      e.stopPropagation();
+      this.dispatchEvent(new CustomEvent('change', { detail: this._input.value }));
+    });
+  }
+}
+customElements.define('ds-textarea', DsTextarea);
 
 // --- <ds-color-pair> ---
 

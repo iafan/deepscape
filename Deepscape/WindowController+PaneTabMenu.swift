@@ -26,44 +26,86 @@ extension WindowController {
 
     /// Open `url` in a new selected browser tab in the active group. Used when another app
     /// hands us a link (default-browser routing), where there's no source tab to anchor to.
-    func openURL(_ url: URL) {
+    func openURL(_ rawURL: URL) {
+        let url = unwrappedForOpen(rawURL)
         let group = activeGroup
-        let title = url.port.map { "\(url.host ?? "New Tab"):\($0)" } ?? url.host ?? "New Tab"
         let surface = Surface(content: .browser(.init(currentUrl: url)), profileKind: profile.kind)
-        let tab = Tab(title: title, surface: surface)
-        group.tabs.append(tab)
-        group.selectedTabID = tab.id
-        activeGroupID = group.id
+        // Default-browser links have historically not been recorded in URL-bar history, so this
+        // first load stays a non-user-initiated auto-open.
+        openBrowserSurface(surface, url: url, injectScripts: [], profileKind: profile.kind,
+                           in: group, at: group.tabs.count, background: false,
+                           styleOverride: nil, recordInHistory: false)
     }
 
     /// Open `url` in a new browser tab next to the tab that currently owns `sourceSurfaceID`,
     /// inheriting its inject scripts and theme override. When `background` is true the tab is
     /// inserted but left unselected; otherwise it's selected and its group made active.
-    func openURLInNewTab(_ url: URL, fromSurface sourceSurfaceID: UUID, background: Bool) {
+    func openURLInNewTab(_ rawURL: URL, fromSurface sourceSurfaceID: UUID, background: Bool) {
         guard let group = rootPane.allGroups.first(where: { group in
                   group.tabs.contains { $0.surfaceID == sourceSurfaceID }
               }),
               let sourceIndex = group.tabs.firstIndex(where: { $0.surfaceID == sourceSurfaceID })
         else { return }
 
+        let url = unwrappedForOpen(rawURL)
         let source = group.tabs[sourceIndex]
-        let title = url.port.map { "\(url.host ?? "New Tab"):\($0)" } ?? url.host ?? "New Tab"
+        let injectScripts = source.surface?.browser?.injectScripts ?? []
         // Opening a link in a new tab is navigation, not an explicit seed — record it as the
         // live location so `initialUrl` stays unset (matches the start-pane behavior). With no
         // seed, auto-open doesn't apply, so the tab loads immediately (no open card).
         // Opening a link in a new tab inherits the source tab's profile, so a private tab's
         // links stay private (and keep the badge).
-        let surface = Surface(content: .browser(.init(currentUrl: url,
-                              injectScripts: source.surface?.browser?.injectScripts ?? [])),
+        let surface = Surface(content: .browser(.init(currentUrl: url, injectScripts: injectScripts)),
                               profileKind: source.surface?.profileKind ?? .default)
         // Opening a link in a new tab is explicit navigation (like a same-tab link click), so
         // record its first load in history — unlike a config seed or restored tab.
-        tabViewStore?.markUserInitiatedInitialLoad(surface.id)
-        let tab = Tab(title: title, surface: surface, styleOverride: source.styleOverride)
-        group.tabs.insert(tab, at: sourceIndex + 1)
-        guard !background else { return }
-        group.selectedTabID = tab.id
-        activeGroupID = group.id
+        openBrowserSurface(surface, url: url, injectScripts: injectScripts,
+                           profileKind: surface.profileKind, in: group, at: sourceIndex + 1,
+                           background: background, styleOverride: source.styleOverride,
+                           recordInHistory: true)
+    }
+
+    /// Follow a link-wrapper's redirector to its real destination before opening, so the tab
+    /// (and any silent-redirect probe) sees the real URL — see `TrackingURLUnwrapper`. Returns
+    /// the input unchanged when it isn't a wrapper. Shared by both new-tab entry points.
+    private func unwrappedForOpen(_ rawURL: URL) -> URL {
+        let url = TrackingURLUnwrapper.unwrap(rawURL) ?? rawURL
+        if url != rawURL {
+            debugLog("WindowController: unwrapped tracking URL \(rawURL.absoluteString) → \(url.absoluteString)")
+        }
+        return url
+    }
+
+    /// Insert a browser tab for `surface` at `index` in `group` — but first, if `url` matches a
+    /// silent-redirect pattern, load it off-screen and hand off to its app scheme instead (see
+    /// `SilentRedirectProber`). Only when the probe finds no app handoff does the tab appear,
+    /// reusing the already-loaded surface. Shared by `openURL` and `openURLInNewTab`.
+    private func openBrowserSurface(_ surface: Surface, url: URL, injectScripts: [URL],
+                                    profileKind: ProfileKind, in group: TabGroup, at index: Int,
+                                    background: Bool, styleOverride: String?, recordInHistory: Bool) {
+        let groupID = group.id
+        // Re-resolve the group at insert time: a probe may resolve after the tab tree changed
+        // (window closed, group removed), in which case the link is dropped rather than crashing.
+        let insert: () -> Void = { [weak self] in
+            guard let self,
+                  let group = self.rootPane.allGroups.first(where: { $0.id == groupID }) else { return }
+            let title = url.port.map { "\(url.host ?? "New Tab"):\($0)" } ?? url.host ?? "New Tab"
+            let tab = Tab(title: title, surface: surface, styleOverride: styleOverride)
+            group.tabs.insert(tab, at: min(index, group.tabs.count))
+            guard !background else { return }
+            group.selectedTabID = tab.id
+            self.activeGroupID = group.id
+        }
+
+        if SilentRedirectProber.shouldProbe(url) {
+            let profile = ProfileManager.shared.profile(for: profileKind)
+            tabViewStore?.silentRedirectProber.probe(surface: surface, injectScripts: injectScripts,
+                                                     profile: profile, userInitiated: recordInHistory,
+                                                     onNoHandoff: insert)
+        } else {
+            if recordInHistory { tabViewStore?.markUserInitiatedInitialLoad(surface.id) }
+            insert()
+        }
     }
 
     /// Adopt a popup's already-live tab (`window.open()`). With an explicit requested size it

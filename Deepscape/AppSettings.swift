@@ -36,6 +36,10 @@ class AppSettings {
     let roundedPaneCorners = Setting(key: "roundedPaneCorners")
     let showSplitLines = Setting(key: "showSplitLines")
     let enableAdblock = Setting(key: "enableAdblock")
+    let unwrapTrackingURLs = Setting(key: "unwrapTrackingURLs")
+    let silentRedirectPatterns = Setting(key: "silentRedirect.patterns")
+    let silentRedirectAbortPatterns = Setting(key: "silentRedirect.abortPatterns")
+    let silentRedirectTimeout = Setting(key: "silentRedirect.timeout")
     let useSystemNotifications = Setting(key: "notifications.useSystem")
     let allowNotificationsWhenActive = Setting(key: "notifications.allowWhenActive")
 

@@ -272,7 +272,8 @@ enum WebView {
         enableAdBlock: Bool = false,
         userInitiatedLoad: Bool = false,
         dataStore: WKWebsiteDataStore? = nil,
-        configuration: WKWebViewConfiguration? = nil
+        configuration: WKWebViewConfiguration? = nil,
+        extraUserScripts: [WKUserScript] = []
     ) -> (WebViewContainer, WKWebView, Coordinator) {
         let coordinator = Coordinator()
 
@@ -314,6 +315,9 @@ enum WebView {
         config.userContentController.addScriptMessageHandler(coordinator.notificationBridge, contentWorld: .page, name: "notificationAPI")
         config.userContentController.add(coordinator.wakeBridge, contentWorld: .page, name: "mediaWake")
         addAllScripts(to: config.userContentController, injectScripts: injectScripts)
+        // Caller-supplied scripts (e.g. a probe's document-visibility spoof) — added last so
+        // they run after the standard injects.
+        for script in extraUserScripts { config.userContentController.addUserScript(script) }
 
         // Ad blocking (browser tabs only): register the coordinator so the manager can add
         // the compiled lists / tier-2 scripts and keep this tab in sync when the rules folder
@@ -513,6 +517,19 @@ enum WebView {
         /// nil for surfaces that should keep loading such links in place (e.g. plugins).
         /// `background` opens the tab without selecting it (middle-/command-clicks).
         var onOpenNewTab: ((_ url: URL, _ background: Bool) -> Void)?
+
+        /// Installed on a throwaway probe surface (see `SilentRedirectProber`): when a
+        /// main-frame navigation targets an external-app scheme, capture that URL here
+        /// instead of prompting. Nil on real tabs, which keep the `ExternalLinkSheet` prompt.
+        /// Capturing it completes the probe; web redirects the page takes along the way (an app
+        /// handoff like Zoom bounces through web URLs first) are ignored — the app scheme and
+        /// the timeout are the completion signals, plus `onProbeNavigation` below.
+        var onExternalScheme: ((_ url: URL) -> Void)?
+
+        /// Probe surface only: relays each main-frame navigation URL so the prober can end the
+        /// wait early when the page reaches a user-configured "no handoff coming" URL (e.g. a
+        /// sign-in landing). Purely a report — the navigation proceeds regardless. Nil on real tabs.
+        var onProbeNavigation: ((_ url: URL) -> Void)?
 
         /// Open `url` in a new *window* — the explicit "Open Link in New Window" context-menu
         /// action. `sourceFrame` is the originating window's frame (screen coords), so the new
@@ -895,24 +912,59 @@ enum WebView {
                Coordinator.isExternalAppScheme(url) {
                 debugLog("WebView: external-scheme link → \(Coordinator.redactedURL(url))")
                 decisionHandler(.cancel, preferences)
-                presentExternalLinkPrompt(for: url, in: webView)
+                // A probe surface captures the app handoff wherever it originates — Zoom, for
+                // one, fires zoomus:// from a subframe, not the main frame — so it isn't gated on
+                // the frame. A real tab has no capture hook and prompts the user instead.
+                if let onExternalScheme {
+                    onExternalScheme(url)
+                } else {
+                    presentExternalLinkPrompt(for: url, in: webView)
+                }
                 return
             }
-            // Middle-click or command-click on a link opens it in a new tab instead of
-            // navigating the current one; window.open / target="_blank" is handled in
-            // `createWebViewWith`. Only when a new-tab handler is installed (browser
-            // surfaces); plugins keep loading in place.
+            // Probe surface: report the main-frame navigation so the prober can end the wait
+            // early on a "no handoff coming" URL. A plain report — the navigation still proceeds.
+            if let onProbeNavigation, navigationAction.targetFrame?.isMainFrame ?? true,
+               let url = navigationAction.request.url {
+                onProbeNavigation(url)
+            }
+            // A link click that opens a new tab routes through our new-tab pipeline
+            // (`openURLInNewTab`: tracking-URL unwrap + silent-redirect probe + placement next
+            // to the source), rather than WebKit's popup path — so both features apply and the
+            // tab lands where a normal new tab would. Three ways a click asks for a new tab:
+            // target="_blank" (nil `targetFrame`), middle-click, or command-click. Programmatic
+            // `window.open()` (navigationType `.other`) is left to `createWebViewWith`, which
+            // preserves `window.opener` for auth flows. Only for browser surfaces (nil handler
+            // on plugins); a probe surface has no handler either, so it keeps loading in place.
             //
             // buttonNumber is a bitmask, not a DOM button index: Left = 1, Right = 2,
             // Middle = 4, Back = 8, Forward = 16. Match the middle bit exactly — a plain
             // left-click is 1, which must not open a new tab.
             let middleButton = 1 << 2
+            let modifierNewTab = navigationAction.buttonNumber == middleButton
+                || navigationAction.modifierFlags.contains(.command)
             if let onOpenNewTab,
                navigationAction.navigationType == .linkActivated,
-               navigationAction.buttonNumber == middleButton || navigationAction.modifierFlags.contains(.command),
+               navigationAction.targetFrame == nil || modifierNewTab,
                let url = navigationAction.request.url {
-                onOpenNewTab(url, /*background:*/ true)
+                // A middle-/command-click opens in the background; a plain target="_blank" click
+                // is a foreground new tab the user expects to see.
+                onOpenNewTab(url, /*background:*/ modifierNewTab)
                 decisionHandler(.cancel, preferences)
+                return
+            }
+            // Tracking-URL unwrap: a wrapper like https://www.google.com/url?q=<dest> is just a
+            // redirector to its encoded destination, so load the destination directly and skip
+            // the hop (and its tracking). In-frame loads only (an actual current main frame) — a
+            // new-tab click reaches `onOpenNewTab` above, which unwraps at that entry point
+            // (`openBrowserSurface`) so silent-redirect probing sees the real destination.
+            // Idempotent: the re-load with the unwrapped URL doesn't match again.
+            if navigationAction.targetFrame?.isMainFrame == true,
+               let url = navigationAction.request.url,
+               let unwrapped = TrackingURLUnwrapper.unwrap(url) {
+                debugLog("WebView: unwrapping tracking URL → \(Coordinator.redactedURL(unwrapped))")
+                decisionHandler(.cancel, preferences)
+                WebView.load(unwrapped, in: webView)
                 return
             }
             // HTTPS upgrade: transparently prefer https for a plaintext http main-frame load,

@@ -71,6 +71,8 @@
       row.setAttribute('key', setting.key);
 
       const control = createControl(setting, value);
+      // A multi-line control is full-width, so its row stacks the label above it.
+      if (setting.control === 'textarea') row.classList.add('stacked');
       row.appendChild(control);
       section.appendChild(row);
 
@@ -131,6 +133,11 @@
     } else if (setting.control === 'text') {
       el = document.createElement('ds-text');
       el.setAttribute('value', value ?? '');
+      el.addEventListener('change', (e) => setSetting(setting.key, e.detail));
+    } else if (setting.control === 'textarea') {
+      el = document.createElement('ds-textarea');
+      el.setAttribute('value', value ?? '');
+      if (setting.placeholder) el.setAttribute('placeholder', setting.placeholder);
       el.addEventListener('change', (e) => setSetting(setting.key, e.detail));
     }
     return el;

@@ -27,6 +27,10 @@ class TabViewStore {
     var projectDir: String?
     var appOverrides: [String: AppOverride]?
 
+    /// Loads app-handoff links (Slack/Zoom/…) off-screen to open the target app directly,
+    /// skipping the throwaway web page and prompt. Owns its probe surfaces (see the type).
+    lazy var silentRedirectProber = SilentRedirectProber(store: self)
+
     var onTabNotification: ((_ surfaceID: UUID, _ title: String, _ body: String, _ transient: Bool, _ web: WebNotificationMeta?) -> Void)?
 
     /// A surface raised a JS dialog (alert / confirm / prompt). The host rings the owning tab
@@ -576,8 +580,8 @@ class TabViewStore {
     /// goes through `SurfaceRegistry` keyed by `surfaceID`, so it reaches whichever window
     /// currently hosts the surface (it may have moved), mirroring notification delivery.
     /// `injectScripts` are inherited by any popup this surface opens.
-    private func wireBrowserCoordinator(_ coordinator: WebView.Coordinator, surfaceID: UUID,
-                                        injectScripts: [URL], profile: Profile) {
+    func wireBrowserCoordinator(_ coordinator: WebView.Coordinator, surfaceID: UUID,
+                                injectScripts: [URL], profile: Profile) {
         // A privacy (ephemeral) profile must leave no trace on disk: skip every write to the
         // persistent URL history — both new visits and title updates. Captured once here from
         // the surface's own profile, so it's correct wherever the tab is later moved.
@@ -662,19 +666,16 @@ class TabViewStore {
     /// Returns the web view for WebKit to drive; nil if the source window can't be found.
     private func buildPopup(fromSurface sourceSurfaceID: UUID, injectScripts: [URL],
                             configuration: WKWebViewConfiguration, features: WKWindowFeatures) -> WKWebView? {
-        let schemeHandler = DeepscapeSchemeHandler()
-        schemeHandler.projectDir = projectDir
-        schemeHandler.appOverrides = appOverrides
-        let (container, webView, coordinator) = WebView.createWebView(
-            injectScripts: injectScripts, schemeHandler: schemeHandler,
-            enableAdBlock: true, configuration: configuration
-        )
         let newID = UUID()
         // The popup inherits the opener's profile: its web view already adopted the opener's
         // store (via the child `configuration`), so stamp the surface to match and keep them
         // consistent (badge, isolation, restore-exclusion).
         let profileKind = reg.cachedSurfaces[sourceSurfaceID]?.profileKind ?? .default
         let profile = ProfileManager.shared.profile(for: profileKind)
+        // No URL: WebKit drives the adopted child `configuration`'s initial navigation.
+        let (container, webView, _) = makeBrowserView(surfaceID: newID, url: nil,
+                                                      injectScripts: injectScripts, profile: profile,
+                                                      configuration: configuration)
         // The popup's live location isn't known yet (WebKit drives the navigation), so the
         // surface starts URL-less. Pre-registering its live view means view(for:) returns it
         // as-is rather than trying to rebuild one from a (nonexistent) seed; the live URL is
@@ -683,7 +684,6 @@ class TabViewStore {
                               profileKind: profileKind)
         reg.views[newID] = container
         reg.cachedSurfaces[newID] = surface
-        wireBrowserCoordinator(coordinator, surfaceID: newID, injectScripts: injectScripts, profile: profile)
 
         let tab = Tab(title: "New Tab", surface: surface)
         // An explicit width/height means a genuine popup window (auth dialogs); otherwise a
@@ -705,6 +705,39 @@ class TabViewStore {
         userInitiatedInitialLoads.insert(surfaceID)
     }
 
+    /// Build and wire a live browser web view for `surfaceID`, the single place that assembles
+    /// the scheme handler, `WebView.createWebView`, and `wireBrowserCoordinator`. Shared by the
+    /// tab path (`createView`), popups (`buildPopup`), and off-screen redirect probing
+    /// (`SilentRedirectProber`), so every browser surface is configured identically.
+    ///
+    /// Pass `configuration` to adopt a `window.open()` child config (its `url` is nil — WebKit
+    /// drives the load, and the config already carries the opener's data store). `restoreState`
+    /// re-seeds a recycled session in place of an initial load; `userInitiated` records the
+    /// first load in history. `wire: false` leaves the coordinator unwired — for a probe that
+    /// installs its own capture hook and wires only if it's promoted to a real tab.
+    func makeBrowserView(surfaceID: UUID, url: URL?, injectScripts: [URL], profile: Profile,
+                         userInitiated: Bool = false, restoreState: Any? = nil,
+                         configuration: WKWebViewConfiguration? = nil, wire: Bool = true,
+                         extraUserScripts: [WKUserScript] = [])
+        -> (container: WebViewContainer, webView: WKWebView, coordinator: WebView.Coordinator) {
+        let schemeHandler = DeepscapeSchemeHandler()
+        schemeHandler.projectDir = projectDir
+        schemeHandler.appOverrides = appOverrides
+        // A recycle stashed the prior webview's session state; rebuild without an initial load
+        // and restore it instead, so the fresh process lands where the old one was.
+        let (container, webView, coordinator) = WebView.createWebView(
+            url: restoreState == nil ? url : nil, injectScripts: injectScripts,
+            schemeHandler: schemeHandler, enableAdBlock: true, userInitiatedLoad: userInitiated,
+            dataStore: profile.browser.websiteDataStore, configuration: configuration,
+            extraUserScripts: extraUserScripts
+        )
+        if let restoreState { webView.interactionState = restoreState }
+        if wire {
+            wireBrowserCoordinator(coordinator, surfaceID: surfaceID, injectScripts: injectScripts, profile: profile)
+        }
+        return (container, webView, coordinator)
+    }
+
     private func createView(surfaceID: UUID, title: String, surface: Surface, projectDir: String?) -> NSView {
         switch surface.app {
         case .new, .detachedPlaceholder:
@@ -716,27 +749,16 @@ class TabViewStore {
                 debugLog("TabViewStore: browser tab has no URL")
                 return NSView()
             }
-            let schemeHandler = DeepscapeSchemeHandler()
-            schemeHandler.projectDir = projectDir
-            schemeHandler.appOverrides = appOverrides
-            let injectScripts = surface.browser?.injectScripts ?? []
-            // A recycle stashed the prior webview's session state; rebuild without an initial
-            // load and restore it instead, so the fresh process lands where the old one was.
-            let restoreState = pendingRestoreState.removeValue(forKey: surfaceID)
             // Record this first load in history only when the user typed it into a fresh tab —
             // never a config seed or a restored session (both are auto-opens).
             let userInitiated = userInitiatedInitialLoads.remove(surfaceID) != nil
             // The tab's own profile decides the browser data store — so a private tab stays
             // isolated wherever it lives, independent of the host window.
             let profile = ProfileManager.shared.profile(for: surface.profileKind)
-            let (container, webView, coordinator) = WebView.createWebView(
-                url: restoreState == nil ? url : nil, injectScripts: injectScripts,
-                schemeHandler: schemeHandler, enableAdBlock: true, userInitiatedLoad: userInitiated,
-                dataStore: profile.browser.websiteDataStore
-            )
-            if let restoreState { webView.interactionState = restoreState }
-            wireBrowserCoordinator(coordinator, surfaceID: surfaceID, injectScripts: injectScripts, profile: profile)
-            return container
+            return makeBrowserView(surfaceID: surfaceID, url: url,
+                                   injectScripts: surface.browser?.injectScripts ?? [],
+                                   profile: profile, userInitiated: userInitiated,
+                                   restoreState: pendingRestoreState.removeValue(forKey: surfaceID)).container
 
         case .terminal:
             let container = TerminalContainer(frame: .zero)

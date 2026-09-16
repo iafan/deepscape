@@ -235,6 +235,39 @@
         "description": "Filter ads, trackers, and cosmetic clutter in browser tabs using built-in filter lists. Changing this shows a \"reload to apply\" notice on open tabs rather than reloading them.",
         "control": "toggle",
         "default": true
+      },
+      {
+        "key": "unwrapTrackingURLs",
+        "name": "Unwrap tracking URLs",
+        "description": "Follow link-wrapper URLs straight to their real destination, skipping the redirector and its click tracking. Currently unwraps Google's www.google.com/url?q=… links (used in Search, Calendar, and Docs).",
+        "control": "toggle",
+        "default": true
+      },
+      {
+        "key": "silentRedirect.patterns",
+        "name": "Open app links silently",
+        "description": "One URL substring per line. A link whose address contains any of these is loaded off-screen first; if it redirects to an app (e.g. slack:) that app is opened directly, with no intermediate web page or prompt. Links that don't redirect open as a normal tab. Leave empty to disable.",
+        "control": "textarea",
+        "placeholder": "slack.com/archives\nzoom.us/j",
+        "default": ""
+      },
+      {
+        "key": "silentRedirect.abortPatterns",
+        "name": "Stop waiting when the URL contains",
+        "description": "One URL substring per line. While a matched link is loading off-screen, if it reaches a URL containing any of these, stop waiting and open it as a tab right away — a signal that no app handoff is coming (e.g. a sign-in redirect like \"slack.com/?redir=\"). Leave empty to always wait the full time below.",
+        "control": "textarea",
+        "placeholder": "slack.com/?redir=",
+        "default": ""
+      },
+      {
+        "key": "silentRedirect.timeout",
+        "name": "Redirect wait time",
+        "description": "How long to load a matched link off-screen, waiting for it to hand off to an app, before giving up and opening it as a normal tab. Lower it if non-app links feel slow to appear; raise it if an app handoff needs more time.",
+        "control": "integer",
+        "default": 3,
+        "unit": "s",
+        "min": 1,
+        "max": 10
       }
     ]
   },
