@@ -111,9 +111,10 @@ extension WindowController {
         debugLog("WindowController: split tab \(tab.title) \(orientation)")
     }
 
-    /// The single-tab group that "Wrap in Group" inserts around `content`. Sole source of
-    /// the wrapper tab's title, shared by `wrapTab` and `wrapGroup` so the two entry points
-    /// can't drift apart.
+    /// The single-tab group that `wrapGroup`'s "Wrap in Group" inserts around a container
+    /// `content` (a whole group). The wrapper leaf takes the default container title —
+    /// unlike `wrapTab`, which wraps a bare surface and moves that surface's own label down
+    /// to the leaf.
     private func groupWrapper(around content: PaneNode) -> TabGroup {
         TabGroup(tabs: [Tab(title: PaneBuilder.defaultContainerTitle, pane: content)])
     }
@@ -126,15 +127,25 @@ extension WindowController {
     func wrapTab(id tabID: UUID, in group: TabGroup) {
         guard let index = group.tabs.firstIndex(where: { $0.id == tabID }),
               case .surface(let surface) = group.tabs[index].pane else { return }
+        let tab = group.tabs[index]
 
-        let inner = groupWrapper(around: .surface(surface))
+        // The inner leaf holds the surface, so it takes the surface's title (and its
+        // auto/user-chosen flag) — the label follows the content. Mirrors `splitTab`,
+        // where child A adopts the surface and its title.
+        let leafTab = Tab(title: tab.title, autoTitle: tab.autoTitle, surface: surface)
+        let inner = TabGroup(tabs: [leafTab])
         group.tabs[index].pane = .group(inner)
+        // The outer tab holds a group, so it wears the default container title. Skipping
+        // this leaves the surface's own label (e.g. an auto-derived browser page title) on
+        // a group that no longer shows that surface directly.
+        group.tabs[index].title = PaneBuilder.defaultContainerTitle
+        group.tabs[index].autoTitle = true
 
         activeGroupID = inner.id
         observeGroups()
         rootPaneToken = UUID()
         appliedRoot = nil
-        debugLog("WindowController: wrapped tab \(group.tabs[index].title) in a group")
+        debugLog("WindowController: wrapped tab \(tab.title) in a group")
     }
 
     /// Wrap `group` (an entire tiled group) into a new outer group holding a single tab
