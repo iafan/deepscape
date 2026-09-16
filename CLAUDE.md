@@ -110,6 +110,23 @@ The DeepscapePreview target only syncs the `DeepscapePreview/` folder by default
   lives in a `LeaderKeyManager+<Feature>.swift` extension owning its `register…Bindings()`
   and its own logic.
 
+## Comments
+
+Write comments that still make sense a year from now, to a reader with no memory of
+the change that introduced them.
+
+- Explain **why**, not what the code plainly says. State the invariant or the reason a
+  line exists, and the concrete failure it prevents (e.g. "an auto-derived browser page
+  title left on a group").
+- Describe the code's **steady state / roles**, not a transition. Avoid "now", "used to
+  be", "no longer", "changed to" — those narrate the edit, which is invisible later. Say
+  what a thing *is* ("the outer tab holds a group, so it wears the container title"), not
+  what it became.
+- Don't over-state or restate. If one sentence already conveys the point, a contrasting
+  clause ("…, not a surface") is noise — cut it.
+- Cross-reference sibling code by name when it shares the pattern (e.g. "mirrors
+  `splitTab`") — durable pointers survive; chat context doesn't.
+
 ## Git
 
 The `.deepscape/` directory is gitignored — it contains local workspace configs and should not be committed.
