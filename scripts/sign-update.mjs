@@ -43,13 +43,13 @@ const buildInfo = readFileSync(buildInfoPath, "utf8");
 const str = (k) => (buildInfo.match(new RegExp(`static let ${k} = "([^"]*)"`)) || [])[1] ?? "";
 const bool = (k) => /= true\b/.test((buildInfo.match(new RegExp(`static let ${k} = (\\w+)`)) || [])[0] ?? "");
 
-const build = parseInt(str("commitCount"), 10);
+const build = parseInt(str("build"), 10);
 const commitSHA = str("commitSHA");
 const buildTime = str("buildTime");
 const hasUncommittedChanges = bool("isDirty");
 
 if (!Number.isFinite(build)) {
-  console.error("sign-update: could not parse commitCount from BuildInfo.swift");
+  console.error("sign-update: could not parse build from BuildInfo.swift");
   process.exit(1);
 }
 

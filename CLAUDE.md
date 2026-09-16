@@ -58,7 +58,10 @@ manifest from R2, downloads + verifies the zip, and installs via the `ds apply-u
 `scripts/release.sh` publishes the update at the end of a normal release run. It signs the
 notarized zip with `scripts/sign-update.mjs`, uploads
 `Deepscape-<build>.zip` then `manifest.json` to R2 via `rclone` (zip first, manifest last), and
-prunes to the newest `KEEP` (default 3) zips. Build numbers are the git commit count.
+prunes to the newest `KEEP` (default 3) zips. The build number lives in the `version` file at
+the repo root (not the git commit count, so history can be rewritten freely); `release.sh`
+increments it before archiving, and the "Set Build Info" phase compiles that number into
+`BuildInfo.build`.
 
 One-time setup:
 

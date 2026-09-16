@@ -37,6 +37,16 @@ BUILD="$ROOT/build"
 rm -rf "$BUILD"
 mkdir -p "$BUILD"
 
+# --- Build number ------------------------------------------------------------
+# The build number lives in the `version` file, not the git commit count, so history can be
+# squashed or rewritten without moving it backwards. Bump it now, before the archive, so the
+# "Set Build Info" phase compiles this number into the app and the manifest advertises the same
+# one. A failed run just skips a number, which is harmless (build numbers only need to increase).
+VERSION_FILE="$ROOT/version"
+BUILD_NUM=$(( $(tr -d '[:space:]' < "$VERSION_FILE") + 1 ))
+echo "$BUILD_NUM" > "$VERSION_FILE"
+echo "▸ Build number $BUILD_NUM"
+
 echo "▸ Archiving (Release)…"
 # arm64-only: the bundled GhosttyKit.xcframework has no x86_64 slice, and `archive`
 # would otherwise try a universal build and fail to link x86_64.
@@ -83,7 +93,6 @@ if [ ! -f "$UPDATE_KEY" ]; then
 	exit 0
 fi
 
-BUILD_NUM="$(git rev-list --count HEAD)"
 ZIP_NAME="Deepscape-$BUILD_NUM.zip"
 REMOTE_DIR="$R2_REMOTE:$R2_BUCKET/$R2_CHANNEL"
 

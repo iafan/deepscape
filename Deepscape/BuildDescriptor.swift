@@ -49,7 +49,7 @@ struct BuildDescriptor {
     static var current: BuildDescriptor {
         BuildDescriptor(
             shortVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "–",
-            build: BuildInfo.commitCount,
+            build: BuildInfo.build,
             commitSHA: BuildInfo.commitSHA,
             buildTime: BuildInfo.buildTime,
             hasUncommittedChanges: BuildInfo.isDirty

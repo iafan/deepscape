@@ -60,7 +60,7 @@ final class Updater {
         do {
             debugLog("Updater: checking \(channel.manifestURL.absoluteString)")
             let remote = try await fetchRemoteManifest()
-            let localBuild = Int(BuildInfo.commitCount) ?? 0
+            let localBuild = Int(BuildInfo.build) ?? 0
 
             guard remote.build > localBuild else {
                 debugLog("Updater: up to date (local \(localBuild) >= remote \(remote.build))")
