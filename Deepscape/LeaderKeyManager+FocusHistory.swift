@@ -11,12 +11,12 @@
 import Foundation
 
 extension LeaderKeyManager {
-    func registerFocusHistoryBindings() {
+    func registerFocusHistoryCommands() {
         // Backspace → toggle between the two most recently focused tabs (across panes and
         // windows, reselecting the exact tab that was focused in each)
-        registerBinding(keyCode: 51, action: LeaderAction(name: "togglePreviousTab", isNavigation: true) { [weak self] _ in
+        registerCommand("focus.togglePrevious") { [weak self] _ in
             self?.toggleToPreviousTab()
-        })
+        }
     }
 
     /// Toggle focus to the previously focused tab — revealing its pane (and any ancestor

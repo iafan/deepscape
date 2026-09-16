@@ -158,7 +158,7 @@
       {
         "key": "windowInset",
         "name": "Window inset",
-        "description": "Shrinks each window by this many points on all sides.\nThe default of 1 pt gives flush tiling. Setting to 0 will cause a slight overlap because windows have a 1 pt outline.",
+        "description": "Shrinks each positioned window by this many points on all sides, applied to both keyboard-driven window resizing and automatic window arrangements from config files.\nThe default of 1 pt gives flush tiling. Setting to 0 will cause a slight overlap because windows have a 1 pt outline.",
         "control": "integer",
         "default": 1,
         "unit": "pt"

@@ -33,6 +33,20 @@ Press **Esc** twice in quick succession (within 200ms) to enter sticky mode. The
 | 􀪗 x | Close the active group |
 | 􀪗 Z | Undo the last layout change (tab move/reorder, split/close, rename) |
 | 􀪗 ⇧Z | Redo the last undone layout change |
+| 􀪗 ⇧← | Resize the active window to the left (see below) |
+| 􀪗 ⇧→ | Resize the active window to the right |
+| 􀪗 ⇧↑ | Resize the active window to the top |
+| 􀪗 ⇧↓ | Resize the active window to the bottom |
+
+### Window resizing
+
+While leader mode is active, **hold Shift and press an arrow** to frame the active window
+against that edge of the screen: ← and → give a left- or right-aligned column spanning the
+full height, ↑ and ↓ a top- or bottom-aligned band spanning the full width. Each press
+cycles the size through **2/3 → 1/2 → 1/3** of the screen. Only a target frame is drawn as
+you press — the window is resized to it **when you release Shift**. Leaving leader mode
+(Esc, or releasing the leader key) while Shift is still held cancels: the frame disappears
+and the window is left as it was.
 
 Panes tile a window's content (see [Split Views](configuration-files.md)). For
 spatial navigation (the arrow keys), every pane behaves like an independent

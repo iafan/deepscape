@@ -19,20 +19,22 @@ private enum NavigationDirection {
 }
 
 extension LeaderKeyManager {
-    func registerSpatialNavigationBindings() {
-        // Arrow keys → spatial pane navigation (panes navigate like windows)
-        registerBinding(keyCode: 123, action: LeaderAction(name: "navigateLeft", isNavigation: true) { [weak self] _ in
+    func registerSpatialNavigationCommands() {
+        // Arrow keys on the base leader layer → spatial pane navigation (panes navigate
+        // like windows). On the shift layer the same arrows resize instead — see
+        // `LeaderKeyManager+WindowResize`.
+        registerCommand("nav.left") { [weak self] _ in
             self?.navigateToPane(direction: .left)
-        })
-        registerBinding(keyCode: 124, action: LeaderAction(name: "navigateRight", isNavigation: true) { [weak self] _ in
+        }
+        registerCommand("nav.right") { [weak self] _ in
             self?.navigateToPane(direction: .right)
-        })
-        registerBinding(keyCode: 125, action: LeaderAction(name: "navigateDown", isNavigation: true) { [weak self] _ in
+        }
+        registerCommand("nav.down") { [weak self] _ in
             self?.navigateToPane(direction: .down)
-        })
-        registerBinding(keyCode: 126, action: LeaderAction(name: "navigateUp", isNavigation: true) { [weak self] _ in
+        }
+        registerCommand("nav.up") { [weak self] _ in
             self?.navigateToPane(direction: .up)
-        })
+        }
     }
 
     private func navigateToPane(direction: NavigationDirection) {

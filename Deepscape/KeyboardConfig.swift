@@ -1,0 +1,208 @@
+//
+//  KeyboardConfig.swift
+//  Deepscape
+//
+//  Loads the keymap data that wires keys to commands. The shipped keymap is
+//  `resources/keyboard/keyboard.json` in the bundle; a user file at
+//  `~/.deepscape/keyboard.json`, when present, takes its place (whole-file override —
+//  per-key merging can layer on later). The data references commands *by id*; this builder
+//  resolves those ids against the registry the `LeaderKeyManager` extensions populate,
+//  skipping (and logging) any unknown id so a stale user override degrades gracefully
+//  rather than crashing.
+//
+//  See `KeyLayer` for the runtime model and `KeyCommand` for the behavior side.
+//
+
+import AppKit
+
+// MARK: - JSON model
+
+private struct KeyboardConfigFile: Decodable {
+    let version: Int
+    /// Per-command metadata, keyed by command id. The single source of truth for a
+    /// command's flags — code registers only the id's handler. A command with all-default
+    /// flags may be omitted.
+    let commands: [String: CommandMeta]?
+    /// Layers keyed by name. The base layer is the one whose trigger type is "leader";
+    /// every other is reached via a `keydown` `{ "layer": "<name>" }` action.
+    let layers: [String: LayerConfig]
+}
+
+private struct CommandMeta: Decodable {
+    /// The command moves focus/selection, so leader mode keeps its highlight up instead of
+    /// dismissing it. Default false.
+    let navigation: Bool?
+    /// Invoking the command drops leader mode (e.g. opening a menu). Default false.
+    let exitsCommandMode: Bool?
+}
+
+private struct LayerConfig: Decodable {
+    let trigger: TriggerConfig?
+    let keypress: [String: String]?
+    let keydown: [String: KeyActionConfig]?
+    let keyup: [String: String]?
+    let cancel: String?
+}
+
+private struct TriggerConfig: Decodable {
+    let type: String   // "leader" (base) — on-demand layers omit the trigger
+}
+
+/// A `keydown` value: a bare command id, or `{ "layer": "<name>" }` to enter a layer while
+/// the key is held.
+private enum KeyActionConfig: Decodable {
+    case command(String)
+    case enterLayer(String)
+
+    private struct LayerRef: Decodable { let layer: String }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if let id = try? container.decode(String.self) {
+            self = .command(id)
+        } else {
+            self = .enterLayer(try container.decode(LayerRef.self).layer)
+        }
+    }
+}
+
+// MARK: - Key names
+
+/// Maps the friendly key names used in `keyboard.json` to a `KeyID`, so the data reads in
+/// QMK-ish names rather than raw numbers. Modifier names resolve to modifier edges (which
+/// arrive via `flagsChanged`); everything else to a virtual key code. Extend as new keys
+/// are bound.
+enum KeyName {
+    private static let codes: [String: UInt16] = [
+        "b": 11, "t": 17, "x": 7, "z": 6,
+        "minus": 27, "slash": 44, "quote": 39,
+        "leftBracket": 33, "rightBracket": 30, "backslash": 42,
+        "return": 36, "tab": 48, "backspace": 51, "escape": 53,
+        "left": 123, "right": 124, "down": 125, "up": 126,
+    ]
+
+    private static let modifiers: [String: NSEvent.ModifierFlags] = [
+        "shift": .shift, "command": .command, "control": .control, "option": .option,
+    ]
+
+    static func keyID(for name: String) -> KeyID? {
+        if let mod = modifiers[name] { return .modifier(mod) }
+        if let code = codes[name] { return .code(code) }
+        return nil
+    }
+}
+
+// MARK: - Builder
+
+enum KeyboardConfig {
+    /// Build the layer stack from the keymap data. Each command's behavior comes from
+    /// `handlers` (by id) and its metadata from the data's `commands` block; the two are
+    /// merged here into the resolved `KeyCommand`s the layers bind. Unknown ids/keys are
+    /// skipped with a log line.
+    static func buildStack(handlers: [String: (WindowController) -> Void]) -> LayerStack {
+        let stack = LayerStack()
+        guard let file = loadConfigFile() else {
+            debugLog("KeyboardConfig: no keymap found; leader keyboard disabled")
+            return stack
+        }
+
+        // Merge metadata (data) with behavior (code) into resolved commands, keyed by id.
+        var commands: [String: KeyCommand] = [:]
+        for (id, handler) in handlers {
+            let meta = file.commands?[id]
+            commands[id] = KeyCommand(id: id,
+                                      isNavigation: meta?.navigation ?? false,
+                                      exitsCommandMode: meta?.exitsCommandMode ?? false,
+                                      handler: handler)
+        }
+        for id in (file.commands ?? [:]).keys where handlers[id] == nil {
+            debugLog("KeyboardConfig: metadata for command '\(id)' has no registered handler, ignored")
+        }
+
+        for (name, cfg) in file.layers {
+            let isBase = cfg.trigger?.type == "leader"
+
+            var keydown: [KeyID: LayerAction] = [:]
+            for (keyName, action) in cfg.keydown ?? [:] {
+                guard let key = resolveKey(keyName, layer: name) else { continue }
+                switch action {
+                case .enterLayer(let target):
+                    keydown[key] = .enterLayer(target)
+                case .command(let id):
+                    if let command = resolveCommand(id, keyName: keyName, layer: name, in: commands) {
+                        keydown[key] = .command(command)
+                    }
+                }
+            }
+
+            let keypress = resolveMap(cfg.keypress, layer: name, in: commands)
+            let keyup = resolveMap(cfg.keyup, layer: name, in: commands)
+
+            var cancel: KeyCommand?
+            if let cancelID = cfg.cancel {
+                cancel = resolveCommand(cancelID, keyName: "cancel", layer: name, in: commands)
+            }
+
+            let layer = KeyLayer(name: name, isBase: isBase,
+                                 trigger: isBase ? .leader : .onDemand,
+                                 keydown: keydown, keypress: keypress, keyup: keyup, cancel: cancel)
+            if isBase { stack.setBase(layer) } else { stack.register(layer) }
+            debugLog("KeyboardConfig: built layer '\(name)' (press \(keypress.count), down \(keydown.count), up \(keyup.count))")
+        }
+        return stack
+    }
+
+    private static func resolveMap(_ map: [String: String]?, layer: String,
+                                   in commands: [String: KeyCommand]) -> [KeyID: KeyCommand] {
+        var out: [KeyID: KeyCommand] = [:]
+        for (keyName, id) in map ?? [:] {
+            guard let key = resolveKey(keyName, layer: layer) else { continue }
+            if let command = resolveCommand(id, keyName: keyName, layer: layer, in: commands) {
+                out[key] = command
+            }
+        }
+        return out
+    }
+
+    private static func resolveKey(_ keyName: String, layer: String) -> KeyID? {
+        guard let key = KeyName.keyID(for: keyName) else {
+            debugLog("KeyboardConfig: layer '\(layer)' — unknown key '\(keyName)', skipped")
+            return nil
+        }
+        return key
+    }
+
+    private static func resolveCommand(_ id: String, keyName: String, layer: String,
+                                       in commands: [String: KeyCommand]) -> KeyCommand? {
+        guard let command = commands[id] else {
+            debugLog("KeyboardConfig: layer '\(layer)' — unknown command '\(id)' for '\(keyName)', skipped")
+            return nil
+        }
+        return command
+    }
+
+    // MARK: - Loading
+
+    /// Prefer a user override at `~/.deepscape/keyboard.json`, else the bundled keymap.
+    private static func loadConfigFile() -> KeyboardConfigFile? {
+        let userURL = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".deepscape/keyboard.json")
+        if let file = decode(userURL) {
+            debugLog("KeyboardConfig: loaded user keymap from ~/.deepscape/keyboard.json")
+            return file
+        }
+        guard let bundledURL = Bundle.main.resourceURL?
+            .appendingPathComponent("resources/keyboard/keyboard.json") else { return nil }
+        return decode(bundledURL)
+    }
+
+    private static func decode(_ url: URL) -> KeyboardConfigFile? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        do {
+            return try JSONDecoder().decode(KeyboardConfigFile.self, from: data)
+        } catch {
+            debugLog("KeyboardConfig: failed to parse \(url.lastPathComponent): \(error)")
+            return nil
+        }
+    }
+}

@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "commands": {
+    "tab.detach": { "exitsCommandMode": true },
+    "menu.content": { "exitsCommandMode": true },
+    "menu.toolbar": { "exitsCommandMode": true },
+    "tab.next": { "navigation": true },
+    "tab.previous": { "navigation": true },
+    "focus.togglePrevious": { "navigation": true },
+    "nav.left": { "navigation": true },
+    "nav.right": { "navigation": true },
+    "nav.up": { "navigation": true },
+    "nav.down": { "navigation": true },
+    "window.resize.left": { "navigation": true },
+    "window.resize.right": { "navigation": true },
+    "window.resize.up": { "navigation": true },
+    "window.resize.down": { "navigation": true },
+    "window.resize.commit": { "navigation": true },
+    "window.resize.cancel": { "navigation": true }
+  },
+  "layers": {
+    "leader": {
+      "trigger": { "type": "leader" },
+      "keypress": {
+        "return": "tab.detach",
+        "b": "window.new.browser",
+        "t": "window.new.terminal",
+        "slash": "menu.content",
+        "quote": "menu.toolbar",
+        "tab": "tab.next",
+        "leftBracket": "tab.previous",
+        "rightBracket": "tab.next",
+        "minus": "split.vertical",
+        "backslash": "split.horizontal",
+        "x": "group.close",
+        "z": "layout.undo",
+        "backspace": "focus.togglePrevious",
+        "left": "nav.left",
+        "right": "nav.right",
+        "up": "nav.up",
+        "down": "nav.down"
+      },
+      "keydown": {
+        "shift": { "layer": "shift" }
+      }
+    },
+    "shift": {
+      "keypress": {
+        "tab": "tab.previous",
+        "z": "layout.redo",
+        "left": "window.resize.left",
+        "right": "window.resize.right",
+        "up": "window.resize.up",
+        "down": "window.resize.down"
+      },
+      "keyup": {
+        "shift": "window.resize.commit"
+      },
+      "cancel": "window.resize.cancel"
+    }
+  }
+}

@@ -1,0 +1,165 @@
+//
+//  KeyLayer.swift
+//  Deepscape
+//
+//  A QMK-style layer system for the keyboard. Layers are keyed by name and form a stack:
+//  the base layer (leader mode) sits at the bottom, and a key on one layer can enter
+//  another layer while it's held (QMK's `MO`). Key lookup walks the active stack top-down
+//  and falls through layers that don't bind the key — QMK transparency — so a held-shift
+//  layer can rebind only the arrows while every other leader key still resolves below it.
+//
+//  Each layer binds actions on three edges — `keypress` (tap), `keydown` (press edge, used
+//  to enter a held layer), and `keyup` (release edge) — plus an optional `cancel` for the
+//  one ending a key edge can't express: the layer being torn down from below (leader mode
+//  dismissed while the entering key is still held). A held key's `keyup`/`cancel` resolve
+//  on the layer it entered, because that layer is still on top at the moment of release.
+//
+//  The mechanism here knows nothing about leader mode or resizing: `LeaderKeyManager`
+//  drives the base layer and feeds it key edges; feature extensions register the commands
+//  a layer references. See `KeyCommand` for behavior and `KeyboardConfig` for the data.
+//
+
+import AppKit
+
+/// A key identity a layer can bind: a physical virtual-key code, or a modifier (whose
+/// press/release edges arrive via `flagsChanged`, treated as a synthetic key). `nonisolated`
+/// so its `Hashable` conformance is usable off the main actor (it holds only primitives),
+/// letting it key the dictionaries in this file under default main-actor isolation.
+nonisolated enum KeyID: Hashable {
+    case code(UInt16)
+    case modifier(UInt)   // NSEvent.ModifierFlags rawValue
+
+    static func modifier(_ flags: NSEvent.ModifierFlags) -> KeyID { .modifier(flags.rawValue) }
+}
+
+/// What a `keydown` binding does: run a command, or enter another layer for as long as the
+/// key is held.
+enum LayerAction {
+    case command(KeyCommand)
+    case enterLayer(String)
+}
+
+/// When a layer's base is engaged. Only the base layer carries a trigger; every other layer
+/// is reached by a `keydown` `enterLayer` action from the layer below it.
+enum LayerTrigger {
+    /// The base layer, owned by `LeaderKeyManager` (leader combo, sticky, Esc).
+    case leader
+    /// Reached only via an `enterLayer` action; never activated on its own.
+    case onDemand
+}
+
+/// One layer: its per-edge keymaps plus the optional teardown command.
+final class KeyLayer {
+    let name: String
+    let isBase: Bool
+    let trigger: LayerTrigger
+    let keydown: [KeyID: LayerAction]
+    let keypress: [KeyID: KeyCommand]
+    let keyup: [KeyID: KeyCommand]
+    /// Run when the layer is torn down *without* a clean key-release exit (leader mode
+    /// dismissed while the entering key is held) — the gesture's "cancel".
+    let cancel: KeyCommand?
+
+    init(name: String, isBase: Bool, trigger: LayerTrigger,
+         keydown: [KeyID: LayerAction] = [:], keypress: [KeyID: KeyCommand] = [:],
+         keyup: [KeyID: KeyCommand] = [:], cancel: KeyCommand? = nil) {
+        self.name = name
+        self.isBase = isBase
+        self.trigger = trigger
+        self.keydown = keydown
+        self.keypress = keypress
+        self.keyup = keyup
+        self.cancel = cancel
+    }
+}
+
+/// The active-layer stack and key resolver. Owns no leader/gesture logic — it tracks which
+/// layers are on (and which key entered each), resolves a key edge to the topmost binding,
+/// and reports the `cancel` commands to run when layers are torn down. `LeaderKeyManager`
+/// executes whatever it hands back.
+final class LayerStack {
+    private struct ActiveEntry {
+        let layer: KeyLayer
+        /// The key whose release cleanly exits this layer; nil for the base.
+        let enteredBy: KeyID?
+    }
+
+    private var base: KeyLayer?
+    private var layersByName: [String: KeyLayer] = [:]
+    /// Base at index 0, most-recently-entered layer last. Resolution walks this back-to-front.
+    private var active: [ActiveEntry] = []
+
+    func setBase(_ layer: KeyLayer) {
+        base = layer
+        layersByName[layer.name] = layer
+    }
+
+    func register(_ layer: KeyLayer) {
+        layersByName[layer.name] = layer
+    }
+
+    var isBaseActive: Bool { active.first?.layer === base }
+
+    // MARK: - Base lifecycle (driven by LeaderKeyManager)
+
+    func activateBase() {
+        guard let base else { return }
+        active = [ActiveEntry(layer: base, enteredBy: nil)]
+    }
+
+    /// Tear the whole stack down, returning the `cancel` commands of the on-demand layers
+    /// (top-first) so the caller can run them — the base has none. Used when leader mode is
+    /// dismissed: any layer still up (its entering key held) is cancelled, not committed.
+    func tearDownAll() -> [KeyCommand] {
+        var cancels: [KeyCommand] = []
+        for entry in active.reversed() where entry.layer !== base {
+            if let cancel = entry.layer.cancel { cancels.append(cancel) }
+        }
+        active.removeAll()
+        return cancels
+    }
+
+    // MARK: - Layer entry / exit
+
+    func enterLayer(_ name: String, enteredBy: KeyID) {
+        guard let layer = layersByName[name],
+              !active.contains(where: { $0.layer === layer }) else { return }
+        active.append(ActiveEntry(layer: layer, enteredBy: enteredBy))
+    }
+
+    /// The topmost active on-demand layer entered by `key`, if any — the layer whose clean
+    /// exit `key`'s release triggers.
+    func layerEntered(by key: KeyID) -> KeyLayer? {
+        active.last(where: { $0.enteredBy == key })?.layer
+    }
+
+    /// Pop `layer` (a clean exit — no `cancel`). No-op if it isn't the topmost on-demand
+    /// layer, to keep the stack well-formed.
+    func exitLayer(_ layer: KeyLayer) {
+        guard active.last?.layer === layer, layer !== base else { return }
+        active.removeLast()
+    }
+
+    // MARK: - Resolution (topmost active layer that binds the key wins; else fall through)
+
+    func resolveKeyDown(_ key: KeyID) -> LayerAction? {
+        for entry in active.reversed() {
+            if let action = entry.layer.keydown[key] { return action }
+        }
+        return nil
+    }
+
+    func resolveKeyPress(_ key: KeyID) -> KeyCommand? {
+        for entry in active.reversed() {
+            if let command = entry.layer.keypress[key] { return command }
+        }
+        return nil
+    }
+
+    func resolveKeyUp(_ key: KeyID) -> KeyCommand? {
+        for entry in active.reversed() {
+            if let command = entry.layer.keyup[key] { return command }
+        }
+        return nil
+    }
+}

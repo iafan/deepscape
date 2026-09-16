@@ -6,20 +6,6 @@
 import Combine
 import SwiftUI
 
-struct LeaderAction {
-    let name: String
-    let isNavigation: Bool
-    let exitsCommandMode: Bool
-    let handler: (WindowController) -> Void
-
-    init(name: String, isNavigation: Bool = false, exitsCommandMode: Bool = false, handler: @escaping (WindowController) -> Void) {
-        self.name = name
-        self.isNavigation = isNavigation
-        self.exitsCommandMode = exitsCommandMode
-        self.handler = handler
-    }
-}
-
 private class LeaderKeyState: ObservableObject {
     @Published var isSticky = false
 }
@@ -31,6 +17,7 @@ class LeaderKeyManager {
     private var isSticky = false
     private var lastActivationTime: Date?
     private var keyDownMonitor: Any?
+    private var keyUpMonitor: Any?
     private var flagsMonitor: Any?
     private weak var lastFocusedWindow: NSWindow?
     private weak var togglePrevious: WindowController?
@@ -47,7 +34,20 @@ class LeaderKeyManager {
         level: NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 2),
         fadeOutDuration: 0.1)
     private var cursorDotPanel: NSPanel?
-    private var bindings: [UInt16: LeaderAction] = [:]
+
+    /// The behavior registry: command handlers the feature extensions register by id. The
+    /// keymap *and* each command's metadata (navigation, exits-command-mode) live in
+    /// `keyboard.json`; the builder merges that metadata with these handlers. `layerStack`
+    /// is the resolved keymap — leader mode is its base layer, on-demand layers (e.g. the
+    /// "shift" layer entered by holding shift) push on top. See `KeyLayer` / `KeyboardConfig`.
+    private var commandHandlers: [String: (WindowController) -> Void] = [:]
+    private var layerStack = LayerStack()
+    /// Modifier flags at the last `flagsChanged`, so we can derive per-modifier down/up
+    /// edges (a modifier is a synthetic key: press enters a held layer, release exits it).
+    private var previousModifierFlags: NSEvent.ModifierFlags = []
+    /// The modifiers a layer's `keydown` can react to, checked on each edge.
+    private static let trackedModifiers: [NSEvent.ModifierFlags] = [.shift, .command, .control, .option]
+
     /// Virtual cursor for spatial navigation — preserves the cross-axis
     /// position from the previous window so retracing a direction returns
     /// to the window you came from.
@@ -62,14 +62,20 @@ class LeaderKeyManager {
     }
 
     private init() {
-        registerDefaultBindings()
-        registerSpatialNavigationBindings()
-        registerSequentialNavigationBindings()
-        registerFocusHistoryBindings()
+        // Register behavior (commands) first, then wire keys to it from the keymap data.
+        // Each feature owns its commands in a `LeaderKeyManager+<Feature>` extension.
+        registerDefaultCommands()
+        registerSpatialNavigationCommands()
+        registerSequentialNavigationCommands()
+        registerFocusHistoryCommands()
+        registerWindowResizeCommands()
+        layerStack = KeyboardConfig.buildStack(handlers: commandHandlers)
     }
 
-    func registerBinding(keyCode: UInt16, action: LeaderAction) {
-        bindings[keyCode] = action
+    /// Register a command's behavior by id. Its keys and metadata come from `keyboard.json`;
+    /// this side owns only what the command *does*.
+    func registerCommand(_ id: String, handler: @escaping (WindowController) -> Void) {
+        commandHandlers[id] = handler
     }
 
     func updateFocusedWindow(_ window: NSWindow) {
@@ -229,60 +235,54 @@ class LeaderKeyManager {
 
     // MARK: - Bindings
 
-    private func registerDefaultBindings() {
-        // Enter → detach the active tab's content into its own (focused) window, leaving a
+    private func registerDefaultCommands() {
+        // Detach the active tab's content into its own (focused) window, leaving a
         // placeholder in its place. On a placeholder, just re-focuses the detached window.
-        bindings[36] = LeaderAction(name: "detachTab", exitsCommandMode: true) { controller in
+        registerCommand("tab.detach") { controller in
             controller.focusDetachActiveTab()
         }
 
-        // b → new browser window
-        bindings[11] = LeaderAction(name: "newBrowserWindow") { _ in
+        registerCommand("window.new.browser") { _ in
             WindowManager.shared.createBrowserWindow()
         }
 
-        // t → new terminal window
-        bindings[17] = LeaderAction(name: "newTerminalWindow") { _ in
+        registerCommand("window.new.terminal") { _ in
             WindowManager.shared.createTerminalWindow()
         }
 
-        // / → content context menu
-        bindings[44] = LeaderAction(name: "contentContextMenu", exitsCommandMode: true) { controller in
+        registerCommand("menu.content") { controller in
             controller.showContentContextMenu()
         }
 
-        // ' → toolbar menu
-        bindings[39] = LeaderAction(name: "toolbarMenu", exitsCommandMode: true) { controller in
+        registerCommand("menu.toolbar") { controller in
             controller.showToolbarMenu()
         }
 
-        // Tab / Shift+Tab → cycle tabs
-        bindings[48] = LeaderAction(name: "cycleTab", isNavigation: true) { controller in
-            if NSEvent.modifierFlags.contains(.shift) {
-                controller.selectPreviousTab()
-            } else {
-                controller.selectNextTab()
-            }
+        // Tab cycling. The "previous" direction is the same command whether reached via the
+        // shift layer's Tab or the leader layer's `[`; likewise "next" via Tab or `]`.
+        registerCommand("tab.next") { controller in
+            controller.selectNextTab()
+        }
+        registerCommand("tab.previous") { controller in
+            controller.selectPreviousTab()
         }
 
-        // - → split the active tab's content into a stacked (vertical) arrangement
-        bindings[27] = LeaderAction(name: "splitVertical") { controller in
+        // Split the active tab's content into a stacked (vertical) arrangement.
+        registerCommand("split.vertical") { controller in
             controller.splitActiveTab(.vertical)
         }
 
-        // x → close the active group
-        bindings[7] = LeaderAction(name: "closeGroup") { controller in
+        registerCommand("group.close") { controller in
             controller.closeActiveGroup()
         }
 
-        // z → undo the last layout change (Shift+z → redo). Structural only: restructures
-        // the pane tree without navigating or reloading any surface.
-        bindings[6] = LeaderAction(name: "undoLayout") { controller in
-            if NSEvent.modifierFlags.contains(.shift) {
-                controller.redoLayout()
-            } else {
-                controller.undoLayout()
-            }
+        // Undo / redo the last layout change. Structural only: restructures the pane tree
+        // without navigating or reloading any surface. Redo is the shift layer's `z`.
+        registerCommand("layout.undo") { controller in
+            controller.undoLayout()
+        }
+        registerCommand("layout.redo") { controller in
+            controller.redoLayout()
         }
     }
 
@@ -292,6 +292,10 @@ class LeaderKeyManager {
         guard keyDownMonitor == nil else { return }
         keyDownMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             self?.handleKeyDown(event)
+        }
+        keyUpMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyUp) { [weak self] event in
+            self?.handleKeyUp(event)
+            return event
         }
         flagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
             self?.handleFlagsChanged(event)
@@ -351,33 +355,89 @@ class LeaderKeyManager {
             return nil
         }
 
-        // Active — check for mapped action
-        if let action = bindings[event.keyCode] {
-            if !action.isNavigation {
-                hideAllHighlights()
-            }
-            if action.exitsCommandMode {
-                deactivate()
-            }
-            if let controller = targetController() {
-                debugLog("LeaderKeyManager: executing \(action.name)")
-                action.handler(controller)
-            }
-            // Stay active if sticky, or if leader modifier is still held
-            if !action.exitsCommandMode && !isSticky && !event.modifierFlags.contains(leaderModifier) {
-                deactivate()
-            }
-            return nil
-        }
-
-        // Active — unmapped key, consume and stay active
+        // Active — resolve the key's down edge through the layer stack. A `keydown` binding
+        // (which can enter a held layer) wins; otherwise a `keypress` (tap) binding runs.
+        // Resolution walks the active stack top-down, so an arrow resolves to resize on the
+        // shift layer when it's up, else to navigation on the base leader layer.
+        dispatchKeyDown(.code(event.keyCode), leaderHeld: event.modifierFlags.contains(leaderModifier))
         return nil
     }
 
+    private func handleKeyUp(_ event: NSEvent) {
+        guard isActive else { return }
+        dispatchKeyUp(.code(event.keyCode))
+    }
+
     private func handleFlagsChanged(_ event: NSEvent) {
-        guard isActive, !isSticky else { return }
-        // Deactivate when leader modifier is released (non-sticky only)
-        if !event.modifierFlags.contains(leaderModifier) {
+        let current = event.modifierFlags
+        defer { previousModifierFlags = current }
+        guard isActive else { return }
+
+        // Treat each modifier as a synthetic key: a newly-held one is a down edge (which can
+        // enter a held layer), a released one an up edge (which can commit that layer's
+        // gesture and exit it). Doing this before the leader-release check below means a
+        // simultaneous "release shift and leader" event commits the gesture before the
+        // stack is torn down.
+        for mod in Self.trackedModifiers {
+            let wasHeld = previousModifierFlags.contains(mod)
+            let isHeld = current.contains(mod)
+            if isHeld && !wasHeld {
+                dispatchKeyDown(.modifier(mod), leaderHeld: current.contains(leaderModifier))
+            } else if wasHeld && !isHeld {
+                dispatchKeyUp(.modifier(mod))
+            }
+        }
+
+        // Deactivate when the leader modifier is released (non-sticky only).
+        if !isSticky && !current.contains(leaderModifier) {
+            deactivate()
+        }
+    }
+
+    // MARK: - Layer edge dispatch
+
+    /// Handle a key's down edge: enter a layer, or run the resolved command.
+    private func dispatchKeyDown(_ key: KeyID, leaderHeld: Bool) {
+        if let action = layerStack.resolveKeyDown(key) {
+            switch action {
+            case .enterLayer(let name):
+                layerStack.enterLayer(name, enteredBy: key)
+                debugLog("LeaderKeyManager: entered layer '\(name)'")
+            case .command(let command):
+                execute(command, leaderHeld: leaderHeld)
+            }
+            return
+        }
+        if let command = layerStack.resolveKeyPress(key) {
+            execute(command, leaderHeld: leaderHeld)
+        }
+        // Unmapped key: consumed by the caller, stay active.
+    }
+
+    /// Handle a key's up edge: run any `keyup` command (resolved while the layer it entered
+    /// is still on top, so it lands on that layer), then cleanly exit that layer — the clean
+    /// exit path never fires the layer's `cancel`.
+    private func dispatchKeyUp(_ key: KeyID) {
+        if let command = layerStack.resolveKeyUp(key) {
+            execute(command, leaderHeld: true)  // a keyup never auto-exits leader mode
+        }
+        if let layer = layerStack.layerEntered(by: key) {
+            layerStack.exitLayer(layer)
+            debugLog("LeaderKeyManager: exited layer '\(layer.name)'")
+        }
+    }
+
+    /// Run a command with leader-mode semantics: non-navigation commands clear the
+    /// highlight, command-mode-exiting ones drop leader mode, and a one-shot command with
+    /// the leader modifier already released ends the session.
+    private func execute(_ command: KeyCommand, leaderHeld: Bool) {
+        if !command.isNavigation { hideAllHighlights() }
+        if command.exitsCommandMode { deactivate() }
+        if let controller = targetController() {
+            debugLog("LeaderKeyManager: executing \(command.id)")
+            command.handler(controller)
+        }
+        if !command.exitsCommandMode && !isSticky && !leaderHeld {
             deactivate()
         }
     }
@@ -389,6 +449,16 @@ class LeaderKeyManager {
         isSticky = false
         indicatorState.isSticky = false
         lastActivationTime = Date()
+        // Engage the base (leader) layer, then treat any modifier already held at activation
+        // as a down edge, so a layer entered by holding that modifier stacks on immediately.
+        let flags = NSEvent.modifierFlags
+        previousModifierFlags = flags
+        layerStack.activateBase()
+        for mod in Self.trackedModifiers where flags.contains(mod) {
+            if case .enterLayer(let name)? = layerStack.resolveKeyDown(.modifier(mod)) {
+                layerStack.enterLayer(name, enteredBy: .modifier(mod))
+            }
+        }
         lastFocusedWindow = NSApp.keyWindow
         if let target = currentPaneTarget() {
             navigationCursor = CGPoint(x: target.frame.midX, y: target.frame.midY)
@@ -429,6 +499,12 @@ class LeaderKeyManager {
         indicatorState.isSticky = false
         lastActivationTime = nil
         navigationCursor = nil
+        // Tear the whole stack down and run the `cancel` of any on-demand layer still up
+        // (its entering key held as leader mode exits) — a gesture in flight is discarded,
+        // not committed, since no clean key-release exit occurred.
+        for cancel in layerStack.tearDownAll() {
+            if let controller = targetController() { cancel.handler(controller) }
+        }
         hideIndicator()
         hideAllHighlights()
         debugLog("LeaderKeyManager: deactivated")

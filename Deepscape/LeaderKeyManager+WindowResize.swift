@@ -1,0 +1,132 @@
+//
+//  LeaderKeyManager+WindowResize.swift
+//  Deepscape
+//
+//  The window-resize gesture: while the shift layer is held (leader mode + shift), the
+//  arrow keys frame the focused window at a fraction of the screen — cycling 2/3 → 1/2 →
+//  1/3 on repeated presses, pinned to the edge the arrow points at, full-span on the cross
+//  axis. Each press only draws the target frame (the same accent border navigation uses);
+//  the window is resized to it when shift is released. Dropping leader mode while shift is
+//  still held cancels — the frame is discarded and the window left untouched.
+//
+//  This is a self-contained layer: the arrows, the shift-release commit, and the cancel all
+//  live in `keyboard.json` (the "shift" layer — entered by the leader layer's `keydown`
+//  shift, with `keyup` shift → `window.resize.commit` and `cancel` → `window.resize.cancel`).
+//  All gesture state lives in the `WindowResizeController` captured by the command closures
+//  below — nothing leaks onto `LeaderKeyManager`. Commit applies the framed size; cancel
+//  (leader mode dismissed mid-gesture) discards it.
+//
+
+import AppKit
+
+/// The edge an arrow resizes toward. Left/right fix width and span full height; up/down fix
+/// height and span full width.
+private enum ResizeDirection {
+    case left, right, up, down
+
+    var isHorizontal: Bool { self == .left || self == .right }
+}
+
+/// Owns the in-flight resize gesture: which fraction step each edge is on, the currently
+/// framed target, and the preview overlay. One instance is created per app run and held
+/// alive by the command closures that reference it.
+private final class WindowResizeController {
+    /// The screen fractions cycled through on repeated presses of the same direction.
+    private static let fractions: [CGFloat] = [2.0 / 3.0, 1.0 / 2.0, 1.0 / 3.0]
+
+    /// Its own overlay instance (not the navigation one), so the resize frame is fully
+    /// independent of the pane-navigation highlight. Same level; hides instantly on commit.
+    private let overlay = PaneHighlightOverlay(
+        level: NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 2),
+        fadeOutDuration: 0)
+
+    private var lastDirection: ResizeDirection?
+    private var stepIndex = 0
+    /// The window and frame the next commit will apply; nil when no resize is staged, which
+    /// is what makes a stray shift-tap (no arrow pressed) commit to nothing.
+    private var pending: (window: NSWindow, frame: CGRect)?
+
+    /// Handle one arrow press: advance the cycle (or restart it when the direction changed),
+    /// compute the target frame, and draw it. Does not resize the window yet.
+    func cycle(_ direction: ResizeDirection, window: NSWindow) {
+        if direction == lastDirection {
+            stepIndex = (stepIndex + 1) % Self.fractions.count
+        } else {
+            lastDirection = direction
+            stepIndex = 0
+        }
+        let fraction = Self.fractions[stepIndex]
+        guard let vf = (window.screen ?? NSScreen.main)?.visibleFrame else { return }
+
+        let region: CGRect
+        switch direction {
+        case .left:
+            let w = vf.width * fraction
+            region = CGRect(x: vf.minX, y: vf.minY, width: w, height: vf.height)
+        case .right:
+            let w = vf.width * fraction
+            region = CGRect(x: vf.maxX - w, y: vf.minY, width: w, height: vf.height)
+        case .up:
+            let h = vf.height * fraction
+            region = CGRect(x: vf.minX, y: vf.maxY - h, width: vf.width, height: h)  // screen y-up: top edge
+        case .down:
+            let h = vf.height * fraction
+            region = CGRect(x: vf.minX, y: vf.minY, width: vf.width, height: h)
+        }
+
+        // Shrink the region on every side by the configured window inset, matching how
+        // `WindowController.applyWindowFrame` places any window — so the resized window keeps
+        // the same edge gap, and the preview frame shows exactly where it will land.
+        let inset = CGFloat(AppSettings.shared.windowInset.intValue)
+        let frame = region.insetBy(dx: inset, dy: inset)
+
+        pending = (window, frame)
+        // paneFrame == windowFrame → the border rounds all four corners (a whole-window frame).
+        overlay.show(screenFrame: frame, windowFrame: frame)
+    }
+
+    /// Shift released normally: resize the window to the framed size, then clear the gesture.
+    func commit() {
+        if let pending {
+            pending.window.setFrame(pending.frame, display: true)
+            debugLog("WindowResizeController: committed \(NSStringFromRect(pending.frame))")
+        }
+        reset()
+    }
+
+    /// Leader mode dismissed while the gesture was in flight: discard the frame untouched.
+    func cancel() {
+        if pending != nil { debugLog("WindowResizeController: cancelled resize") }
+        reset()
+    }
+
+    /// Drop the preview and the cycle state, so the next gesture starts fresh at 2/3.
+    private func reset() {
+        overlay.hide()
+        pending = nil
+        lastDirection = nil
+        stepIndex = 0
+    }
+}
+
+extension LeaderKeyManager {
+    func registerWindowResizeCommands() {
+        // The controller is retained by these closures for the app's lifetime — the gesture
+        // state lives here, not on LeaderKeyManager.
+        let resizer = WindowResizeController()
+
+        func registerResize(_ id: String, _ direction: ResizeDirection) {
+            registerCommand(id) { [weak self] _ in
+                guard let window = self?.currentPaneTarget()?.window else { return }
+                resizer.cycle(direction, window: window)
+            }
+        }
+        registerResize("window.resize.left", .left)
+        registerResize("window.resize.right", .right)
+        registerResize("window.resize.up", .up)
+        registerResize("window.resize.down", .down)
+
+        registerCommand("window.resize.commit") { _ in resizer.commit() }
+        registerCommand("window.resize.cancel") { _ in resizer.cancel() }
+    }
+}
