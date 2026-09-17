@@ -20,6 +20,7 @@
     "window.resize.upRight": { "navigation": true },
     "window.resize.downLeft": { "navigation": true },
     "window.resize.downRight": { "navigation": true },
+    "window.resize.full": { "navigation": true },
     "window.resize.commit": { "navigation": true },
     "window.resize.cancel": { "navigation": true }
   },
@@ -63,6 +64,7 @@
         "right": "window.resize.right",
         "up": "window.resize.up",
         "down": "window.resize.down",
+        "f": "window.resize.full",
         "resizeUpLeft": "window.resize.upLeft",
         "resizeUpRight": "window.resize.upRight",
         "resizeDownLeft": "window.resize.downLeft",

@@ -101,6 +101,15 @@ private final class WindowResizeController {
         stage(region, window: window)
     }
 
+    /// Frame the window to fill the whole screen (still shrunk by the window inset, via
+    /// `stage`). Restarts the edge cycle like `frameCorner`.
+    func frameFull(window: NSWindow) {
+        guard let vf = (window.screen ?? NSScreen.main)?.visibleFrame else { return }
+        lastDirection = nil
+        stepIndex = 0
+        stage(vf, window: window)
+    }
+
     /// Inset a screen region by the window inset and stage it as the pending resize, drawing
     /// the preview. Shared by the edge cycle and the corner chords.
     private func stage(_ region: CGRect, window: NSWindow) {
@@ -170,6 +179,12 @@ extension LeaderKeyManager {
         registerCorner("window.resize.upRight", .upRight)
         registerCorner("window.resize.downLeft", .downLeft)
         registerCorner("window.resize.downRight", .downRight)
+
+        // Fill the whole screen (inset-honoring). Stages and commits through the same path.
+        registerCommand("window.resize.full") { [weak self] _ in
+            guard let window = self?.currentPaneTarget()?.window else { return }
+            resizer.frameFull(window: window)
+        }
 
         registerCommand("window.resize.commit") { _ in resizer.commit() }
         registerCommand("window.resize.cancel") { _ in resizer.cancel() }

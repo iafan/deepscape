@@ -41,6 +41,7 @@ Press **Esc** twice in quick succession (within 200ms) to enter sticky mode. The
 | 􀪗 ⇧↑→ | Resize the active window to the top-right quarter |
 | 􀪗 ⇧↓← | Resize the active window to the bottom-left quarter |
 | 􀪗 ⇧↓→ | Resize the active window to the bottom-right quarter |
+| 􀪗 ⇧F | Expand the active window to fill the screen |
 
 ### Window resizing
 
@@ -57,6 +58,9 @@ frame a **quarter** of the screen pinned to that corner. The two keys must be pr
 a short window (~40ms) to read as a chord rather than two separate edge resizes; both are
 held down at once, before either is released. Like the single-edge resizes, the quarter is
 only previewed until you release Shift, and leaving leader mode mid-gesture cancels it.
+
+**Press F** (with Shift still held) to frame the window across the **whole screen**. It
+previews and commits like the others — released Shift applies, leaving leader mode cancels.
 
 Panes tile a window's content (see [Split Views](configuration-files.md)). For
 spatial navigation (the arrow keys), every pane behaves like an independent

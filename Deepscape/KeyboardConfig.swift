@@ -85,7 +85,7 @@ private enum KeyActionConfig: Decodable {
 /// are bound.
 enum KeyName {
     private static let codes: [String: UInt16] = [
-        "b": 11, "t": 17, "x": 7, "z": 6,
+        "b": 11, "t": 17, "x": 7, "z": 6, "f": 3,
         "minus": 27, "slash": 44, "quote": 39,
         "leftBracket": 33, "rightBracket": 30, "backslash": 42,
         "return": 36, "tab": 48, "backspace": 51, "escape": 53,
