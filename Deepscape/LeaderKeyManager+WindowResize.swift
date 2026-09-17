@@ -186,6 +186,8 @@ extension LeaderKeyManager {
             resizer.frameFull(window: window)
         }
 
+        // The navigation highlight follows the window on its own (it tracks resize/move), so
+        // commit just resizes the window — it needn't know a highlight is drawn around it.
         registerCommand("window.resize.commit") { _ in resizer.commit() }
         registerCommand("window.resize.cancel") { _ in resizer.cancel() }
     }

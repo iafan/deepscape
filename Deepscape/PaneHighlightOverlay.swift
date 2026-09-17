@@ -10,6 +10,7 @@
 //
 
 import AppKit
+import Combine
 import SwiftUI
 
 enum PaneHighlightGeometry {
@@ -144,6 +145,19 @@ final class PaneHighlightOverlay {
     /// later show has already revealed (the classic rapid-toggle inversion).
     private var generation = 0
 
+    /// Live tracking of a target: when a highlight is shown with `track: true`, the overlay
+    /// re-derives its frame via `resolveFrames` whenever a trigger fires and redraws — so a
+    /// highlight follows a window/pane resize or move on its own, with no caller wiring
+    /// observers. Static (non-tracking) shows leave these nil. The triggers are window
+    /// notifications (`trackObservers`) and, for a pane, its frame-change signal
+    /// (`frameCancellable`): a pane's on-screen rect settles a layout pass *after* the window's
+    /// didResize, so a pane highlight must reflow on that signal, not the resize.
+    private var trackObservers: [NSObjectProtocol] = []
+    private var frameCancellable: AnyCancellable?
+    private var resolveFrames: (() -> (screen: CGRect, window: CGRect)?)?
+    private var trackedMode: PaneHighlightMode?
+    private var trackedFilled = false
+
     /// - Parameters:
     ///   - level: window level for the panel (e.g. above the window, below the menu).
     ///   - fadeOutDuration: 0 hides instantly (right for hover, which flips fast); a
@@ -153,21 +167,93 @@ final class PaneHighlightOverlay {
         self.fadeOutDuration = fadeOutDuration
     }
 
-    /// Highlight `group`'s `region` (optionally with a mode decoration) in `window`.
+    /// Highlight `group`'s `region` (optionally with a mode decoration) in `window`. With
+    /// `track`, the border follows `window` as it resizes/moves, re-reading the pane's live
+    /// `frameInWindow` — so a resize elsewhere repositions the highlight without that code
+    /// knowing the highlight exists.
     func show(group: TabGroup, region: Region = .pane,
-              mode: PaneHighlightMode? = nil, filled: Bool = false, in window: NSWindow) {
-        let frameInWindow = region == .content ? group.contentFrameInWindow : group.frameInWindow
-        guard frameInWindow != .zero else { hide(); return }
-        show(screenFrame: window.convertToScreen(frameInWindow),
-             windowFrame: window.frame, mode: mode, filled: filled)
+              mode: PaneHighlightMode? = nil, filled: Bool = false, in window: NSWindow,
+              track: Bool = false) {
+        let resolve: () -> (screen: CGRect, window: CGRect)? = { [weak window, weak group] in
+            guard let window, let group else { return nil }
+            let frameInWindow = region == .content ? group.contentFrameInWindow : group.frameInWindow
+            guard frameInWindow != .zero else { return nil }
+            return (window.convertToScreen(frameInWindow), window.frame)
+        }
+        // A pane follows its own re-measure for size (the window's didResize is too early — the
+        // pane relayout lands a pass later) and the window's move for position.
+        present(resolve, mode: mode, filled: filled, track: track ? window : nil,
+                notifications: [NSWindow.didMoveNotification],
+                frameSignal: track ? group.frameInWindowChanged.map { _ in }.eraseToAnyPublisher() : nil)
+    }
+
+    /// Highlight the whole of `window` (all four corners rounded to the window radius). With
+    /// `track`, the border follows the window as it resizes/moves.
+    func show(wholeWindow window: NSWindow, mode: PaneHighlightMode? = nil,
+              filled: Bool = false, track: Bool = false) {
+        let resolve: () -> (screen: CGRect, window: CGRect)? = { [weak window] in
+            guard let window else { return nil }
+            return (window.frame, window.frame)
+        }
+        // A whole-window highlight tracks the window's own frame, updated synchronously by
+        // `setFrame`, so its resize and move are the right triggers.
+        present(resolve, mode: mode, filled: filled, track: track ? window : nil,
+                notifications: [NSWindow.didResizeNotification, NSWindow.didMoveNotification],
+                frameSignal: nil)
     }
 
     /// Highlight an explicit screen-space rect within `windowFrame`. Lets a caller that
-    /// already resolved the frame (e.g. navigation's `PaneTarget`) reuse the overlay.
+    /// already resolved the frame (e.g. a resize preview) reuse the overlay. Always static —
+    /// no target to follow — so it clears any prior tracking.
     /// `filled` paints the translucent accent interior used to preview a whole window
     /// (the resize target frame); left off, the interior stays see-through.
     func show(screenFrame: CGRect, windowFrame: CGRect,
               mode: PaneHighlightMode? = nil, filled: Bool = false) {
+        stopTracking()
+        redraw(screenFrame: screenFrame, windowFrame: windowFrame, mode: mode, filled: filled)
+    }
+
+    /// Draw now from `resolve`, and — when `window` is non-nil — keep following it. A nil
+    /// resolve result (pane not yet measured, window gone) hides rather than drawing a stale
+    /// frame.
+    private func present(_ resolve: @escaping () -> (screen: CGRect, window: CGRect)?,
+                         mode: PaneHighlightMode?, filled: Bool, track window: NSWindow?,
+                         notifications: [NSNotification.Name],
+                         frameSignal: AnyPublisher<Void, Never>?) {
+        stopTracking()
+        if let window {
+            resolveFrames = resolve
+            trackedMode = mode
+            trackedFilled = filled
+            for name in notifications {
+                trackObservers.append(NotificationCenter.default.addObserver(
+                    forName: name, object: window, queue: .main) { [weak self] _ in self?.reflow() })
+            }
+            frameCancellable = frameSignal?.receive(on: RunLoop.main).sink { [weak self] in self?.reflow() }
+        }
+        guard let frames = resolve() else { orderOutPanel(); return }
+        redraw(screenFrame: frames.screen, windowFrame: frames.window, mode: mode, filled: filled)
+    }
+
+    /// Re-derive and redraw a tracked highlight after one of its triggers fired. A nil resolve
+    /// (window gone, pane not measured) leaves the last frame untouched rather than clearing.
+    private func reflow() {
+        guard let resolveFrames, let frames = resolveFrames() else { return }
+        redraw(screenFrame: frames.screen, windowFrame: frames.window,
+               mode: trackedMode, filled: trackedFilled)
+    }
+
+    private func stopTracking() {
+        for observer in trackObservers { NotificationCenter.default.removeObserver(observer) }
+        trackObservers.removeAll()
+        frameCancellable = nil
+        resolveFrames = nil
+        trackedMode = nil
+        trackedFilled = false
+    }
+
+    private func redraw(screenFrame: CGRect, windowFrame: CGRect,
+                        mode: PaneHighlightMode? = nil, filled: Bool = false) {
         let radii = PaneHighlightGeometry.cornerRadii(paneFrame: screenFrame, windowFrame: windowFrame)
         // Resolve the colors once, here, and pass them into the dumb views below. The
         // halo is a soft translucent-black band under the accent stroke.
@@ -204,6 +290,13 @@ final class PaneHighlightOverlay {
     }
 
     func hide() {
+        stopTracking()
+        orderOutPanel()
+    }
+
+    /// Fade/order the panel out without touching tracking — so a tracked highlight whose pane
+    /// isn't measured yet can go dark and still follow the window once it is.
+    private func orderOutPanel() {
         guard let panel, panel.alphaValue > 0 else { return }
         generation += 1
         guard fadeOutDuration > 0 else { panel.orderOut(nil); return }

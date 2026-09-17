@@ -90,7 +90,7 @@ class LeaderKeyManager {
     func updateFocusedWindow(_ window: NSWindow) {
         lastFocusedWindow = window
         if isActive && AppSettings.shared.highlightWhenNavigating.boolValue {
-            paneOverlay.show(screenFrame: window.frame, windowFrame: window.frame)
+            paneOverlay.show(wholeWindow: window, track: true)
             if AppSettings.shared.showNavigationCursor.boolValue {
                 showCursorDot()
             }
@@ -218,18 +218,18 @@ class LeaderKeyManager {
         showHighlight(for: target)
     }
 
-    /// Show the navigation highlight for a pane target — a border around the active PANE
-    /// in a multi-pane window, or the whole-window border for a single-pane window. Both
-    /// go through the shared `paneOverlay`: passing the window frame as both the traced
-    /// rect and the window bounds makes its corner-radius logic round all four corners,
-    /// i.e. draw a whole-window highlight.
+    /// Show the navigation highlight for a pane target — a border around the active PANE in a
+    /// multi-pane window, or the whole-window border otherwise. Tracked (`track: true`), so the
+    /// highlight follows its window if it later resizes or moves (e.g. a leader resize) without
+    /// this code, or the resize code, wiring anything up — the overlay re-reads the live pane
+    /// geometry itself.
     func showHighlight(for target: PaneTarget) {
         guard let window = target.window,
               isActive, AppSettings.shared.highlightWhenNavigating.boolValue else { return }
-        if target.isMultiPane {
-            paneOverlay.show(screenFrame: target.frame, windowFrame: window.frame)
+        if target.isMultiPane, let group = target.group {
+            paneOverlay.show(group: group, in: window, track: true)
         } else {
-            paneOverlay.show(screenFrame: window.frame, windowFrame: window.frame)
+            paneOverlay.show(wholeWindow: window, track: true)
         }
         if AppSettings.shared.showNavigationCursor.boolValue {
             showCursorDot()

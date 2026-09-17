@@ -26,6 +26,12 @@ final class TabGroup: ObservableObject, Identifiable {
     /// window moves; convert to screen with `window.convertToScreen` at use time.
     /// Not @Published — read on demand during navigation, not observed.
     var frameInWindow: CGRect = .zero
+    /// Fires (with the new frame) when `frameInWindow` is re-measured after a relayout — the
+    /// observe-on-demand counterpart to reading `frameInWindow`. Kept off `@Published` so a
+    /// resize/drag re-rendering the pane doesn't also re-render every view holding the group;
+    /// only deliberate subscribers (the navigation highlight, which must follow a pane resize)
+    /// listen. Sent by the `PaneFrameReporter` that owns `frameInWindow`.
+    let frameInWindowChanged = PassthroughSubject<CGRect, Never>()
     /// This pane's CONTENT area (the region below/beside the tab strip) in window base
     /// coords, kept current by PaneView alongside `frameInWindow`. Used to preview the
     /// area a tab-content split will affect. Equals `frameInWindow` when the toolbar is

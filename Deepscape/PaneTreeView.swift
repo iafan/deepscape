@@ -10,6 +10,7 @@
 //  See docs/internal/split-views-plan.md.
 //
 
+import Combine
 import SwiftUI
 
 /// Renders a live pane tree. Shared across all panes: one `TabViewStore` owns
@@ -397,7 +398,10 @@ struct PaneView: View, ThemeResolvingHost {
             .background(toolbarTheme.bg)
             // Report this pane's window-relative frame so keyboard navigation can treat
             // panes like windows (converted to screen coords live, at navigation time).
-            .background(PaneFrameReporter { group.frameInWindow = $0 })
+            .background(PaneFrameReporter {
+                group.frameInWindow = $0
+                group.frameInWindowChanged.send($0)
+            })
             // Each pane owns its color scheme (from its selected tab's toolbar style).
             .preferredColorScheme(toolbarColorScheme)
     }
