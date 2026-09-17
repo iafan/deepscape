@@ -14,6 +14,15 @@
 import AppKit
 import SwiftUI
 
+/// The privacy-mode badge shown before a tab's label on incognito tabs. A concrete
+/// `TabBar.TabBadge` living on the app side so the dumb `TabBar` stays free of the `Profile`
+/// model (and previewable): it names the asset from `Profile.privacyIconAssetName`, the single
+/// source of truth for that glyph.
+struct PrivacyBadge: TabBar.TabBadge {
+    var opacity: Double = 0.5
+    var assetName: String { Profile.privacyIconAssetName }
+}
+
 struct TabStripView: View {
     let tabs: [Tab]
     let selectedTabID: UUID?
@@ -111,55 +120,60 @@ struct TabStripView: View {
         let settings = AppSettings.shared
         let theme = ThemeContext(scheme: colorScheme)
         let highlightActive = settings.highlightActiveTab.boolValue && isWindowFocused
-        TabBar(
-            style: toolbarStyle.tabBarStyle,
-            axis: toolbarPosition.isVertical ? .vertical : .horizontal,
-            tooltipPlacement: toolbarPosition.tooltipPlacement,
-            // Each item carries the full title; TabBar limits and truncates it per axis and
-            // shows the full text in a tooltip when it's clipped.
-            items: tabs.map { tab in
-                // A browser tab carries the privacy-mode badge when its own profile is private —
-                // per-tab, so it follows the tab when moved to another window.
-                let badge: (any TabBar.TabBadge)? = (tab.surface?.app == .browser && tab.surface?.profileKind == .privacy)
-                    ? TabBar.PrivacyBadge() : nil
-                return .init(content: .text(tab.displayTitle), leadingBadge: badge,
-                             trailingStatuses: mediaStatuses(tab))
-            },
-            selectedIndex: tabs.firstIndex { $0.id == selectedTabID },
-            highlightBgColor: highlightActive ? theme.color("colors.selectionBg") : nil,
-            highlightFgColor: highlightActive ? theme.color("colors.selectionFg") : nil,
-            fgColor: theme.fg,
-            headingColor: theme.color("colors.heading"),
-            backgroundColor: theme.bg,
-            selectionColor: theme.color("colors.selectionBg"),
-            animateSelection: settings.animateTabSelection.boolValue,
-            tabBarBackgroundColor: tabBarColors?.background?.color,
-            inactiveButtonBackgroundColor: tabBarColors?.inactiveButtonBackground?.color,
-            inactiveButtonTextColor: tabBarColors?.inactiveButtonText?.color,
-            activeButtonBackgroundColor: tabBarColors?.activeButtonBackground?.color,
-            activeButtonTextColor: tabBarColors?.activeButtonText?.color,
-            highlightedTabs: highlightedTabs,
-            animateHighlightedTabs: settings.animateHighlightedTabs.boolValue,
-            dimmed: settings.dimInactiveWindowTabs.boolValue && !isWindowFocused,
-            onSelect: { index in
-                if index >= 0, index < tabs.count { onSelect(index) }
-            },
-            onRightClick: onRightClick,
-            onBackgroundRightClick: onBackgroundRightClick,
-            accentedIndex: accentedIndex,
-            // Every tab that isn't "pinned" (see `Tab.isCloseable`: a custom title, or a seed
-            // URL/command) gets an inline close button — closing it discards nothing the user
-            // deliberately configured. Only wired when the host supplies an `onClose`.
-            closeableTabs: onClose == nil ? [] : Set(tabs.enumerated().compactMap { i, tab in
-                tab.isCloseable ? i : nil
-            }),
-            onClose: onClose,
-            onStatusClick: onNavigateToSurface,
+        // The dumb `TabBar` carries the strip's whole appearance; `DraggableTabBar` wraps it
+        // with the tab drag-and-drop mechanics (which pull in the window/AppKit stack) so the
+        // presentation stays a single, previewable source of truth.
+        DraggableTabBar(
+            base: TabBar(
+                style: toolbarStyle.tabBarStyle,
+                axis: toolbarPosition.isVertical ? .vertical : .horizontal,
+                tooltipPlacement: toolbarPosition.tooltipPlacement,
+                // Each item carries the full title; TabBar limits and truncates it per axis and
+                // shows the full text in a tooltip when it's clipped.
+                items: tabs.map { tab in
+                    // A browser tab carries the privacy-mode badge when its own profile is private —
+                    // per-tab, so it follows the tab when moved to another window.
+                    let badge: (any TabBar.TabBadge)? = (tab.surface?.app == .browser && tab.surface?.profileKind == .privacy)
+                        ? PrivacyBadge() : nil
+                    return .init(content: .text(tab.displayTitle), leadingBadge: badge,
+                                 trailingStatuses: mediaStatuses(tab))
+                },
+                selectedIndex: tabs.firstIndex { $0.id == selectedTabID },
+                highlightBgColor: highlightActive ? theme.color("colors.selectionBg") : nil,
+                highlightFgColor: highlightActive ? theme.color("colors.selectionFg") : nil,
+                fgColor: theme.fg,
+                headingColor: theme.color("colors.heading"),
+                backgroundColor: theme.bg,
+                selectionColor: theme.color("colors.selectionBg"),
+                animateSelection: settings.animateTabSelection.boolValue,
+                tabBarBackgroundColor: tabBarColors?.background?.color,
+                inactiveButtonBackgroundColor: tabBarColors?.inactiveButtonBackground?.color,
+                inactiveButtonTextColor: tabBarColors?.inactiveButtonText?.color,
+                activeButtonBackgroundColor: tabBarColors?.activeButtonBackground?.color,
+                activeButtonTextColor: tabBarColors?.activeButtonText?.color,
+                highlightedTabs: highlightedTabs,
+                animateHighlightedTabs: settings.animateHighlightedTabs.boolValue,
+                dimmed: settings.dimInactiveWindowTabs.boolValue && !isWindowFocused,
+                onSelect: { index in
+                    if index >= 0, index < tabs.count { onSelect(index) }
+                },
+                onRightClick: onRightClick,
+                onBackgroundRightClick: onBackgroundRightClick,
+                accentedIndex: accentedIndex,
+                // Every tab that isn't "pinned" (see `Tab.isCloseable`: a custom title, or a seed
+                // URL/command) gets an inline close button — closing it discards nothing the user
+                // deliberately configured. Only wired when the host supplies an `onClose`.
+                closeableTabs: onClose == nil ? [] : Set(tabs.enumerated().compactMap { i, tab in
+                    tab.isCloseable ? i : nil
+                }),
+                onClose: onClose,
+                onStatusClick: onNavigateToSurface,
+                contentInset: contentInset
+            ),
             tabIDs: tabs.map(\.id),
             onDropTab: onDropTab,
             onDetachTab: onDetachTab,
             paneScreenFrame: paneScreenFrame,
-            contentInset: contentInset,
             visualizeDragAreas: settings.visualizeDragAreas.boolValue
         )
     }
