@@ -836,6 +836,15 @@ private struct TabBarPreview: View {
         return item
     }
 
+    /// Representative trailing status glyphs per tab, applied when "Show status icons" is on:
+    /// one lone glyph, a stacked pair, then another lone one — so the preview shows both the
+    /// single-icon and multi-icon layouts, and (against the icon-free tab) the label centering.
+    static let statusSets: [[String]] = [
+        ["mic.fill"],
+        ["video.fill", "speaker.wave.2.fill"],
+        [],
+    ]
+
     /// The tab bar's selection accent and the surface it sits on — passed to every
     /// TabBar so the attention outline reads as it would in the app (selection-colored
     /// outer stroke, background-colored inner spacer).
@@ -883,6 +892,22 @@ private struct TabBarPreview: View {
     @State private var showNotification = false
     @State private var animateSelection = true
     @State private var showPrivacyBadge = true
+    @State private var showStatusIcons = false
+
+    /// The previewed tabs with the current toggles applied — the privacy badge and the
+    /// trailing status glyphs. The surface ids are throwaway (the preview never navigates);
+    /// the glyphs render identically whether or not `onStatusClick` is wired.
+    private var previewItems: [TabBar.Item] {
+        (showPrivacyBadge ? Self.privacyItems : Self.items).enumerated().map { index, item in
+            var item = item
+            if showStatusIcons, index < Self.statusSets.count {
+                item.trailingStatuses = Self.statusSets[index].map {
+                    .init(symbol: $0, surfaceID: UUID())
+                }
+            }
+            return item
+        }
+    }
 
     var body: some View {
         VStack(spacing: 40) {
@@ -893,7 +918,7 @@ private struct TabBarPreview: View {
                         .foregroundStyle(.secondary)
                     TabBar(
                         style: style,
-                        items: showPrivacyBadge ? Self.privacyItems : Self.items,
+                        items: previewItems,
                         selectedIndex: selectedIndices[style],
                         highlightBgColor: style == .compact ? Self.selection : nil,
                         fgColor: foreground,
@@ -932,6 +957,9 @@ private struct TabBarPreview: View {
                 .toggleStyle(.checkbox)
                 .fixedSize()
             Toggle("Show privacy badge", isOn: $showPrivacyBadge)
+                .toggleStyle(.checkbox)
+                .fixedSize()
+            Toggle("Show status icons", isOn: $showStatusIcons)
                 .toggleStyle(.checkbox)
                 .fixedSize()
         }
