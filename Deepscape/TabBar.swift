@@ -317,9 +317,13 @@ struct TabBar: View {
                         // through (like the close button), instead of selecting the tab. Grouped
                         // in their own tight HStack (1pt apart) so the discs sit close together,
                         // independent of the wider spacing between the label and the group.
-                        HStack(spacing: 1) {
-                            ForEach(Array(item.trailingStatuses.enumerated()), id: \.offset) { _, status in
-                                statusIcon(status, color: tabFg)
+                        // Omitted entirely when empty so the enclosing HStack adds no inter-item
+                        // spacing for it — a phantom trailing gap would leave the label off-center.
+                        if !item.trailingStatuses.isEmpty {
+                            HStack(spacing: 1) {
+                                ForEach(Array(item.trailingStatuses.enumerated()), id: \.offset) { _, status in
+                                    statusIcon(status, color: tabFg)
+                                }
                             }
                         }
                         // The X is always laid out for a closeable tab (space reserved) but
