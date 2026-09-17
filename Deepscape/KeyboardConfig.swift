@@ -19,6 +19,9 @@ import AppKit
 
 private struct KeyboardConfigFile: Decodable {
     let version: Int
+    /// How near-simultaneous (milliseconds) two presses must be to read as a chord. Optional;
+    /// the runtime default lives on `LayerStack.comboTerm`.
+    let comboTerm: Int?
     /// Per-command metadata, keyed by command id. The single source of truth for a
     /// command's flags — code registers only the id's handler. A command with all-default
     /// flags may be omitted.
@@ -38,10 +41,18 @@ private struct CommandMeta: Decodable {
 
 private struct LayerConfig: Decodable {
     let trigger: TriggerConfig?
+    let combos: [ComboConfig]?
     let keypress: [String: String]?
     let keydown: [String: KeyActionConfig]?
     let keyup: [String: String]?
     let cancel: String?
+}
+
+/// A chord: the physical keys that must be held together and the virtual-key name they resolve
+/// to. That name is what the edge maps (`keypress`/`keydown`/`keyup`) bind against.
+private struct ComboConfig: Decodable {
+    let keys: [String]
+    let name: String
 }
 
 private struct TriggerConfig: Decodable {
@@ -105,6 +116,7 @@ enum KeyboardConfig {
             debugLog("KeyboardConfig: no keymap found; leader keyboard disabled")
             return stack
         }
+        if let ms = file.comboTerm { stack.comboTerm = TimeInterval(ms) / 1000 }
 
         // Merge metadata (data) with behavior (code) into resolved commands, keyed by id.
         var commands: [String: KeyCommand] = [:]
@@ -122,9 +134,14 @@ enum KeyboardConfig {
         for (name, cfg) in file.layers {
             let isBase = cfg.trigger?.type == "leader"
 
+            // Parse combos first: their names become virtual keys the edge maps can bind, so
+            // key-name resolution below prefers a combo name over the physical-key table.
+            let combos = buildCombos(cfg.combos, layer: name)
+            let comboNames = Set(combos.map { $0.name })
+
             var keydown: [KeyID: LayerAction] = [:]
             for (keyName, action) in cfg.keydown ?? [:] {
-                guard let key = resolveKey(keyName, layer: name) else { continue }
+                guard let key = resolveKey(keyName, layer: name, comboNames: comboNames) else { continue }
                 switch action {
                 case .enterLayer(let target):
                     keydown[key] = .enterLayer(target)
@@ -135,8 +152,8 @@ enum KeyboardConfig {
                 }
             }
 
-            let keypress = resolveMap(cfg.keypress, layer: name, in: commands)
-            let keyup = resolveMap(cfg.keyup, layer: name, in: commands)
+            let keypress = resolveMap(cfg.keypress, layer: name, comboNames: comboNames, in: commands)
+            let keyup = resolveMap(cfg.keyup, layer: name, comboNames: comboNames, in: commands)
 
             var cancel: KeyCommand?
             if let cancelID = cfg.cancel {
@@ -145,18 +162,35 @@ enum KeyboardConfig {
 
             let layer = KeyLayer(name: name, isBase: isBase,
                                  trigger: isBase ? .leader : .onDemand,
-                                 keydown: keydown, keypress: keypress, keyup: keyup, cancel: cancel)
+                                 keydown: keydown, keypress: keypress, keyup: keyup, cancel: cancel,
+                                 combos: combos)
             if isBase { stack.setBase(layer) } else { stack.register(layer) }
-            debugLog("KeyboardConfig: built layer '\(name)' (press \(keypress.count), down \(keydown.count), up \(keyup.count))")
+            debugLog("KeyboardConfig: built layer '\(name)' (press \(keypress.count), down \(keydown.count), up \(keyup.count), combos \(combos.count))")
         }
         return stack
     }
 
+    /// Resolve each combo's physical key names into a `ComboDef`. A chord needs ≥2 known keys;
+    /// one with an unknown name or too few keys is dropped with a log line.
+    private static func buildCombos(_ configs: [ComboConfig]?, layer: String) -> [ComboDef] {
+        var out: [ComboDef] = []
+        for combo in configs ?? [] {
+            let keys = combo.keys.compactMap { KeyName.keyID(for: $0) }
+            guard keys.count == combo.keys.count, keys.count >= 2 else {
+                debugLog("KeyboardConfig: layer '\(layer)' — combo '\(combo.name)' has unknown or too few keys, skipped")
+                continue
+            }
+            out.append(ComboDef(name: combo.name, keys: Set(keys)))
+        }
+        return out
+    }
+
     private static func resolveMap(_ map: [String: String]?, layer: String,
+                                   comboNames: Set<String>,
                                    in commands: [String: KeyCommand]) -> [KeyID: KeyCommand] {
         var out: [KeyID: KeyCommand] = [:]
         for (keyName, id) in map ?? [:] {
-            guard let key = resolveKey(keyName, layer: layer) else { continue }
+            guard let key = resolveKey(keyName, layer: layer, comboNames: comboNames) else { continue }
             if let command = resolveCommand(id, keyName: keyName, layer: layer, in: commands) {
                 out[key] = command
             }
@@ -164,7 +198,9 @@ enum KeyboardConfig {
         return out
     }
 
-    private static func resolveKey(_ keyName: String, layer: String) -> KeyID? {
+    private static func resolveKey(_ keyName: String, layer: String,
+                                   comboNames: Set<String>) -> KeyID? {
+        if comboNames.contains(keyName) { return .combo(keyName) }
         guard let key = KeyName.keyID(for: keyName) else {
             debugLog("KeyboardConfig: layer '\(layer)' — unknown key '\(keyName)', skipped")
             return nil

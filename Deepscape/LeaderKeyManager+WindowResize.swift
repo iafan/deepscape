@@ -27,6 +27,12 @@ private enum ResizeDirection {
     var isHorizontal: Bool { self == .left || self == .right }
 }
 
+/// The corner a chord (e.g. up+left) frames the window into — a fixed quarter of the screen,
+/// pinned to that corner. Unlike an edge direction it doesn't cycle sizes.
+private enum ResizeCorner {
+    case upLeft, upRight, downLeft, downRight
+}
+
 /// Owns the in-flight resize gesture: which fraction step each edge is on, the currently
 /// framed target, and the preview overlay. One instance is created per app run and held
 /// alive by the command closures that reference it.
@@ -74,6 +80,30 @@ private final class WindowResizeController {
             region = CGRect(x: vf.minX, y: vf.minY, width: vf.width, height: h)
         }
 
+        stage(region, window: window)
+    }
+
+    /// Handle a corner chord: frame the window into a fixed screen quarter pinned to that
+    /// corner. A chord press restarts the edge cycle (`lastDirection` cleared) so a following
+    /// edge press begins fresh at 2/3.
+    func frameCorner(_ corner: ResizeCorner, window: NSWindow) {
+        guard let vf = (window.screen ?? NSScreen.main)?.visibleFrame else { return }
+        let w = vf.width / 2, h = vf.height / 2
+        let region: CGRect
+        switch corner {
+        case .upLeft:    region = CGRect(x: vf.minX, y: vf.maxY - h, width: w, height: h)  // screen y-up: top edge
+        case .upRight:   region = CGRect(x: vf.maxX - w, y: vf.maxY - h, width: w, height: h)
+        case .downLeft:  region = CGRect(x: vf.minX, y: vf.minY, width: w, height: h)
+        case .downRight: region = CGRect(x: vf.maxX - w, y: vf.minY, width: w, height: h)
+        }
+        lastDirection = nil
+        stepIndex = 0
+        stage(region, window: window)
+    }
+
+    /// Inset a screen region by the window inset and stage it as the pending resize, drawing
+    /// the preview. Shared by the edge cycle and the corner chords.
+    private func stage(_ region: CGRect, window: NSWindow) {
         // Shrink the region on every side by the configured window inset, matching how
         // `WindowController.applyWindowFrame` places any window — so the resized window keeps
         // the same edge gap, and the preview frame shows exactly where it will land.
@@ -127,6 +157,19 @@ extension LeaderKeyManager {
         registerResize("window.resize.right", .right)
         registerResize("window.resize.up", .up)
         registerResize("window.resize.down", .down)
+
+        // The corner chords (up+left, …) frame a screen quarter. They stage and commit through
+        // the same pending/commit path as the edges — shift-release applies, leader-drop cancels.
+        func registerCorner(_ id: String, _ corner: ResizeCorner) {
+            registerCommand(id) { [weak self] _ in
+                guard let window = self?.currentPaneTarget()?.window else { return }
+                resizer.frameCorner(corner, window: window)
+            }
+        }
+        registerCorner("window.resize.upLeft", .upLeft)
+        registerCorner("window.resize.upRight", .upRight)
+        registerCorner("window.resize.downLeft", .downLeft)
+        registerCorner("window.resize.downRight", .downRight)
 
         registerCommand("window.resize.commit") { _ in resizer.commit() }
         registerCommand("window.resize.cancel") { _ in resizer.cancel() }

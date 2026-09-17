@@ -42,6 +42,10 @@ class LeaderKeyManager {
     /// "shift" layer entered by holding shift) push on top. See `KeyLayer` / `KeyboardConfig`.
     private var commandHandlers: [String: (WindowController) -> Void] = [:]
     private var layerStack = LayerStack()
+    /// Recognizes chords among physical `.code` keys before they reach the layer dispatch,
+    /// turning a held combo into a single virtual `KeyID.combo` edge. Built once the keymap is
+    /// resolved; feeds back into `dispatchKeyDown`/`dispatchKeyUp`.
+    private var comboEngine: KeyComboEngine!
     /// Modifier flags at the last `flagsChanged`, so we can derive per-modifier down/up
     /// edges (a modifier is a synthetic key: press enters a held layer, release exits it).
     private var previousModifierFlags: NSEvent.ModifierFlags = []
@@ -70,6 +74,11 @@ class LeaderKeyManager {
         registerFocusHistoryCommands()
         registerWindowResizeCommands()
         layerStack = KeyboardConfig.buildStack(handlers: commandHandlers)
+        comboEngine = KeyComboEngine(
+            activeCombos: { [weak self] in self?.layerStack.activeCombos() ?? [] },
+            term: { [weak self] in self?.layerStack.comboTerm ?? 0.04 },
+            dispatchDown: { [weak self] key, leaderHeld in self?.dispatchKeyDown(key, leaderHeld: leaderHeld) },
+            dispatchUp: { [weak self] key in self?.dispatchKeyUp(key) })
     }
 
     /// Register a command's behavior by id. Its keys and metadata come from `keyboard.json`;
@@ -355,17 +364,18 @@ class LeaderKeyManager {
             return nil
         }
 
-        // Active — resolve the key's down edge through the layer stack. A `keydown` binding
-        // (which can enter a held layer) wins; otherwise a `keypress` (tap) binding runs.
-        // Resolution walks the active stack top-down, so an arrow resolves to resize on the
-        // shift layer when it's up, else to navigation on the base leader layer.
-        dispatchKeyDown(.code(event.keyCode), leaderHeld: event.modifierFlags.contains(leaderModifier))
+        // Active — feed the key's down edge to the combo engine, which either recognizes a
+        // chord (emitting one virtual key) or hands the physical key straight to the layer
+        // dispatch. The dispatch resolves a `keydown` binding (which can enter a held layer),
+        // else a `keypress`, walking the active stack top-down — so an arrow resolves to resize
+        // on the shift layer when it's up, else to navigation on the base leader layer.
+        comboEngine.keyDown(.code(event.keyCode), leaderHeld: event.modifierFlags.contains(leaderModifier))
         return nil
     }
 
     private func handleKeyUp(_ event: NSEvent) {
         guard isActive else { return }
-        dispatchKeyUp(.code(event.keyCode))
+        comboEngine.keyUp(.code(event.keyCode))
     }
 
     private func handleFlagsChanged(_ event: NSEvent) {
@@ -499,6 +509,9 @@ class LeaderKeyManager {
         indicatorState.isSticky = false
         lastActivationTime = nil
         navigationCursor = nil
+        // Abandon any chord mid-recognition before tearing the stack down, so a buffered key
+        // can't dispatch after the session ends.
+        comboEngine.reset()
         // Tear the whole stack down and run the `cancel` of any on-demand layer still up
         // (its entering key held as leader mode exits) — a gesture in flight is discarded,
         // not committed, since no clean key-release exit occurred.

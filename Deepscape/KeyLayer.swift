@@ -28,8 +28,18 @@ import AppKit
 nonisolated enum KeyID: Hashable {
     case code(UInt16)
     case modifier(UInt)   // NSEvent.ModifierFlags rawValue
+    case combo(String)    // a virtual key produced by a recognized chord (see `ComboDef`)
 
     static func modifier(_ flags: NSEvent.ModifierFlags) -> KeyID { .modifier(flags.rawValue) }
+}
+
+/// A chord: a set of physical keys that, pressed together within the combo term, resolve to a
+/// single virtual `KeyID.combo(name)`. That virtual key then flows through layer resolution and
+/// `LeaderKeyManager`'s dispatch exactly like a physical key — keydown/keypress on recognition,
+/// keyup when the chord breaks. Recognized by `KeyComboEngine`; bound by name in `keyboard.json`.
+nonisolated struct ComboDef: Hashable {
+    let name: String
+    let keys: Set<KeyID>
 }
 
 /// What a `keydown` binding does: run a command, or enter another layer for as long as the
@@ -59,10 +69,14 @@ final class KeyLayer {
     /// Run when the layer is torn down *without* a clean key-release exit (leader mode
     /// dismissed while the entering key is held) — the gesture's "cancel".
     let cancel: KeyCommand?
+    /// The chords this layer defines. Each resolves to a virtual `KeyID.combo(name)` the
+    /// per-edge maps above can bind by name; recognition is `KeyComboEngine`'s job.
+    let combos: [ComboDef]
 
     init(name: String, isBase: Bool, trigger: LayerTrigger,
          keydown: [KeyID: LayerAction] = [:], keypress: [KeyID: KeyCommand] = [:],
-         keyup: [KeyID: KeyCommand] = [:], cancel: KeyCommand? = nil) {
+         keyup: [KeyID: KeyCommand] = [:], cancel: KeyCommand? = nil,
+         combos: [ComboDef] = []) {
         self.name = name
         self.isBase = isBase
         self.trigger = trigger
@@ -70,6 +84,7 @@ final class KeyLayer {
         self.keypress = keypress
         self.keyup = keyup
         self.cancel = cancel
+        self.combos = combos
     }
 }
 
@@ -88,6 +103,10 @@ final class LayerStack {
     private var layersByName: [String: KeyLayer] = [:]
     /// Base at index 0, most-recently-entered layer last. Resolution walks this back-to-front.
     private var active: [ActiveEntry] = []
+
+    /// How near-simultaneous two key presses must be to read as a chord. Data-driven
+    /// (`comboTerm` in `keyboard.json`); `KeyComboEngine` reads it live.
+    var comboTerm: TimeInterval = 0.04
 
     func setBase(_ layer: KeyLayer) {
         base = layer
@@ -161,5 +180,19 @@ final class LayerStack {
             if let command = entry.layer.keyup[key] { return command }
         }
         return nil
+    }
+
+    /// The chords the active layers define, gathered top-down so a higher layer's combo wins
+    /// over a lower one's with the same key set — mirroring how `resolveKeyPress` walks the
+    /// stack. `KeyComboEngine` recognizes against this set.
+    func activeCombos() -> [ComboDef] {
+        var out: [ComboDef] = []
+        var seen: Set<Set<KeyID>> = []
+        for entry in active.reversed() {
+            for combo in entry.layer.combos where seen.insert(combo.keys).inserted {
+                out.append(combo)
+            }
+        }
+        return out
     }
 }

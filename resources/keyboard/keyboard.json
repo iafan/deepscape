@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "comboTerm": 40,
   "commands": {
     "tab.detach": { "exitsCommandMode": true },
     "menu.content": { "exitsCommandMode": true },
@@ -15,6 +16,10 @@
     "window.resize.right": { "navigation": true },
     "window.resize.up": { "navigation": true },
     "window.resize.down": { "navigation": true },
+    "window.resize.upLeft": { "navigation": true },
+    "window.resize.upRight": { "navigation": true },
+    "window.resize.downLeft": { "navigation": true },
+    "window.resize.downRight": { "navigation": true },
     "window.resize.commit": { "navigation": true },
     "window.resize.cancel": { "navigation": true }
   },
@@ -45,13 +50,23 @@
       }
     },
     "shift": {
+      "combos": [
+        { "keys": ["up", "left"], "name": "resizeUpLeft" },
+        { "keys": ["up", "right"], "name": "resizeUpRight" },
+        { "keys": ["down", "left"], "name": "resizeDownLeft" },
+        { "keys": ["down", "right"], "name": "resizeDownRight" }
+      ],
       "keypress": {
         "tab": "tab.previous",
         "z": "layout.redo",
         "left": "window.resize.left",
         "right": "window.resize.right",
         "up": "window.resize.up",
-        "down": "window.resize.down"
+        "down": "window.resize.down",
+        "resizeUpLeft": "window.resize.upLeft",
+        "resizeUpRight": "window.resize.upRight",
+        "resizeDownLeft": "window.resize.downLeft",
+        "resizeDownRight": "window.resize.downRight"
       },
       "keyup": {
         "shift": "window.resize.commit"
