@@ -9,7 +9,13 @@
 //
 // Usage:
 //   node scripts/sign-update.mjs --zip <zip> --out <manifest.json> --url <public zip URL> \
-//        --app <Deepscape.app> --buildinfo <BuildInfo.swift> [--notes <text>] [--key <pem>]
+//        --app <Deepscape.app> --buildinfo <BuildInfo.swift> [--notes <text>] [--key <pem>] \
+//        [--jsonp <manifest.js>] [--callback <name>]
+//
+// --jsonp additionally writes a JSONP twin of the manifest: a plain script that
+// calls window.<callback>(<the same JSON>). The marketing website loads it via a
+// <script> tag to read the manifest cross-origin, since R2's public host sends
+// no CORS headers and a browser `fetch` of manifest.json is therefore blocked.
 //
 import { readFileSync, writeFileSync, statSync } from "node:fs";
 import { createPrivateKey, sign as cryptoSign } from "node:crypto";
@@ -30,6 +36,8 @@ const appPath = arg("app");
 const buildInfoPath = arg("buildinfo");
 const notes = arg("notes", "");
 const keyPath = arg("key", join(homedir(), ".deepscape-release", "update-private-key.pem"));
+const jsonpPath = arg("jsonp");
+const jsonpCallback = arg("callback", "__deepscapeManifest");
 
 for (const [flag, val] of [["--zip", zipPath], ["--out", outPath], ["--url", zipURL], ["--app", appPath], ["--buildinfo", buildInfoPath]]) {
   if (!val) {
@@ -78,5 +86,12 @@ const manifest = {
   ...(notes ? { notes } : {}),
 };
 
-writeFileSync(outPath, JSON.stringify(manifest, null, 2) + "\n");
+const json = JSON.stringify(manifest, null, 2);
+writeFileSync(outPath, json + "\n");
 console.log(`✅ Wrote ${outPath} (build ${build}, ${shortVersion}, ${(manifest.size / 1e6).toFixed(1)} MB)`);
+
+// JSONP twin for the website (same data, wrapped in a callback invocation).
+if (jsonpPath) {
+  writeFileSync(jsonpPath, `window.${jsonpCallback}(${json});\n`);
+  console.log(`✅ Wrote ${jsonpPath} (JSONP → window.${jsonpCallback})`);
+}

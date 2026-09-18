@@ -101,6 +101,7 @@ cp "$HOME/Downloads/Deepscape.zip" "$BUILD/$ZIP_NAME"
 node "$ROOT/scripts/sign-update.mjs" \
 	--zip "$BUILD/$ZIP_NAME" \
 	--out "$BUILD/manifest.json" \
+	--jsonp "$BUILD/manifest.js" \
 	--url "$PUBLIC_BASE_URL/$R2_CHANNEL/$ZIP_NAME" \
 	--app "$APP" \
 	--buildinfo "$ROOT/Deepscape/BuildInfo.swift" \
@@ -108,8 +109,12 @@ node "$ROOT/scripts/sign-update.mjs" \
 
 echo "▸ Uploading to R2 ($REMOTE_DIR)…"
 # --s3-no-check-bucket: scoped R2 tokens can't CreateBucket; skip rclone's bucket probe/create.
-# Upload the zip FIRST, then flip the manifest last — the manifest is what triggers clients.
+# Upload the zip FIRST, then flip the manifests last — the manifest is what triggers clients.
+# manifest.js is the JSONP twin the website loads cross-origin; both serve no-cache so version
+# flips propagate (the versioned zips are immutable and can cache forever).
 rclone copyto --s3-no-check-bucket "$BUILD/$ZIP_NAME" "$REMOTE_DIR/$ZIP_NAME"
+rclone copyto --s3-no-check-bucket "$BUILD/manifest.js" "$REMOTE_DIR/manifest.js" \
+	--header-upload "Cache-Control: no-cache"
 rclone copyto --s3-no-check-bucket "$BUILD/manifest.json" "$REMOTE_DIR/manifest.json" \
 	--header-upload "Cache-Control: no-cache"
 
