@@ -18,6 +18,10 @@ Open Settings with **Cmd+,** (or via the app menu). The Defaults tab contains:
 - **Stop waiting when the URL contains** — one URL substring per line. While a matched link loads off-screen, if it reaches a URL containing any of these, Deepscape stops waiting and opens it as a tab immediately — a signal that no app handoff is coming. For example, `slack.com/?redir=` is where Slack sends an unauthenticated user, so listing it shows the sign-in tab right away instead of waiting out the timeout below. Leave empty to always wait the full time.
 - **Redirect wait time** — how long (1–10 seconds, default 3) to load a matched link off-screen, waiting for it to hand off to an app, before giving up and opening it as a normal tab. A matched link that doesn't hand off (e.g. you're signed out and it shows a web page) appears after this wait, so lower it if that feels slow — or raise it if an app handoff needs more time.
 
+## Debug
+
+- **Downgrade microphone audio processing** — off by default. **EXPERIMENTAL.** Turns off the browser's built-in echo cancellation and noise suppression for microphone capture. Try this option if you hear any audio glitches in video calls (e.g. a buzz over Bluetooth headphones). Applies to **newly opened tabs**.
+
 ## Register as Default Browser
 
 The **Deepscape ▸ Register as Default Browser…** menu item (just below **Settings…**) asks macOS to make Deepscape the default handler for `http` and `https` links. macOS shows its own confirmation prompt — the choice can't be set silently — and once confirmed, web links opened from other apps (Mail, Slack, Messages, Finder, etc.) open as a new tab in Deepscape's front window, or in a new browser window if none is open. Deepscape is also offered as an alternate opener for local HTML files.

@@ -225,6 +225,12 @@ enum WebView {
         controller.addUserScript(FileSystemAPIBridge.userScript)
         controller.addUserScript(NotificationAPIBridge.userScript)
         controller.addUserScript(MediaWakeBridge.userScript)
+        // Opt-in Bluetooth-buzz workaround: force browser-side echo cancellation / noise
+        // suppression off so WebKit stays off macOS's VoiceProcessingIO path (see
+        // MediaCaptureShim). Read live, so a fresh tab reflects the current setting.
+        if AppSettings.shared.downgradeAudioCapabilities.boolValue {
+            controller.addUserScript(MediaCaptureShim.userScript)
+        }
         controller.addUserScript(PrintPageSizeProbe.userScript)
         for script in DownloadManager.userScripts() {
             controller.addUserScript(script)

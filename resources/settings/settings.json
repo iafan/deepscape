@@ -1478,6 +1478,13 @@
         "description": "Tint the window's draggable top band (blue, with the tab cutouts showing through), each tab strip's tab-drag region (yellow, with the close/status button cutouts showing through), and the per-page drag shield (red, visible while a window drag is in progress) so their geometry is observable.",
         "control": "toggle",
         "default": false
+      },
+      {
+        "key": "downgradeAudioCapabilities",
+        "name": "Downgrade microphone audio processing",
+        "description": "EXPERIMENTAL. Turn off the browser's built-in echo cancellation and noise suppression for microphone capture. Try this option if you hear any audio glitches in video calls (e.g. a buzz over Bluetooth headphones). Applies to newly opened tabs.",
+        "control": "toggle",
+        "default": false
       }
     ]
   }

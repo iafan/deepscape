@@ -30,6 +30,7 @@ class AppSettings {
     let highlightWhenNavigating = Setting(key: "highlightWhenNavigating")
     let showNavigationCursor = Setting(key: "showNavigationCursor")
     let visualizeDragAreas = Setting(key: "visualizeDragAreas")
+    let downgradeAudioCapabilities = Setting(key: "downgradeAudioCapabilities")
     let style = Setting(key: "style")
     let terminalStyle = Setting(key: "terminalStyle")
     let replaceLastTabWithNewTab = Setting(key: "replaceLastTabWithNewTab")
