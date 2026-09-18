@@ -225,6 +225,7 @@ enum WebView {
         controller.addUserScript(FileSystemAPIBridge.userScript)
         controller.addUserScript(NotificationAPIBridge.userScript)
         controller.addUserScript(MediaWakeBridge.userScript)
+        controller.addUserScript(PrintPageSizeProbe.userScript)
         for script in DownloadManager.userScripts() {
             controller.addUserScript(script)
         }
@@ -284,7 +285,7 @@ enum WebView {
             // so the re-add below can't raise a duplicate-handler exception or double-inject.
             config.userContentController.removeAllUserScripts()
             config.userContentController.removeAllContentRuleLists()
-            for name in ["logger", "deepscape", "fileSystemAPI", "notificationAPI", "mediaWake"] {
+            for name in ["logger", "deepscape", "fileSystemAPI", "notificationAPI", "mediaWake", "printPageSize"] {
                 config.userContentController.removeScriptMessageHandler(forName: name)
                 config.userContentController.removeScriptMessageHandler(forName: name, contentWorld: .page)
             }
@@ -314,6 +315,7 @@ enum WebView {
         config.userContentController.addScriptMessageHandler(coordinator.fileSystemBridge, contentWorld: .page, name: "fileSystemAPI")
         config.userContentController.addScriptMessageHandler(coordinator.notificationBridge, contentWorld: .page, name: "notificationAPI")
         config.userContentController.add(coordinator.wakeBridge, contentWorld: .page, name: "mediaWake")
+        config.userContentController.add(coordinator, contentWorld: .page, name: PrintPageSizeProbe.handlerName)
         addAllScripts(to: config.userContentController, injectScripts: injectScripts)
         // Caller-supplied scripts (e.g. a probe's document-visibility spoof) — added last so
         // they run after the standard injects.
@@ -435,6 +437,13 @@ enum WebView {
         let fileSystemBridge = FileSystemAPIBridge()
         let notificationBridge = NotificationAPIBridge()
         let wakeBridge = MediaWakeBridge()
+        /// The printing frame's `@page` size (CSS px, nil = no `@page`) and when it arrived, set by
+        /// the `printPageSize` handler from the injected `window.print()` wrapper (see
+        /// PrintPageSizeProbe) and consumed by the print SPI to size the paper. `awaitingPrintPageSize`
+        /// is a print SPI waiting for a report still in flight.
+        var pendingPrintPageSizePx: CGSize?
+        var pendingPrintPageSizeReportedAt: Date?
+        var awaitingPrintPageSize: ((CGSize?) -> Void)?
         /// Publishes this surface's mic/camera/audio activity into `SurfaceMediaStateStore`.
         /// Created once the surface id is known (`TabViewStore.attachMediaObserver`).
         var mediaObserver: SurfaceMediaObserver?
@@ -757,6 +766,16 @@ enum WebView {
 
         func userContentController(_ userContentController: WKUserContentController,
                                    didReceive message: WKScriptMessage) {
+            if message.name == PrintPageSizeProbe.handlerName {
+                let px = PrintPageSizeProbe.pixels(from: message.body)
+                pendingPrintPageSizePx = px
+                pendingPrintPageSizeReportedAt = Date()
+                if let waiter = awaitingPrintPageSize {
+                    awaitingPrintPageSize = nil
+                    waiter(px)
+                }
+                return
+            }
             debugLog("WebView: JS console \(String(describing: message.body))")
         }
 
