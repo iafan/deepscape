@@ -2,6 +2,7 @@ import { useEffect, useRef, useCallback } from 'react'
 import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Markdown } from '@tiptap/markdown'
+import Typography from '@tiptap/extension-typography'
 import { TaskList, TaskItem } from '@tiptap/extension-list'
 import { ManipulateListItems } from './ManipulateListItems'
 import { MergeAdjacentLists } from './MergeAdjacentLists'
@@ -24,7 +25,7 @@ function App() {
   }, [])
 
   const editor = useEditor({
-    extensions: [StarterKit.configure({ orderedList: false }), OrderedListStart, TaskList, TaskItem.configure({ nested: true }), ManipulateListItems, MergeAdjacentLists, Markdown],
+    extensions: [StarterKit.configure({ orderedList: false }), OrderedListStart, TaskList, TaskItem.configure({ nested: true }), ManipulateListItems, MergeAdjacentLists, Typography, Markdown],
     content: '',
     editorProps: {
       scrollMargin: { top: 80, bottom: 80, left: 0, right: 0 },
