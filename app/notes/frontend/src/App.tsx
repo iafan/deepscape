@@ -5,6 +5,7 @@ import { Markdown } from '@tiptap/markdown'
 import { TaskList, TaskItem } from '@tiptap/extension-list'
 import { ManipulateListItems } from './ManipulateListItems'
 import { MergeAdjacentLists } from './MergeAdjacentLists'
+import { OrderedListStart } from './OrderedListStart'
 
 function App() {
   const lastSavedRef = useRef<string>('')
@@ -23,7 +24,7 @@ function App() {
   }, [])
 
   const editor = useEditor({
-    extensions: [StarterKit, TaskList, TaskItem.configure({ nested: true }), ManipulateListItems, MergeAdjacentLists, Markdown],
+    extensions: [StarterKit.configure({ orderedList: false }), OrderedListStart, TaskList, TaskItem.configure({ nested: true }), ManipulateListItems, MergeAdjacentLists, Markdown],
     content: '',
     editorProps: {
       scrollMargin: { top: 80, bottom: 80, left: 0, right: 0 },

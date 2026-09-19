@@ -72,6 +72,44 @@ body {
   margin: 0.25em 0;
 }
 
+/*
+ * Number ordered lists with a CSS counter drawn as ordinary text instead of the
+ * native ::marker. WebKit positions the native "outside" marker in a post-layout
+ * pass whose offset drifts left under WKWebView.pageZoom — the number wanders
+ * further from the text the more the page is zoomed, and no fixed offset can
+ * compensate for a position that moves with zoom. A counter lives in the normal
+ * line flow, so it scales with the zoomed font like any other text. The number
+ * is right-anchored to the item's text edge and kept on one line, so two- and
+ * three-digit numbers grow leftward into the gutter without wrapping. The
+ * per-list `--ds-ol-start` (set from the <ol start> attribute in OrderedListStart)
+ * seeds the counter so a list that begins at a non-1 number renders correctly.
+ * Unordered lists keep the default bullet, whose small symmetric dot makes the
+ * same drift imperceptible.
+ */
+.tiptap ol {
+  list-style: none;
+  counter-reset: ds-ol calc(var(--ds-ol-start, 1) - 1);
+  /* Gutter wide enough to hold a right-anchored three-digit number + its gap. */
+  padding-left: 2.6em;
+}
+
+.tiptap ol > li {
+  counter-increment: ds-ol;
+  position: relative;
+}
+
+.tiptap ol > li::before {
+  content: counter(ds-ol) ".";
+  position: absolute;
+  /* Right edge at the item's text edge; the number extends left into the
+     gutter, so digit count changes its width without ever wrapping. */
+  right: 100%;
+  margin-right: 0.4em;
+  white-space: nowrap;
+  /* Match the first paragraph's top margin so the number aligns with its line. */
+  top: var(--deepscape-paragraph-margin-top);
+}
+
 .tiptap code {
   font-family: var(--deepscape-code-font);
   font-size: var(--deepscape-font-size-mono);
