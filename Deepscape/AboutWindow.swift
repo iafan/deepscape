@@ -45,7 +45,7 @@ struct AboutView: View {
             .padding(.bottom, 20)
 
             // Description
-            Text("Combine browser windows, terminals, and apps into composable agentic productivity environments.")
+            Text("Layout manager + browser + terminal emulator that helps you organize any kind of work.")
                 .font(.system(size: 12))
                 .foregroundStyle(fgColor.opacity(0.7))
                 .multilineTextAlignment(.center)
@@ -55,7 +55,7 @@ struct AboutView: View {
 
             // Website link
             Button {
-                if let url = URL(string: "https://deepscape.app") {
+                if let url = URL(string: "https://deepscape.org/") {
                     openURL(url)
                 }
             } label: {
@@ -70,7 +70,7 @@ struct AboutView: View {
             .padding(.bottom, 20)
 
             // Copyright
-            Text("Copyright © 2026 ITTYLab.\nAll rights reserved.")
+            Text("© 2026 Igor Afanasyev.\nAll rights reserved.")
                 .font(.system(size: 11))
                 .foregroundStyle(secondaryFgColor)
                 .multilineTextAlignment(.center)
