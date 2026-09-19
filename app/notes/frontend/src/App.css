@@ -64,7 +64,6 @@ body {
 
 .tiptap ul,
 .tiptap ol {
-  padding-left: 1.5em;
   margin: 0.5em 0;
 }
 
@@ -73,41 +72,59 @@ body {
 }
 
 /*
- * Number ordered lists with a CSS counter drawn as ordinary text instead of the
- * native ::marker. WebKit positions the native "outside" marker in a post-layout
- * pass whose offset drifts left under WKWebView.pageZoom — the number wanders
- * further from the text the more the page is zoomed, and no fixed offset can
- * compensate for a position that moves with zoom. A counter lives in the normal
- * line flow, so it scales with the zoomed font like any other text. The number
- * is right-anchored to the item's text edge and kept on one line, so two- and
- * three-digit numbers grow leftward into the gutter without wrapping. The
- * per-list `--ds-ol-start` (set from the <ol start> attribute in OrderedListStart)
- * seeds the counter so a list that begins at a non-1 number renders correctly.
- * Unordered lists keep the default bullet, whose small symmetric dot makes the
- * same drift imperceptible.
+ * All three list kinds — bullets, numbers, and task checkboxes — share one
+ * marker geometry: the native ::marker is dropped and each item's marker is
+ * pinned to the right edge of a fixed gutter, so every marker lines up on an
+ * identical text indent and its gap to the text stays proportional at every
+ * zoom. This exists because WebKit positions the native "outside" marker in a
+ * post-layout pass whose offset drifts left under WKWebView.pageZoom — the
+ * marker wanders further from the text the more the page is zoomed, and no
+ * fixed offset can compensate for a position that moves with zoom. Bullets and
+ * numbers are drawn as a right-anchored ::before in the normal line flow, which
+ * scales with the zoomed font; task lists put their real <input> checkbox in
+ * the same gutter instead (see below). The number is kept on one line so two-
+ * and three-digit values grow leftward into the gutter without wrapping; the
+ * gutter is sized to hold a three-digit number plus its gap. `--ds-ol-start`
+ * (set from the <ol start> attribute in OrderedListStart) seeds the counter so
+ * a list beginning at a non-1 number renders correctly.
  */
+.tiptap ul,
 .tiptap ol {
   list-style: none;
-  counter-reset: ds-ol calc(var(--ds-ol-start, 1) - 1);
-  /* Gutter wide enough to hold a right-anchored three-digit number + its gap. */
   padding-left: 2.6em;
+}
+
+.tiptap ol {
+  counter-reset: ds-ol calc(var(--ds-ol-start, 1) - 1);
+}
+
+.tiptap ul > li,
+.tiptap ol > li {
+  position: relative;
 }
 
 .tiptap ol > li {
   counter-increment: ds-ol;
-  position: relative;
+}
+
+.tiptap ul:not([data-type="taskList"]) > li::before,
+.tiptap ol > li::before {
+  position: absolute;
+  /* Right edge at the item's text edge; the marker extends left into the gutter,
+     so a number's digit count changes its width without ever wrapping. */
+  right: 100%;
+  margin-right: 0.4em;
+  white-space: nowrap;
+  /* Match the first paragraph's top margin so the marker aligns with its line. */
+  top: var(--deepscape-paragraph-margin-top);
 }
 
 .tiptap ol > li::before {
   content: counter(ds-ol) ".";
-  position: absolute;
-  /* Right edge at the item's text edge; the number extends left into the
-     gutter, so digit count changes its width without ever wrapping. */
-  right: 100%;
-  margin-right: 0.4em;
-  white-space: nowrap;
-  /* Match the first paragraph's top margin so the number aligns with its line. */
-  top: var(--deepscape-paragraph-margin-top);
+}
+
+.tiptap ul:not([data-type="taskList"]) > li::before {
+  content: "\2022"; /* bullet • */
 }
 
 .tiptap code {
@@ -158,19 +175,18 @@ body {
   text-decoration: underline;
 }
 
-.tiptap ul[data-type="taskList"] {
-  list-style: none;
-  padding-left: 0;
-}
-
-.tiptap ul[data-type="taskList"] li {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-}
-
+/*
+ * Task items share the ordered/unordered gutter (padding-left + li position on
+ * the shared `.tiptap ul` rules above): the checkbox is pinned to the right of
+ * the gutter, aligned to the text edge like a bullet or number, and the content
+ * flows past it. The label keeps a first-line-tall box so the checkbox stays
+ * vertically centered on that line, mirroring the ::before markers' top offset.
+ */
 .tiptap ul[data-type="taskList"] li > label {
-  flex-shrink: 0;
+  position: absolute;
+  right: 100%;
+  margin-right: 0.4em;
+  top: 0;
   display: flex;
   align-items: center;
   height: calc(var(--deepscape-paragraph-line-height) * 1em + var(--deepscape-paragraph-margin-top) + var(--deepscape-paragraph-margin-top) - 0.1em);
@@ -190,11 +206,6 @@ body {
 .tiptap ul[data-type="taskList"] li > label > input[type="checkbox"]:checked {
   /* Checked: Lucide square-check-big icon — uses selectionBg color */
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%233685b4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 10.656V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12.344'/%3E%3Cpath d='m9 11 3 3L22 4'/%3E%3C/svg%3E");
-}
-
-.tiptap ul[data-type="taskList"] li > div {
-  flex: 1;
-  min-width: 0;
 }
 
 .tiptap ul[data-type="taskList"] li[data-checked="true"] > div > p {
