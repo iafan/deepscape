@@ -21,15 +21,40 @@ Per-project apps (under `<project>/.deepscape/apps/`) override global apps with 
 {
     "name": "preview",
     "command": "./ds-preview",
-    "resolvePathsFor": ["file"]
+    "properties": [
+        { "key": "file", "label": "File", "type": "path", "required": true, "placeholder": "README.md" },
+        { "key": "watch", "label": "Watch globs", "type": "string", "placeholder": "ui/*.js" }
+    ]
 }
 ```
 
-| Field             | Type     | Description |
-|-------------------|----------|-------------|
-| `name`            | string   | App name (must match the directory name) |
-| `command`         | string   | Path to the executable, relative to the manifest directory |
-| `resolvePathsFor` | string[] | Arg keys whose values are file paths. Deepscape resolves non-absolute values relative to the config directory before passing them over to the app. |
+| Field             | Type          | Description |
+|-------------------|---------------|-------------|
+| `name`            | string        | App name (must match the directory name) |
+| `command`         | string        | Path to the executable, relative to the manifest directory |
+| `properties`      | Property[]    | User-editable arguments (see [Editable Properties](#editable-properties)). A `path`-typed property also marks its key for path resolution. |
+| `resolvePathsFor` | string[]      | **Legacy.** Arg keys whose values are file paths. Superseded by a `path`-typed property; used only when an app declares no `properties`. |
+
+### Editable Properties
+
+Each entry in `properties` declares one argument a user can edit from a tab's **Edit…** dialog. The dialog renders a field per property, seeded from the tab's current `args` (or the property's `default`), and writes the edited values back to `args` — which reloads the tab against the new arguments.
+
+```json
+{ "key": "file", "label": "File", "type": "path", "required": true, "placeholder": "README.md", "help": "File to render" }
+```
+
+| Field         | Type     | Description |
+|---------------|----------|-------------|
+| `key`         | string   | The `args` key this property reads and writes. |
+| `label`       | string   | Field label; defaults to `key`. |
+| `type`        | string   | `string` (default), `path`, `bool`, `number`, or `enum`. |
+| `default`     | string   | Seed value when the tab has no value for `key` yet. |
+| `placeholder` | string   | Placeholder shown while the field is empty. |
+| `options`     | string[] | Allowed values for an `enum` field. |
+| `required`    | bool     | When true, the dialog blocks OK while the field is blank. |
+| `help`        | string   | One-line hint shown beneath the field. |
+
+A `path` property is the single declaration that its arg is a filesystem path: Deepscape resolves non-absolute config values relative to the config directory (as the legacy `resolvePathsFor` did), and expands a leading `~` in values typed into the Edit dialog. An app with no `properties` still edits the title only, and may keep `resolvePathsFor` for path resolution.
 
 ## Lifecycle Protocol
 

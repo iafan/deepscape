@@ -16,6 +16,9 @@ struct TabEditSheet: View {
         case browser(initialURL: String, currentURL: String, autoOpen: Bool)
         case terminal(initialDirectory: String, defaultDirectory: String,
                       currentDirectory: String, command: String, autorun: Bool)
+        /// A plugin (app) tab: Title plus a field per declared property, seeded from the
+        /// surface's current `args`.
+        case plugin(properties: [AppProperty], values: [String: String])
         case titleOnly
     }
 
@@ -35,6 +38,7 @@ struct TabEditSheet: View {
     private let onBrowserSubmit: (_ url: URL?, _ title: String, _ autoTitle: Bool, _ autoOpen: Bool) -> Void
     private let onTerminalSubmit: (_ title: String, _ initialDirectory: String?,
                                    _ command: String?, _ autorun: Bool, _ autoTitle: Bool) -> Void
+    private let onPluginSubmit: (_ title: String, _ autoTitle: Bool, _ args: [String: String]) -> Void
     private let onTitleSubmit: (_ title: String, _ autoTitle: Bool) -> Void
     private let dismiss: () -> Void
 
@@ -44,12 +48,16 @@ struct TabEditSheet: View {
     @State private var commandText: String
     @State private var autoOpen: Bool
     @State private var autorun: Bool
+    /// Live values for the plugin mode's declared properties, keyed by property key. Seeded
+    /// from the surface's current args (falling back to each property's `default`).
+    @State private var propertyValues: [String: String]
     @FocusState private var titleFocused: Bool
 
     init(mode: Mode, title: String, autoTitle: Bool, currentTitle: String = "",
          resolveURL: @escaping (String) -> (url: URL, defaultTitle: String)? = { _ in nil },
          onBrowserSubmit: @escaping (URL?, String, Bool, Bool) -> Void = { _, _, _, _ in },
          onTerminalSubmit: @escaping (String, String?, String?, Bool, Bool) -> Void = { _, _, _, _, _ in },
+         onPluginSubmit: @escaping (String, Bool, [String: String]) -> Void = { _, _, _ in },
          onTitleSubmit: @escaping (String, Bool) -> Void = { _, _ in },
          dismiss: @escaping () -> Void = {}) {
         self.mode = mode
@@ -59,12 +67,14 @@ struct TabEditSheet: View {
         self.resolveURL = resolveURL
         self.onBrowserSubmit = onBrowserSubmit
         self.onTerminalSubmit = onTerminalSubmit
+        self.onPluginSubmit = onPluginSubmit
         self.onTitleSubmit = onTitleSubmit
         self.dismiss = dismiss
 
         // An auto-titled tab leaves the field blank so the auto title shows as the
         // placeholder; a sticky (user-chosen) title is shown as the editable value.
         _titleText = State(initialValue: autoTitle ? "" : title)
+        _propertyValues = State(initialValue: [:])
         switch mode {
         case let .browser(initialURL, _, autoOpen):
             _urlText = State(initialValue: initialURL)
@@ -78,6 +88,18 @@ struct TabEditSheet: View {
             _autorun = State(initialValue: autorun)
             _urlText = State(initialValue: "")
             _autoOpen = State(initialValue: false)
+        case let .plugin(properties, values):
+            // Seed each property from the surface's current arg, falling back to its default.
+            var seeded: [String: String] = [:]
+            for property in properties {
+                seeded[property.key] = values[property.key] ?? property.default ?? ""
+            }
+            _propertyValues = State(initialValue: seeded)
+            _urlText = State(initialValue: "")
+            _dirText = State(initialValue: "")
+            _commandText = State(initialValue: "")
+            _autoOpen = State(initialValue: false)
+            _autorun = State(initialValue: false)
         case .titleOnly:
             _urlText = State(initialValue: "")
             _dirText = State(initialValue: "")
@@ -113,6 +135,11 @@ struct TabEditSheet: View {
                 }
                 Toggle("Auto-run on open", isOn: $autorun)
 
+            case let .plugin(properties, _):
+                ForEach(properties) { property in
+                    propertyField(property)
+                }
+
             case .titleOnly:
                 EmptyView()
             }
@@ -145,6 +172,59 @@ struct TabEditSheet: View {
                 }
             }
             field()
+        }
+    }
+
+    /// A read/write binding for one property's value in `propertyValues`, treating a missing
+    /// entry as the empty string so a `TextField`/`Picker` always has something to bind to.
+    private func binding(for key: String) -> Binding<String> {
+        Binding(
+            get: { propertyValues[key] ?? "" },
+            set: { propertyValues[key] = $0 }
+        )
+    }
+
+    /// One editable field for a declared plugin property, chosen by its type. `bool` renders a
+    /// toggle over the canonical "true"/"false" strings; `enum` a picker over its options; the
+    /// rest a labeled text field (a `path`'s file-picking is deferred — it's a plain field).
+    @ViewBuilder
+    private func propertyField(_ property: AppProperty) -> some View {
+        switch property.type {
+        case .bool:
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle(property.displayLabel, isOn: Binding(
+                    get: { propertyValues[property.key] == "true" },
+                    set: { propertyValues[property.key] = $0 ? "true" : "false" }
+                ))
+                helpText(property)
+            }
+
+        case .enum:
+            fieldRow(label: property.displayLabel + ":", link: nil) {
+                Picker("", selection: binding(for: property.key)) {
+                    ForEach(property.options ?? [], id: \.self) { option in
+                        Text(option).tag(option)
+                    }
+                }
+                .labelsHidden()
+                helpText(property)
+            }
+
+        case .string, .path, .number:
+            fieldRow(label: property.displayLabel + ":", link: nil) {
+                TextField(property.placeholder ?? "", text: binding(for: property.key))
+                helpText(property)
+            }
+        }
+    }
+
+    /// A property's one-line hint, shown beneath its field; nothing when it declares none.
+    @ViewBuilder
+    private func helpText(_ property: AppProperty) -> some View {
+        if let help = property.help, !help.isEmpty {
+            Text(help)
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -191,6 +271,22 @@ struct TabEditSheet: View {
                              autorun, autoTitle)
             dismiss()
 
+        case let .plugin(properties, _):
+            // A blank required field keeps the sheet open (mirrors the browser's invalid-URL
+            // guard). Path values expand a leading ~ so a typed "~/notes.md" round-trips.
+            var args: [String: String] = [:]
+            for property in properties {
+                let raw = (propertyValues[property.key] ?? "").trimmingCharacters(in: .whitespaces)
+                if property.required == true && raw.isEmpty { return }
+                let value = property.type == .path && raw.hasPrefix("~")
+                    ? (raw as NSString).expandingTildeInPath : raw
+                // Drop empties so an unset optional arg doesn't reach the plugin as "".
+                if !value.isEmpty { args[property.key] = value }
+            }
+            let (title, autoTitle) = resolveTitle()
+            onPluginSubmit(title, autoTitle, args)
+            dismiss()
+
         case .titleOnly:
             let (title, autoTitle) = resolveTitle()
             onTitleSubmit(title, autoTitle)
@@ -213,6 +309,22 @@ struct TabEditSheet: View {
                         currentDirectory: "~/Projects/Deepscape/app", command: "npm run dev", autorun: true),
         title: "", autoTitle: true, currentTitle: "Terminal"
     )
+}
+
+#Preview("Plugin") {
+    TabEditSheet(
+        mode: .plugin(
+            properties: [
+                AppProperty(key: "file", label: "File", type: .path, placeholder: "notes.md",
+                            required: true, help: "Markdown file to edit"),
+                AppProperty(key: "watch", label: "Watch globs", type: .string,
+                            placeholder: "ui/*.js"),
+                AppProperty(key: "theme", label: "Theme", type: .enum,
+                            options: ["light", "dark", "auto"]),
+                AppProperty(key: "readonly", label: "Read-only", type: .bool)
+            ],
+            values: ["file": "~/Projects/Deepscape/README.md", "readonly": "false"]),
+        title: "Docs", autoTitle: false, currentTitle: "notes")
 }
 
 #Preview("Title only") {

@@ -13,7 +13,11 @@ class PluginManager {
     struct AppManifest: Codable {
         var name: String
         var command: String
+        /// Legacy list of path-typed arg keys. Superseded by `properties` with `type: "path"`
+        /// (see `resolvePathsFor(appName:projectDir:)`); kept for apps that predate `properties`.
         var resolvePathsFor: [String]?
+        /// User-editable arguments surfaced in the tab Edit dialog.
+        var properties: [AppProperty]?
     }
 
     struct AppRegistration {
@@ -21,6 +25,7 @@ class PluginManager {
         var commandPath: String
         var appDir: String
         var resolvePathsFor: [String] = []
+        var properties: [AppProperty] = []
     }
 
     enum PluginError: Error, LocalizedError {
@@ -193,8 +198,18 @@ class PluginManager {
     }
 
     /// Returns the list of arg keys that should be resolved as file paths for the given app.
+    /// A `path`-typed property is the source of truth; the legacy `resolvePathsFor` manifest
+    /// list is used only for apps that declare no such properties (back-compat).
     func resolvePathsFor(appName: String, projectDir: String?) -> [String] {
-        resolveApp(name: appName, projectDir: projectDir)?.resolvePathsFor ?? []
+        guard let reg = resolveApp(name: appName, projectDir: projectDir) else { return [] }
+        let fromProps = reg.properties.filter { $0.type == .path }.map(\.key)
+        return fromProps.isEmpty ? reg.resolvePathsFor : fromProps
+    }
+
+    /// The user-editable arguments an app declares, driving the tab Edit dialog. Empty for an
+    /// app with no `properties` (its tabs then edit the title only).
+    func properties(appName: String, projectDir: String?) -> [AppProperty] {
+        resolveApp(name: appName, projectDir: projectDir)?.properties ?? []
     }
 
     // MARK: - App Registry
@@ -232,7 +247,9 @@ class PluginManager {
             debugLog("PluginManager: command not executable: \(commandPath)")
             return nil
         }
-        return AppRegistration(name: appName, commandPath: commandPath, appDir: appDir, resolvePathsFor: manifest.resolvePathsFor ?? [])
+        return AppRegistration(name: appName, commandPath: commandPath, appDir: appDir,
+                               resolvePathsFor: manifest.resolvePathsFor ?? [],
+                               properties: manifest.properties ?? [])
     }
 
     // MARK: - Process Management

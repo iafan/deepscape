@@ -317,6 +317,29 @@ extension WindowController {
                     dismiss: dismiss
                 )
             }
+        } else if case .plugin(let name) = tab.surface?.app,
+                  case let properties = PluginManager.shared.properties(appName: name, projectDir: projectDir),
+                  !properties.isEmpty {
+            // A plugin tab with declared properties edits Title + one field per property,
+            // reading and writing the surface's args. Writing new args reloads the tab (see
+            // TabViewStore.updateView). A plugin without properties falls through to titleOnly.
+            let onPluginSubmit: (String, Bool, [String: String]) -> Void = { [weak group] newTitle, autoTitle, args in
+                guard let group,
+                      let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
+                debugLog("WindowController: edit plugin tab [\(newTitle)] args=\(args)")
+                group.tabs[i].title = newTitle
+                group.tabs[i].autoTitle = autoTitle
+                group.tabs[i].updateSurface { $0.args = args }
+            }
+            SheetPresenter.present(on: window) { dismiss in
+                TabEditSheet(
+                    mode: .plugin(properties: properties, values: tab.surface?.args ?? [:]),
+                    title: tab.title, autoTitle: tab.autoTitle,
+                    currentTitle: PaneBuilder.defaultTitle(forKind: .plugin(name)),
+                    onPluginSubmit: onPluginSubmit,
+                    dismiss: dismiss
+                )
+            }
         } else {
             let onTitleSubmit: (String, Bool) -> Void = { [weak group] newTitle, autoTitle in
                 guard let group,

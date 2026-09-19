@@ -1,5 +1,7 @@
 {
     "name": "notes",
     "command": "./ds-notes",
-    "resolvePathsFor": ["file"]
+    "properties": [
+        { "key": "file", "label": "File", "type": "path", "required": true, "placeholder": "notes.md", "help": "Markdown file to edit" }
+    ]
 }
