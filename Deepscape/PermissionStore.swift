@@ -2,13 +2,14 @@
 //  PermissionStore.swift
 //  Deepscape
 //
-//  Per-origin web permission grants, backed by SQLite at `~/.deepscape/permissions.db3`.
-//  Deliberately generic: a single `permissions` table with a `feature` discriminator, so
-//  future per-origin grants (camera, mic, geolocation, …) become new rows rather than new
-//  files or tables — "every permission an origin holds" is then one `WHERE origin = ?`.
+//  Per-origin web permission grants, kept in a `permissions` table in the shared `data.db3`
+//  (the connection is owned by `Database`). Deliberately generic: a single table with a
+//  `feature` discriminator, so future per-origin grants (camera, mic, geolocation, …) become
+//  new rows rather than new files or tables — "every permission an origin holds" is then one
+//  `WHERE origin = ?`.
 //
-//  Mirrors `URLHistoryStore`'s SQLite idiom (native `SQLite3`, created on first use). Reads
-//  are synchronous off the in-memory cache; the DB is the persistent backing.
+//  Mirrors `URLHistoryStore`'s SQLite idiom. Reads are synchronous off the in-memory cache;
+//  the DB is the persistent backing.
 //
 
 import Foundation
@@ -33,17 +34,13 @@ final class PermissionStore {
     /// In-memory cache keyed by "origin\u{0}feature", loaded once at open. The consent path
     /// reads this synchronously; writes go through to SQLite immediately (grants are rare).
     private var cache: [String: (status: PermissionStatus, updatedAt: Date)] = [:]
-    private var db: OpaquePointer?
 
-    /// SQLite wants to copy bound text (the Swift string's buffer is transient).
-    private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-
-    private var dbURL: URL {
-        AppEnvironment.supportFile("permissions.db3")
-    }
+    /// The shared `data.db3` connection; all stores query the same handle.
+    private var db: OpaquePointer? { Database.shared.handle }
+    private let SQLITE_TRANSIENT = Database.transient
 
     private init() {
-        openDatabase()
+        createSchema()
         loadCache()
     }
 
@@ -80,14 +77,8 @@ final class PermissionStore {
 
     // MARK: - Persistence
 
-    private func openDatabase() {
-        guard sqlite3_open_v2(dbURL.path, &db,
-                              SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX,
-                              nil) == SQLITE_OK else {
-            debugLog("PermissionStore: failed to open \(dbURL.path): \(lastErrorMessage)")
-            db = nil
-            return
-        }
+    private func createSchema() {
+        guard let db else { return }
         let create = """
             CREATE TABLE IF NOT EXISTS permissions (
                 origin     TEXT NOT NULL,
@@ -161,8 +152,5 @@ final class PermissionStore {
         sqlite3_step(stmt)
     }
 
-    private var lastErrorMessage: String {
-        guard let db, let msg = sqlite3_errmsg(db) else { return "unknown error" }
-        return String(cString: msg)
-    }
+    private var lastErrorMessage: String { Database.shared.lastErrorMessage }
 }

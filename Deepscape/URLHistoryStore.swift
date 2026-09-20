@@ -8,8 +8,8 @@
 //  periodic timer (plus a final flush at quit) writes changed rows to disk — so the app
 //  never touches the database on the typing hot path and writes stay infrequent.
 //
-//  Storage is `~/.deepscape/data.db3` (SQLite, native on macOS via the system
-//  SQLite3 module), created automatically on first launch.
+//  Rows live in the `visits` table of the shared `data.db3` (the connection is owned by
+//  `Database`), created automatically on first launch.
 //
 
 import Foundation
@@ -25,25 +25,21 @@ final class URLHistoryStore: URLHistoryProviding, URLHistoryRecording {
     /// writes only these, then clears it, so a quiet interval costs nothing.
     private var dirtyKeys: Set<String> = []
 
-    private var db: OpaquePointer?
     private var flushTimer: Timer?
     /// How often changed history is flushed to disk. Matches `SessionManager`.
     private let flushInterval: TimeInterval = 300  // 5 minutes
     private var isTerminating = false
 
-    /// SQLite wants to copy bound text (the Swift string's buffer is transient).
-    private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-
-    private var dbURL: URL {
-        AppEnvironment.databaseFile
-    }
+    /// The shared `data.db3` connection; all stores query the same handle.
+    private var db: OpaquePointer? { Database.shared.handle }
+    private let SQLITE_TRANSIENT = Database.transient
 
     private init() {}
 
-    /// Open (creating if needed) the database, load existing rows into the cache, and start
-    /// the periodic flush. Call once at launch.
+    /// Create the table if needed, load existing rows into the cache, and start the periodic
+    /// flush. Call once at launch.
     func start() {
-        openDatabase()
+        createSchema()
         loadCache()
         startFlushTimerIfNeeded()
     }
@@ -126,14 +122,8 @@ final class URLHistoryStore: URLHistoryProviding, URLHistoryRecording {
 
     // MARK: - Persistence
 
-    private func openDatabase() {
-        guard sqlite3_open_v2(dbURL.path, &db,
-                              SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX,
-                              nil) == SQLITE_OK else {
-            debugLog("URLHistoryStore: failed to open \(dbURL.path): \(lastErrorMessage)")
-            db = nil
-            return
-        }
+    private func createSchema() {
+        guard let db else { return }
         let create = """
             CREATE TABLE IF NOT EXISTS visits (
                 url          TEXT PRIMARY KEY,
@@ -226,8 +216,5 @@ final class URLHistoryStore: URLHistoryProviding, URLHistoryRecording {
         isTerminating = true
     }
 
-    private var lastErrorMessage: String {
-        guard let db, let msg = sqlite3_errmsg(db) else { return "unknown error" }
-        return String(cString: msg)
-    }
+    private var lastErrorMessage: String { Database.shared.lastErrorMessage }
 }

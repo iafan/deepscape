@@ -79,16 +79,16 @@ keyed by origin (scheme + host + port).
   triggers the same consent prompt (not just an explicit `requestPermission()` call),
   then emits if granted. On an origin already `denied`, it no-ops per spec.
 
-**Storage — a SQLite `permissions.db3`, not `settings.json`.** Deepscape already
+**Storage — a SQLite table in `data.db3`, not `settings.json`.** Deepscape already
 splits persistence two ways: `SettingsStore` → `~/.deepscape/settings.json` is the
 human-editable, settings-window, FSEvent-synced *tunables* surface (exposed via
-`getSettings`/`setSettingValue`), while unbounded machine-local *site data* gets its
-own file (`URLHistoryStore` → `~/.deepscape/data.db3`, SQLite via the
-system `SQLite3` module). Per-origin consent is site data, so it belongs with the
+`getSettings`/`setSettingValue`), while unbounded machine-local *site data* lives in
+the shared `~/.deepscape/data.db3` (one connection owned by `Database`; `URLHistoryStore`
+holds the `visits` table there). Per-origin consent is site data, so it belongs with the
 latter — keeping it out of the settings surface/search. Plan:
 
-- A new `~/.deepscape/permissions.db3` — deliberately **generic**, so future
-  per-origin grants live in the same DB. (Today nothing else is persisted: camera/mic
+- A `permissions` table in the shared `~/.deepscape/data.db3` — deliberately **generic**,
+  so future per-origin grants live in the same table. (Today nothing else is persisted: camera/mic
   are blanket-granted in `WebView.swift`'s `requestMediaCapturePermissionFor` with no
   store or prompt — WebKit's macOS TCC prompt is the only gate. This table is a
   natural home to later give those real per-origin memory as `feature = 'camera'` /
@@ -308,7 +308,8 @@ sink or a custom per-origin permission UI. The bridge slots into the existing
       `notificationBridge` to `Coordinator`.
 - [x] Extracted shared guards into `WebFrameGuards` (`isAllowed` / `isSecureContext` /
       `originKey`); `FileSystemAPIBridge` now delegates to it.
-- [x] `~/.deepscape/permissions.db3` (SQLite, mirrors `URLHistoryStore`) — single
+- [x] `permissions` table in the shared `~/.deepscape/data.db3` (one connection via
+      `Database`, mirrors `URLHistoryStore`) — single
       `permissions(origin, feature, status, updated_at, PK(origin, feature))` table via
       `PermissionStore`, scoped by callers to `feature = .notifications`.
 - [x] Per-origin consent prompt (`NSAlert` sheet), on explicit `requestPermission()`

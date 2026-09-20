@@ -48,7 +48,7 @@ Two separate layers:
 permission once before it can post anything — a highlight or a banner. This is what
 `Notification.permission` and `Notification.requestPermission()` report. The decision
 is remembered per origin (host, plus `:port` when non-default; a `file:` page is keyed
-by its full path) in `~/.deepscape/permissions.db3`.
+by its full path) in the `permissions` table of `~/.deepscape/data.db3`.
 
 - The consent prompt appears on an explicit `Notification.requestPermission()` **and**
   lazily on the first `new Notification(...)` from an undecided origin.
@@ -128,6 +128,6 @@ if (Notification.permission === 'granted') {
   focused), the notification is suppressed by default — no ring and no banner — unless
   **Notify even when the tab is active** is enabled, which posts a non-persisted event:
   the forwarder shows a banner but the tab strip never rings.
-- Per-origin grants live in the shared `~/.deepscape/permissions.db3` (a single
-  `permissions` table keyed by origin + feature), so other per-origin permissions can
-  adopt the same store later.
+- Per-origin grants live in a single `permissions` table (keyed by origin + feature) in
+  the shared `~/.deepscape/data.db3`, so other per-origin permissions can adopt the same
+  store later.
