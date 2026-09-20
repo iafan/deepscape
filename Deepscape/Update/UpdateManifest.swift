@@ -9,21 +9,26 @@
 
 import Foundation
 
-/// Update channels. Each maps to a folder on R2 holding a `manifest.json`. Adding stable/beta later
-/// is just another case + folder — no client logic changes.
-enum UpdateChannel {
+/// Update channels. Each maps to a folder on R2 holding a `manifest.json`. `tip` gets every release
+/// (published by scripts/release.sh); `beta` gets the subset promoted into it by scripts/promote.sh.
+/// The user picks one via the `updateChannel` setting; `Updater` resolves it through `init(setting:)`.
+enum UpdateChannel: String {
     /// Public R2 host serving the update folders. Swap this one string if we move to a custom domain.
     /// Must match `PUBLIC_BASE_URL` in scripts/release.sh.
     static let publicBaseURL = "https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev"
 
     case tip
+    case beta
 
-    /// The channel's folder on R2 (matches `R2_CHANNEL` in scripts/release.sh).
-    var folder: String {
-        switch self {
-        case .tip: return "tip"
-        }
+    /// The channel named by the stored setting value, falling back to `.tip` for an empty or
+    /// unrecognized string (the schema default and the safe superset of builds).
+    init(setting: String) {
+        self = UpdateChannel(rawValue: setting) ?? .tip
     }
+
+    /// The channel's folder on R2 (matches `R2_CHANNEL` in scripts/release.sh, and the picker
+    /// option values in resources/settings/settings.json). Equals the raw value.
+    var folder: String { rawValue }
 
     var manifestURL: URL {
         URL(string: "\(Self.publicBaseURL)/\(folder)/manifest.json")!

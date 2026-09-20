@@ -21,6 +21,19 @@ system-managed `/Applications`), macOS shows its standard administrator prompt f
 
 Updates are user-initiated only — Deepscape does not check or download in the background.
 
+## Update channels
+
+**Settings → Updates → Update channel** picks which release stream **Check for Updates…** follows:
+
+- **Tip (latest)** — every release the moment it ships: the newest features and fixes, with the
+  least testing.
+- **Beta (vetted)** — hand-picked builds promoted from Tip once they’ve proven stable: fewer
+  updates, more vetting.
+
+The choice takes effect on the next check — no relaunch needed. Because a check only offers a
+strictly newer build, switching to a channel whose latest build is older than what you’re running
+reports “up to date” rather than downgrading.
+
 ## Downloads never pile up
 
 The updater keeps a single cached copy (`~/Library/Caches/<bundle id>/Updates/Deepscape.zip`

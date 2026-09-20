@@ -43,6 +43,7 @@ class AppSettings {
     let silentRedirectTimeout = Setting(key: "silentRedirect.timeout")
     let useSystemNotifications = Setting(key: "notifications.useSystem")
     let allowNotificationsWhenActive = Setting(key: "notifications.allowWhenActive")
+    let updateChannel = Setting(key: "updateChannel")
 
     // MARK: - Helpers
 

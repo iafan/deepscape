@@ -1463,6 +1463,28 @@
     ]
   },
   {
+    "name": "Updates",
+    "settings": [
+      {
+        "key": "updateChannel",
+        "name": "Update channel",
+        "description": "Which release stream “Check for Updates…” follows.\nTip: every release the moment it ships — the newest features and fixes, with the least testing.\nBeta: hand-picked builds promoted from Tip once they’ve proven stable — fewer updates, more vetting.",
+        "control": "picker",
+        "default": "tip",
+        "options": [
+          {
+            "label": "Tip",
+            "value": "tip"
+          },
+          {
+            "label": "Beta",
+            "value": "beta"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "name": "Debug",
     "settings": [
       {

@@ -29,7 +29,9 @@ final class Updater {
     /// the matching private key (~/.deepscape-release/update-private-key.pem) signs each release.
     private static let publicKeyBase64 = "gAlpF2FysH3lDtzOlCa5ImBbkNMVsiYHOaEC+6DR74g="
 
-    private let channel = UpdateChannel.tip
+    /// Resolved per check from the `updateChannel` setting, so switching channels takes effect on
+    /// the next "Check for Updates…" without relaunching.
+    private var channel: UpdateChannel { UpdateChannel(setting: AppSettings.shared.updateChannel.stringValue) }
     private let progress = ThemedProgressPanel()
     private var isChecking = false
 

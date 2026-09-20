@@ -72,8 +72,9 @@ into the `beta/` folder, rewrites the manifest's `zipURL` to the beta path (via
 `manifest.json` (manifest last), pruning beta to the newest `KEEP`. Nothing is rebuilt or re-signed
 — the Ed25519 signature covers the raw zip bytes, so it stays valid served from another folder, and
 no signing key is required. Overridable env vars: `R2_REMOTE`, `R2_BUCKET`, `FROM_CHANNEL` (default
-`tip`), `TO_CHANNEL` (default `beta`), `PUBLIC_BASE_URL`, `KEEP`. The client (`Updater.swift`) still
-checks only `tip`; consuming `beta` needs a `.beta` case in `UpdateChannel` and a build that selects it.
+`tip`), `TO_CHANNEL` (default `beta`), `PUBLIC_BASE_URL`, `KEEP`. Users pick which channel the app
+follows via **Settings → Updates → Update channel** (the `updateChannel` setting); `Updater` resolves
+it per check through `UpdateChannel(setting:)`, so both `tip` and `beta` folders are live consumers.
 
 One-time setup:
 
