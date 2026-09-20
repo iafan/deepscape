@@ -7,8 +7,10 @@ import Foundation
 
 enum GhosttyConfigSync {
 
+    /// A debug build renders its own `ghostty-<variant>-debug.conf` so its terminal tweaks
+    /// don't overwrite a stable copy's configs in the shared ~/.deepscape.
     private static func path(for name: String) -> String {
-        AppEnvironment.supportFile(name).path
+        AppEnvironment.perBuildSupportFile(name).path
     }
 
     /// Per-variant configs applied to individual surfaces so a tab set to light renders

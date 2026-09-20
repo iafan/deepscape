@@ -9,11 +9,12 @@ import Foundation
 /// re-spelled at a call site (the stores, the keymap, the ghostty configs, the plugin registry,
 /// the debug log all route through here).
 ///
-/// Debug and Release deliberately share the same `~/.deepscape`: a local debug build reads and
-/// writes the real profile (history, settings, sessions) rather than a parallel one, so testing
-/// exercises live data. The debug build is set apart only by its inverted Dock icon, not by its
-/// storage. Compiled into the `ds` CLI target as well, so the app and the CLI resolve the
-/// directory identically.
+/// Debug and Release deliberately share the same `~/.deepscape` directory rather than parallel
+/// homes, so testing exercises live data. Files a debug run must keep to itself — window session,
+/// settings, log, database, terminal configs — take a `-debug` suffix via `perBuildSupportFile`;
+/// everything else (keyboard map, plugin registry) is shared. Compiled into the `ds` CLI target
+/// as well, so the app and the CLI resolve the directory identically. See
+/// docs/internal/debug-vs-release-builds.md for the full split (bundle, icon, files).
 enum AppEnvironment {
     /// Name of the home support directory — the single knob every stored file derives from.
     static let supportDirName = ".deepscape"
