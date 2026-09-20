@@ -424,12 +424,13 @@ The folder ID is a SHA256-based hash of the project path, so it stays the same a
 Embedded terminal surfaces (`"kind": "terminal"`) are powered by [Ghostty](https://ghostty.org). Their appearance — colors, font, cursor style, etc. — is driven by Deepscape's own settings (colors, terminal style, padding) and materialized into Ghostty configuration files under `~/.deepscape/`:
 
 ```
-~/.deepscape/ghostty.conf         # app default (the global terminal style)
 ~/.deepscape/ghostty-light.conf   # light variant
 ~/.deepscape/ghostty-dark.conf    # dark variant
 ```
 
-Deepscape regenerates all three from its settings on launch and whenever settings change, using [Ghostty's configuration syntax](https://ghostty.org/docs/config) — a simple `key = value` format:
+The global terminal style is always light or dark, so the app-level default is simply whichever of these two matches it — there's no separate base file.
+
+Deepscape regenerates both from its settings on launch and whenever settings change, using [Ghostty's configuration syntax](https://ghostty.org/docs/config) — a simple `key = value` format:
 
 ```
 background = #1e1e1e

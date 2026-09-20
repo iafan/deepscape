@@ -11,17 +11,19 @@ enum GhosttyConfigSync {
         AppEnvironment.supportFile(name).path
     }
 
-    /// App-level base config (rendered for the global terminal variant). Provides the
-    /// defaults a surface uses before its per-tab theme override is applied, plus the
-    /// shared non-color settings (font, padding).
-    static let basePath = path(for: "ghostty.conf")
     /// Per-variant configs applied to individual surfaces so a tab set to light renders
     /// a light terminal while a dark tab beside it stays dark.
     static let lightPath = path(for: "ghostty-light.conf")
     static let darkPath = path(for: "ghostty-dark.conf")
 
+    /// App-level base config: the defaults a surface uses before its per-tab theme
+    /// override is applied. The global terminal style is always light or dark, so the
+    /// base is byte-identical to one of the variant files — it aliases that file rather
+    /// than writing a third copy that could drift.
+    static var basePath: String { globalVariant() == "light" ? lightPath : darkPath }
+
     /// Every managed config file, so callers (the file watcher) can react to any of them.
-    static let managedPaths = [basePath, lightPath, darkPath]
+    static let managedPaths = [lightPath, darkPath]
 
     /// The variant used for the app-level base config: `terminalStyle`, falling back to
     /// the global `style` when it's set to "inherit".
@@ -33,8 +35,10 @@ enum GhosttyConfigSync {
         return variant
     }
 
-    /// Render the base and both light/dark config files from the template. Each file is
-    /// written only if its content changed. Returns true if any file was written.
+    /// Render both light/dark config files from the template. Each file is written only if
+    /// its content changed. Returns true if any file was written. The app-level base config
+    /// is not a separate file — `basePath` aliases whichever variant matches the global
+    /// terminal style.
     @discardableResult
     static func sync() -> Bool {
         guard let templateURL = Bundle.main.resourceURL?
@@ -46,7 +50,6 @@ enum GhosttyConfigSync {
         }
 
         var changed = false
-        changed = write(template, variant: globalVariant(), to: basePath) || changed
         changed = write(template, variant: "light", to: lightPath) || changed
         changed = write(template, variant: "dark", to: darkPath) || changed
         return changed
