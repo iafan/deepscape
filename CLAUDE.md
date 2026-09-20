@@ -63,6 +63,18 @@ the repo root (not the git commit count, so history can be rewritten freely); `r
 increments it before archiving, and the "Set Build Info" phase compiles that number into
 `BuildInfo.build`.
 
+### Promoting a build to beta
+
+`release.sh` publishes to the `tip` channel. `scripts/promote.sh` promotes whatever `tip` currently
+advertises to the `beta` channel: it reads `tip/manifest.json`, server-side copies that build's zip
+into the `beta/` folder, rewrites the manifest's `zipURL` to the beta path (via
+`scripts/promote-update.mjs`), and uploads `Deepscape-<build>.zip`, `manifest.js`, then
+`manifest.json` (manifest last), pruning beta to the newest `KEEP`. Nothing is rebuilt or re-signed
+— the Ed25519 signature covers the raw zip bytes, so it stays valid served from another folder, and
+no signing key is required. Overridable env vars: `R2_REMOTE`, `R2_BUCKET`, `FROM_CHANNEL` (default
+`tip`), `TO_CHANNEL` (default `beta`), `PUBLIC_BASE_URL`, `KEEP`. The client (`Updater.swift`) still
+checks only `tip`; consuming `beta` needs a `.beta` case in `UpdateChannel` and a build that selects it.
+
 One-time setup:
 
 1. **Generate the signing key** (once, ever): `node scripts/gen-update-keys.mjs`. It writes the
