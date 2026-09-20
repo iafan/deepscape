@@ -221,8 +221,7 @@ enum KeyboardConfig {
 
     /// Prefer a user override at `~/.deepscape/keyboard.json`, else the bundled keymap.
     private static func loadConfigFile() -> KeyboardConfigFile? {
-        let userURL = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".deepscape/keyboard.json")
+        let userURL = AppEnvironment.supportFile("keyboard.json")
         if let file = decode(userURL) {
             debugLog("KeyboardConfig: loaded user keymap from ~/.deepscape/keyboard.json")
             return file

@@ -6,9 +6,7 @@
 import Foundation
 
 private let debugLogURL: URL = {
-    let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".deepscape")
-    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    let url = dir.appendingPathComponent("debug.log")
+    let url = AppEnvironment.supportFile("debug.log")
     try? Data().write(to: url) // clear on launch
     return url
 }()

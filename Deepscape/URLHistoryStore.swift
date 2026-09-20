@@ -35,10 +35,7 @@ final class URLHistoryStore: URLHistoryProviding, URLHistoryRecording {
     private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
     private var dbURL: URL {
-        let dir = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".deepscape", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("browser-history.db3")
+        AppEnvironment.supportFile("browser-history.db3")
     }
 
     private init() {}

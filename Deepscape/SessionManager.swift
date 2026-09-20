@@ -45,10 +45,7 @@ final class SessionManager {
     let didChange = PassthroughSubject<Void, Never>()
 
     private var sessionURL: URL {
-        let dir = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".deepscape", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("session.json")
+        AppEnvironment.supportFile("session.json")
     }
 
     // MARK: - Window lifecycle hooks

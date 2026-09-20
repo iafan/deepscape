@@ -8,8 +8,7 @@ import Foundation
 enum GhosttyConfigSync {
 
     private static func path(for name: String) -> String {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        return home + "/.deepscape/" + name
+        AppEnvironment.supportFile(name).path
     }
 
     /// App-level base config (rendered for the global terminal variant). Provides the

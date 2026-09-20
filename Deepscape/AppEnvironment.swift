@@ -1,0 +1,33 @@
+//
+//  AppEnvironment.swift
+//  Deepscape
+//
+
+import Foundation
+
+/// The app's home support directory, resolved in one place so `~/.deepscape/<file>` is never
+/// re-spelled at a call site (the stores, the keymap, the ghostty configs, the plugin registry,
+/// the debug log all route through here).
+///
+/// Debug and Release deliberately share the same `~/.deepscape`: a local debug build reads and
+/// writes the real profile (history, settings, sessions) rather than a parallel one, so testing
+/// exercises live data. The debug build is set apart only by its inverted Dock icon, not by its
+/// storage. Compiled into the `ds` CLI target as well, so the app and the CLI resolve the
+/// directory identically.
+enum AppEnvironment {
+    /// Name of the home support directory — the single knob every stored file derives from.
+    static let supportDirName = ".deepscape"
+
+    /// `~/.deepscape`, created on access so a caller can append a filename and write straight away.
+    static var supportDir: URL {
+        let dir = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(supportDirName, isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    /// A named file inside the support directory, e.g. `supportFile("settings.json")`.
+    static func supportFile(_ name: String) -> URL {
+        supportDir.appendingPathComponent(name)
+    }
+}

@@ -230,8 +230,8 @@ class PluginManager {
         }
 
         // Check global apps
-        let globalManifestPath = (NSHomeDirectory() as NSString)
-            .appendingPathComponent(".deepscape/apps/\(name)/manifest.json")
+        let globalManifestPath = AppEnvironment.supportDir
+            .appendingPathComponent("apps/\(name)/manifest.json").path
         return loadRegistration(manifestPath: globalManifestPath, appName: name)
     }
 

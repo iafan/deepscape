@@ -57,9 +57,8 @@ final class AdBlockManager {
         "tier2-\(converterVersion)-\(hash)"
     }
 
-    private let rulesDir: URL = FileManager.default
-        .homeDirectoryForCurrentUser
-        .appendingPathComponent(".deepscape/adblock-rules", isDirectory: true)
+    private let rulesDir: URL = AppEnvironment.supportDir
+        .appendingPathComponent("adblock-rules", isDirectory: true)
 
     /// Disk cache for the parsed tier-2 rule set, keyed by source content hash. Lets a
     /// tier-1 cache hit (which skips conversion entirely) still restore the injected engine

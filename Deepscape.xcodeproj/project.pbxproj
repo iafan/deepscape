@@ -89,6 +89,13 @@
 			);
 			target = 6BDE5C072F41000700B4C3D8 /* DeepscapePreview */;
 		};
+		6BAE111112ABCDEF00AE0001 /* Exceptions for "Deepscape" folder in "ds" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				AppEnvironment.swift,
+			);
+			target = 6B33B1A12F3EDB2A00B4C3D8 /* ds */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -97,6 +104,7 @@
 			exceptions = (
 				6B33B1852F4022B800B4C3D8 /* Exceptions for "Deepscape" folder in "Deepscape" target */,
 				6B64DEBE2F4A3C830033FF3C /* Exceptions for "Deepscape" folder in "DeepscapePreview" target */,
+				6BAE111112ABCDEF00AE0001 /* Exceptions for "Deepscape" folder in "ds" target */,
 			);
 			path = Deepscape;
 			sourceTree = "<group>";
@@ -522,7 +530,7 @@
 		6B33B1582F3EDB2F00B4C3D8 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIconDebug;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Deepscape/Deepscape.entitlements;
 				CODE_SIGN_STYLE = Automatic;
@@ -561,7 +569,7 @@
 					Carbon,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.ittylab.Deepscape;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = "Deepscape-Debug";
 				REGISTER_APP_GROUPS = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -709,7 +717,7 @@
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Deepscape.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Deepscape";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Deepscape-Debug.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Deepscape-Debug";
 			};
 			name = Debug;
 		};

@@ -19,8 +19,7 @@ class SettingsStore {
     var onExternalChange: (() -> Void)?
 
     init() {
-        let dir = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".deepscape")
+        let dir = AppEnvironment.supportDir
         dirPath = dir.path
         fileURL = dir.appendingPathComponent("settings.json")
     }
