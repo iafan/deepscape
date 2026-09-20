@@ -14,7 +14,7 @@
 
 import Foundation
 
-/// One remembered location. Mirrors a row of `browser-history.db3`.
+/// One remembered location. Mirrors a row of `data.db3`.
 struct URLHistoryEntry: Identifiable, Equatable {
     var url: URL
     /// Last known page title. May be empty until a titled visit is recorded.

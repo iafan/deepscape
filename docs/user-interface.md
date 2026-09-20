@@ -57,7 +57,7 @@ Right-click a browser tab and choose **Show URL Bar** to reveal an in-content ad
 
 As you type in the address field, a popup suggests places you've been before, matched against the site's domain, URL, and page title. Suggestions are ranked by how often you've visited them, so a frequently used site surfaces from a single letter — type `y` and `youtube.com` leads the list once it's your most-visited `y…` site. The popup stays hidden until you type; an empty field shows nothing. Use ↑/↓ to move through the list and Return to open the highlighted suggestion (or press Return with nothing highlighted to go to exactly what you typed); Esc dismisses the popup, and clicking a row opens it. Forward-delete (fn+Delete) on a highlighted suggestion forgets that entry from history.
 
-History is kept in `~/.deepscape/browser-history.db3` (created automatically) and records the URL, last known page title, when it was first and last visited, and a visit count. History records only pages you navigate to explicitly — a web page (`http`/`https`) or local file (`file://`) you go to from the address bar, the Home button, a suggestion, a link, or a form submission (a redirect records where it lands). Pages that open on their own aren't counted: automatic redirects, tabs restored from your last session, and workspace-configured tabs — nor are search-result pages. The database is updated in the background a few minutes after changes and once more at quit.
+History is kept in `~/.deepscape/data.db3` (created automatically) and records the URL, last known page title, when it was first and last visited, and a visit count. History records only pages you navigate to explicitly — a web page (`http`/`https`) or local file (`file://`) you go to from the address bar, the Home button, a suggestion, a link, or a form submission (a redirect records where it lands). Pages that open on their own aren't counted: automatic redirects, tabs restored from your last session, and workspace-configured tabs — nor are search-result pages. The database is updated in the background a few minutes after changes and once more at quit.
 
 ### Links that open new tabs or windows
 
@@ -225,7 +225,7 @@ The **Layout** menu (in the menu bar, right after **Edit**) exports and imports 
 
 Each submenu also has **Copy** and **Paste**, which move the same JSON through the clipboard instead of a file — **Window › Copy/Paste** for the whole window (Paste opens a new window), and **Current Tab › Copy/Paste** for the selected tab (Paste adds a new tab). This makes it easy to duplicate a layout between windows.
 
-Import and Paste accept either form: a window layout can be brought in as a tab (its content becomes the tab), and a tab layout can be brought in as a window. When the JSON is malformed or isn't a valid layout, nothing happens and the reason is written to the debug log (`~/.deepscape/debug.log`).
+Import and Paste accept either form: a window layout can be brought in as a tab (its content becomes the tab), and a tab layout can be brought in as a window. When the JSON is malformed or isn't a valid layout, nothing happens and the reason is written to the session log (`~/.deepscape/session.log`).
 
 You can also load a layout straight into a blank tab: on the start page (where you choose **Browser** or **Terminal**), press **⌘O** to pick a JSON file, or **⌘V** to paste one from the clipboard, and its layout replaces that tab's content in place.
 

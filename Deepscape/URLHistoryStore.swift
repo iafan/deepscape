@@ -8,7 +8,7 @@
 //  periodic timer (plus a final flush at quit) writes changed rows to disk — so the app
 //  never touches the database on the typing hot path and writes stay infrequent.
 //
-//  Storage is `~/.deepscape/browser-history.db3` (SQLite, native on macOS via the system
+//  Storage is `~/.deepscape/data.db3` (SQLite, native on macOS via the system
 //  SQLite3 module), created automatically on first launch.
 //
 
@@ -35,7 +35,7 @@ final class URLHistoryStore: URLHistoryProviding, URLHistoryRecording {
     private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
     private var dbURL: URL {
-        AppEnvironment.supportFile("browser-history.db3")
+        AppEnvironment.databaseFile
     }
 
     private init() {}

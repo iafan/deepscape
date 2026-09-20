@@ -10,14 +10,14 @@ cd tools/log-colorizer && go build -o dist/log-colorizer .
 
 ## Usage
 
-Pipe `tail -f` through it:
+Pipe `tail -f` through it (a debug build logs to `session-debug.log` instead):
 
 ```
-tail -f ~/.deepscape/debug.log | ./tools/log-colorizer/dist/log-colorizer
+tail -f ~/.deepscape/session.log | ./tools/log-colorizer/dist/log-colorizer
 ```
 
 Or use it in a Deepscape terminal tab:
 
 ```json
-{ "title": "Logs", "app": "terminal", "command": "tail -f ~/.deepscape/debug.log | ./tools/log-colorizer/dist/log-colorizer" }
+{ "title": "Logs", "app": "terminal", "command": "tail -f ~/.deepscape/session.log | ./tools/log-colorizer/dist/log-colorizer" }
 ```

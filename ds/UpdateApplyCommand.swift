@@ -126,7 +126,7 @@ class UpdateApplyCommand: Command {
 
     private func log(_ message: String) {
         // Best-effort append to the same debug log the app uses, since this runs detached.
-        let logURL = AppEnvironment.supportFile("debug.log")
+        let logURL = AppEnvironment.logFile
         let line = "\(ISO8601DateFormatter().string(from: Date())) ds apply-update: \(message)\n"
         guard let data = line.data(using: .utf8) else { return }
         if let handle = try? FileHandle(forWritingTo: logURL) {

@@ -33,7 +33,7 @@ enum MediaCaptureShim {
                 var md = navigator.mediaDevices;
 
                 // Announce the downgrade once per page, the first time the page queries or
-                // requests media — a breadcrumb in debug.log (the console logger forwards it)
+                // requests media — a breadcrumb in the session log (the console logger forwards it)
                 // confirming the shim was active for a given call.
                 var announced = false;
                 function announce() {

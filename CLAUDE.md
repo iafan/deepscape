@@ -83,8 +83,11 @@ One-time setup:
 ## Logging
 
 Use `debugLog("message")` (defined in `DebugLog.swift`) for debug logging.
-Logs are written to `~/.deepscape/debug.log` with millisecond timestamps and
-auto-cleared on each app launch. Messages should start with the class name,
+Logs are written to the session log with millisecond timestamps and auto-cleared
+on each app launch. There are two, so a debug build running beside a stable copy
+never overwrites its trace: a release build writes `~/.deepscape/session.log`, a
+debug build writes `~/.deepscape/session-debug.log` (the path comes from
+`AppEnvironment.logFile`). Messages should start with the class name,
 e.g. `debugLog("ConfigSyncManager: loaded 3 config(s)")`.
 
 When debugging event loops or UI timing issues (focus, first-responder, mouse

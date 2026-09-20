@@ -75,7 +75,7 @@ Two pieces of temporary instrumentation (reverted; rebuild them to measure again
    `WebView: loaded <url> in <N>ms — adblock on (<L> list(s), <C> cosmetic + <R> redirect)`.
    This is the headline number and ties each load to the blocking state.
 
-2. **Per-engine JS timing → `debug.log`.** A `dsPerf(msg)` helper posts to a
+2. **Per-engine JS timing → `session.log`.** A `dsPerf(msg)` helper posts to a
    `WKScriptMessageHandler` named `adblockPerf`, **registered in both content worlds** (the
    page world for scriptlets/redirect, the isolated world for cosmetics); the Swift handler
    writes `debugLog("AdBlock JS: \(body)")`. Each engine times its documentStart work with
@@ -89,7 +89,7 @@ Two pieces of temporary instrumentation (reverted; rebuild them to measure again
 mv ~/.deepscape/adblock-rules ~/.deepscape/adblock-rules.off   # off
 mv ~/.deepscape/adblock-rules.off ~/.deepscape/adblock-rules   # on
 ```
-`debug.log` auto-clears on launch, so each reopen is a clean capture. Load the target site
+`session.log` auto-clears on launch, so each reopen is a clean capture. Load the target site
 **alone** to avoid tab-restore contention. Bisect rule categories by stripping lines from the
 lists (`grep -vE '#[@$?%]{0,3}#'` removes cosmetics; `grep -vE 'redirect'` removes redirect
 rules) into the rules folder, keeping originals aside.

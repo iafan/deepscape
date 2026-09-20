@@ -23,7 +23,7 @@ Contributing factors observed:
 
 `SystemHealthMonitor` (added alongside this doc) now logs memory-pressure transitions, app
 footprint, and WebKit helper-process churn (including GPU-process crashes) to
-`~/.deepscape/debug.log`. This document proposes the actual mitigation: **evict background
+`~/.deepscape/session.log`. This document proposes the actual mitigation: **evict background
 webviews under memory pressure and restore them on demand.**
 
 ## Goals

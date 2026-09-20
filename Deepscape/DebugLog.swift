@@ -6,7 +6,7 @@
 import Foundation
 
 private let debugLogURL: URL = {
-    let url = AppEnvironment.supportFile("debug.log")
+    let url = AppEnvironment.logFile
     try? Data().write(to: url) // clear on launch
     return url
 }()
@@ -29,8 +29,8 @@ private let debugLogHandle: FileHandle? = {
 /// or racing on the shared handle.
 private let debugLogQueue = DispatchQueue(label: "com.deepscape.debuglog")
 
-/// Appends a timestamped line to ~/.deepscape/debug.log.
-/// The file is cleared on each app launch.
+/// Appends a timestamped line to the session log (~/.deepscape/session.log, or
+/// session-debug.log for a debug build). The file is cleared on each app launch.
 ///
 /// The message string is built on the caller (an `@autoclosure` so no separate closure is
 /// needed at the call site), but the file write is dispatched onto a serial queue — so the

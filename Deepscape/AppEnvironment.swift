@@ -58,4 +58,12 @@ enum AppEnvironment {
 
     /// The settings file — a debug build's preference tweaks stay out of a stable copy's.
     static var settingsFile: URL { perBuildSupportFile("settings.json") }
+
+    /// The debug log file (cleared on each launch — see DebugLog). A debug build writes
+    /// `session-debug.log` so its trace stays separate from a stable copy's `session.log`.
+    static var logFile: URL { perBuildSupportFile("session.log") }
+
+    /// The app's SQLite database (URL history today). A debug build uses `data-debug.db3`
+    /// so its browsing doesn't fold into a stable copy's history.
+    static var databaseFile: URL { perBuildSupportFile("data.db3") }
 }

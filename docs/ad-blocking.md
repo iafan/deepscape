@@ -108,7 +108,7 @@ Some uBlock Origin features still have no equivalent and are skipped:
 - **Scriptlets outside the supported set** above are skipped.
 
 Skipped rules never break a list — Deepscape logs a summary of what was converted and what
-was skipped to `~/.deepscape/debug.log` on each compile, e.g.:
+was skipped to `~/.deepscape/session.log` on each compile, e.g.:
 
 ```
 AdBlockManager: ready — 3 list(s) compiled from 9 file(s) — block=130195 except=2951 hide(tier1)=25033 tier2=5197 unsupported=2506 regexErrors=67 — read+convert 1650ms, compile 900ms, total 2600ms

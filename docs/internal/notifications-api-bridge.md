@@ -83,7 +83,7 @@ keyed by origin (scheme + host + port).
 splits persistence two ways: `SettingsStore` → `~/.deepscape/settings.json` is the
 human-editable, settings-window, FSEvent-synced *tunables* surface (exposed via
 `getSettings`/`setSettingValue`), while unbounded machine-local *site data* gets its
-own file (`URLHistoryStore` → `~/.deepscape/browser-history.db3`, SQLite via the
+own file (`URLHistoryStore` → `~/.deepscape/data.db3`, SQLite via the
 system `SQLite3` module). Per-origin consent is site data, so it belongs with the
 latter — keeping it out of the settings surface/search. Plan:
 
