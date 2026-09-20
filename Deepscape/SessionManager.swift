@@ -2,7 +2,8 @@
 //  SessionManager.swift
 //  Deepscape
 //
-//  Persists the set of open windows to ~/.deepscape/session.json and restores them at
+//  Persists the set of open windows to ~/.deepscape/session.json (session-debug.json for a
+//  debug build, so it never clobbers a stable copy's layout) and restores them at
 //  launch. A single file mirrors the currently-open windows, in front-to-back order:
 //  a config-backed window is stored as a path reference (reopened from its project file,
 //  keeping live-reload), while an ad-hoc window is stored as its full inline layout.
@@ -44,9 +45,7 @@ final class SessionManager {
     /// fires just *before* the mutation, so defer reads (e.g. debounce on the main runloop).
     let didChange = PassthroughSubject<Void, Never>()
 
-    private var sessionURL: URL {
-        AppEnvironment.supportFile("session.json")
-    }
+    private var sessionURL: URL { AppEnvironment.sessionFile }
 
     // MARK: - Window lifecycle hooks
 

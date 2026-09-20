@@ -30,4 +30,32 @@ enum AppEnvironment {
     static func supportFile(_ name: String) -> URL {
         supportDir.appendingPathComponent(name)
     }
+
+    /// True in a local debug build (the `Deepscape-Debug` product). The two builds share
+    /// ~/.deepscape, so this gates the few files a debug run must keep to itself — the window
+    /// session above all — to avoid overwriting a stable copy's layout while testing.
+    static var isDebugBuild: Bool {
+        #if DEBUG
+        return true
+        #else
+        return false
+        #endif
+    }
+
+    /// A support file a debug build keeps to itself: `<base>-debug.<ext>` for a debug build,
+    /// `<base>.<ext>` otherwise, both in the shared directory. For state a debug run must not
+    /// share with a stable copy sitting in the same ~/.deepscape (window layout, preferences).
+    static func perBuildSupportFile(_ name: String) -> URL {
+        guard isDebugBuild else { return supportFile(name) }
+        let ns = name as NSString
+        let ext = ns.pathExtension
+        let base = ns.deletingPathExtension
+        return supportFile(ext.isEmpty ? "\(base)-debug" : "\(base)-debug.\(ext)")
+    }
+
+    /// The window-session file to restore from and persist to.
+    static var sessionFile: URL { perBuildSupportFile("session.json") }
+
+    /// The settings file — a debug build's preference tweaks stay out of a stable copy's.
+    static var settingsFile: URL { perBuildSupportFile("settings.json") }
 }

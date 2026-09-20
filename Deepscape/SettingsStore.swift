@@ -19,9 +19,8 @@ class SettingsStore {
     var onExternalChange: (() -> Void)?
 
     init() {
-        let dir = AppEnvironment.supportDir
-        dirPath = dir.path
-        fileURL = dir.appendingPathComponent("settings.json")
+        dirPath = AppEnvironment.supportDir.path
+        fileURL = AppEnvironment.settingsFile
     }
 
     // MARK: - Read
