@@ -431,11 +431,11 @@ final class SurfaceRegistry {
         coordinators[surfaceID]?.wkWebView ?? pluginCoordinators[surfaceID]?.wkWebView
     }
 
-    /// The `WKWebView` of a *browser* surface only, for features that drive injected page
-    /// scripts directly (keyboard hint navigation). Plugin surfaces are excluded: they don't
-    /// carry the browser content scripts these features call into.
-    func browserWebView(for surfaceID: UUID) -> WKWebView? {
-        coordinators[surfaceID]?.wkWebView
+    /// The hint-navigation coordinator of a browser surface, for the leader `n` command to drive
+    /// (see HintNavigationController). Plugin surfaces are excluded — only browser tabs carry the
+    /// hint content script and its per-tab coordinator.
+    func hintController(forSurface surfaceID: UUID) -> HintNavigationController? {
+        coordinators[surfaceID]?.hintController
     }
 
     /// Destroy surfaces whose reap deadline has passed. Called after every GC/close (so a

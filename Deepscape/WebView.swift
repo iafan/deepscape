@@ -304,6 +304,8 @@ enum WebView {
                 config.userContentController.removeScriptMessageHandler(forName: name)
                 config.userContentController.removeScriptMessageHandler(forName: name, contentWorld: .page)
             }
+            // Hint navigation's handler lives in its own isolated world, not `.page`.
+            config.userContentController.removeScriptMessageHandler(forName: HintNavigation.handlerName, contentWorld: HintNavigation.world)
         }
         // Browsing-session isolation: a non-default store (e.g. a privacy window's ephemeral
         // in-memory store) keeps this tab's cookies/storage/cache out of normal browsing. A
@@ -334,6 +336,10 @@ enum WebView {
             coordinator?.setStatus(LinkHoverBridge.statusText(for: href), from: .linkHover)
         }
         config.userContentController.add(coordinator.linkHoverBridge, contentWorld: .page, name: LinkHoverBridge.handlerName)
+        // Hint navigation (all frames): the handler lives in the isolated hint world so the page
+        // world can't reach it. Frames post `register`/`scroll` here; native drives them back via
+        // evaluateJavaScript(in: frame, in: world). See HintNavigationController.
+        config.userContentController.add(coordinator.hintController, contentWorld: HintNavigation.world, name: HintNavigation.handlerName)
         config.userContentController.add(coordinator, contentWorld: .page, name: PrintPageSizeProbe.handlerName)
         addAllScripts(to: config.userContentController, injectScripts: injectScripts)
         // Caller-supplied scripts (e.g. a probe's document-visibility spoof) — added last so
@@ -394,6 +400,7 @@ enum WebView {
         coordinator.notificationBridge.webView = webView
         coordinator.notificationBridge.coordinator = coordinator
         coordinator.linkHoverBridge.webView = webView
+        coordinator.hintController.webView = webView
         coordinator.currentURL = url
         coordinator.currentInjectScripts = injectScripts
         return (container, webView, coordinator)
@@ -458,6 +465,10 @@ enum WebView {
         let notificationBridge = NotificationAPIBridge()
         let wakeBridge = MediaWakeBridge()
         let linkHoverBridge = LinkHoverBridge()
+        /// Native coordinator for keyboard hint navigation across this tab's frames (see
+        /// HintNavigationController). Its `hintNav` message handler and per-frame driving are set
+        /// up in `createWebView`; `LeaderKeyManager+HintNavigation` drives it.
+        let hintController = HintNavigationController()
         /// The printing frame's `@page` size (CSS px, nil = no `@page`) and when it arrived, set by
         /// the `printPageSize` handler from the injected `window.print()` wrapper (see
         /// PrintPageSizeProbe) and consumed by the print SPI to size the paper. `awaitingPrintPageSize`
@@ -875,6 +886,9 @@ enum WebView {
             committedURL = webView.url
             // A committed document carries no hovered link yet; drop the previous page's.
             setStatus(nil, from: .linkHover)
+            // The new document tree makes the old subframe handles stale; drop them (and end any
+            // in-flight hint session).
+            hintController.clearFrames()
             // Grow URL-bar history only for a user-initiated arrival (see explicitLoadPending);
             // the committed URL is where any server-redirect chain actually landed. Then reset
             // the intent flags so a later page-driven navigation isn't misread as explicit.

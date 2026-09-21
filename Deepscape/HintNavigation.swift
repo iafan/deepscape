@@ -2,20 +2,27 @@
 //  HintNavigation.swift
 //  Deepscape
 //
-//  Keyboard "hint" navigation. On demand, the page overlays a short letter
-//  label on every clickable target; typing a label activates that target. The DOM work lives
-//  in an injected content script exposing `window.__dsHints` (enter / key / back / exit);
-//  native drives it — `LeaderKeyManager+HintNavigation` evaluates those calls and forwards
-//  the letters the user types. Injection is gated by the `keyboardHintNavigation` setting
-//  (see WebView.addAllScripts), read live so a fresh page reflects it — mirrors LinkHoverBridge.
+//  Keyboard "hint" navigation. On demand, the page overlays a short letter label on every
+//  clickable target; typing a label activates that target. The DOM work lives in an injected
+//  content script exposing `window.__dsHints`; native (`HintNavigationController`) coordinates
+//  it. Injection is gated by the `keyboardHintNavigation` setting (see WebView.addAllScripts),
+//  read live so a fresh page reflects it — mirrors LinkHoverBridge.
 //
 //  The script runs in an ISOLATED content world (`world`), so page CSS/JS can't restyle the
-//  overlay, spoof an activation, or read the matching buffer; the overlay itself lives in a
+//  overlay, spoof an activation, or read the matching state; the overlay itself lives in a
 //  Shadow DOM for the same reason. DOM access and synthetic-event dispatch still reach the
 //  page — events fire on the shared DOM nodes regardless of world — so the page's own click /
 //  mousedown handlers run, which is why a bare `<div>` wired up with addEventListener (no
 //  inline onclick, invisible to the DOM) still activates: it's hinted via the cursor:pointer
 //  heuristic and driven by a full pointer/mouse event sequence.
+//
+//  Cross-frame: the script is injected into EVERY frame (`forMainFrameOnly: false`), each frame
+//  autonomous — it collects and hints its own document in its own coordinate space. Native is
+//  the coordinator (`HintNavigationController`): each frame registers via the `hintNav` message
+//  handler so native learns its `WKFrameInfo`, then native drives every frame directly with
+//  `evaluateJavaScript(in: frame, in: world)` — `collect` → assign a globally prefix-free label
+//  slice → `paint` → `type` / `activate`. No `window.postMessage` between frames (that lives in
+//  the page world); coordination is native-only, so it stays private to the isolated world.
 //
 
 import WebKit
@@ -23,21 +30,24 @@ import WebKit
 enum HintNavigation {
     /// The isolated world the content script and every `__dsHints` call share. Both the
     /// injected script and native's `evaluateJavaScript` must target this same world for the
-    /// `window.__dsHints` global defined by one to be visible to the other.
+    /// `window.__dsHints` global defined by one to be visible to the other. The `hintNav`
+    /// message handler is registered in this world too, so the page world can't reach it.
     static let world = WKContentWorld.world(name: "DeepscapeHints")
+
+    /// The message-handler name each frame posts to (`register` at load so native learns the
+    /// frame's `WKFrameInfo`; `scroll` while hinting). See `HintNavigationController`.
+    static let handlerName = "hintNav"
 
     /// The `keyboard.json` layer name for hint navigation's modal letter layer, entered by the
     /// leader `n` (`hint.enter`) and torn down when the leader session ends.
     static let layerName = "hint"
 
-    /// Injected dormant at document start: it only defines `window.__dsHints`; the overlay is
-    /// built lazily when `enter()` is called (by which point the DOM is ready). v1 is main-frame
-    /// only — cross-frame hints (each frame computing its own labels, a coordinator merging and
-    /// routing keys) are a deliberate follow-up.
+    /// Injected dormant at document start into every frame: it defines `window.__dsHints` and
+    /// registers the frame with native; the overlay is built lazily when native calls `paint`.
     static let userScript = WKUserScript(
         source: jsSource,
         injectionTime: .atDocumentStart,
-        forMainFrameOnly: true,
+        forMainFrameOnly: false,
         in: world
     )
 
@@ -45,28 +55,33 @@ enum HintNavigation {
     (function () {
       if (window.__dsHints) return;
 
-      // Home-row-biased alphabet: the first targets get single-key labels,
-      // busy pages spill to two. The label set the generator returns is prefix-free, so a
-      // typed prefix never collides with a complete shorter label.
-      var ALPHABET = "sadfjklewcmpgh";
       var CLICK_ROLES = { button: 1, link: 1, checkbox: 1, radio: 1, menuitem: 1,
         menuitemcheckbox: 1, menuitemradio: 1, tab: 1, switch: 1, option: 1 };
 
-      var STILL_MS = 200;     // quiet period after the last scroll before hints are recomputed
+      // A stable id for THIS document, returned by `collect` so native can drop duplicate frame
+      // handles that resolve to it — a stale about:blank `WKFrameInfo` for an <iframe> whose
+      // src/srcdoc later loaded still evaluates in the current document, and two handles hitting
+      // it would double-count every target.
+      var FRAME_ID = Math.random().toString(36).slice(2) + "-" + Date.now().toString(36);
 
-      var active = false;
+      // Badge style, supplied by native (via `collect`) from the tab's resolved theme: find-match
+      // bg/fg, the regular UI font, and a size 0.75× the body size. Fallbacks only apply if a
+      // call ever arrives without them.
+      var theme = { bg: "#fde047", fg: "#000000",
+                    font: "ui-monospace,SFMono-Regular,Menlo,monospace", fontSize: 11 };
+
+      var targets = [];       // elements from the last collect(), awaiting labels
       var hints = [];         // { el, label, tag }
-      var buffer = "";        // letters typed so far
       var host = null;        // shadow-DOM overlay host
       var root = null;        // its shadow root
       var styleEl = null;     // the shared <style> inside the shadow root
-      var settleTimer = null; // pending "scrolling stopped" recompute
-      var onMotion = null;    // the scroll/resize listener, while installed
-      // Overlay style, supplied by native from the tab's resolved theme: find-match bg/fg, the
-      // regular UI font, and a size 0.75× the body size. The fallbacks only apply if `enter` is
-      // ever called without them.
-      var theme = { bg: "#fde047", fg: "#000000",
-                    font: "ui-monospace,SFMono-Regular,Menlo,monospace", fontSize: 11 };
+      var active = false;     // has painted hints (owns the scroll listener)
+      var scrolled = false;   // posted a scroll to native since the last paint
+      var listening = false;  // scroll/resize listeners installed
+
+      function post(msg) {
+        try { window.webkit.messageHandlers.hintNav.postMessage(msg); } catch (e) {}
+      }
 
       function isTextInput(el) {
         if (el.isContentEditable) return true;
@@ -103,10 +118,9 @@ enum HintNavigation {
         return false;
       }
 
-      // Every clickable element whose box is on screen and not fully covered by something else.
-      // Re-run on `enter` and again each time scrolling stills, so the labels always describe the
-      // interactive elements the *current* viewport shows.
-      function collect() {
+      // Every clickable element whose box is on screen (in THIS frame's viewport) and not fully
+      // covered. Re-run on each collect, so the labels describe what the current viewport shows.
+      function collectTargets() {
         var out = [];
         var vw = window.innerWidth, vh = window.innerHeight;
         var els = document.querySelectorAll("*");
@@ -117,8 +131,6 @@ enum HintNavigation {
           if (r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw) continue;
           var cs = getComputedStyle(el);
           if (!isClickable(el, cs)) continue;
-          // Skip an element hidden behind an overlay: the topmost element at a point near its
-          // corner must be it, its descendant, or its ancestor.
           var x = Math.min(Math.max(r.left + Math.min(r.width / 2, 8), 1), vw - 1);
           var y = Math.min(Math.max(r.top + Math.min(r.height / 2, 8), 1), vh - 1);
           var top = document.elementFromPoint(x, y);
@@ -126,24 +138,6 @@ enum HintNavigation {
           out.push(el);
         }
         return out;
-      }
-
-      // Label generator: breadth-first over the alphabet — each string is a char PREPENDED to a
-      // popped shorter one, and every string used as a parent is dropped from the result. Each
-      // result is then REVERSED, which is what makes the set prefix-free under left-to-right
-      // typing: a multi-char label's shared leading char is one that was consumed as a parent (so
-      // its single-char form isn't in the set), so no single-char label is a prefix of a longer
-      // one — you get "f" and "sf", never "f" and "fs". Prefix-free is the invariant `key` relies
-      // on: pressing a single-char label fires it at once, with no ambiguity against a longer one.
-      function hintStrings(count) {
-        var out = [""], offset = 0;
-        while (out.length - offset < count || out.length === 1) {
-          var h = out[offset++];
-          for (var i = 0; i < ALPHABET.length; i++) out.push(ALPHABET[i] + h);
-        }
-        return out.slice(offset, offset + count).map(function (s) {
-          return s.split("").reverse().join("");
-        }).sort();
       }
 
       // Badge painted in the tab's find-match colors, so a hint reads like a highlighted search
@@ -165,8 +159,6 @@ enum HintNavigation {
         }
       }
 
-      // The overlay host and its shadow root persist for the whole hint session; `paint`
-      // replaces the badges inside it. Starts transparent — `paint` fades it in.
       function buildHost() {
         host = document.createElement("div");
         host.style.cssText = "position:fixed;top:0;left:0;width:0;height:0;margin:0;padding:0;" +
@@ -178,15 +170,9 @@ enum HintNavigation {
         (document.body || document.documentElement).appendChild(host);
       }
 
-      // (Re)collect the current viewport's targets, label them, and paint their badges — reusing
-      // pre-collected `targets` when the caller already has them. Resets the typed buffer, since a
-      // fresh collection renumbers the labels. Returns the target count.
-      function paint(targets) {
-        targets = targets || collect();
-        var labels = hintStrings(targets.length);
-        hints = targets.map(function (el, i) { return { el: el, label: labels[i], tag: null }; });
-        buffer = "";
-        // Replace the badges, keeping the shared <style> (the shadow root's first child).
+      // Build a badge per hint at its target's current rect, and fade the overlay in.
+      function renderTags() {
+        styleEl.textContent = css();  // theme may have changed since the host was built
         while (root.lastChild && root.lastChild !== styleEl) root.removeChild(root.lastChild);
         for (var i = 0; i < hints.length; i++) {
           var h = hints[i];
@@ -200,42 +186,12 @@ enum HintNavigation {
           h.tag = tag;
         }
         host.style.opacity = "1";
-        return hints.length;
       }
 
-      // Content is moving (scroll or resize): hide at once — a fixed-position badge would
-      // otherwise drift off its target, and a typed letter would match a stale label — then
-      // recompute and repaint once things still (the new viewport may show different elements).
-      // Capture phase, so scrolling a nested `overflow:auto` container counts, not just the page.
-      function handleMotion() {
-        if (!active) return;
-        buffer = "";
-        hints = [];              // stale until repaint — typed letters no-op meanwhile
-        host.style.opacity = "0";
-        if (settleTimer) clearTimeout(settleTimer);
-        settleTimer = setTimeout(function () {
-          settleTimer = null;
-          if (active) paint();   // fades itself back in
-        }, STILL_MS);
-      }
-
-      // Show only labels still matching the buffer, advancing their struck-through prefix.
-      function refresh() {
-        for (var i = 0; i < hints.length; i++) {
-          var h = hints[i];
-          if (h.label.indexOf(buffer) === 0) {
-            h.tag.style.display = "";
-            renderLabel(h.tag, h.label, buffer.length);
-          } else {
-            h.tag.style.display = "none";
-          }
-        }
-      }
-
-      // Fire a full pointer/mouse/click sequence so handlers listening on any of those edges
-      // run (menus that open on mousedown, SPA click handlers, plain links alike). Text fields
-      // are focused instead, with the caret at the end.
-      function activate(el) {
+      // Fire a full pointer/mouse/click sequence so handlers listening on any of those edges run
+      // (menus that open on mousedown, SPA click handlers, plain links alike). Text fields are
+      // focused instead, with the caret at the end.
+      function fire(el) {
         if (isTextInput(el)) {
           try { el.focus(); } catch (e) {}
           try { var v = el.value; if (v != null) el.selectionStart = el.selectionEnd = v.length; } catch (e) {}
@@ -261,27 +217,37 @@ enum HintNavigation {
         }
       }
 
+      function onScroll() {
+        // One notification per scroll burst: native hides all frames and re-collects on stillness.
+        if (!active || scrolled) return;
+        scrolled = true;
+        post({ type: "scroll" });
+      }
+      function ensureListeners() {
+        if (listening) return;
+        window.addEventListener("scroll", onScroll, true);  // capture: nested scrollers count too
+        window.addEventListener("resize", onScroll, true);
+        listening = true;
+      }
+
       function teardown() {
-        if (onMotion) {
-          window.removeEventListener("scroll", onMotion, true);
-          window.removeEventListener("resize", onMotion, true);
-          onMotion = null;
+        if (listening) {
+          window.removeEventListener("scroll", onScroll, true);
+          window.removeEventListener("resize", onScroll, true);
+          listening = false;
         }
-        if (settleTimer) { clearTimeout(settleTimer); settleTimer = null; }
         if (host && host.parentNode) host.parentNode.removeChild(host);
-        host = null;
-        root = null;
-        styleEl = null;
-        hints = [];
-        buffer = "";
-        active = false;
+        host = null; root = null; styleEl = null;
+        targets = []; hints = [];
+        active = false; scrolled = false;
       }
 
       window.__dsHints = {
-        // Paint the overlay and return the number of targets (0 = nothing to hint; native then
-        // stays out of capture mode). `opts` carries the badge style: `bg`/`fg` (find-match
-        // colors), `font` (regular UI font stack), `fontSize` (px).
-        enter: function (opts) {
+        // Collect this frame's on-screen targets for the current viewport, storing them (and the
+        // badge style) for a following `paint`. Returns `{ n, id }`: the count so native can size
+        // and slice the global, prefix-free label set across all frames, and this document's id so
+        // native can dedup frame handles that resolve to the same document (see FRAME_ID).
+        collect: function (opts) {
           try {
             if (opts) {
               if (opts.bg) theme.bg = opts.bg;
@@ -289,48 +255,69 @@ enum HintNavigation {
               if (opts.font) theme.font = opts.font;
               if (opts.fontSize) theme.fontSize = opts.fontSize;
             }
-            if (active) teardown();
-            var targets = collect();
-            if (targets.length === 0) return 0;   // nothing to hint; native won't enter the layer
-            buildHost();
-            paint(targets);
+            targets = collectTargets();
+            return { n: targets.length, id: FRAME_ID };
+          } catch (e) { targets = []; return { n: 0, id: FRAME_ID }; }
+        },
+        // Assign native's label slice to the collected targets (by index) and paint. `labels`
+        // length matches the count `collect` returned; an empty slice clears this frame's overlay.
+        paint: function (labels) {
+          try {
+            if (!host) buildHost();
+            hints = [];
+            for (var i = 0; i < targets.length && i < labels.length; i++) {
+              hints.push({ el: targets[i], label: labels[i], tag: null });
+            }
+            renderTags();
             active = true;
-            // Fade out while the page scrolls, recompute once it stills (see handleMotion).
-            onMotion = handleMotion;
-            window.addEventListener("scroll", onMotion, true);
-            window.addEventListener("resize", onMotion, true);
-            return hints.length;
-          } catch (e) { teardown(); return 0; }
+            scrolled = false;
+            ensureListeners();
+            return true;
+          } catch (e) { teardown(); return false; }
         },
-        // Feed one typed letter. Returns "activated" once the prefix is unique (the target is
-        // clicked and the overlay removed), else "typing". An invalid key is ignored (buffer
-        // unchanged) rather than cancelling.
-        key: function (ch) {
-          if (!active) return "dismiss";
-          var c = (ch || "").toLowerCase();
-          if (c.length !== 1) return "typing";
-          var next = buffer + c;
-          var matches = hints.filter(function (h) { return h.label.indexOf(next) === 0; });
-          if (matches.length === 0) return "typing";
-          buffer = next;
-          if (matches.length === 1) {
-            var el = matches[0].el;
-            teardown();
-            activate(el);
-            return "activated";
+        // Filter this frame's hints against the (global) typed buffer, advancing the struck-through
+        // prefix on survivors and hiding the rest. Returns how many of this frame's hints survive,
+        // which native sums across frames to decide uniqueness.
+        type: function (buffer) {
+          if (!active) return 0;
+          var count = 0;
+          for (var i = 0; i < hints.length; i++) {
+            var h = hints[i];
+            if (h.label.indexOf(buffer) === 0) {
+              h.tag.style.display = "";
+              renderLabel(h.tag, h.label, buffer.length);
+              count++;
+            } else {
+              h.tag.style.display = "none";
+            }
           }
-          refresh();
-          return "typing";
+          return count;
         },
-        // Delete the last typed letter.
-        back: function () {
-          if (!active) return "dismiss";
-          buffer = buffer.slice(0, -1);
-          refresh();
-          return "typing";
+        // Activate this frame's single hint matching `buffer` (native calls it on the frame whose
+        // `type` returned 1) and tear the overlay down. Returns whether a hint was fired.
+        activate: function (buffer) {
+          if (!active) return false;
+          for (var i = 0; i < hints.length; i++) {
+            if (hints[i].label.indexOf(buffer) === 0) {
+              var el = hints[i].el;
+              teardown();
+              fire(el);
+              return true;
+            }
+          }
+          return false;
+        },
+        // Fade the overlay out at once (native calls this on every frame when any frame scrolls),
+        // ahead of native re-collecting and repainting once scrolling stills.
+        hide: function () {
+          if (host) host.style.opacity = "0";
+          scrolled = false;  // let a continued scroll re-notify, keeping native's debounce alive
         },
         exit: function () { teardown(); }
       };
+
+      // Announce this frame so native can address it by `WKFrameInfo` for `collect`/`paint`/etc.
+      post({ type: "register" });
     })();
     """#
 }

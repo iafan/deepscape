@@ -75,10 +75,10 @@ else.
 
 Hints cover anything that behaves like a control — links, buttons, form fields, elements with
 an `onclick` or a button/link/menu role, and anything the page styles with a pointer cursor
-(which is how buttons built as plain `<div>`s are caught). Only targets currently visible on
-screen are labelled — scrolling the page (or a scrollable area within it) hides the hints while
-you move and re-labels the newly visible controls once you stop. Toggle the feature in
-**Settings → Keyboard hint navigation**; it applies
+(which is how buttons built as plain `<div>`s are caught), including controls inside embedded
+frames (`<iframe>`s). Only targets currently visible on screen are labelled — scrolling the page
+(or a scrollable area within it) hides the hints while you move and re-labels the newly visible
+controls once you stop. Toggle the feature in **Settings → Keyboard hint navigation**; it applies
 to newly loaded pages.
 
 Panes tile a window's content (see [Split Views](configuration-files.md)). For
