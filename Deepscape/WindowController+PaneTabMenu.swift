@@ -71,7 +71,7 @@ extension WindowController {
     private func unwrappedForOpen(_ rawURL: URL) -> URL {
         let url = TrackingURLUnwrapper.unwrap(rawURL) ?? rawURL
         if url != rawURL {
-            debugLog("WindowController: unwrapped tracking URL \(rawURL.absoluteString) → \(url.absoluteString)")
+            sessionLog("WindowController: unwrapped tracking URL \(rawURL.absoluteString) → \(url.absoluteString)")
         }
         return url
     }
@@ -256,7 +256,7 @@ extension WindowController {
                 guard let group,
                       let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
                 let surfaceID = group.tabs[i].surfaceID
-                debugLog("WindowController: edit browser tab [\(title)] autoTitle=\(autoTitle) autoOpen=\(autoOpen)")
+                sessionLog("WindowController: edit browser tab [\(title)] autoTitle=\(autoTitle) autoOpen=\(autoOpen)")
                 group.tabs[i].title = title
                 group.tabs[i].autoTitle = autoTitle
                 group.tabs[i].updateSurface { $0.browser?.autoOpen = autoOpen }
@@ -326,7 +326,7 @@ extension WindowController {
             let onPluginSubmit: (String, Bool, [String: String]) -> Void = { [weak group] newTitle, autoTitle, args in
                 guard let group,
                       let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
-                debugLog("WindowController: edit plugin tab [\(newTitle)] args=\(args)")
+                sessionLog("WindowController: edit plugin tab [\(newTitle)] args=\(args)")
                 group.tabs[i].title = newTitle
                 group.tabs[i].autoTitle = autoTitle
                 group.tabs[i].updateSurface { $0.args = args }
@@ -373,7 +373,7 @@ extension WindowController {
         guard allTabs.count > 1,
               let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
         let tab = group.tabs[index]
-        debugLog("detachTab: [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") into a new window")
+        sessionLog("detachTab: [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") into a new window")
 
         // Inherit this window's default profile, so detaching a privacy tab yields a privacy
         // window (matching badge, new-tab profile, and restore-exclusion).
@@ -418,7 +418,7 @@ extension WindowController {
         }
 
         let link = UUID()
-        debugLog("focusDetachActiveTab: [\(source.title)] link=\(link.uuidString.prefix(4))")
+        sessionLog("focusDetachActiveTab: [\(source.title)] link=\(link.uuidString.prefix(4))")
         // The detached tab keeps the source's live content, title, and style.
         let detached = Tab(title: source.title, autoTitle: source.autoTitle,
                            styleOverride: source.styleOverride, detachLinkID: link, pane: source.pane)
@@ -461,7 +461,7 @@ extension WindowController {
         guard let (pController, pGroup, pIndex) = Self.findDetachedTab(linkID: linkID, placeholder: true),
               let (cController, cGroup, cIndex) = Self.findDetachedTab(linkID: linkID, placeholder: false) else { return }
         let content = cGroup.tabs[cIndex]
-        debugLog("bringBackDetachedContent: link=\(linkID.uuidString.prefix(4)) [\(content.title)]")
+        sessionLog("bringBackDetachedContent: link=\(linkID.uuidString.prefix(4)) [\(content.title)]")
 
         // Restore into the placeholder tab first (placeholder window now references surfaces).
         var restored = pGroup.tabs[pIndex]
@@ -617,7 +617,7 @@ extension WindowController {
         // Carry the tab's active-state to the destination: an inactive tab lands quietly
         // (destination keeps its selection and focus); an active one keeps focus there.
         let wasSelected = tabID == group.selectedTabID
-        debugLog("moveTab: [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") into \(destination === self ? "same" : "another") window's group at \(destIndex.map(String.init) ?? "end") wasSelected=\(wasSelected)")
+        sessionLog("moveTab: [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") into \(destination === self ? "same" : "another") window's group at \(destIndex.map(String.init) ?? "end") wasSelected=\(wasSelected)")
 
         destination.receiveTab(tab, into: destGroup, at: destIndex, select: wasSelected)
 

@@ -218,13 +218,13 @@ struct ContentView: View, ThemeResolvingHost {
                 let useSystem = SettingsStore.shared.bool(forKey: "notifications.useSystem")
                 let allowWhenActive = SettingsStore.shared.bool(forKey: "notifications.allowWhenActive")
                 guard useSystem, allowWhenActive else {
-                    debugLog("ContentView: suppressed notification from active tab \(surfaceID) — title: \(title), body: \(body)")
+                    sessionLog("ContentView: suppressed notification from active tab \(surfaceID) — title: \(title), body: \(body)")
                     return
                 }
                 // Fire the banner (the forwarder listens to `published`) but leave no ring:
                 // post non-persisted so `EventBus.has` never reports it for the tab strip.
                 payload["fromActiveTab"] = "true"
-                debugLog("ContentView: active-tab notification \(surfaceID) → banner only, no ring")
+                sessionLog("ContentView: active-tab notification \(surfaceID) → banner only, no ring")
                 EventBus.shared.post(
                     type: "notification",
                     sourceTabID: sourceTabID,

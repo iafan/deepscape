@@ -110,7 +110,7 @@ class SettingsStore {
 
     private func handleExternalChange() {
         guard !isSaving else { return }
-        debugLog("SettingsStore: external change detected, reloading settings.json")
+        sessionLog("SettingsStore: external change detected, reloading settings.json")
         load()
         // Re-apply defaults for any keys that got removed
         for (key, value) in defaults {
@@ -127,7 +127,7 @@ class SettingsStore {
     func reportUnknownKeys(knownKeys: Set<String>) {
         let unknown = Set(dict.keys).subtracting(knownKeys)
         if !unknown.isEmpty {
-            debugLog("SettingsStore: unknown keys in settings.json: \(unknown.sorted().joined(separator: ", "))")
+            sessionLog("SettingsStore: unknown keys in settings.json: \(unknown.sorted().joined(separator: ", "))")
         }
     }
 }

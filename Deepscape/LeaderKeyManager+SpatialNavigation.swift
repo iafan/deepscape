@@ -95,7 +95,7 @@ extension LeaderKeyManager {
                 y: isHorizontal ? cursor.y : target.frame.midY
             )
             focusPaneTarget(target)
-            debugLog("LeaderKeyManager: navigated \(direction) to pane in window \(target.window?.windowNumber ?? -1)")
+            sessionLog("LeaderKeyManager: navigated \(direction) to pane in window \(target.window?.windowNumber ?? -1)")
         }
     }
 }

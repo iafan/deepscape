@@ -89,7 +89,7 @@ final class PermissionStore {
             );
             """
         if sqlite3_exec(db, create, nil, nil, nil) != SQLITE_OK {
-            debugLog("PermissionStore: failed to create table: \(lastErrorMessage)")
+            sessionLog("PermissionStore: failed to create table: \(lastErrorMessage)")
         }
     }
 
@@ -98,7 +98,7 @@ final class PermissionStore {
         let sql = "SELECT origin, feature, status, updated_at FROM permissions;"
         var stmt: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
-            debugLog("PermissionStore: failed to prepare load: \(lastErrorMessage)")
+            sessionLog("PermissionStore: failed to prepare load: \(lastErrorMessage)")
             return
         }
         defer { sqlite3_finalize(stmt) }
@@ -114,7 +114,7 @@ final class PermissionStore {
             cache[key(origin, feature)] = (status, updatedAt)
             loaded += 1
         }
-        debugLog("PermissionStore: loaded \(loaded) permission(s)")
+        sessionLog("PermissionStore: loaded \(loaded) permission(s)")
     }
 
     private func upsert(origin: String, feature: Feature, granted: Bool, at date: Date) {
@@ -128,7 +128,7 @@ final class PermissionStore {
             """
         var stmt: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
-            debugLog("PermissionStore: failed to prepare upsert: \(lastErrorMessage)")
+            sessionLog("PermissionStore: failed to prepare upsert: \(lastErrorMessage)")
             return
         }
         defer { sqlite3_finalize(stmt) }
@@ -137,7 +137,7 @@ final class PermissionStore {
         sqlite3_bind_int64(stmt, 3, granted ? 1 : 0)
         sqlite3_bind_double(stmt, 4, date.timeIntervalSince1970)
         if sqlite3_step(stmt) != SQLITE_DONE {
-            debugLog("PermissionStore: upsert failed for \(origin)/\(feature.rawValue): \(lastErrorMessage)")
+            sessionLog("PermissionStore: upsert failed for \(origin)/\(feature.rawValue): \(lastErrorMessage)")
         }
     }
 

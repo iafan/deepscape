@@ -191,7 +191,7 @@ Small, safe, and worth doing first.
 
 ## Telemetry
 
-Log through `debugLog`, matching existing conventions:
+Log through `sessionLog`, matching existing conventions:
 
 - `WebviewEviction: evicted <redacted-url> (idle 14m, ~820 MB) — footprint 9.1→8.3 GB`
 - `WebviewEviction: restored <redacted-url> (evicted 22m)`

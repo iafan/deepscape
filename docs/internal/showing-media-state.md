@@ -114,7 +114,7 @@ plumbing (the observer still stops its KVO).
 
 ## Phases
 
-1. **Verify `_isPlayingAudio` (do this first).** Add temporary `debugLog` KVO instrumentation
+1. **Verify `_isPlayingAudio` (do this first).** Add temporary `sessionLog` KVO instrumentation
    on `_isPlayingAudio` to a web view and confirm it fires true/false as a YouTube/audio tab
    plays and pauses. If the SPI is unreliable, fall back to extending `MediaWakeBridge`'s
    injected JS to report audible media (`<audio>`/`<video>` playing, unmuted, `volume > 0`).

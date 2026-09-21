@@ -56,7 +56,7 @@ class EventBus: ObservableObject {
             payload: payload,
             timestamp: Date()
         )
-        debugLog("EventBus: \(type) from tab \(sourceTabID?.uuidString ?? "nil") config: \(configPath ?? "nil") persist: \(persist) — \(payload)")
+        sessionLog("EventBus: \(type) from tab \(sourceTabID?.uuidString ?? "nil") config: \(configPath ?? "nil") persist: \(persist) — \(payload)")
         if persist { events.append(event) }
         published.send(event)
     }

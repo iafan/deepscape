@@ -60,22 +60,22 @@ final class Updater {
 
     private func runCheck() async {
         do {
-            debugLog("Updater: checking \(channel.manifestURL.absoluteString)")
+            sessionLog("Updater: checking \(channel.manifestURL.absoluteString)")
             let remote = try await fetchRemoteManifest()
             let localBuild = Int(BuildInfo.build) ?? 0
 
             guard remote.build > localBuild else {
-                debugLog("Updater: up to date (local \(localBuild) >= remote \(remote.build))")
+                sessionLog("Updater: up to date (local \(localBuild) >= remote \(remote.build))")
                 await showUpToDate()
                 return
             }
-            debugLog("Updater: update available (local \(localBuild) < remote \(remote.build))")
+            sessionLog("Updater: update available (local \(localBuild) < remote \(remote.build))")
 
             // Reuse a matching, still-valid cached download.
             if let cached = cachedManifest(),
                cached.build == remote.build,
                verifyCachedZip(against: cached) {
-                debugLog("Updater: reusing cached download for build \(cached.build)")
+                sessionLog("Updater: reusing cached download for build \(cached.build)")
                 await promptInstall(cached)
                 return
             }
@@ -84,7 +84,7 @@ final class Updater {
             try await downloadAndCache(remote)
             await promptInstall(remote)
         } catch {
-            debugLog("Updater: error \(error)")
+            sessionLog("Updater: error \(error)")
             progress.hide()
             await showError(error)
         }

@@ -536,7 +536,7 @@ struct PaneView: View, ThemeResolvingHost {
                                 onWake: {
                                     store.wake(surfaceID: tab.surfaceID)
                                     setSelected { $0.suspended = false }
-                                    debugLog("PaneView: woke suspended browser tab \(tab.title)")
+                                    sessionLog("PaneView: woke suspended browser tab \(tab.title)")
                                 },
                                 bgColor: contentTheme.bg,
                                 fgColor: contentTheme.fg,

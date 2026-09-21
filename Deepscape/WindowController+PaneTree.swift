@@ -68,7 +68,7 @@ extension WindowController {
         rootPaneToken = UUID()
         // Interactive layout changes aren't reflected back into the JSON split config.
         appliedRoot = nil
-        debugLog("WindowController: split active pane \(orientation)")
+        sessionLog("WindowController: split active pane \(orientation)")
     }
 
     /// Split a *tab's content* (not the pane): subdivide the tab identified by `tabID`
@@ -108,7 +108,7 @@ extension WindowController {
         observeGroups()
         rootPaneToken = UUID()
         appliedRoot = nil
-        debugLog("WindowController: split tab \(tab.title) \(orientation)")
+        sessionLog("WindowController: split tab \(tab.title) \(orientation)")
     }
 
     /// The single-tab group that `wrapGroup`'s "Wrap in Group" inserts around a container
@@ -145,7 +145,7 @@ extension WindowController {
         observeGroups()
         rootPaneToken = UUID()
         appliedRoot = nil
-        debugLog("WindowController: wrapped tab \(tab.title) in a group")
+        sessionLog("WindowController: wrapped tab \(tab.title) in a group")
     }
 
     /// Wrap `group` (an entire tiled group) into a new outer group holding a single tab
@@ -161,7 +161,7 @@ extension WindowController {
         observeGroups()
         rootPaneToken = UUID()
         appliedRoot = nil
-        debugLog("WindowController: wrapped group in a higher-level group")
+        sessionLog("WindowController: wrapped group in a higher-level group")
     }
 
     /// Inverse of `wrapGroup`: replace `group` with its sole tab's content, removing the
@@ -189,7 +189,7 @@ extension WindowController {
         observeGroups()
         rootPaneToken = UUID()
         appliedRoot = nil
-        debugLog("WindowController: unwrapped group")
+        sessionLog("WindowController: unwrapped group")
     }
 
     /// Close `group`, giving its space to its neighbors and focusing one of them.
@@ -234,7 +234,7 @@ extension WindowController {
         rootPaneToken = UUID()
         appliedRoot = nil
         activatePane(activeGroup)
-        debugLog("WindowController: closed active pane")
+        sessionLog("WindowController: closed active pane")
     }
 
     // MARK: - Pane-tree helpers

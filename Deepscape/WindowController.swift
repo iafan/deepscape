@@ -205,7 +205,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// destination had no selection, so a group is never left without one.
     func receiveTab(_ tab: Tab, into group: TabGroup, at index: Int? = nil, select: Bool = true) {
         let i = min(max(0, index ?? group.tabs.count), group.tabs.count)
-        debugLog("receiveTab: [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") into group \(ObjectIdentifier(group).hashValue & 0xffff) at \(i) select=\(select)")
+        sessionLog("receiveTab: [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") into group \(ObjectIdentifier(group).hashValue & 0xffff) at \(i) select=\(select)")
         group.tabs.insert(tab, at: i)
         if select || group.selectedTabID == nil {
             group.selectedTabID = tab.id
@@ -217,7 +217,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// (a `window.open()` popup) — safe because the group holds one tab; the invariant
     /// reveals the bar again if a second tab ever lands here.
     func adoptSingleTab(_ tab: Tab, toolbarHidden: Bool = false) {
-        debugLog("adoptSingleTab: [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") into new window's rootGroup \(ObjectIdentifier(rootGroup).hashValue & 0xffff)")
+        sessionLog("adoptSingleTab: [\(tab.title)] surfaceID=\(tab.surfaceID?.uuidString.prefix(4) ?? "nil") into new window's rootGroup \(ObjectIdentifier(rootGroup).hashValue & 0xffff)")
         rootGroup.tabs = [tab]
         rootGroup.toolbarHidden = toolbarHidden
         rootGroup.selectedTabID = tab.id
@@ -497,7 +497,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             // tabs are cleared, so closing the detached window brings the content back (skipped
             // during app termination so the session persists both windows for restore).
             self.returnDetachedContentOnClose()
-            debugLog("WindowController: clearing tabs on window close")
+            sessionLog("WindowController: clearing tabs on window close")
             for group in self.rootPane.allGroups { group.tabs = [] }
         }
         focusObservers = [becomeKey, resignKey, enterFullScreen, exitFullScreen, didResize, willClose]
@@ -547,7 +547,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             return
         }
 
-        debugLog("applyWindowFrame: setFrame \(NSStringFromRect(newFrame))")
+        sessionLog("applyWindowFrame: setFrame \(NSStringFromRect(newFrame))")
         window.setFrame(newFrame, display: true)
     }
 
@@ -587,7 +587,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
                     }
                     key = candidate + "." + String(counter)
                 }
-                debugLog("WindowController: duplicate config key resolved to \"\(key)\"")
+                sessionLog("WindowController: duplicate config key resolved to \"\(key)\"")
             }
             usedKeys.insert(key)
             keys.append(key)
@@ -665,7 +665,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
 
         var newTabs = result.compactMap { $0 }
         let reused = newTabs.count - created
-        debugLog("WindowController: reconcileTabs reused=\(reused) created=\(created) removed=\(oldTabs.count - reused)")
+        sessionLog("WindowController: reconcileTabs reused=\(reused) created=\(created) removed=\(oldTabs.count - reused)")
 
         // A group is never left without tabs: an empty config (or one that removed every
         // tab) falls back to a single New Tab, matching PaneBuilder.build and closeTab.
@@ -743,7 +743,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             reconcilePane(rootPane, scene, defaults: defaults)
             observeGroups()
             rootPaneToken = UUID()
-            debugLog("WindowController: reconciled scene in place (\(rootPane.allGroups.count) pane(s))")
+            sessionLog("WindowController: reconciled scene in place (\(rootPane.allGroups.count) pane(s))")
             return
         }
 
@@ -755,7 +755,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             ?? rootPane.allGroups.first?.id ?? rootGroup.id
         observeGroups()
         rootPaneToken = UUID()
-        debugLog("WindowController: built pane tree with \(rootPane.allGroups.count) pane(s)")
+        sessionLog("WindowController: built pane tree with \(rootPane.allGroups.count) pane(s)")
     }
 
     /// Walk a freshly-built live tree alongside the config it was built from (they're
@@ -844,7 +844,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             ctx.duration = 0.5
             overlay.animator().alphaValue = 1
         }
-        debugLog("WindowController: lightbox shown")
+        sessionLog("WindowController: lightbox shown")
     }
 
     private func hideLightbox() {
@@ -857,7 +857,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         }, completionHandler: {
             overlay.orderOut(nil)
         })
-        debugLog("WindowController: lightbox hidden")
+        sessionLog("WindowController: lightbox hidden")
     }
 
     func toggleZoom() {
@@ -875,7 +875,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             } else {
                 window.setFrame(savedFrame, display: true)
             }
-            debugLog("WindowController: unzoomed to \(NSStringFromRect(savedFrame))")
+            sessionLog("WindowController: unzoomed to \(NSStringFromRect(savedFrame))")
         } else {
             let visibleFrame = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? window.frame
             let pct = CGFloat(AppSettings.shared.zoomSize.intValue) / 100.0
@@ -897,7 +897,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             } else {
                 window.setFrame(expandedFrame, display: true)
             }
-            debugLog("WindowController: zoomed to \(NSStringFromRect(expandedFrame))")
+            sessionLog("WindowController: zoomed to \(NSStringFromRect(expandedFrame))")
         }
     }
 

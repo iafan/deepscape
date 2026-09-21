@@ -150,7 +150,7 @@ final class SilentRedirectProber {
         }
         coordinator.onProbeNavigation = { [weak self] navURL in
             guard SilentRedirectProber.shouldAbortWait(navURL) else { return }
-            debugLog("SilentRedirectProber: \(id.uuidString.prefix(4)) hit no-handoff URL \(navURL.absoluteString) — ending wait early")
+            sessionLog("SilentRedirectProber: \(id.uuidString.prefix(4)) hit no-handoff URL \(navURL.absoluteString) — ending wait early")
             self?.promote(id)
         }
 
@@ -159,7 +159,7 @@ final class SilentRedirectProber {
         session.timer = Timer.scheduledTimer(withTimeInterval: config.timeout, repeats: false) { [weak self] _ in
             self?.promote(id)
         }
-        debugLog("SilentRedirectProber: probing \(id.uuidString.prefix(4)) → \(url.absoluteString) (timeout \(config.timeout)s)")
+        sessionLog("SilentRedirectProber: probing \(id.uuidString.prefix(4)) → \(url.absoluteString) (timeout \(config.timeout)s)")
     }
 
     // MARK: - Resolution
@@ -167,7 +167,7 @@ final class SilentRedirectProber {
     /// Redirected to an app scheme: open it and discard the throwaway surface.
     private func captured(_ id: UUID, url: URL) {
         guard let session = finish(id) else { return }
-        debugLog("SilentRedirectProber: \(id.uuidString.prefix(4)) → app scheme \(url.scheme ?? "?") — opening, discarding page")
+        sessionLog("SilentRedirectProber: \(id.uuidString.prefix(4)) → app scheme \(url.scheme ?? "?") — opening, discarding page")
         NSWorkspace.shared.open(url)
         // Register the surface, then hand it to the grace-window GC — the same reap path a
         // closed tab takes — so the page is torn down cleanly by the sweep rather than abruptly.
@@ -181,7 +181,7 @@ final class SilentRedirectProber {
     /// No app handoff within the timeout: promote the already-loaded surface into a tab.
     private func promote(_ id: UUID) {
         guard let session = finish(id) else { return }
-        debugLog("SilentRedirectProber: \(id.uuidString.prefix(4)) no app handoff — promoting to tab")
+        sessionLog("SilentRedirectProber: \(id.uuidString.prefix(4)) no app handoff — promoting to tab")
         let coordinator = session.coordinator
         // Drop the probe-only hooks: a real tab prompts for external links.
         coordinator.onExternalScheme = nil

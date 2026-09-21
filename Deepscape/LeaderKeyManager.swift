@@ -332,7 +332,7 @@ class LeaderKeyManager {
            controller.focusable {
             focusHistory.track(controller)
         }
-        debugLog("LeaderKeyManager: started")
+        sessionLog("LeaderKeyManager: started")
     }
 
     // MARK: - Event Handling
@@ -412,7 +412,7 @@ class LeaderKeyManager {
             switch action {
             case .enterLayer(let name):
                 layerStack.enterLayer(name, enteredBy: key)
-                debugLog("LeaderKeyManager: entered layer '\(name)'")
+                sessionLog("LeaderKeyManager: entered layer '\(name)'")
             case .command(let command):
                 execute(command, leaderHeld: leaderHeld)
             }
@@ -433,7 +433,7 @@ class LeaderKeyManager {
         }
         if let layer = layerStack.layerEntered(by: key) {
             layerStack.exitLayer(layer)
-            debugLog("LeaderKeyManager: exited layer '\(layer.name)'")
+            sessionLog("LeaderKeyManager: exited layer '\(layer.name)'")
         }
     }
 
@@ -444,7 +444,7 @@ class LeaderKeyManager {
         if !command.isNavigation { hideAllHighlights() }
         if command.exitsCommandMode { deactivate() }
         if let controller = targetController() {
-            debugLog("LeaderKeyManager: executing \(command.id)")
+            sessionLog("LeaderKeyManager: executing \(command.id)")
             command.handler(controller)
         }
         if !command.exitsCommandMode && !isSticky && !leaderHeld {
@@ -478,13 +478,13 @@ class LeaderKeyManager {
             navigationCursor = CGPoint(x: window.frame.midX, y: window.frame.midY)
         }
         showIndicator()
-        debugLog("LeaderKeyManager: activated")
+        sessionLog("LeaderKeyManager: activated")
     }
 
     private func enterStickyMode() {
         isSticky = true
         indicatorState.isSticky = true
-        debugLog("LeaderKeyManager: sticky mode enabled")
+        sessionLog("LeaderKeyManager: sticky mode enabled")
     }
 
     private func deactivate() {
@@ -520,7 +520,7 @@ class LeaderKeyManager {
         }
         hideIndicator()
         hideAllHighlights()
-        debugLog("LeaderKeyManager: deactivated")
+        sessionLog("LeaderKeyManager: deactivated")
     }
 
     func toggleToPreviousWindow() {
@@ -534,7 +534,7 @@ class LeaderKeyManager {
         togglePrevious = toggleCurrent
         toggleCurrent = previous
         updateFocusedWindow(window)
-        debugLog("LeaderKeyManager: toggled to window \(window.windowNumber)")
+        sessionLog("LeaderKeyManager: toggled to window \(window.windowNumber)")
     }
 
     private func targetController() -> WindowController? {

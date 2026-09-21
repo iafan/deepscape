@@ -477,7 +477,7 @@ pill snapshot rather than a live-following preview.
 Trimmed the development diagnostics down to a sustainable structural set, and made the
 logger itself cheaper, now that the surface machinery has proven stable in daily use.
 
-- **Logger off the main thread.** `debugLog` now dispatches the file write onto a serial
+- **Logger off the main thread.** `sessionLog` now dispatches the file write onto a serial
   queue holding one long-lived, end-seeked `FileHandle`, instead of an open/seek/write/close
   per call on the caller's (usually main) thread. The message is an `@autoclosure` built on
   the caller — kept non-escaping, so no `self.` churn at the call sites.

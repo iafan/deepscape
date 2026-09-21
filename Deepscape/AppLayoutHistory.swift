@@ -69,7 +69,7 @@ final class AppLayoutHistory: ObservableObject {
             guard let self else { return }
             self.reseedBaseline()   // capture the fully-settled launch state as the baseline
             self.isArmed = true
-            debugLog("AppLayoutHistory: armed")
+            sessionLog("AppLayoutHistory: armed")
         }
         armWorkItem = item
         DispatchQueue.main.asyncAfter(deadline: .now() + armDelay, execute: item)
@@ -114,13 +114,13 @@ final class AppLayoutHistory: ObservableObject {
     func undo() {
         guard let target = stack.undo(current: captureAppSnapshot()) else { return }
         applyAppSnapshot(target)
-        debugLog("AppLayoutHistory: undo (\(target.windows.count) window(s))")
+        sessionLog("AppLayoutHistory: undo (\(target.windows.count) window(s))")
     }
 
     func redo() {
         guard let target = stack.redo(current: captureAppSnapshot()) else { return }
         applyAppSnapshot(target)
-        debugLog("AppLayoutHistory: redo (\(target.windows.count) window(s))")
+        sessionLog("AppLayoutHistory: redo (\(target.windows.count) window(s))")
     }
 
     // MARK: - Capture

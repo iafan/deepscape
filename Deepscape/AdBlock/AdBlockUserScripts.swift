@@ -54,7 +54,7 @@ enum AdBlockUserScripts {
         guard let common = resource("adblock-common"),
               let engine = resource(engineResource),
               let rulesJSON = try? encodeRules(rules) else {
-            debugLog("AdBlockUserScripts: failed to build \(engineResource) script")
+            sessionLog("AdBlockUserScripts: failed to build \(engineResource) script")
             return nil
         }
 

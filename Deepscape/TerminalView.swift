@@ -215,7 +215,7 @@ final class TerminalContainer: NSView {
         envVars: [(key: String, value: String)] = []
     ) {
         guard let app = TerminalApp.shared.app else {
-            debugLog("TerminalContainer: no TerminalApp available")
+            sessionLog("TerminalContainer: no TerminalApp available")
             return
         }
 
@@ -258,7 +258,7 @@ final class TerminalContainer: NSView {
         envBuf?.deallocate()
 
         guard surface != nil else {
-            debugLog("TerminalContainer: ghostty_surface_new failed")
+            sessionLog("TerminalContainer: ghostty_surface_new failed")
             return
         }
 
@@ -293,13 +293,13 @@ final class TerminalContainer: NSView {
         if let s = surface {
             ghostty_surface_free(s)
             surface = nil
-            debugLog("TerminalContainer: surface destroyed")
+            sessionLog("TerminalContainer: surface destroyed")
             onRunningChanged?(false)
         }
     }
 
     @objc func reloadSurface() {
-        debugLog("TerminalContainer: reloading surface")
+        sessionLog("TerminalContainer: reloading surface")
         onSurfaceClosed?()
     }
 

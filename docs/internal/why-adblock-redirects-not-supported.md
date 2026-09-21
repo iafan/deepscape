@@ -78,7 +78,7 @@ Two pieces of temporary instrumentation (reverted; rebuild them to measure again
 2. **Per-engine JS timing → `session.log`.** A `dsPerf(msg)` helper posts to a
    `WKScriptMessageHandler` named `adblockPerf`, **registered in both content worlds** (the
    page world for scriptlets/redirect, the isolated world for cosmetics); the Swift handler
-   writes `debugLog("AdBlock JS: \(body)")`. Each engine times its documentStart work with
+   writes `sessionLog("AdBlock JS: \(body)")`. Each engine times its documentStart work with
    `performance.now()` and reports applicable-rule counts + setup ms; the cosmetic engine also
    reports cumulative `MutationObserver` cost up to the `load` event.
    - Note: WebKit quantizes `performance.now()` to **1 ms** (privacy mitigation), so sub-ms

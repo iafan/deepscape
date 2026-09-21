@@ -346,7 +346,7 @@ extension WindowController {
             }
             return try JSONDecoder().decode(WindowConfig.self, from: data)
         } catch {
-            debugLog("WindowController: ignoring invalid layout: \(error)")
+            sessionLog("WindowController: ignoring invalid layout: \(error)")
             return nil
         }
     }
@@ -360,7 +360,7 @@ extension WindowController {
             }
             return try JSONDecoder().decode(WindowConfig.self, from: data).sceneNode
         } catch {
-            debugLog("WindowController: ignoring invalid layout: \(error)")
+            sessionLog("WindowController: ignoring invalid layout: \(error)")
             return nil
         }
     }
@@ -372,12 +372,12 @@ extension WindowController {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(string, forType: .string)
-        debugLog("WindowController: copied layout to clipboard")
+        sessionLog("WindowController: copied layout to clipboard")
     }
 
     private func readLayoutFromPasteboard() -> Data? {
         guard let string = NSPasteboard.general.string(forType: .string) else {
-            debugLog("WindowController: clipboard has no text to paste as a layout")
+            sessionLog("WindowController: clipboard has no text to paste as a layout")
             return nil
         }
         return string.data(using: .utf8)
@@ -408,9 +408,9 @@ extension WindowController {
             guard response == .OK, let url = panel.url else { return }
             do {
                 try data.write(to: url)
-                debugLog("WindowController: exported layout to \(url.path)")
+                sessionLog("WindowController: exported layout to \(url.path)")
             } catch {
-                debugLog("WindowController: layout export failed: \(error)")
+                sessionLog("WindowController: layout export failed: \(error)")
             }
         }
     }
@@ -423,7 +423,7 @@ extension WindowController {
         panel.beginSheetModal(for: window) { response in
             guard response == .OK, let url = panel.url else { return }
             guard let data = try? Data(contentsOf: url) else {
-                debugLog("WindowController: could not read layout file at \(url.path)")
+                sessionLog("WindowController: could not read layout file at \(url.path)")
                 return
             }
             completion(data)

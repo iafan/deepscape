@@ -95,18 +95,20 @@ One-time setup:
 
 ## Logging
 
-Use `debugLog("message")` (defined in `DebugLog.swift`) for debug logging.
+Use `sessionLog("message")` (defined in `SessionLog.swift`) for session logging.
 Logs are written to the session log with millisecond timestamps and auto-cleared
 on each app launch. There are two, so a debug build running beside a stable copy
 never overwrites its trace: a release build writes `~/.deepscape/session.log`, a
 debug build writes `~/.deepscape/session-debug.log` (the path comes from
 `AppEnvironment.logFile`). Messages should start with the class name,
-e.g. `debugLog("ConfigSyncManager: loaded 3 config(s)")`.
+e.g. `sessionLog("ConfigSyncManager: loaded 3 config(s)")`.
 
 When debugging event loops or UI timing issues (focus, first-responder, mouse
-up/down, ordering of callbacks), add `debugLog` instrumentation to capture the
+up/down, ordering of callbacks), add `sessionLog` instrumentation to capture the
 actual sequence of events before guessing at a fix — the millisecond timestamps
-make the ordering explicit. Remove the temporary instrumentation only once the
+make the ordering explicit. When reading back the trace of a build you just ran,
+tail `~/.deepscape/session-debug.log` (the debug build's file), not
+`~/.deepscape/session.log` (the stable/release build's) — both exist side by side. Remove the temporary instrumentation only once the
 user confirms the issue is resolved — not merely when you believe it is fixed.
 
 ## Workspace Interaction

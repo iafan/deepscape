@@ -16,20 +16,20 @@ class ConfigSyncManager {
     // MARK: - URL Handling
 
     func handleOpen(_ url: URL) {
-        debugLog("ConfigSyncManager: handleOpen received \(url.absoluteString)")
+        sessionLog("ConfigSyncManager: handleOpen received \(url.absoluteString)")
         guard let target = URLResolver.shared.resolve(url) else { return }
 
         var configs = target.directory != nil
             ? enumerateConfigs(in: target.directory!)
             : loadConfigs(paths: target.configPaths)
 
-        debugLog("ConfigSyncManager: loaded \(configs.count) config(s)")
+        sessionLog("ConfigSyncManager: loaded \(configs.count) config(s)")
 
         // When a specific config was requested but the JSON doesn't exist yet,
         // still create/reuse a window for that configPath (with an empty config)
         // so it's ready when the file appears.
         if configs.isEmpty, target.directory == nil, let path = target.configPaths.first {
-            debugLog("ConfigSyncManager: config file missing, creating window for \(path)")
+            sessionLog("ConfigSyncManager: config file missing, creating window for \(path)")
             var emptyConfig = WindowConfig(scene: .group(PaneConfig.GroupConfig(children: [])))
             applyDefaultWindowFrame(to: &emptyConfig)
             configs = [(config: emptyConfig, configPath: path)]
@@ -44,10 +44,10 @@ class ConfigSyncManager {
 
         if configs.isEmpty {
             if let existing = WindowController.allControllers.first(where: { $0.window != nil }) {
-                debugLog("ConfigSyncManager: no configs loaded, activating existing window (configPath=\(existing.configPath ?? "nil"))")
+                sessionLog("ConfigSyncManager: no configs loaded, activating existing window (configPath=\(existing.configPath ?? "nil"))")
                 existing.window?.makeKeyAndOrderFront(nil)
             } else {
-                debugLog("ConfigSyncManager: no configs loaded, no existing windows, creating blank window")
+                sessionLog("ConfigSyncManager: no configs loaded, no existing windows, creating blank window")
                 WindowManager.shared.createWindow()
             }
         } else {
@@ -65,7 +65,7 @@ class ConfigSyncManager {
                 if aFocused != bFocused { return !aFocused }
                 return false
             }
-            debugLog("ConfigSyncManager: bringing \(sorted.count) workspace window(s) to front (focused: \(focusedPaths.count))")
+            sessionLog("ConfigSyncManager: bringing \(sorted.count) workspace window(s) to front (focused: \(focusedPaths.count))")
             for controller in sorted {
                 guard let window = controller.window else { continue }
                 if focusedPaths.contains(controller.configPath ?? "") {
@@ -94,11 +94,11 @@ class ConfigSyncManager {
     @discardableResult
     func restoreConfigWindow(path: String) -> Bool {
         guard FileManager.default.fileExists(atPath: path) else {
-            debugLog("ConfigSyncManager: session restore skipped, config file missing: \(path)")
+            sessionLog("ConfigSyncManager: session restore skipped, config file missing: \(path)")
             return false
         }
         guard var config = loadConfig(at: path) else {
-            debugLog("ConfigSyncManager: session restore skipped, config unreadable: \(path)")
+            sessionLog("ConfigSyncManager: session restore skipped, config unreadable: \(path)")
             return false
         }
         applyDefaultWindowFrame(to: &config)
@@ -108,16 +108,16 @@ class ConfigSyncManager {
     }
 
     func handleClose(_ url: URL) {
-        debugLog("ConfigSyncManager: handleClose received \(url.absoluteString)")
+        sessionLog("ConfigSyncManager: handleClose received \(url.absoluteString)")
         guard let target = URLResolver.shared.resolve(url) else { return }
 
         let pathSet = Set(target.configPaths)
-        debugLog("ConfigSyncManager: closing \(pathSet.count) window(s)")
+        sessionLog("ConfigSyncManager: closing \(pathSet.count) window(s)")
 
         for controller in WindowController.allControllers {
             guard let path = controller.configPath, let window = controller.window else { continue }
             if pathSet.contains(path) {
-                debugLog("ConfigSyncManager: closing window for \(path)")
+                sessionLog("ConfigSyncManager: closing window for \(path)")
                 window.close()
             }
         }
@@ -232,7 +232,7 @@ class ConfigSyncManager {
             if let controller = WindowController.allControllers.first(where: {
                 $0.configPath == fullPath && $0.window != nil
             }) {
-                debugLog("ConfigSyncManager: file deleted, closing window for \(fullPath)")
+                sessionLog("ConfigSyncManager: file deleted, closing window for \(fullPath)")
                 controller.window?.close()
             }
         }
@@ -242,21 +242,21 @@ class ConfigSyncManager {
             if let controller = WindowController.allControllers.first(where: {
                 $0.configPath == entry.configPath && $0.window != nil
             }) {
-                debugLog("ConfigSyncManager: file changed, updating window for \(entry.configPath)")
+                sessionLog("ConfigSyncManager: file changed, updating window for \(entry.configPath)")
                 controller.apply(entry.config)
             }
         }
 
         // Create windows for new files
         for entry in newPaths {
-            debugLog("ConfigSyncManager: new file, creating window for \(entry.configPath)")
+            sessionLog("ConfigSyncManager: new file, creating window for \(entry.configPath)")
             WindowManager.shared.createWindow(config: entry.config, configPath: entry.configPath)
         }
 
         configMtimes[directory] = newMtimes
 
         if changedPaths.isEmpty && newPaths.isEmpty && deletedFiles.isEmpty {
-            debugLog("ConfigSyncManager: directory sync — no changes detected")
+            sessionLog("ConfigSyncManager: directory sync — no changes detected")
         }
     }
 
@@ -269,7 +269,7 @@ class ConfigSyncManager {
             config.resolveRelativePaths(configPath: path, resolvePathsForApp: PluginManager.shared.resolvePathsFor)
             return config
         } catch {
-            debugLog("ConfigSyncManager: failed to parse config at \(path): \(error)")
+            sessionLog("ConfigSyncManager: failed to parse config at \(path): \(error)")
             return nil
         }
     }
@@ -295,9 +295,9 @@ class ConfigSyncManager {
         configs: [(config: WindowConfig, configPath: String)]
     ) {
         let allWindows = WindowController.allControllers.filter { $0.window != nil }
-        debugLog("ConfigSyncManager: \(configs.count) config(s), \(allWindows.count) existing window(s)")
+        sessionLog("ConfigSyncManager: \(configs.count) config(s), \(allWindows.count) existing window(s)")
         for (i, m) in allWindows.enumerated() {
-            debugLog("  window[\(i)]: configPath=\(m.configPath ?? "nil"), tabs=\(m.tabs.count)")
+            sessionLog("  window[\(i)]: configPath=\(m.configPath ?? "nil"), tabs=\(m.tabs.count)")
         }
 
         var unmatched: [(config: WindowConfig, configPath: String)] = []
@@ -307,7 +307,7 @@ class ConfigSyncManager {
             if let controller = WindowController.allControllers.first(where: {
                 $0.window != nil && $0.configPath == entry.configPath
             }) {
-                debugLog("ConfigSyncManager: switching to existing window for \(entry.configPath)")
+                sessionLog("ConfigSyncManager: switching to existing window for \(entry.configPath)")
                 controller.apply(entry.config)
             } else {
                 unmatched.append(entry)
@@ -331,7 +331,7 @@ class ConfigSyncManager {
             if let blank = WindowController.allControllers.first(where: {
                 $0.window != nil && $0.configPath == nil && $0.tabs.isEmpty
             }) {
-                debugLog("ConfigSyncManager: reusing blank window for \(entry.configPath)")
+                sessionLog("ConfigSyncManager: reusing blank window for \(entry.configPath)")
                 blank.configPath = entry.configPath
                 blank.apply(entry.config)
             } else {
@@ -341,7 +341,7 @@ class ConfigSyncManager {
 
         // 4. Create: remaining configs via WindowManager
         for entry in remaining {
-            debugLog("ConfigSyncManager: creating new window for \(entry.configPath)")
+            sessionLog("ConfigSyncManager: creating new window for \(entry.configPath)")
             WindowManager.shared.createWindow(config: entry.config, configPath: entry.configPath)
         }
     }
@@ -350,7 +350,7 @@ class ConfigSyncManager {
 
     private func stopWatcher(forKey key: String) {
         guard let watcher = watchers.removeValue(forKey: key) else { return }
-        debugLog("ConfigSyncManager: stopping watcher \(key)")
+        sessionLog("ConfigSyncManager: stopping watcher \(key)")
         watcher.stop()
     }
 
@@ -362,18 +362,18 @@ class ConfigSyncManager {
         for k in watchers.keys where k.hasPrefix("file:") {
             let filePath = String(k.dropFirst(5))
             if (filePath as NSString).deletingLastPathComponent == directory {
-                debugLog("ConfigSyncManager: removing subsumed file watch for \(filePath)")
+                sessionLog("ConfigSyncManager: removing subsumed file watch for \(filePath)")
                 stopWatcher(forKey: k)
             }
         }
 
-        debugLog("ConfigSyncManager: starting directory watch on \(directory)")
+        sessionLog("ConfigSyncManager: starting directory watch on \(directory)")
         let watcher = FSEventWatcher()
         watcher.start(path: directory) { [weak self] changedPaths in
             guard let self else { return }
             guard changedPaths.contains(where: { ($0 as NSString).pathExtension == "json" }) else { return }
             self.debouncer.debounce(path: directory) {
-                debugLog("ConfigSyncManager: directory change detected, diffing \(directory)")
+                sessionLog("ConfigSyncManager: directory change detected, diffing \(directory)")
                 self.syncDirectoryDiff(directory: directory)
             }
         }
@@ -390,14 +390,14 @@ class ConfigSyncManager {
         guard watchers[key] == nil else { return }
 
         let fileName = (filePath as NSString).lastPathComponent
-        debugLog("ConfigSyncManager: starting file watch on \(filePath)")
+        sessionLog("ConfigSyncManager: starting file watch on \(filePath)")
         let watcher = FSEventWatcher()
         watcher.start(path: directory) { [weak self] changedPaths in
             guard let self else { return }
             guard changedPaths.contains(where: { ($0 as NSString).lastPathComponent == fileName }) else { return }
             self.debouncer.debounce(path: filePath) {
                 if FileManager.default.fileExists(atPath: filePath) {
-                    debugLog("ConfigSyncManager: file changed: \(filePath)")
+                    sessionLog("ConfigSyncManager: file changed: \(filePath)")
                     if let config = self.loadConfig(at: filePath),
                        let controller = WindowController.allControllers.first(where: {
                            $0.configPath == filePath && $0.window != nil
@@ -405,7 +405,7 @@ class ConfigSyncManager {
                         controller.apply(config)
                     }
                 } else {
-                    debugLog("ConfigSyncManager: file deleted: \(filePath)")
+                    sessionLog("ConfigSyncManager: file deleted: \(filePath)")
                     if let controller = WindowController.allControllers.first(where: {
                         $0.configPath == filePath && $0.window != nil
                     }) {

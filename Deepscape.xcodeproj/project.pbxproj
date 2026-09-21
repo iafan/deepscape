@@ -67,7 +67,7 @@
 				BuildDescriptor.swift,
 				BuildInfo.swift,
 				CloseButton.swift,
-				DebugLog.swift,
+				SessionLog.swift,
 				DragStripCutout.swift,
 				ExternalLinkSheet.swift,
 				FindBar.swift,

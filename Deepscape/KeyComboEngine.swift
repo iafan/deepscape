@@ -128,7 +128,7 @@ final class KeyComboEngine {
         comboHeld.formUnion(combo.keys)
         firedCombos.append(combo)
         termGeneration &+= 1   // this chord consumed those buffered keys; cancel any pending flush
-        debugLog("KeyComboEngine: fired combo '\(combo.name)'")
+        sessionLog("KeyComboEngine: fired combo '\(combo.name)'")
         dispatchDown(.combo(combo.name), leaderHeld)
         // A leftover buffered key (a different chord attempt) keeps waiting on its own timer.
         if !pending.isEmpty { armTerm() }

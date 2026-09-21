@@ -257,7 +257,7 @@ enum WebView {
     }
 
     static func load(_ url: URL, in webView: WKWebView) {
-        debugLog("WebView: loading \(url.absoluteString)")
+        sessionLog("WebView: loading \(url.absoluteString)")
         if url.isFileURL {
             webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         } else {
@@ -829,7 +829,7 @@ enum WebView {
                 }
                 return
             }
-            debugLog("WebView: JS console \(String(describing: message.body))")
+            sessionLog("WebView: JS console \(String(describing: message.body))")
         }
 
         /// URL without query/fragment, so the chatty navigation traces don't leak
@@ -860,11 +860,11 @@ enum WebView {
 
         func webView(_ webView: WKWebView,
                       didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
-            debugLog("WebView: server redirect → \(Coordinator.redactedURL(webView.url))")
+            sessionLog("WebView: server redirect → \(Coordinator.redactedURL(webView.url))")
         }
 
         func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-            debugLog("WebView: committed – \(Coordinator.redactedURL(webView.url))")
+            sessionLog("WebView: committed – \(Coordinator.redactedURL(webView.url))")
             // The reliable record of where the page actually is (see committedURL). Also drives
             // the URL bar back to this URL once a provisional error over it is dismissed.
             committedURL = webView.url
@@ -910,7 +910,7 @@ enum WebView {
         /// The tab's web content process died (a crash, or a jetsam kill under memory pressure) —
         /// the page goes blank until reloaded. Log which tab, then reload to recover it.
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-            debugLog("WebView: web content process terminated for \(Coordinator.redactedURL(webView.url)) — reloading")
+            sessionLog("WebView: web content process terminated for \(Coordinator.redactedURL(webView.url)) — reloading")
             webView.reload()
         }
 
@@ -924,7 +924,7 @@ enum WebView {
             case NSURLAuthenticationMethodHTTPBasic,
                  NSURLAuthenticationMethodHTTPDigest,
                  NSURLAuthenticationMethodNTLM:
-                debugLog("WebView: auth challenge for \(space.host) realm=\(space.realm ?? "-") failures=\(challenge.previousFailureCount)")
+                sessionLog("WebView: auth challenge for \(space.host) realm=\(space.realm ?? "-") failures=\(challenge.previousFailureCount)")
                 authChallenge = AuthChallenge(
                     host: space.host,
                     realm: space.realm,
@@ -953,7 +953,7 @@ enum WebView {
                     url: url.absoluteString,
                     onOpen: {
                         dismiss()
-                        debugLog("WebView: opening external link in system handler")
+                        sessionLog("WebView: opening external link in system handler")
                         NSWorkspace.shared.open(url)
                     },
                     onCancel: dismiss
@@ -968,14 +968,14 @@ enum WebView {
                       preferences: WKWebpagePreferences,
                       decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
             if navigationAction.targetFrame?.isMainFrame ?? true {
-                debugLog("WebView: nav action (type=\(navigationAction.navigationType.rawValue)) → \(Coordinator.redactedURL(navigationAction.request.url))")
+                sessionLog("WebView: nav action (type=\(navigationAction.navigationType.rawValue)) → \(Coordinator.redactedURL(navigationAction.request.url))")
             }
             // Prevent deepscape:// pages from navigating to external URLs.
             // Allow blob:/data: for client-side downloads.
             if let currentURL = webView.url, currentURL.scheme == "deepscape",
                let targetScheme = navigationAction.request.url?.scheme,
                !["deepscape", "blob", "data"].contains(targetScheme) {
-                debugLog("WebView: cancelling cross-scheme nav from deepscape:// → \(targetScheme)")
+                sessionLog("WebView: cancelling cross-scheme nav from deepscape:// → \(targetScheme)")
                 decisionHandler(.cancel, preferences)
                 return
             }
@@ -984,7 +984,7 @@ enum WebView {
             // navigation and ask the user whether to hand it off to the system.
             if let url = navigationAction.request.url,
                Coordinator.isExternalAppScheme(url) {
-                debugLog("WebView: external-scheme link → \(Coordinator.redactedURL(url))")
+                sessionLog("WebView: external-scheme link → \(Coordinator.redactedURL(url))")
                 decisionHandler(.cancel, preferences)
                 // A probe surface captures the app handoff wherever it originates — Zoom, for
                 // one, fires zoomus:// from a subframe, not the main frame — so it isn't gated on
@@ -1036,7 +1036,7 @@ enum WebView {
             if navigationAction.targetFrame?.isMainFrame == true,
                let url = navigationAction.request.url,
                let unwrapped = TrackingURLUnwrapper.unwrap(url) {
-                debugLog("WebView: unwrapping tracking URL → \(Coordinator.redactedURL(unwrapped))")
+                sessionLog("WebView: unwrapping tracking URL → \(Coordinator.redactedURL(unwrapped))")
                 decisionHandler(.cancel, preferences)
                 WebView.load(unwrapped, in: webView)
                 return
@@ -1048,7 +1048,7 @@ enum WebView {
             if navigationAction.targetFrame?.isMainFrame ?? true,
                let url = navigationAction.request.url,
                let https = HTTPSUpgradeManager.shared.upgradeTarget(for: url) {
-                debugLog("WebView: HTTPS-upgrading \(Coordinator.redactedURL(url)) → \(Coordinator.redactedURL(https))")
+                sessionLog("WebView: HTTPS-upgrading \(Coordinator.redactedURL(url)) → \(Coordinator.redactedURL(https))")
                 decisionHandler(.cancel, preferences)
                 WebView.load(https, in: webView)
                 return
@@ -1081,7 +1081,7 @@ enum WebView {
                       decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
             if navigationResponse.isForMainFrame {
                 let status = (navigationResponse.response as? HTTPURLResponse)?.statusCode
-                debugLog("WebView: response (status=\(status.map(String.init) ?? "?"), canShowMIME=\(navigationResponse.canShowMIMEType)) – \(Coordinator.redactedURL(navigationResponse.response.url))")
+                sessionLog("WebView: response (status=\(status.map(String.init) ?? "?"), canShowMIME=\(navigationResponse.canShowMIMEType)) – \(Coordinator.redactedURL(navigationResponse.response.url))")
             }
             downloadManager.handleNavigationResponse(navigationResponse, decisionHandler: decisionHandler)
         }
@@ -1096,7 +1096,7 @@ enum WebView {
         func webView(_ webView: WKWebView,
                       navigationResponse: WKNavigationResponse,
                       didBecome download: WKDownload) {
-            debugLog("WebView: response became download – \(Coordinator.redactedURL(navigationResponse.response.url))")
+            sessionLog("WebView: response became download – \(Coordinator.redactedURL(navigationResponse.response.url))")
             clearNavigationIntent()
             downloadManager.attachToDownload(download)
         }
@@ -1115,7 +1115,7 @@ enum WebView {
             if contextMenuCanOpenWindow, let onOpenLinkInNewWindow,
                let url = navigationAction.request.url {
                 contextMenuCanOpenWindow = false
-                debugLog("WebView: open link in new window → \(Coordinator.redactedURL(url))")
+                sessionLog("WebView: open link in new window → \(Coordinator.redactedURL(url))")
                 onOpenLinkInNewWindow(url, webView.window?.frame)
                 return nil
             }
@@ -1130,7 +1130,7 @@ enum WebView {
             // still adopt the child config below.
             if let onOpenNewTab, let raw = navigationAction.request.url,
                let target = SilentRedirectProber.probeTarget(for: raw) {
-                debugLog("WebView: window.open → silent-redirect target \(Coordinator.redactedURL(target)) — routing through new-tab probe")
+                sessionLog("WebView: window.open → silent-redirect target \(Coordinator.redactedURL(target)) — routing through new-tab probe")
                 onOpenNewTab(target, /*background:*/ false)
                 return nil
             }
@@ -1139,7 +1139,7 @@ enum WebView {
             // popup-based auth flows (Google Identity Services, etc.) can relay back. WebKit
             // loads the request into the returned view itself — we must not load it here.
             if let onOpenPopup {
-                debugLog("WebView: window.open → \(Coordinator.redactedURL(navigationAction.request.url)) features=\(windowFeatures.width.map { "\($0)" } ?? "-")x\(windowFeatures.height.map { "\($0)" } ?? "-")")
+                sessionLog("WebView: window.open → \(Coordinator.redactedURL(navigationAction.request.url)) features=\(windowFeatures.width.map { "\($0)" } ?? "-")x\(windowFeatures.height.map { "\($0)" } ?? "-")")
                 return onOpenPopup(configuration, windowFeatures)
             }
             // Plugin surfaces have no popup handler — load in place instead.
@@ -1150,7 +1150,7 @@ enum WebView {
         }
 
         func webViewDidClose(_ webView: WKWebView) {
-            debugLog("WebView: window.close()")
+            sessionLog("WebView: window.close()")
             onClose?()
         }
 
@@ -1165,7 +1165,7 @@ enum WebView {
                      initiatedByFrame frame: WKFrameInfo,
                      type: WKMediaCaptureType,
                      decisionHandler: @escaping (WKPermissionDecision) -> Void) {
-            debugLog("WebView: media capture request type=\(type.rawValue) origin=\(origin.host)")
+            sessionLog("WebView: media capture request type=\(type.rawValue) origin=\(origin.host)")
             decisionHandler(.grant)
         }
 
@@ -1210,7 +1210,7 @@ enum WebView {
             if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled {
                 let cancelledURL = (nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.absoluteString
                     ?? webView.url?.absoluteString ?? "unknown"
-                debugLog("WebView: navigation cancelled (-999, no error shown) – \(cancelledURL)")
+                sessionLog("WebView: navigation cancelled (-999, no error shown) – \(cancelledURL)")
                 return
             }
 
@@ -1232,7 +1232,7 @@ enum WebView {
             // showing an error — the user only ever asked for http. Only ours falls back; a user's
             // own failed https navigation surfaces normally.
             if isProvisional, let fallback = HTTPSUpgradeManager.shared.fallbackTarget(forFailed: failingURL) {
-                debugLog("WebView: HTTPS upgrade unreachable, falling back to \(Coordinator.redactedURL(fallback))")
+                sessionLog("WebView: HTTPS upgrade unreachable, falling back to \(Coordinator.redactedURL(fallback))")
                 WebView.load(fallback, in: webView)
                 return
             }
@@ -1246,11 +1246,11 @@ enum WebView {
             if let url = failingURL, url.isFileURL {
                 displayURL = url.path
                 message = "File not found"
-                debugLog("WebView: file not found – \(url.path)")
+                sessionLog("WebView: file not found – \(url.path)")
             } else {
                 displayURL = failingURL?.absoluteString ?? "unknown"
                 message = error.localizedDescription
-                debugLog("WebView: navigation failed – \(displayURL) – \(message)")
+                sessionLog("WebView: navigation failed – \(displayURL) – \(message)")
             }
 
             // A provisional failure leaves `wkWebView.url` pointing at the failed address even
@@ -1386,7 +1386,7 @@ class DeepscapeSchemeHandler: NSObject, WKURLSchemeHandler {
     // MARK: - Helpers
 
     private func sendRedirect(urlSchemeTask: WKURLSchemeTask, to redirectURL: URL) {
-        debugLog("DeepscapeSchemeHandler: redirecting \(urlSchemeTask.request.url?.absoluteString ?? "?") → \(redirectURL)")
+        sessionLog("DeepscapeSchemeHandler: redirecting \(urlSchemeTask.request.url?.absoluteString ?? "?") → \(redirectURL)")
         let response = HTTPURLResponse(
             url: urlSchemeTask.request.url!,
             statusCode: 302,

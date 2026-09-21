@@ -12,7 +12,7 @@ enum ResourceServer {
     /// Clear all cached rendered templates. Call when settings change.
     static func invalidateTemplateCache() {
         templateCache.removeAll()
-        debugLog("ResourceServer: template cache invalidated")
+        sessionLog("ResourceServer: template cache invalidated")
     }
 
     /// Serve a bundled resource. `pathComponents` is the resource path relative to `resources/`,
@@ -57,7 +57,7 @@ enum ResourceServer {
         }
 
         guard isTemplate || FileManager.default.fileExists(atPath: fileURL.path) else {
-            debugLog("ResourceServer: not found – \(fileURL.path)")
+            sessionLog("ResourceServer: not found – \(fileURL.path)")
             urlSchemeTask.didFailWithError(schemeError("Resource not found: \(url.path)"))
             return
         }
@@ -68,18 +68,18 @@ enum ResourceServer {
                 data = cached
             } else {
                 guard let templateString = try? String(contentsOf: fileURL, encoding: .utf8) else {
-                    debugLog("ResourceServer: failed to read template – \(fileURL.path)")
+                    sessionLog("ResourceServer: failed to read template – \(fileURL.path)")
                     urlSchemeTask.didFailWithError(schemeError("Resource not found: \(url.path)"))
                     return
                 }
                 let rendered = renderTemplate(templateString)
                 data = Data(rendered.utf8)
                 templateCache[fileURL.path] = data
-                debugLog("ResourceServer: rendered template \(fileURL.path)")
+                sessionLog("ResourceServer: rendered template \(fileURL.path)")
             }
         } else {
             guard let fileData = try? Data(contentsOf: fileURL) else {
-                debugLog("ResourceServer: not found – \(fileURL.path)")
+                sessionLog("ResourceServer: not found – \(fileURL.path)")
                 urlSchemeTask.didFailWithError(schemeError("Resource not found: \(url.path)"))
                 return
             }
@@ -87,7 +87,7 @@ enum ResourceServer {
         }
 
         let mimeType = mimeType(for: servedFileURL.pathExtension)
-        debugLog("ResourceServer: serving \(url) (\(mimeType))")
+        sessionLog("ResourceServer: serving \(url) (\(mimeType))")
 
         let response = URLResponse(
             url: url,
@@ -132,7 +132,7 @@ enum ResourceServer {
             } else if let variant, let value = allValues["\(placeholder).\(variant)"] {
                 result += formatValue(value)
             } else {
-                debugLog("ResourceServer: unresolved template placeholder: {{\(placeholder)}}")
+                sessionLog("ResourceServer: unresolved template placeholder: {{\(placeholder)}}")
                 result += nsTemplate.substring(with: fullRange)
             }
         }

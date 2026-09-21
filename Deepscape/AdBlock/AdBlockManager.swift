@@ -126,10 +126,10 @@ final class AdBlockManager {
         // Only compile when ad blocking is on — a disabled launch does no conversion work.
         // The watcher still starts so edits made while off are seen once it's re-enabled.
         if enabled {
-            debugLog("AdBlockManager: start() — enabled, scheduling background compile")
+            sessionLog("AdBlockManager: start() — enabled, scheduling background compile")
             Task(priority: .utility) { await recompile() }
         } else {
-            debugLog("AdBlockManager: start() — disabled, skipping compile")
+            sessionLog("AdBlockManager: start() — disabled, skipping compile")
         }
         startWatching()
     }
@@ -145,7 +145,7 @@ final class AdBlockManager {
     func setEnabled(_ newValue: Bool) {
         guard newValue != enabled else { return }
         enabled = newValue
-        debugLog("AdBlockManager: setEnabled(\(newValue)) — notifying \(coordinators.allObjects.count) tab(s) (deferred to reload)")
+        sessionLog("AdBlockManager: setEnabled(\(newValue)) — notifying \(coordinators.allObjects.count) tab(s) (deferred to reload)")
         for coordinator in coordinators.allObjects {
             coordinator.refreshAdBlockNotice()
         }
@@ -166,7 +166,7 @@ final class AdBlockManager {
     /// state, clearing the notice.
     func applyPendingStateIfNeeded(for coordinator: WebView.Coordinator) {
         guard coordinator.adBlockRegistered, coordinator.appliedAdBlockEnabled != enabled else { return }
-        debugLog("AdBlockManager: applying deferred ad-block state (enabled=\(enabled)) to a reloading tab")
+        sessionLog("AdBlockManager: applying deferred ad-block state (enabled=\(enabled)) to a reloading tab")
         reapplyState(to: coordinator)
     }
 
@@ -267,12 +267,12 @@ final class AdBlockManager {
         // folder watcher firing on an edit made while disabled; `setEnabled(true)` flips this
         // before it schedules a compile, and `start()` only schedules one when enabled.
         guard enabled else {
-            debugLog("AdBlockManager: recompile skipped — ad blocking disabled")
+            sessionLog("AdBlockManager: recompile skipped — ad blocking disabled")
             return
         }
 
         let t0 = Date()
-        debugLog("AdBlockManager: recompile starting")
+        sessionLog("AdBlockManager: recompile starting")
 
         // 1. Read + hash the source files off the main actor. This is cheap, and gives us the
         //    content hash that identifies the compiled cache.
@@ -280,7 +280,7 @@ final class AdBlockManager {
         let sources = await Task.detached(priority: .utility) { Self.readSources(rulesDirPath: dir) }.value
 
         guard !sources.combined.isEmpty else {
-            debugLog("AdBlockManager: no rules found in \(rulesDir.path) (read \(Self.ms(since: t0))ms)")
+            sessionLog("AdBlockManager: no rules found in \(rulesDir.path) (read \(Self.ms(since: t0))ms)")
             await purgeStaleCaches(keeping: [])
             compiledLists = []
             applyTier2([])
@@ -303,7 +303,7 @@ final class AdBlockManager {
             let tier2Source = tier2CacheName(hash: sources.hash)
             if let cachedTier2 = loadTier2Cache(name: tier2Source) {
                 applyTier2(cachedTier2)
-                debugLog("AdBlockManager: tier-2 restored from cache (\(cachedTier2.count) rule(s))")
+                sessionLog("AdBlockManager: tier-2 restored from cache (\(cachedTier2.count) rule(s))")
             } else {
                 let combined = sources.combined
                 let tier2 = await Task.detached(priority: .utility) {
@@ -311,11 +311,11 @@ final class AdBlockManager {
                 }.value
                 applyTier2(tier2)
                 writeTier2Cache(name: tier2Source, rules: tier2)
-                debugLog("AdBlockManager: tier-2 re-parsed on cache miss (\(tier2.count) rule(s))")
+                sessionLog("AdBlockManager: tier-2 re-parsed on cache miss (\(tier2.count) rule(s))")
             }
             purgeStaleTier2Caches(keeping: tier2Source)
             refreshRegisteredControllers()
-            debugLog("AdBlockManager: ready — \(cached.lists.count) list(s) from cache "
+            sessionLog("AdBlockManager: ready — \(cached.lists.count) list(s) from cache "
                 + "(\(sources.fileCount) file(s), unchanged) — total \(Self.ms(since: t0))ms")
             return
         }
@@ -377,19 +377,19 @@ final class AdBlockManager {
                     nextIndex += 1
                     compiledCoreEntries += core.count
                     reportProgress()
-                    debugLog("AdBlockManager: list \(identifier.suffix(2)) compiled — \(entries.count) entries, \(json.utf8.count / 1024)KB (\(Self.ms(since: stepStart))ms)")
+                    sessionLog("AdBlockManager: list \(identifier.suffix(2)) compiled — \(entries.count) entries, \(json.utf8.count / 1024)KB (\(Self.ms(since: stepStart))ms)")
                 }
             } catch {
                 if core.count > 1 {
                     let mid = core.count / 2
-                    debugLog("AdBlockManager: list (\(entries.count) entries) over NFA limit — splitting: \(error.localizedDescription)")
+                    sessionLog("AdBlockManager: list (\(entries.count) entries) over NFA limit — splitting: \(error.localizedDescription)")
                     await compileChunk(core: Array(core[..<mid]), overrides: overrides)
                     await compileChunk(core: Array(core[mid...]), overrides: overrides)
                 } else {
                     droppedEntries += core.count
                     compiledCoreEntries += core.count // count it so progress still reaches 100%
                     reportProgress()
-                    debugLog("AdBlockManager: dropped \(core.count) entr(ies) — \(error.localizedDescription)")
+                    sessionLog("AdBlockManager: dropped \(core.count) entr(ies) — \(error.localizedDescription)")
                 }
             }
         }
@@ -407,7 +407,7 @@ final class AdBlockManager {
         refreshRegisteredControllers()
 
         let s = converted.stats
-        debugLog("AdBlockManager: ready — \(lists.count) list(s) compiled (\(converted.blockChunks.count) block + \(converted.hideChunks.count)+ hide) from \(sources.fileCount) file(s) — "
+        sessionLog("AdBlockManager: ready — \(lists.count) list(s) compiled (\(converted.blockChunks.count) block + \(converted.hideChunks.count)+ hide) from \(sources.fileCount) file(s) — "
             + "block=\(s.networkBlock) except=\(s.networkException) hide(tier1)=\(s.cosmeticTier1) "
             + "tier2=\(s.cosmeticTier2) unsupported=\(s.unsupported) regexErrors=\(s.errors) dropped=\(droppedEntries) — "
             + "read+convert \(convMs)ms, compile \(compileMs)ms, total \(Self.ms(since: t0))ms")
@@ -555,7 +555,7 @@ final class AdBlockManager {
         scriptletUserScript = scripts.scriptlet
         let cosmeticCount = rules.filter { $0.kind != .scriptlet }.count
         let scriptletCount = rules.count - cosmeticCount
-        debugLog("AdBlockManager: tier-2 scripts built — cosmetic=\(cosmeticCount) scriptlet=\(scriptletCount)")
+        sessionLog("AdBlockManager: tier-2 scripts built — cosmetic=\(cosmeticCount) scriptlet=\(scriptletCount)")
     }
 
     /// Load the cached parsed tier-2 rules for `name`, or nil on a miss/corrupt file.
@@ -573,7 +573,7 @@ final class AdBlockManager {
             let data = try JSONEncoder().encode(rules)
             try data.write(to: tier2CacheDir.appendingPathComponent(name + ".json"), options: .atomic)
         } catch {
-            debugLog("AdBlockManager: failed to write tier-2 cache: \(error.localizedDescription)")
+            sessionLog("AdBlockManager: failed to write tier-2 cache: \(error.localizedDescription)")
         }
     }
 

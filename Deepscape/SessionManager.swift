@@ -94,14 +94,14 @@ final class SessionManager {
     /// z-order is restored (the frontmost window is created last, ending up on top).
     private func saveNow() {
         guard let data = encodeSession(currentEntries()) else {
-            debugLog("SessionManager: failed to save session")
+            sessionLog("SessionManager: failed to save session")
             return
         }
         do {
             try data.write(to: sessionURL)
-            debugLog("SessionManager: saved session")
+            sessionLog("SessionManager: saved session")
         } catch {
-            debugLog("SessionManager: failed to save session: \(error)")
+            sessionLog("SessionManager: failed to save session: \(error)")
         }
     }
 
@@ -143,7 +143,7 @@ final class SessionManager {
               !session.windows.isEmpty else { return false }
 
         let restored = openWindows(from: session)
-        debugLog("SessionManager: restored \(restored) of \(session.windows.count) window(s)")
+        sessionLog("SessionManager: restored \(restored) of \(session.windows.count) window(s)")
         if restored > 0 { NSApp.activate(ignoringOtherApps: true) }
         return restored > 0
     }
@@ -170,7 +170,7 @@ final class SessionManager {
     /// Save the current session (all open windows) to a JSON file the user picks.
     func exportSession() {
         guard let data = encodeSession(currentEntries()) else {
-            debugLog("SessionManager: session export failed to encode")
+            sessionLog("SessionManager: session export failed to encode")
             return
         }
         let panel = NSSavePanel()
@@ -181,9 +181,9 @@ final class SessionManager {
             guard response == .OK, let url = panel.url else { return }
             do {
                 try data.write(to: url)
-                debugLog("SessionManager: exported session to \(url.path)")
+                sessionLog("SessionManager: exported session to \(url.path)")
             } catch {
-                debugLog("SessionManager: session export failed: \(error)")
+                sessionLog("SessionManager: session export failed: \(error)")
             }
         }
         if let window = NSApp.keyWindow {
@@ -202,15 +202,15 @@ final class SessionManager {
         let complete: (NSApplication.ModalResponse) -> Void = { [weak self] response in
             guard response == .OK, let url = panel.url else { return }
             guard let data = try? Data(contentsOf: url) else {
-                debugLog("SessionManager: could not read session file at \(url.path)")
+                sessionLog("SessionManager: could not read session file at \(url.path)")
                 return
             }
             guard let session = try? JSONDecoder().decode(SessionFile.self, from: data) else {
-                debugLog("SessionManager: ignoring invalid session file at \(url.path)")
+                sessionLog("SessionManager: ignoring invalid session file at \(url.path)")
                 return
             }
             let opened = self?.openWindows(from: session) ?? 0
-            debugLog("SessionManager: imported \(opened) window(s) from \(url.path)")
+            sessionLog("SessionManager: imported \(opened) window(s) from \(url.path)")
             if opened > 0 { NSApp.activate(ignoringOtherApps: true) }
         }
         if let window = NSApp.keyWindow {
@@ -225,7 +225,7 @@ final class SessionManager {
     /// Take one final snapshot (capturing live URLs and terminal cwds) and then stop
     /// saving, so windows closing during quit don't shrink the session.
     func prepareForTermination() {
-        debugLog("SessionManager: termination — writing final session snapshot")
+        sessionLog("SessionManager: termination — writing final session snapshot")
         flushTimer?.invalidate()
         flushTimer = nil
         saveNow()

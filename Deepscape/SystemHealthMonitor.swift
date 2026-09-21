@@ -43,7 +43,7 @@ final class SystemHealthMonitor {
             // Seed the GPU baseline so the first real restart is logged, not the initial discovery.
             let helpers = Self.webKitHelperSummary()
             self.lastGPUProcessPID = helpers.gpuPID
-            debugLog("SystemHealthMonitor: started — app footprint \(Self.footprintMB()) MB, \(helpers.summary)")
+            sessionLog("SystemHealthMonitor: started — app footprint \(Self.footprintMB()) MB, \(helpers.summary)")
         }
     }
 
@@ -58,15 +58,15 @@ final class SystemHealthMonitor {
         lastLoggedUptime = now
 
         let helpers = Self.webKitHelperSummary()
-        debugLog("SystemHealthMonitor: memory pressure \(level) — app footprint \(Self.footprintMB()) MB, \(helpers.summary)")
+        sessionLog("SystemHealthMonitor: memory pressure \(level) — app footprint \(Self.footprintMB()) MB, \(helpers.summary)")
 
         if let gpu = helpers.gpuPID {
             if let last = lastGPUProcessPID, gpu != last {
-                debugLog("SystemHealthMonitor: GPU process pid changed \(last) → \(gpu) (crashed/relaunched)")
+                sessionLog("SystemHealthMonitor: GPU process pid changed \(last) → \(gpu) (crashed/relaunched)")
             }
             lastGPUProcessPID = gpu
         } else if let last = lastGPUProcessPID {
-            debugLog("SystemHealthMonitor: GPU process gone (pid \(last) no longer present)")
+            sessionLog("SystemHealthMonitor: GPU process gone (pid \(last) no longer present)")
             lastGPUProcessPID = nil
         }
     }

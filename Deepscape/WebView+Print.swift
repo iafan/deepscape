@@ -67,7 +67,7 @@ extension WebView.Coordinator {
     /// the main runloop, so synchronous `run()` — which spins its own nested loop — deadlocks.
     private func exportPDFAndOpen(for webView: WKWebView, frame: Any) {
         guard let window = webView.window else {
-            debugLog("WebView: cannot export print PDF — no host window")
+            sessionLog("WebView: cannot export print PDF — no host window")
             return
         }
         resolvePrintPageSize { [weak self] pageSize in
@@ -91,7 +91,7 @@ extension WebView.Coordinator {
             self?.awaitingPrintPageSize = nil
             self?.pendingPrintPageSizePx = nil
             self?.pendingPrintPageSizeReportedAt = nil
-            debugLog("WebView: @page size \(how)")
+            sessionLog("WebView: @page size \(how)")
             completion(toPoints(px))
         }
         // Install the waiter first so a report arriving now is caught.
@@ -130,9 +130,9 @@ extension WebView.Coordinator {
             info.paperSize = CGSize(width: pageSize.width.rounded(),
                                     height: pageSize.height.rounded())
             info.topMargin = 0; info.bottomMargin = 0; info.leftMargin = 0; info.rightMargin = 0
-            debugLog("WebView: fitting PDF to page size \(Int(info.paperSize.width))×\(Int(info.paperSize.height)) pt")
+            sessionLog("WebView: fitting PDF to page size \(Int(info.paperSize.width))×\(Int(info.paperSize.height)) pt")
         } else {
-            debugLog("WebView: no @page size found — using default paper \(Int(info.paperSize.width))×\(Int(info.paperSize.height)) pt")
+            sessionLog("WebView: no @page size found — using default paper \(Int(info.paperSize.width))×\(Int(info.paperSize.height)) pt")
         }
         info.jobDisposition = .save
         info.dictionary()[NSPrintInfo.AttributeKey.jobSavingURL] = pdfURL as NSURL
@@ -141,7 +141,7 @@ extension WebView.Coordinator {
         operation.showsPrintPanel = false
         operation.showsProgressPanel = false
 
-        debugLog("WebView: exporting print PDF → \(pdfURL.path)")
+        sessionLog("WebView: exporting print PDF → \(pdfURL.path)")
         // Open the saved PDF in a new Deepscape browser window (WKWebView renders PDFs natively)
         // once the async operation finishes. onOpenLinkInNewWindow is wired for browser surfaces;
         // fall back to the system handler for an unwired surface so the PoC still surfaces the file.
@@ -150,7 +150,7 @@ extension WebView.Coordinator {
         let completion = PrintToPDFCompletion { [weak self] success in
             DispatchQueue.main.async {
                 guard success else {
-                    debugLog("WebView: PDF export failed for \(pdfURL.lastPathComponent)")
+                    sessionLog("WebView: PDF export failed for \(pdfURL.lastPathComponent)")
                     return
                 }
                 if let openInNewWindow = self?.onOpenLinkInNewWindow {

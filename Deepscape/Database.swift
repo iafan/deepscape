@@ -27,7 +27,7 @@ final class Database {
         guard sqlite3_open_v2(path, &handle,
                               SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX,
                               nil) == SQLITE_OK else {
-            debugLog("Database: failed to open \(path): \(lastErrorMessage)")
+            sessionLog("Database: failed to open \(path): \(lastErrorMessage)")
             handle = nil
             return
         }

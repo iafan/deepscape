@@ -121,7 +121,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     // Cold start — URL arrives before applicationDidFinishLaunching completes
     func application(_ application: NSApplication, open urls: [URL]) {
         guard let url = urls.first else { return }
-        debugLog("AppDelegate: application(_:open:) URL: \(url.absoluteString)")
+        sessionLog("AppDelegate: application(_:open:) URL: \(url.absoluteString)")
         routeURL(url)
     }
 
@@ -129,7 +129,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func handleGetURLEvent(_ event: NSAppleEventDescriptor, withReply reply: NSAppleEventDescriptor) {
         guard let urlString = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue,
               let url = URL(string: urlString) else { return }
-        debugLog("AppDelegate: handleGetURLEvent URL: \(url.absoluteString)")
+        sessionLog("AppDelegate: handleGetURLEvent URL: \(url.absoluteString)")
         routeURL(url)
     }
 
@@ -156,13 +156,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         case "close":
             ConfigSyncManager.shared.handleClose(url)
         case "quit":
-            debugLog("AppDelegate: received quit URL")
+            sessionLog("AppDelegate: received quit URL")
             NSApp.terminate(nil)
         case "request-screen-recording-permissions":
-            debugLog("AppDelegate: requesting screen recording permissions")
+            sessionLog("AppDelegate: requesting screen recording permissions")
             CGRequestScreenCaptureAccess()
         default:
-            debugLog("AppDelegate: unknown URL host: \(components.host ?? "nil")")
+            sessionLog("AppDelegate: unknown URL host: \(components.host ?? "nil")")
         }
     }
 
@@ -186,7 +186,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         for scheme in ["http", "https"] {
             NSWorkspace.shared.setDefaultApplication(at: me, toOpenURLsWithScheme: scheme) { error in
                 if let error {
-                    debugLog("AppDelegate: setDefaultApplication for \(scheme) failed: \(error.localizedDescription)")
+                    sessionLog("AppDelegate: setDefaultApplication for \(scheme) failed: \(error.localizedDescription)")
                 }
                 DispatchQueue.main.async { DefaultBrowserStatus.shared.refresh() }
             }
@@ -195,7 +195,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        debugLog("AppDelegate: applicationShouldHandleReopen hasVisibleWindows=\(flag)")
+        sessionLog("AppDelegate: applicationShouldHandleReopen hasVisibleWindows=\(flag)")
 
         // During initial launch the deferred restore in applicationDidFinishLaunching owns
         // window creation. A reopen event that races ahead of it (e.g. a double-click launch,
@@ -203,7 +203,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // suppress session restore (restoreIfNeeded only runs when no window exists yet) and
         // leave blank windows instead. Stand down and let the restore path handle it.
         guard didFinishLaunching else {
-            debugLog("AppDelegate: reopen during launch — deferring to session restore")
+            sessionLog("AppDelegate: reopen during launch — deferring to session restore")
             return false
         }
 
@@ -214,14 +214,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         if visibleOnCurrentSpace {
-            debugLog("AppDelegate: bringing existing windows to front")
+            sessionLog("AppDelegate: bringing existing windows to front")
             for controller in WindowController.allControllers {
                 if let window = controller.window, window.isVisible, window.isOnActiveSpace {
                     window.makeKeyAndOrderFront(nil)
                 }
             }
         } else {
-            debugLog("AppDelegate: no visible window on current Space, creating new window")
+            sessionLog("AppDelegate: no visible window on current Space, creating new window")
             WindowManager.shared.createWindow()
         }
 

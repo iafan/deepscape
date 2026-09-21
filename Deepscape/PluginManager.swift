@@ -92,7 +92,7 @@ class PluginManager {
     ) async throws -> URL {
         // External mode: use override URL
         if let override = appOverrides?[appName], let url = URL(string: override.url) {
-            debugLog("PluginManager: using external override for \(appName): \(override.url)")
+            sessionLog("PluginManager: using external override for \(appName): \(override.url)")
             return url
         }
 
@@ -112,10 +112,10 @@ class PluginManager {
         if let instance = instances[key] {
             switch instance.status {
             case .ready:
-                debugLog("PluginManager: reusing ready instance for \(appName) (port=\(instance.port))")
+                sessionLog("PluginManager: reusing ready instance for \(appName) (port=\(instance.port))")
                 return baseURL(port: instance.port, token: instance.token)
             case .starting:
-                debugLog("PluginManager: waiting for existing instance of \(appName) to be ready")
+                sessionLog("PluginManager: waiting for existing instance of \(appName) to be ready")
                 try await waitForReady(key: key)
                 guard let inst = instances[key] else { throw PluginError.notReady("Instance disappeared") }
                 return baseURL(port: inst.port, token: inst.token)
@@ -128,7 +128,7 @@ class PluginManager {
         let port = allocatePort()
         let token = generateToken()
 
-        debugLog("PluginManager: launching \(appName) on port \(port) with token \(token)")
+        sessionLog("PluginManager: launching \(appName) on port \(port) with token \(token)")
         let process = try launchProcess(registration: registration, port: port, token: token, projectDir: projectDir)
 
         instances[key] = ManagedInstance(
@@ -147,7 +147,7 @@ class PluginManager {
         process.terminationHandler = { [weak self] proc in
             Task { @MainActor [weak self] in
                 guard let self, self.instances[key]?.process === proc else { return }
-                debugLog("PluginManager: process terminated for \(key) (exit code \(proc.terminationStatus))")
+                sessionLog("PluginManager: process terminated for \(key) (exit code \(proc.terminationStatus))")
                 self.handleTermination(key: key)
             }
         }
@@ -238,13 +238,13 @@ class PluginManager {
     private func loadRegistration(manifestPath: String, appName: String) -> AppRegistration? {
         guard let data = FileManager.default.contents(atPath: manifestPath) else { return nil }
         guard let manifest = try? JSONDecoder().decode(AppManifest.self, from: data) else {
-            debugLog("PluginManager: failed to parse manifest at \(manifestPath)")
+            sessionLog("PluginManager: failed to parse manifest at \(manifestPath)")
             return nil
         }
         let appDir = (manifestPath as NSString).deletingLastPathComponent
         let commandPath = ((appDir as NSString).appendingPathComponent(manifest.command) as NSString).standardizingPath
         guard FileManager.default.isExecutableFile(atPath: commandPath) else {
-            debugLog("PluginManager: command not executable: \(commandPath)")
+            sessionLog("PluginManager: command not executable: \(commandPath)")
             return nil
         }
         return AppRegistration(name: appName, commandPath: commandPath, appDir: appDir,
@@ -314,7 +314,7 @@ class PluginManager {
     }
 
     private func processStdoutLine(_ line: String, key: String) {
-        debugLog("PluginManager: stdout from \(key): \(line)")
+        sessionLog("PluginManager: stdout from \(key): \(line)")
 
         guard let data = line.data(using: .utf8),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
@@ -338,7 +338,7 @@ class PluginManager {
 
         switch status {
         case "ready":
-            debugLog("PluginManager: instance ready for \(key)")
+            sessionLog("PluginManager: instance ready for \(key)")
             instances[key]?.status = .ready
             if let continuations = readyContinuations.removeValue(forKey: key) {
                 for continuation in continuations {
@@ -347,10 +347,10 @@ class PluginManager {
             }
 
         case "idle":
-            debugLog("PluginManager: instance idle for \(key), scheduling termination")
+            sessionLog("PluginManager: instance idle for \(key), scheduling termination")
             let workItem = DispatchWorkItem { [weak self] in
                 guard let self, let inst = self.instances[key] else { return }
-                debugLog("PluginManager: terminating idle instance for \(key)")
+                sessionLog("PluginManager: terminating idle instance for \(key)")
                 inst.process.terminate()
                 self.instances.removeValue(forKey: key)
                 self.recyclePort(inst.port)
@@ -362,7 +362,7 @@ class PluginManager {
             let message = json["message"] as? String ?? "unknown error"
             let tab = json["tab"] as? String
             if tab == nil {
-                debugLog("PluginManager: fatal error from \(key): \(message)")
+                sessionLog("PluginManager: fatal error from \(key): \(message)")
                 instances[key]?.status = .error(message)
                 if let continuations = readyContinuations.removeValue(forKey: key) {
                     for continuation in continuations {
@@ -370,11 +370,11 @@ class PluginManager {
                     }
                 }
             } else {
-                debugLog("PluginManager: tab error from \(key): tab=\(tab!), message=\(message)")
+                sessionLog("PluginManager: tab error from \(key): tab=\(tab!), message=\(message)")
             }
 
         default:
-            debugLog("PluginManager: unknown status '\(status)' from \(key)")
+            sessionLog("PluginManager: unknown status '\(status)' from \(key)")
         }
     }
 
@@ -404,13 +404,13 @@ class PluginManager {
         let directory = (binaryPath as NSString).deletingLastPathComponent
         let fileName = (binaryPath as NSString).lastPathComponent
 
-        debugLog("PluginManager: watching binary \(binaryPath)")
+        sessionLog("PluginManager: watching binary \(binaryPath)")
         let watcher = FSEventWatcher()
         watcher.start(path: directory) { [weak self] changedPaths in
             guard let self else { return }
             guard changedPaths.contains(where: { ($0 as NSString).lastPathComponent == fileName }) else { return }
             self.binaryDebouncer.debounce(path: binaryPath) {
-                debugLog("PluginManager: binary change detected for \(key)")
+                sessionLog("PluginManager: binary change detected for \(key)")
                 self.restartInstance(key: key)
             }
         }
@@ -419,7 +419,7 @@ class PluginManager {
 
     private func stopWatchingBinary(key: String) {
         guard let watcher = binaryWatchers.removeValue(forKey: key) else { return }
-        debugLog("PluginManager: stopped watching binary \(key)")
+        sessionLog("PluginManager: stopped watching binary \(key)")
         watcher.stop()
     }
 
@@ -432,7 +432,7 @@ class PluginManager {
         let projectDir = instance.projectDir
         let appName = registration.name
 
-        debugLog("PluginManager: restarting \(appName) (binary changed)")
+        sessionLog("PluginManager: restarting \(appName) (binary changed)")
 
         // Tear down old instance
         let oldProcess = instance.process
@@ -459,7 +459,7 @@ class PluginManager {
                 let port = self.allocatePort()
                 let token = self.generateToken()
 
-                debugLog("PluginManager: relaunching \(appName) on port \(port) with token \(token)")
+                sessionLog("PluginManager: relaunching \(appName) on port \(port) with token \(token)")
                 let process = try self.launchProcess(registration: registration, port: port, token: token, projectDir: projectDir)
 
                 self.instances[key] = ManagedInstance(
@@ -475,17 +475,17 @@ class PluginManager {
                 process.terminationHandler = { [weak self] proc in
                     Task { @MainActor [weak self] in
                         guard let self, self.instances[key]?.process === proc else { return }
-                        debugLog("PluginManager: process terminated for \(key) (exit code \(proc.terminationStatus))")
+                        sessionLog("PluginManager: process terminated for \(key) (exit code \(proc.terminationStatus))")
                         self.handleTermination(key: key)
                     }
                 }
 
                 try await self.waitForReady(key: key)
-                debugLog("PluginManager: restart complete for \(appName)")
+                sessionLog("PluginManager: restart complete for \(appName)")
                 self.startWatchingBinary(key: key)
                 self.notifyTabsOfRestart(appName: appName)
             } catch {
-                debugLog("PluginManager: restart failed for \(appName): \(error)")
+                sessionLog("PluginManager: restart failed for \(appName): \(error)")
                 self.startWatchingBinary(key: key)
             }
         }
@@ -498,7 +498,7 @@ class PluginManager {
                 return false
             }
             if hasPluginTab {
-                debugLog("PluginManager: notifying controller (configPath=\(controller.configPath ?? "nil")) of \(appName) restart")
+                sessionLog("PluginManager: notifying controller (configPath=\(controller.configPath ?? "nil")) of \(appName) restart")
                 controller.pluginReloadToken = UUID()
             }
         }
@@ -523,7 +523,7 @@ class PluginManager {
               let pipe = instance.process.standardInput as? Pipe else { return }
         if let data = try? JSONSerialization.data(withJSONObject: message),
            let line = String(data: data, encoding: .utf8) {
-            debugLog("PluginManager: stdin to \(key): \(line)")
+            sessionLog("PluginManager: stdin to \(key): \(line)")
             pipe.fileHandleForWriting.write(Data((line + "\n").utf8))
         }
     }

@@ -66,12 +66,12 @@ class TabViewStore {
         if let cached = reg.cachedSurfaces[key] {
             // App type changed — destroy the stale view so we recreate below.
             if cached.app != surface.app {
-                debugLog("TabViewStore: app changed for \(tab.title) from \(cached.app) to \(surface.app), recreating view")
+                sessionLog("TabViewStore: app changed for \(tab.title) from \(cached.app) to \(surface.app), recreating view")
                 reg.removeView(for: key)
             }
             // Browser gained a URL (address typed into a fresh tab's URL bar) — replace the bare NSView with a WKWebView.
             else if surface.app == .browser, cached.browserURL == nil, surface.browserURL != nil {
-                debugLog("TabViewStore: browser tab \(tab.title) gained URL, recreating view")
+                sessionLog("TabViewStore: browser tab \(tab.title) gained URL, recreating view")
                 reg.removeView(for: key)
             }
         }
@@ -79,7 +79,7 @@ class TabViewStore {
         let view = createView(surfaceID: key, title: tab.title, surface: surface, projectDir: projectDir)
         reg.views[key] = view
         reg.cachedSurfaces[key] = surface
-        debugLog("TabViewStore: view(for:) CREATE \(key.uuidString.prefix(4)) [\(tab.title)] app=\(surface.app) \(type(of: view)) — registry total \(reg.views.count)")
+        sessionLog("TabViewStore: view(for:) CREATE \(key.uuidString.prefix(4)) [\(tab.title)] app=\(surface.app) \(type(of: view)) — registry total \(reg.views.count)")
         return view
     }
 
@@ -138,19 +138,19 @@ class TabViewStore {
             guard let coordinator = reg.coordinators[surface.id],
                   coordinator.wkWebView != nil else { return }
             if fromOrigin { coordinator.reloadFromOrigin() } else { coordinator.reload() }
-            debugLog("TabViewStore: \(fromOrigin ? "reloaded-from-origin" : "reloaded") browser tab \(tab.title)")
+            sessionLog("TabViewStore: \(fromOrigin ? "reloaded-from-origin" : "reloaded") browser tab \(tab.title)")
 
         case .terminal:
             guard let container = reg.views[surface.id] as? TerminalContainer else { return }
             TerminalApp.shared.reloadConfig()
             container.reloadSurface()
-            debugLog("TabViewStore: reloaded terminal tab \(tab.title)")
+            sessionLog("TabViewStore: reloaded terminal tab \(tab.title)")
 
         case .plugin:
             guard let coordinator = reg.coordinators[surface.id],
                   coordinator.wkWebView != nil else { return }
             if fromOrigin { coordinator.reloadFromOrigin() } else { coordinator.reload() }
-            debugLog("TabViewStore: \(fromOrigin ? "reloaded-from-origin" : "reloaded") plugin tab \(tab.title)")
+            sessionLog("TabViewStore: \(fromOrigin ? "reloaded-from-origin" : "reloaded") plugin tab \(tab.title)")
         }
     }
 
@@ -167,7 +167,7 @@ class TabViewStore {
             return
         }
         if oldWebView.cameraCaptureState != .none || oldWebView.microphoneCaptureState != .none {
-            debugLog("TabViewStore: recycle skipped for \(tab.title) — media capture active; reloading instead")
+            sessionLog("TabViewStore: recycle skipped for \(tab.title) — media capture active; reloading instead")
             reloadView(for: tab, projectDir: projectDir)
             return
         }
@@ -181,7 +181,7 @@ class TabViewStore {
             newView.autoresizingMask = [.width, .height]
             parent.addSubview(newView)
         }
-        debugLog("TabViewStore: recycled browser tab \(tab.title)")
+        sessionLog("TabViewStore: recycled browser tab \(tab.title)")
     }
 
     /// Suspend a browser tab: tear its `WKWebView` (and web content process) down to reclaim
@@ -197,7 +197,7 @@ class TabViewStore {
             return false
         }
         if oldWebView.cameraCaptureState != .none || oldWebView.microphoneCaptureState != .none {
-            debugLog("TabViewStore: suspend skipped for \(tab.title) — media capture active")
+            sessionLog("TabViewStore: suspend skipped for \(tab.title) — media capture active")
             return false
         }
         if let state = oldWebView.interactionState { pendingRestoreState[surface.id] = state }
@@ -206,7 +206,7 @@ class TabViewStore {
         reg.markSuspended(surface.id)
         oldContainer.removeFromSuperview()
         reg.removeView(for: surface.id)   // frees the web content process
-        debugLog("TabViewStore: suspended browser tab \(tab.title) — freed web content process")
+        sessionLog("TabViewStore: suspended browser tab \(tab.title) — freed web content process")
         return true
     }
 
@@ -257,7 +257,7 @@ class TabViewStore {
             if oldSurface.browser?.initialUrl != surface.browser?.initialUrl,
                let newURL = surface.browser?.initialUrl,
                newURL != webView.url {
-                debugLog("TabViewStore: updating webview URL for \(tab.title): \(newURL.absoluteString)")
+                sessionLog("TabViewStore: updating webview URL for \(tab.title): \(newURL.absoluteString)")
                 coordinator.currentURL = newURL
                 WebView.load(newURL, in: webView)
                 focusView(for: key)
@@ -274,7 +274,7 @@ class TabViewStore {
                 let rearmIdle = oldSurface.terminal?.initialWorkingDirectory != surface.terminal?.initialWorkingDirectory
                     && !container.hasSurface
                 guard relaunch || rearmIdle else { break }
-                debugLog("TabViewStore: relaunching terminal surface for \(tab.title)")
+                sessionLog("TabViewStore: relaunching terminal surface for \(tab.title)")
                 container.destroySurface()
                 // Re-arm exit handling for the new command/autorun (manual ⇒ no restart).
                 let manual = surface.terminal?.command != nil && !(surface.terminal?.autorun ?? false)
@@ -305,7 +305,7 @@ class TabViewStore {
                   ) else { return }
             let newURL = PluginManager.constructTabURL(base: baseURL, surfaceID: key, args: surface.args)
             if coordinator.currentURL != newURL {
-                debugLog("TabViewStore: updating plugin URL for \(tab.title): \(newURL.absoluteString)")
+                sessionLog("TabViewStore: updating plugin URL for \(tab.title): \(newURL.absoluteString)")
                 coordinator.currentURL = newURL
                 WebView.load(newURL, in: webView)
             }
@@ -324,7 +324,7 @@ class TabViewStore {
         if FileManager.default.fileExists(atPath: dir, isDirectory: &isDir), isDir.boolValue {
             return dir
         }
-        debugLog("TabViewStore: saved working directory no longer exists, falling back: \(dir)")
+        sessionLog("TabViewStore: saved working directory no longer exists, falling back: \(dir)")
         return projectDir
     }
 
@@ -746,7 +746,7 @@ class TabViewStore {
         case .browser:
             // Prefer the restored live location; fall back to the user's seed.
             guard let url = surface.browserURL else {
-                debugLog("TabViewStore: browser tab has no URL")
+                sessionLog("TabViewStore: browser tab has no URL")
                 return NSView()
             }
             // Record this first load in history only when the user typed it into a fresh tab —
@@ -814,9 +814,9 @@ class TabViewStore {
                         coordinator.currentURL = tabURL
                         WebView.load(tabURL, in: webView)
                     }
-                    debugLog("TabViewStore: plugin \(name) ready, navigated to \(tabURL)")
+                    sessionLog("TabViewStore: plugin \(name) ready, navigated to \(tabURL)")
                 } catch {
-                    debugLog("TabViewStore: plugin launch failed for \(name): \(error)")
+                    sessionLog("TabViewStore: plugin launch failed for \(name): \(error)")
                     container.showError(message: error.localizedDescription, detail: title)
                 }
             }

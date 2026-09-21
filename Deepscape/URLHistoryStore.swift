@@ -84,13 +84,13 @@ final class URLHistoryStore: URLHistoryProviding, URLHistoryRecording {
         let sql = "DELETE FROM visits WHERE url = ?;"
         var stmt: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
-            debugLog("URLHistoryStore: failed to prepare delete: \(lastErrorMessage)")
+            sessionLog("URLHistoryStore: failed to prepare delete: \(lastErrorMessage)")
             return
         }
         defer { sqlite3_finalize(stmt) }
         sqlite3_bind_text(stmt, 1, key, -1, SQLITE_TRANSIENT)
         if sqlite3_step(stmt) != SQLITE_DONE {
-            debugLog("URLHistoryStore: delete failed for \(key): \(lastErrorMessage)")
+            sessionLog("URLHistoryStore: delete failed for \(key): \(lastErrorMessage)")
         }
     }
 
@@ -134,7 +134,7 @@ final class URLHistoryStore: URLHistoryProviding, URLHistoryRecording {
             );
             """
         if sqlite3_exec(db, create, nil, nil, nil) != SQLITE_OK {
-            debugLog("URLHistoryStore: failed to create table: \(lastErrorMessage)")
+            sessionLog("URLHistoryStore: failed to create table: \(lastErrorMessage)")
         }
     }
 
@@ -144,7 +144,7 @@ final class URLHistoryStore: URLHistoryProviding, URLHistoryRecording {
         let sql = "SELECT url, title, added_at, last_visited, hit_count FROM visits;"
         var stmt: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
-            debugLog("URLHistoryStore: failed to prepare load: \(lastErrorMessage)")
+            sessionLog("URLHistoryStore: failed to prepare load: \(lastErrorMessage)")
             return
         }
         defer { sqlite3_finalize(stmt) }
@@ -162,7 +162,7 @@ final class URLHistoryStore: URLHistoryProviding, URLHistoryRecording {
             )
             loaded += 1
         }
-        debugLog("URLHistoryStore: loaded \(loaded) history entry(ies)")
+        sessionLog("URLHistoryStore: loaded \(loaded) history entry(ies)")
     }
 
     private func startFlushTimerIfNeeded() {
@@ -185,7 +185,7 @@ final class URLHistoryStore: URLHistoryProviding, URLHistoryRecording {
             """
         var stmt: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
-            debugLog("URLHistoryStore: failed to prepare upsert: \(lastErrorMessage)")
+            sessionLog("URLHistoryStore: failed to prepare upsert: \(lastErrorMessage)")
             return
         }
         defer { sqlite3_finalize(stmt) }
@@ -201,11 +201,11 @@ final class URLHistoryStore: URLHistoryProviding, URLHistoryRecording {
             sqlite3_bind_int64(stmt, 4, Int64(entry.lastVisited.timeIntervalSince1970))
             sqlite3_bind_int64(stmt, 5, Int64(entry.hitCount))
             if sqlite3_step(stmt) == SQLITE_DONE { written += 1 }
-            else { debugLog("URLHistoryStore: upsert failed for \(key): \(lastErrorMessage)") }
+            else { sessionLog("URLHistoryStore: upsert failed for \(key): \(lastErrorMessage)") }
         }
         sqlite3_exec(db, "COMMIT;", nil, nil, nil)
         dirtyKeys.removeAll()
-        debugLog("URLHistoryStore: flushed \(written) history entry(ies)")
+        sessionLog("URLHistoryStore: flushed \(written) history entry(ies)")
     }
 
     /// Flush any pending changes and stop writing — call from `applicationWillTerminate`.

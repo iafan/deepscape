@@ -47,7 +47,7 @@ enum UpdateInstaller {
         let helper = newApp.appendingPathComponent("Contents/MacOS/ds")
         guard fm.isExecutableFile(atPath: helper.path) else { throw UpdateError.helperMissing }
 
-        debugLog("UpdateInstaller: launching \(helper.path) apply-update → \(target.path)")
+        sessionLog("UpdateInstaller: launching \(helper.path) apply-update → \(target.path)")
 
         // Launch the helper detached. A normally-terminated GUI app does not signal its children, and
         // the child reparents to launchd, so it survives our quit. Do not wait on it.

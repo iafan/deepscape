@@ -128,7 +128,7 @@ final class SurfaceRegistry {
         for webView in webViews {
             webView.evaluateJavaScript(call) { _, error in
                 if let error {
-                    debugLog("SurfaceRegistry: drag shield \(verb) eval error: \(error.localizedDescription)")
+                    sessionLog("SurfaceRegistry: drag shield \(verb) eval error: \(error.localizedDescription)")
                 }
             }
         }
@@ -154,7 +154,7 @@ final class SurfaceRegistry {
         guard let host = WindowController.allControllers.first(where: { controller in
             controller.allTabs.contains { $0.surfaceID == surfaceID }
         }) else {
-            debugLog("SurfaceRegistry: notification for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
+            sessionLog("SurfaceRegistry: notification for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
             return
         }
         host.tabViewStore?.onTabNotification?(surfaceID, title, body, transient, web)
@@ -167,7 +167,7 @@ final class SurfaceRegistry {
         guard let host = WindowController.allControllers.first(where: { controller in
             controller.allTabs.contains { $0.surfaceID == surfaceID }
         }) else {
-            debugLog("SurfaceRegistry: dialog attention for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
+            sessionLog("SurfaceRegistry: dialog attention for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
             return
         }
         host.tabViewStore?.onTabDialog?(surfaceID)
@@ -191,7 +191,7 @@ final class SurfaceRegistry {
         guard let host = WindowController.allControllers.first(where: { controller in
             controller.allTabs.contains { $0.surfaceID == surfaceID }
         }) else {
-            debugLog("SurfaceRegistry: reveal for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
+            sessionLog("SurfaceRegistry: reveal for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
             return
         }
         host.focusSurface(surfaceID)
@@ -204,7 +204,7 @@ final class SurfaceRegistry {
         guard let host = WindowController.allControllers.first(where: { controller in
             controller.allTabs.contains { $0.surfaceID == surfaceID }
         }) else {
-            debugLog("SurfaceRegistry: new-tab request for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
+            sessionLog("SurfaceRegistry: new-tab request for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
             return
         }
         host.tabViewStore?.onOpenNewTab?(surfaceID, url, background)
@@ -218,7 +218,7 @@ final class SurfaceRegistry {
         guard let host = WindowController.allControllers.first(where: { controller in
             controller.allTabs.contains { $0.surfaceID == surfaceID }
         }) else {
-            debugLog("SurfaceRegistry: popup request for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
+            sessionLog("SurfaceRegistry: popup request for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
             return
         }
         host.adoptPopupTab(liveTab, fromSurface: surfaceID, asNewWindow: asNewWindow, features: features)
@@ -259,7 +259,7 @@ final class SurfaceRegistry {
     /// that may recreate (e.g. an app-type change); does NOT tombstone.
     func removeView(for surfaceID: UUID) {
         if let view = views[surfaceID] {
-            debugLog("SurfaceRegistry: removeView \(surfaceID.uuidString.prefix(4)) \(type(of: view))")
+            sessionLog("SurfaceRegistry: removeView \(surfaceID.uuidString.prefix(4)) \(type(of: view))")
             if let container = view as? TerminalContainer {
                 container.destroySurface()
             } else if let coordinator = coordinators[surfaceID],
@@ -439,7 +439,7 @@ final class SurfaceRegistry {
             return now >= reapAt
         }
         if !expired.isEmpty {
-            debugLog("SurfaceRegistry: sweeping \(expired.count) expired surface(s): \(expired.map { $0.uuidString.prefix(4) })")
+            sessionLog("SurfaceRegistry: sweeping \(expired.count) expired surface(s): \(expired.map { $0.uuidString.prefix(4) })")
         }
         for id in expired {
             lifecycles.removeValue(forKey: id)

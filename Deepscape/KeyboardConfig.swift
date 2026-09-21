@@ -113,7 +113,7 @@ enum KeyboardConfig {
     static func buildStack(handlers: [String: (WindowController) -> Void]) -> LayerStack {
         let stack = LayerStack()
         guard let file = loadConfigFile() else {
-            debugLog("KeyboardConfig: no keymap found; leader keyboard disabled")
+            sessionLog("KeyboardConfig: no keymap found; leader keyboard disabled")
             return stack
         }
         if let ms = file.comboTerm { stack.comboTerm = TimeInterval(ms) / 1000 }
@@ -128,7 +128,7 @@ enum KeyboardConfig {
                                       handler: handler)
         }
         for id in (file.commands ?? [:]).keys where handlers[id] == nil {
-            debugLog("KeyboardConfig: metadata for command '\(id)' has no registered handler, ignored")
+            sessionLog("KeyboardConfig: metadata for command '\(id)' has no registered handler, ignored")
         }
 
         for (name, cfg) in file.layers {
@@ -165,7 +165,7 @@ enum KeyboardConfig {
                                  keydown: keydown, keypress: keypress, keyup: keyup, cancel: cancel,
                                  combos: combos)
             if isBase { stack.setBase(layer) } else { stack.register(layer) }
-            debugLog("KeyboardConfig: built layer '\(name)' (press \(keypress.count), down \(keydown.count), up \(keyup.count), combos \(combos.count))")
+            sessionLog("KeyboardConfig: built layer '\(name)' (press \(keypress.count), down \(keydown.count), up \(keyup.count), combos \(combos.count))")
         }
         return stack
     }
@@ -177,7 +177,7 @@ enum KeyboardConfig {
         for combo in configs ?? [] {
             let keys = combo.keys.compactMap { KeyName.keyID(for: $0) }
             guard keys.count == combo.keys.count, keys.count >= 2 else {
-                debugLog("KeyboardConfig: layer '\(layer)' — combo '\(combo.name)' has unknown or too few keys, skipped")
+                sessionLog("KeyboardConfig: layer '\(layer)' — combo '\(combo.name)' has unknown or too few keys, skipped")
                 continue
             }
             out.append(ComboDef(name: combo.name, keys: Set(keys)))
@@ -202,7 +202,7 @@ enum KeyboardConfig {
                                    comboNames: Set<String>) -> KeyID? {
         if comboNames.contains(keyName) { return .combo(keyName) }
         guard let key = KeyName.keyID(for: keyName) else {
-            debugLog("KeyboardConfig: layer '\(layer)' — unknown key '\(keyName)', skipped")
+            sessionLog("KeyboardConfig: layer '\(layer)' — unknown key '\(keyName)', skipped")
             return nil
         }
         return key
@@ -211,7 +211,7 @@ enum KeyboardConfig {
     private static func resolveCommand(_ id: String, keyName: String, layer: String,
                                        in commands: [String: KeyCommand]) -> KeyCommand? {
         guard let command = commands[id] else {
-            debugLog("KeyboardConfig: layer '\(layer)' — unknown command '\(id)' for '\(keyName)', skipped")
+            sessionLog("KeyboardConfig: layer '\(layer)' — unknown command '\(id)' for '\(keyName)', skipped")
             return nil
         }
         return command
@@ -223,7 +223,7 @@ enum KeyboardConfig {
     private static func loadConfigFile() -> KeyboardConfigFile? {
         let userURL = AppEnvironment.supportFile("keyboard.json")
         if let file = decode(userURL) {
-            debugLog("KeyboardConfig: loaded user keymap from ~/.deepscape/keyboard.json")
+            sessionLog("KeyboardConfig: loaded user keymap from ~/.deepscape/keyboard.json")
             return file
         }
         guard let bundledURL = Bundle.main.resourceURL?
@@ -236,7 +236,7 @@ enum KeyboardConfig {
         do {
             return try JSONDecoder().decode(KeyboardConfigFile.self, from: data)
         } catch {
-            debugLog("KeyboardConfig: failed to parse \(url.lastPathComponent): \(error)")
+            sessionLog("KeyboardConfig: failed to parse \(url.lastPathComponent): \(error)")
             return nil
         }
     }

@@ -130,14 +130,14 @@ private final class WindowResizeController {
     func commit() {
         if let pending {
             pending.window.setFrame(pending.frame, display: true)
-            debugLog("WindowResizeController: committed \(NSStringFromRect(pending.frame))")
+            sessionLog("WindowResizeController: committed \(NSStringFromRect(pending.frame))")
         }
         reset()
     }
 
     /// Leader mode dismissed while the gesture was in flight: discard the frame untouched.
     func cancel() {
-        if pending != nil { debugLog("WindowResizeController: cancelled resize") }
+        if pending != nil { sessionLog("WindowResizeController: cancelled resize") }
         reset()
     }
 

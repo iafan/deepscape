@@ -66,15 +66,15 @@ final class SleepInhibitor {
             if result == kIOReturnSuccess {
                 assertionID = id
                 held = true
-                debugLog("SleepInhibitor: display-sleep assertion HELD (\(reasons.count) reason(s))")
+                sessionLog("SleepInhibitor: display-sleep assertion HELD (\(reasons.count) reason(s))")
             } else {
-                debugLog("SleepInhibitor: IOPMAssertionCreateWithName failed (\(result))")
+                sessionLog("SleepInhibitor: IOPMAssertionCreateWithName failed (\(result))")
             }
         } else {
             IOPMAssertionRelease(assertionID)
             assertionID = IOPMAssertionID(0)
             held = false
-            debugLog("SleepInhibitor: display-sleep assertion RELEASED")
+            sessionLog("SleepInhibitor: display-sleep assertion RELEASED")
         }
     }
 }

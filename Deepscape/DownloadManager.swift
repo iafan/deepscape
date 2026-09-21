@@ -80,7 +80,7 @@ class DownloadManager: NSObject, WKDownloadDelegate {
 
     func attachToDownload(_ download: WKDownload) {
         download.delegate = self
-        debugLog("DownloadManager: download started")
+        sessionLog("DownloadManager: download started")
     }
 
     // MARK: - WKDownloadDelegate
@@ -95,19 +95,19 @@ class DownloadManager: NSObject, WKDownloadDelegate {
             panel.nameFieldStringValue = suggestedFilename
             panel.canCreateDirectories = true
             guard panel.runModal() == .OK else {
-                debugLog("DownloadManager: user cancelled save panel")
+                sessionLog("DownloadManager: user cancelled save panel")
                 return nil
             }
-            debugLog("DownloadManager: saving to \(panel.url?.path ?? "nil")")
+            sessionLog("DownloadManager: saving to \(panel.url?.path ?? "nil")")
             return panel.url
         }
     }
 
     func downloadDidFinish(_ download: WKDownload) {
-        debugLog("DownloadManager: download finished")
+        sessionLog("DownloadManager: download finished")
     }
 
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
-        debugLog("DownloadManager: download failed – \(error.localizedDescription)")
+        sessionLog("DownloadManager: download failed – \(error.localizedDescription)")
     }
 }

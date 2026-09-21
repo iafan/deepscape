@@ -47,7 +47,7 @@ enum GhosttyConfigSync {
             .appendingPathComponent("resources/settings/ghostty.conf.template"),
               let template = try? String(contentsOf: templateURL, encoding: .utf8)
         else {
-            debugLog("GhosttyConfigSync: template not found")
+            sessionLog("GhosttyConfigSync: template not found")
             return false
         }
 
@@ -70,10 +70,10 @@ enum GhosttyConfigSync {
 
         do {
             try rendered.write(toFile: path, atomically: true, encoding: .utf8)
-            debugLog("GhosttyConfigSync: wrote \(path)")
+            sessionLog("GhosttyConfigSync: wrote \(path)")
             return true
         } catch {
-            debugLog("GhosttyConfigSync: write failed for \(path): \(error)")
+            sessionLog("GhosttyConfigSync: write failed for \(path): \(error)")
             return false
         }
     }

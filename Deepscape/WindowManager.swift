@@ -106,7 +106,7 @@ class WindowManager {
             guard let self else { return }
             let w = notification.object as! NSWindow
             if let controller = WindowController.allControllers.first(where: { $0.window === w }) {
-                debugLog("WindowManager: window closed (configPath=\(controller.configPath ?? "nil"))")
+                sessionLog("WindowManager: window closed (configPath=\(controller.configPath ?? "nil"))")
                 SessionManager.shared.windowClosed(controller)
                 // The closing window still appears in `allControllers` here (its weak entry
                 // clears on dealloc), so exclude it explicitly to reap its now-orphaned
@@ -126,7 +126,7 @@ class WindowManager {
         // Place the window on the screen where Deepscape windows were last used,
         // so the deferred applyWindowFrame uses that screen's visibleFrame.
         if let target = lastActiveScreen, window.screen !== target {
-            debugLog("WindowManager: moving new window to last active screen \(target.localizedName)")
+            sessionLog("WindowManager: moving new window to last active screen \(target.localizedName)")
             window.setFrameOrigin(target.visibleFrame.origin)
         }
 
@@ -138,7 +138,7 @@ class WindowManager {
             } else if install == nil {
                 windowController.applyWindowFrame(resolvedConfig)
             }
-            debugLog("WindowManager: deferred frame=\(NSStringFromRect(window.frame))")
+            sessionLog("WindowManager: deferred frame=\(NSStringFromRect(window.frame))")
             window.alphaValue = 1
         }
 
@@ -304,7 +304,7 @@ final class WindowFrameRestorer {
         // The arrangement may have shifted the screen's origin; keep the window on-screen.
         target.origin.x = min(max(target.origin.x, vf.minX), vf.maxX - target.width)
         target.origin.y = min(max(target.origin.y, vf.minY), vf.maxY - target.height)
-        debugLog("WindowFrameRestorer: restoring frame \(NSStringFromRect(target)) after display change")
+        sessionLog("WindowFrameRestorer: restoring frame \(NSStringFromRect(target)) after display change")
         window.setFrame(target, display: true)
     }
 }

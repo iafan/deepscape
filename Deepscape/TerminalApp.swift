@@ -35,13 +35,13 @@ final class TerminalApp {
         if let dir = Bundle.main.resourceURL?
             .appendingPathComponent("resources/ghostty", isDirectory: true).path {
             setenv("GHOSTTY_RESOURCES_DIR", dir, 1)
-            debugLog("TerminalApp: GHOSTTY_RESOURCES_DIR=\(dir)")
+            sessionLog("TerminalApp: GHOSTTY_RESOURCES_DIR=\(dir)")
         }
 
         // ghostty_init must be called once before anything else.
         let argc = UInt(CommandLine.argc)
         guard ghostty_init(argc, CommandLine.unsafeArgv) == GHOSTTY_SUCCESS else {
-            debugLog("TerminalApp: ghostty_init failed")
+            sessionLog("TerminalApp: ghostty_init failed")
             return
         }
 
@@ -52,13 +52,13 @@ final class TerminalApp {
         // terminals, making them render differently from machine to machine. Deepscape's
         // terminal appearance is driven solely by its own settings.
         guard let cfg = ghostty_config_new() else {
-            debugLog("TerminalApp: ghostty_config_new failed")
+            sessionLog("TerminalApp: ghostty_config_new failed")
             return
         }
         GhosttyConfigSync.basePath.withCString { ghostty_config_load_file(cfg, $0) }
         ghostty_config_finalize(cfg)
         self.config = cfg
-        debugLog("TerminalApp: loaded config from \(GhosttyConfigSync.basePath)")
+        sessionLog("TerminalApp: loaded config from \(GhosttyConfigSync.basePath)")
 
         // Build the per-variant configs used for per-tab theme overrides.
         loadThemeConfigs()
@@ -202,7 +202,7 @@ final class TerminalApp {
                 }
             },
             close_surface_cb: { userdata, processAlive in
-                debugLog("TerminalApp: surface closed (processAlive=\(processAlive))")
+                sessionLog("TerminalApp: surface closed (processAlive=\(processAlive))")
                 guard let userdata else { return }
                 DispatchQueue.main.async {
                     let container = Unmanaged<TerminalContainer>
@@ -213,11 +213,11 @@ final class TerminalApp {
         )
 
         guard let ghosttyApp = ghostty_app_new(&runtime, cfg) else {
-            debugLog("TerminalApp: ghostty_app_new failed")
+            sessionLog("TerminalApp: ghostty_app_new failed")
             return
         }
         self.app = ghosttyApp
-        debugLog("TerminalApp: initialized successfully")
+        sessionLog("TerminalApp: initialized successfully")
 
         // Watch ghostty.conf for changes (from settings sync or manual edits)
         startConfigWatcher()
@@ -234,7 +234,7 @@ final class TerminalApp {
     func reloadConfig() {
         guard let app else { return }
         guard let cfg = ghostty_config_new() else {
-            debugLog("TerminalApp: reloadConfig – ghostty_config_new failed")
+            sessionLog("TerminalApp: reloadConfig – ghostty_config_new failed")
             return
         }
         // Load only Deepscape's own config — not external Ghostty configs (see init()).
@@ -246,7 +246,7 @@ final class TerminalApp {
         // Replace the old config so deinit frees the right one.
         if let old = self.config { ghostty_config_free(old) }
         self.config = cfg
-        debugLog("TerminalApp: reloaded config from \(GhosttyConfigSync.basePath)")
+        sessionLog("TerminalApp: reloaded config from \(GhosttyConfigSync.basePath)")
 
         // Rebuild the per-variant configs and re-apply each surface's theme, since
         // ghostty_app_update_config reset every surface to the app-level config above.
@@ -269,7 +269,7 @@ final class TerminalApp {
             ghostty_config_finalize(cfg)
             themeConfigs[variant] = cfg
         }
-        debugLog("TerminalApp: loaded \(themeConfigs.count) theme config(s)")
+        sessionLog("TerminalApp: loaded \(themeConfigs.count) theme config(s)")
     }
 
     private func freeThemeConfigs() {
@@ -297,7 +297,7 @@ final class TerminalApp {
             // rewrites several of them triggers a single reload.
             if paths.contains(where: { managed.contains($0) }) {
                 self.configDebouncer.debounce(path: "ghostty-config") {
-                    debugLog("TerminalApp: ghostty config changed on disk, reloading")
+                    sessionLog("TerminalApp: ghostty config changed on disk, reloading")
                     self.reloadConfig()
                 }
             }

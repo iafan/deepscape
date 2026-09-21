@@ -156,7 +156,7 @@ final class SystemNotificationForwarder: NSObject, UNUserNotificationCenterDeleg
                 let request = UNNotificationRequest(identifier: requestID, content: content, trigger: nil)
                 UNUserNotificationCenter.current().add(request) { error in
                     if let error {
-                        debugLog("SystemNotificationForwarder: add failed: \(error.localizedDescription)")
+                        sessionLog("SystemNotificationForwarder: add failed: \(error.localizedDescription)")
                     }
                 }
             }
@@ -203,7 +203,7 @@ final class SystemNotificationForwarder: NSObject, UNUserNotificationCenterDeleg
             try data.write(to: fileURL)
             return try UNNotificationAttachment(identifier: UUID().uuidString, url: fileURL, options: nil)
         } catch {
-            debugLog("SystemNotificationForwarder: icon attachment failed: \(error.localizedDescription)")
+            sessionLog("SystemNotificationForwarder: icon attachment failed: \(error.localizedDescription)")
             return nil
         }
     }
