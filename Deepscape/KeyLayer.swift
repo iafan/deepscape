@@ -2,21 +2,34 @@
 //  KeyLayer.swift
 //  Deepscape
 //
-//  A QMK-style layer system for the keyboard. Layers are keyed by name and form a stack:
-//  the base layer (leader mode) sits at the bottom, and a key on one layer can enter
-//  another layer while it's held (QMK's `MO`). Key lookup walks the active stack top-down
-//  and falls through layers that don't bind the key — QMK transparency — so a held-shift
-//  layer can rebind only the arrows while every other leader key still resolves below it.
+//  A QMK-style layer system for the keyboard. Layers are keyed by name and form a stack: the
+//  base layer (leader mode) sits at the bottom, on-demand layers push on top. Key lookup walks
+//  the active stack top-down and falls through layers that don't bind the key — QMK transparency
+//  — so a held-shift layer can rebind only the arrows while every other leader key still
+//  resolves below it.
 //
-//  Each layer binds actions on three edges — `keypress` (tap), `keydown` (press edge, used
-//  to enter a held layer), and `keyup` (release edge) — plus an optional `cancel` for the
-//  one ending a key edge can't express: the layer being torn down from below (leader mode
-//  dismissed while the entering key is still held). A held key's `keyup`/`cancel` resolve
-//  on the layer it entered, because that layer is still on top at the moment of release.
+//  A layer is entered in one of two ways:
+//    - HOLD (momentary, QMK's `MO`): a `keydown` `enterLayer` action pushes the layer while its
+//      key is held; releasing the key exits it (see `enterLayer` / `layerEntered(by:)`). The
+//      `shift` resize layer works this way.
+//    - TAP-PERSIST: `pushPersistentLayer` pushes a layer that stays until the whole stack is
+//      torn down (leader mode ending), not until a key is released — for a layer entered by a
+//      tap, not a hold. `popTopOnDemand` ends it cleanly instead. Hint navigation's `n` uses this.
 //
-//  The mechanism here knows nothing about leader mode or resizing: `LeaderKeyManager`
-//  drives the base layer and feeds it key edges; feature extensions register the commands
-//  a layer references. See `KeyCommand` for behavior and `KeyboardConfig` for the data.
+//  A layer may also install a `capture` handler, which makes it MODAL: instead of falling
+//  through, it owns every key edge that reaches it — its own bindings resolve, and anything
+//  unbound goes to the capture (the one way to act on *which* key was pressed) rather than to
+//  the layers beneath. See `topCapture`. Hint navigation forwards typed letters this way.
+//
+//  Each layer binds actions on three edges — `keypress` (tap), `keydown` (press edge, used to
+//  enter a held layer), and `keyup` (release edge) — plus an optional `cancel` for the one
+//  ending a key edge can't express: the layer torn down from below (leader mode dismissed while
+//  the entering key is still held). A held key's `keyup`/`cancel` resolve on the layer it
+//  entered, because that layer is still on top at the moment of release.
+//
+//  The mechanism here knows nothing about leader mode or resizing: `LeaderKeyManager` drives the
+//  base layer and feeds it key edges; feature extensions register the commands (and capture
+//  handlers) a layer references. See `KeyCommand` for behavior and `KeyboardConfig` for the data.
 //
 
 import AppKit
@@ -72,11 +85,16 @@ final class KeyLayer {
     /// The chords this layer defines. Each resolves to a virtual `KeyID.combo(name)` the
     /// per-edge maps above can bind by name; recognition is `KeyComboEngine`'s job.
     let combos: [ComboDef]
+    /// A catch-all for keys this layer doesn't bind. Installing one makes the layer *modal*:
+    /// `LayerStack` resolves only within it and routes anything unbound here (see
+    /// `topCapture`), instead of falling through to the layers below — so its owner receives
+    /// every unmapped key. Used by hint navigation to forward typed letters to the page.
+    let capture: KeyCaptureCommand?
 
     init(name: String, isBase: Bool, trigger: LayerTrigger,
          keydown: [KeyID: LayerAction] = [:], keypress: [KeyID: KeyCommand] = [:],
          keyup: [KeyID: KeyCommand] = [:], cancel: KeyCommand? = nil,
-         combos: [ComboDef] = []) {
+         combos: [ComboDef] = [], capture: KeyCaptureCommand? = nil) {
         self.name = name
         self.isBase = isBase
         self.trigger = trigger
@@ -85,6 +103,7 @@ final class KeyLayer {
         self.keyup = keyup
         self.cancel = cancel
         self.combos = combos
+        self.capture = capture
     }
 }
 
@@ -146,6 +165,24 @@ final class LayerStack {
         active.append(ActiveEntry(layer: layer, enteredBy: enteredBy))
     }
 
+    /// Switch into an on-demand layer that stays until the whole stack is torn down (leader
+    /// mode ending), rather than until a key is released — for a layer entered by a *tap*, not
+    /// a hold (hint navigation's `n`). Its `cancel` still runs on `tearDownAll`, like any
+    /// on-demand layer's; `popTopOnDemand` ends it cleanly instead. `enteredBy` is nil, so no
+    /// keyup can exit it.
+    func pushPersistentLayer(_ name: String) {
+        guard let layer = layersByName[name],
+              !active.contains(where: { $0.layer === layer }) else { return }
+        active.append(ActiveEntry(layer: layer, enteredBy: nil))
+    }
+
+    /// Pop the topmost on-demand layer back toward the base *without* running its `cancel` —
+    /// the clean end of a tap-entered gesture (hint navigation, after a target is clicked).
+    func popTopOnDemand() {
+        guard let top = active.last, top.layer !== base else { return }
+        active.removeLast()
+    }
+
     /// The topmost active on-demand layer entered by `key`, if any — the layer whose clean
     /// exit `key`'s release triggers.
     func layerEntered(by key: KeyID) -> KeyLayer? {
@@ -181,6 +218,20 @@ final class LayerStack {
         }
         return nil
     }
+
+    // MARK: - Modal (capture) resolution — top layer only, no fall-through
+
+    /// The capture handler of the topmost active layer, if it installs one. When present, the
+    /// layer is modal: `LeaderKeyManager` resolves keydown/keypress *within this layer only*
+    /// (`topKeyDown`/`topKeyPress`) and routes anything unbound to this capture, never falling
+    /// through to the layers beneath — so leader shortcuts are shadowed while it's up.
+    func topCapture() -> KeyCaptureCommand? { active.last?.layer.capture }
+
+    /// The topmost layer's own `keydown` binding for `key` (no fall-through). See `topCapture`.
+    func topKeyDown(_ key: KeyID) -> LayerAction? { active.last?.layer.keydown[key] }
+
+    /// The topmost layer's own `keypress` binding for `key` (no fall-through). See `topCapture`.
+    func topKeyPress(_ key: KeyID) -> KeyCommand? { active.last?.layer.keypress[key] }
 
     /// The chords the active layers define, gathered top-down so a higher layer's combo wins
     /// over a lower one's with the same key set — mirroring how `resolveKeyPress` walks the

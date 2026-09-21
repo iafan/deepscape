@@ -46,6 +46,9 @@ private struct LayerConfig: Decodable {
     let keydown: [String: KeyActionConfig]?
     let keyup: [String: String]?
     let cancel: String?
+    /// A capture-command id: the modal catch-all for keys this layer doesn't bind (see
+    /// `KeyLayer.capture`). Resolved against the capture-handler registry, not `commands`.
+    let capture: String?
 }
 
 /// A chord: the physical keys that must be held together and the virtual-key name they resolve
@@ -85,7 +88,7 @@ private enum KeyActionConfig: Decodable {
 /// are bound.
 enum KeyName {
     private static let codes: [String: UInt16] = [
-        "b": 11, "t": 17, "x": 7, "z": 6, "f": 3,
+        "b": 11, "t": 17, "x": 7, "z": 6, "f": 3, "n": 45,
         "minus": 27, "slash": 44, "quote": 39,
         "leftBracket": 33, "rightBracket": 30, "backslash": 42,
         "return": 36, "tab": 48, "backspace": 51, "escape": 53,
@@ -108,9 +111,10 @@ enum KeyName {
 enum KeyboardConfig {
     /// Build the layer stack from the keymap data. Each command's behavior comes from
     /// `handlers` (by id) and its metadata from the data's `commands` block; the two are
-    /// merged here into the resolved `KeyCommand`s the layers bind. Unknown ids/keys are
-    /// skipped with a log line.
-    static func buildStack(handlers: [String: (WindowController) -> Void]) -> LayerStack {
+    /// merged here into the resolved `KeyCommand`s the layers bind. A layer's `capture` id is
+    /// resolved against `captureHandlers` instead. Unknown ids/keys are skipped with a log line.
+    static func buildStack(handlers: [String: (WindowController) -> Void],
+                           captureHandlers: [String: (WindowController, KeyID) -> Void] = [:]) -> LayerStack {
         let stack = LayerStack()
         guard let file = loadConfigFile() else {
             sessionLog("KeyboardConfig: no keymap found; leader keyboard disabled")
@@ -160,10 +164,19 @@ enum KeyboardConfig {
                 cancel = resolveCommand(cancelID, keyName: "cancel", layer: name, in: commands)
             }
 
+            var capture: KeyCaptureCommand?
+            if let captureID = cfg.capture {
+                if let handler = captureHandlers[captureID] {
+                    capture = KeyCaptureCommand(id: captureID, handler: handler)
+                } else {
+                    sessionLog("KeyboardConfig: layer '\(name)' — unknown capture command '\(captureID)', skipped")
+                }
+            }
+
             let layer = KeyLayer(name: name, isBase: isBase,
                                  trigger: isBase ? .leader : .onDemand,
                                  keydown: keydown, keypress: keypress, keyup: keyup, cancel: cancel,
-                                 combos: combos)
+                                 combos: combos, capture: capture)
             if isBase { stack.setBase(layer) } else { stack.register(layer) }
             sessionLog("KeyboardConfig: built layer '\(name)' (press \(keypress.count), down \(keydown.count), up \(keyup.count), combos \(combos.count))")
         }

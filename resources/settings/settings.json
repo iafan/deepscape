@@ -251,6 +251,13 @@
         "default": true
       },
       {
+        "key": "keyboardHintNavigation",
+        "name": "Keyboard hint navigation",
+        "description": "In a browser tab, press the leader key then N to label every link and button with a letter hint; type the letters to click it, without the mouse. Applies to newly loaded pages.",
+        "control": "toggle",
+        "default": true
+      },
+      {
         "key": "silentRedirect.patterns",
         "name": "Open app links silently",
         "description": "One URL substring per line. A link whose address contains any of these is loaded off-screen first; if it redirects to an app (e.g. slack:) that app is opened directly, with no intermediate web page or prompt. Links that don't redirect open as a normal tab. Leave empty to disable.",

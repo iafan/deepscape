@@ -431,6 +431,13 @@ final class SurfaceRegistry {
         coordinators[surfaceID]?.wkWebView ?? pluginCoordinators[surfaceID]?.wkWebView
     }
 
+    /// The `WKWebView` of a *browser* surface only, for features that drive injected page
+    /// scripts directly (keyboard hint navigation). Plugin surfaces are excluded: they don't
+    /// carry the browser content scripts these features call into.
+    func browserWebView(for surfaceID: UUID) -> WKWebView? {
+        coordinators[surfaceID]?.wkWebView
+    }
+
     /// Destroy surfaces whose reap deadline has passed. Called after every GC/close (so a
     /// zero-grace immediate close is reaped in the same turn) and by the periodic timer.
     func sweepExpired(now: Date = Date()) {

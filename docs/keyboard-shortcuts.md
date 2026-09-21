@@ -31,6 +31,7 @@ Press **Esc** twice in quick succession (within 200ms) to enter sticky mode. The
 | 􀪗 \ | Split the active tab's content side by side (left/right) |
 | 􀪗 - | Split the active tab's content stacked (top/bottom) |
 | 􀪗 x | Close the active group |
+| 􀪗 N | Label every clickable target in the active browser tab with a letter hint; type the letters to click it (see below) |
 | 􀪗 Z | Undo the last layout change (tab move/reorder, split/close, rename) |
 | 􀪗 ⇧Z | Redo the last undone layout change |
 | 􀪗 ⇧← | Resize the active window to the left (see below) |
@@ -61,6 +62,24 @@ only previewed until you release Shift, and leaving leader mode mid-gesture canc
 
 **Press F** (with Shift still held) to frame the window across the **whole screen**. It
 previews and commits like the others — released Shift applies, leaving leader mode cancels.
+
+### Keyboard hint navigation
+
+In a browser tab, with leader mode active, **press N** to label every link, button, and
+clickable element on the page with a one- or two-letter hint. This switches into a navigation
+layer — keep the leader key held and **type the letters** to activate a target. A single-letter hint fires on the first key; a two-letter hint after the second. As
+you type, hints that no longer match fade out. **Backspace** deletes the last letter. Text
+fields are focused rather than clicked, with the caret placed at the end. Activating a target
+returns you to leader mode; **releasing the leader key or pressing Esc** exits, as everywhere
+else.
+
+Hints cover anything that behaves like a control — links, buttons, form fields, elements with
+an `onclick` or a button/link/menu role, and anything the page styles with a pointer cursor
+(which is how buttons built as plain `<div>`s are caught). Only targets currently visible on
+screen are labelled — scrolling the page (or a scrollable area within it) hides the hints while
+you move and re-labels the newly visible controls once you stop. Toggle the feature in
+**Settings → Keyboard hint navigation**; it applies
+to newly loaded pages.
 
 Panes tile a window's content (see [Split Views](configuration-files.md)). For
 spatial navigation (the arrow keys), every pane behaves like an independent

@@ -235,6 +235,11 @@ enum WebView {
         if AppSettings.shared.showLinkURLOnHover.boolValue {
             controller.addUserScript(LinkHoverBridge.userScript)
         }
+        // Keyboard hint navigation: injects a dormant `window.__dsHints` the
+        // leader `n` command drives on demand (see HintNavigation). Read live, like the shims above.
+        if AppSettings.shared.keyboardHintNavigation.boolValue {
+            controller.addUserScript(HintNavigation.userScript)
+        }
         controller.addUserScript(PrintPageSizeProbe.userScript)
         for script in DownloadManager.userScripts() {
             controller.addUserScript(script)

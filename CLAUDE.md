@@ -130,6 +130,11 @@ The DeepscapePreview target only syncs the `DeepscapePreview/` folder by default
   keeps only shared state and lifecycle in `LeaderKeyManager.swift`, while each feature
   lives in a `LeaderKeyManager+<Feature>.swift` extension owning its `register…Bindings()`
   and its own logic.
+- Keyboard/leader features are data-driven **layers**: a layer in `keyboard.json` +
+  a `LeaderKeyManager+<Feature>.swift` extension + handlers registered by id
+  (`registerCommand` / `registerCapture`). Extend the layer system — add a small primitive
+  when a new interaction shape is needed — rather than special-casing `LeaderKeyManager`'s
+  event loop. See `docs/internal/keyboard-layers.md` for the model and worked examples.
 
 ## Comments
 

@@ -37,3 +37,20 @@ struct KeyCommand {
         self.handler = handler
     }
 }
+
+/// A layer-level catch-all for keys the layer doesn't otherwise bind: unlike a `KeyCommand`
+/// (parameterless), it's handed the pressed `KeyID`, so it can act on *which* key. Declared by
+/// a layer's `capture` id in `keyboard.json` and registered by feature code
+/// (`LeaderKeyManager.registerCapture`), exactly like a `KeyCommand`. A layer that installs one
+/// is modal — it owns every key edge that reaches it (see `LayerStack.topCapture`), so the one
+/// use, hint navigation's letter layer, can forward each typed letter to the page while
+/// shadowing the leader shortcuts beneath it.
+struct KeyCaptureCommand {
+    let id: String
+    let handler: (WindowController, KeyID) -> Void
+
+    init(id: String, handler: @escaping (WindowController, KeyID) -> Void) {
+        self.id = id
+        self.handler = handler
+    }
+}

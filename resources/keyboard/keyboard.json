@@ -39,6 +39,7 @@
         "minus": "split.vertical",
         "backslash": "split.horizontal",
         "x": "group.close",
+        "n": "hint.enter",
         "z": "layout.undo",
         "backspace": "focus.togglePrevious",
         "left": "nav.left",
@@ -74,6 +75,13 @@
         "shift": "window.resize.commit"
       },
       "cancel": "window.resize.cancel"
+    },
+    "hint": {
+      "keypress": {
+        "backspace": "hint.back"
+      },
+      "capture": "hint.key",
+      "cancel": "hint.exit"
     }
   }
 }

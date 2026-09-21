@@ -41,6 +41,9 @@ class LeaderKeyManager {
     /// is the resolved keymap — leader mode is its base layer, on-demand layers (e.g. the
     /// "shift" layer entered by holding shift) push on top. See `KeyLayer` / `KeyboardConfig`.
     private var commandHandlers: [String: (WindowController) -> Void] = [:]
+    /// Capture-command handlers (a layer's modal catch-all, keyed by id), registered by feature
+    /// extensions the same way as `commandHandlers`. See `KeyCaptureCommand` / `registerCapture`.
+    private var captureHandlers: [String: (WindowController, KeyID) -> Void] = [:]
     private var layerStack = LayerStack()
     /// Recognizes chords among physical `.code` keys before they reach the layer dispatch,
     /// turning a held combo into a single virtual `KeyID.combo` edge. Built once the keymap is
@@ -73,7 +76,8 @@ class LeaderKeyManager {
         registerSequentialNavigationCommands()
         registerFocusHistoryCommands()
         registerWindowResizeCommands()
-        layerStack = KeyboardConfig.buildStack(handlers: commandHandlers)
+        registerHintNavigationCommands()
+        layerStack = KeyboardConfig.buildStack(handlers: commandHandlers, captureHandlers: captureHandlers)
         comboEngine = KeyComboEngine(
             activeCombos: { [weak self] in self?.layerStack.activeCombos() ?? [] },
             term: { [weak self] in self?.layerStack.comboTerm ?? 0.04 },
@@ -86,6 +90,20 @@ class LeaderKeyManager {
     func registerCommand(_ id: String, handler: @escaping (WindowController) -> Void) {
         commandHandlers[id] = handler
     }
+
+    /// Register a modal capture handler by id (see `KeyCaptureCommand`). A layer names it via
+    /// `capture` in `keyboard.json`; this side owns what it does with each key it receives.
+    func registerCapture(_ id: String, handler: @escaping (WindowController, KeyID) -> Void) {
+        captureHandlers[id] = handler
+    }
+
+    /// Switch into an on-demand layer that persists until the leader session ends (entered by a
+    /// tap, not a hold) — hint navigation's `n`. See `LayerStack.pushPersistentLayer`.
+    func pushPersistentLayer(_ name: String) { layerStack.pushPersistentLayer(name) }
+
+    /// Pop the topmost on-demand layer back toward the leader base without running its `cancel`
+    /// — a tap-entered gesture completing cleanly (hint navigation, after a target is clicked).
+    func popTopLayer() { layerStack.popTopOnDemand() }
 
     func updateFocusedWindow(_ window: NSWindow) {
         lastFocusedWindow = window
@@ -408,20 +426,39 @@ class LeaderKeyManager {
 
     /// Handle a key's down edge: enter a layer, or run the resolved command.
     private func dispatchKeyDown(_ key: KeyID, leaderHeld: Bool) {
-        if let action = layerStack.resolveKeyDown(key) {
-            switch action {
-            case .enterLayer(let name):
-                layerStack.enterLayer(name, enteredBy: key)
-                sessionLog("LeaderKeyManager: entered layer '\(name)'")
-            case .command(let command):
+        // A modal capture layer (hint navigation) owns every key: resolve within it only, then
+        // hand anything it doesn't bind to its capture handler — never falling through to the
+        // layers below, so leader shortcuts are shadowed while it's up.
+        if let capture = layerStack.topCapture() {
+            if let action = layerStack.topKeyDown(key) {
+                applyKeyDown(action, key: key, leaderHeld: leaderHeld)
+            } else if let command = layerStack.topKeyPress(key) {
                 execute(command, leaderHeld: leaderHeld)
+            } else if let controller = targetController() {
+                capture.handler(controller, key)
             }
+            return
+        }
+        // Transparent resolution: the topmost binding wins, unbound keys fall through.
+        if let action = layerStack.resolveKeyDown(key) {
+            applyKeyDown(action, key: key, leaderHeld: leaderHeld)
             return
         }
         if let command = layerStack.resolveKeyPress(key) {
             execute(command, leaderHeld: leaderHeld)
         }
         // Unmapped key: consumed by the caller, stay active.
+    }
+
+    /// Run a resolved `keydown` action: enter a held layer, or execute a command.
+    private func applyKeyDown(_ action: LayerAction, key: KeyID, leaderHeld: Bool) {
+        switch action {
+        case .enterLayer(let name):
+            layerStack.enterLayer(name, enteredBy: key)
+            sessionLog("LeaderKeyManager: entered layer '\(name)'")
+        case .command(let command):
+            execute(command, leaderHeld: leaderHeld)
+        }
     }
 
     /// Handle a key's up edge: run any `keyup` command (resolved while the layer it entered
