@@ -310,6 +310,25 @@ final class WindowFrameRestorer {
 }
 
 class DeepscapeWindow: NSWindow {
+    // A key the focused web content declines (a plain letter on a non-editable page, say) rides
+    // the responder chain up to the window unconsumed, and `NSWindow`'s default `noResponder(for:)`
+    // fires the system alert (`NSBeep()`) for it. Even with the alert volume at zero, that alert
+    // momentarily activates the default audio output device — enough to wake idle Bluetooth
+    // headphones on every such keystroke (the wake happens whether or not any sound is audible).
+    // Swallow the alert for key events only. Safe: typing, editing commands (backspace, arrows)
+    // and menu shortcuts are all consumed before the event could reach here, so only a genuinely
+    // unhandled key is dropped. Non-key events keep the default behavior.
+    override func noResponder(for eventSelector: Selector) {
+        let keyEventSelectors: Set<Selector> = [
+            #selector(NSResponder.keyDown(with:)),
+            #selector(NSResponder.keyUp(with:)),
+        ]
+        if keyEventSelectors.contains(eventSelector) {
+            return
+        }
+        super.noResponder(for: eventSelector)
+    }
+
     override func performClose(_ sender: Any?) {
         guard let controller = WindowController.allControllers.first(where: { $0.window === self }),
               let tabID = controller.selectedTabID else { return }
