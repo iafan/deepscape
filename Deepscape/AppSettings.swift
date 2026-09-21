@@ -38,6 +38,7 @@ class AppSettings {
     let showSplitLines = Setting(key: "showSplitLines")
     let enableAdblock = Setting(key: "enableAdblock")
     let unwrapTrackingURLs = Setting(key: "unwrapTrackingURLs")
+    let showLinkURLOnHover = Setting(key: "showLinkURLOnHover")
     let silentRedirectPatterns = Setting(key: "silentRedirect.patterns")
     let silentRedirectAbortPatterns = Setting(key: "silentRedirect.abortPatterns")
     let silentRedirectTimeout = Setting(key: "silentRedirect.timeout")

@@ -39,6 +39,11 @@ class WebViewContainer: NSView {
         _blockingOverlay = overlay
         return overlay
     }
+    /// The pane's status bar (bottom-left) — a hosted `TooltipBubble` fed by the coordinator's
+    /// status slot (link hover, and any future producer via `setStatus(_:from:)`). Non-covering:
+    /// it floats over the web view without hiding it or taking events, so it stays out of
+    /// `syncWebViewVisibility`.
+    private var statusOverlay: NSHostingView<TooltipBubble>?
     /// True while a retry (Reload from an error) is in flight: the web view stays
     /// hidden — even though the error overlay is gone — until the navigation
     /// commits, so the stale page doesn't flash before a repeated failure.
@@ -61,6 +66,9 @@ class WebViewContainer: NSView {
             // hidden until it commits, so clearing the error doesn't flash the stale page.
             coordinator?.onRetryStarted = { [weak self] in
                 self?.awaitingCommit = true
+            }
+            coordinator?.onStatusChanged = { [weak self] in
+                self?.updateStatusOverlay()
             }
         }
     }
@@ -86,6 +94,8 @@ class WebViewContainer: NSView {
         // Keep any blocking overlay glued to this pane as it resizes (window resize, split
         // drag).
         _blockingOverlay?.sync()
+        // Keep the status bar pinned to the bottom-left corner as the pane resizes.
+        layoutStatusOverlay()
     }
 
     // A WKWebView reparented into another pane/window can keep showing a blank or stale frame
@@ -124,6 +134,40 @@ class WebViewContainer: NSView {
                 webView.frame = self.bounds
             }
         }
+    }
+
+    // MARK: - Status Overlay (bottom-left)
+
+    /// A single-line variant of the tooltip look for the status bar: long URLs truncate
+    /// rather than wrapping, and it may run wider than a hover tooltip.
+    private static let statusStyle: TooltipStyle = {
+        var s = TooltipStyle()
+        s.lineLimit = 1
+        s.maxWidth = 480
+        return s
+    }()
+
+    private func updateStatusOverlay() {
+        statusOverlay?.removeFromSuperview()
+        statusOverlay = nil
+        guard let text = coordinator?.statusMessage else { return }
+
+        let host = NSHostingView(rootView: TooltipBubble(text: text, style: Self.statusStyle))
+        addSubview(host)   // above the web view; error/auth covers add later, so they win
+        statusOverlay = host
+        layoutStatusOverlay()
+    }
+
+    /// Pin the status bubble to the pane's bottom-left with a small inset (isFlipped, so the
+    /// bottom edge is at `bounds.height`).
+    private func layoutStatusOverlay() {
+        guard let host = statusOverlay else { return }
+        let inset: CGFloat = 6
+        let size = host.fittingSize
+        host.frame = NSRect(x: inset,
+                            y: bounds.height - size.height - inset,
+                            width: size.width,
+                            height: size.height)
     }
 
     // MARK: - Error Overlay

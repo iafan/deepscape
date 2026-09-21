@@ -244,6 +244,13 @@
         "default": true
       },
       {
+        "key": "showLinkURLOnHover",
+        "name": "Show link address on hover",
+        "description": "When you point at a link in a browser tab, show its destination in a small bar at the bottom-left corner — like the status bar in Safari or Chrome. Applies to newly loaded pages.",
+        "control": "toggle",
+        "default": true
+      },
+      {
         "key": "silentRedirect.patterns",
         "name": "Open app links silently",
         "description": "One URL substring per line. A link whose address contains any of these is loaded off-screen first; if it redirects to an app (e.g. slack:) that app is opened directly, with no intermediate web page or prompt. Links that don't redirect open as a normal tab. Leave empty to disable.",

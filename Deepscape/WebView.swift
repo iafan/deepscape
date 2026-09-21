@@ -231,6 +231,10 @@ enum WebView {
         if AppSettings.shared.downgradeAudioCapabilities.boolValue {
             controller.addUserScript(MediaCaptureShim.userScript)
         }
+        // Read live, so a fresh page reflects the current setting (mirrors MediaCaptureShim).
+        if AppSettings.shared.showLinkURLOnHover.boolValue {
+            controller.addUserScript(LinkHoverBridge.userScript)
+        }
         controller.addUserScript(PrintPageSizeProbe.userScript)
         for script in DownloadManager.userScripts() {
             controller.addUserScript(script)
@@ -291,7 +295,7 @@ enum WebView {
             // so the re-add below can't raise a duplicate-handler exception or double-inject.
             config.userContentController.removeAllUserScripts()
             config.userContentController.removeAllContentRuleLists()
-            for name in ["logger", "deepscape", "fileSystemAPI", "notificationAPI", "mediaWake", "printPageSize"] {
+            for name in ["logger", "deepscape", "fileSystemAPI", "notificationAPI", "mediaWake", "printPageSize", LinkHoverBridge.handlerName] {
                 config.userContentController.removeScriptMessageHandler(forName: name)
                 config.userContentController.removeScriptMessageHandler(forName: name, contentWorld: .page)
             }
@@ -321,6 +325,10 @@ enum WebView {
         config.userContentController.addScriptMessageHandler(coordinator.fileSystemBridge, contentWorld: .page, name: "fileSystemAPI")
         config.userContentController.addScriptMessageHandler(coordinator.notificationBridge, contentWorld: .page, name: "notificationAPI")
         config.userContentController.add(coordinator.wakeBridge, contentWorld: .page, name: "mediaWake")
+        coordinator.linkHoverBridge.onHover = { [weak coordinator] href in
+            coordinator?.setStatus(LinkHoverBridge.statusText(for: href), from: .linkHover)
+        }
+        config.userContentController.add(coordinator.linkHoverBridge, contentWorld: .page, name: LinkHoverBridge.handlerName)
         config.userContentController.add(coordinator, contentWorld: .page, name: PrintPageSizeProbe.handlerName)
         addAllScripts(to: config.userContentController, injectScripts: injectScripts)
         // Caller-supplied scripts (e.g. a probe's document-visibility spoof) — added last so
@@ -380,6 +388,7 @@ enum WebView {
         coordinator.fileSystemBridge.webView = webView
         coordinator.notificationBridge.webView = webView
         coordinator.notificationBridge.coordinator = coordinator
+        coordinator.linkHoverBridge.webView = webView
         coordinator.currentURL = url
         coordinator.currentInjectScripts = injectScripts
         return (container, webView, coordinator)
@@ -443,6 +452,7 @@ enum WebView {
         let fileSystemBridge = FileSystemAPIBridge()
         let notificationBridge = NotificationAPIBridge()
         let wakeBridge = MediaWakeBridge()
+        let linkHoverBridge = LinkHoverBridge()
         /// The printing frame's `@page` size (CSS px, nil = no `@page`) and when it arrived, set by
         /// the `printPageSize` handler from the injected `window.print()` wrapper (see
         /// PrintPageSizeProbe) and consumed by the print SPI to size the paper. `awaitingPrintPageSize`
@@ -509,6 +519,43 @@ enum WebView {
                 onDisplayURLChanged?(displayURL)
             }
         }
+        // MARK: - Status overlay (pane bottom-left)
+
+        /// A source that can post a line to the pane's status overlay (the browser status bar).
+        /// Kept generic so the overlay isn't tied to one feature: each source owns its own
+        /// slot via `setStatus(_:from:)`, and the highest-`priority` slot that's set is what
+        /// shows — so a chatty source (link hover) and a persistent one never clobber each
+        /// other. Add a case, give it a priority, and call `setStatus` to reuse the overlay.
+        enum StatusSource: CaseIterable {
+            case linkHover
+
+            /// Higher wins when several slots are set at once.
+            var priority: Int {
+                switch self {
+                case .linkHover: return 0
+                }
+            }
+        }
+
+        private var statusMessages: [StatusSource: String] = [:]
+        /// The status line currently shown, or nil — the highest-priority slot that's set.
+        /// The container hosts the bubble and observes `onStatusChanged`.
+        private(set) var statusMessage: String?
+        var onStatusChanged: (() -> Void)?
+
+        /// Set (non-empty text) or clear (nil/empty) `source`'s status slot, then recompute
+        /// what shows. Fires `onStatusChanged` only when the visible line actually changes,
+        /// so a source repeating its own value costs nothing.
+        func setStatus(_ text: String?, from source: StatusSource) {
+            if let text, !text.isEmpty { statusMessages[source] = text }
+            else { statusMessages.removeValue(forKey: source) }
+            let resolved = statusMessages.max { $0.key.priority < $1.key.priority }?.value
+            if resolved != statusMessage {
+                statusMessage = resolved
+                onStatusChanged?()
+            }
+        }
+
         var onNavigationErrorChanged: (() -> Void)?
 
         var authChallenge: AuthChallenge? {
@@ -821,6 +868,8 @@ enum WebView {
             // The reliable record of where the page actually is (see committedURL). Also drives
             // the URL bar back to this URL once a provisional error over it is dismissed.
             committedURL = webView.url
+            // A committed document carries no hovered link yet; drop the previous page's.
+            setStatus(nil, from: .linkHover)
             // Grow URL-bar history only for a user-initiated arrival (see explicitLoadPending);
             // the committed URL is where any server-redirect chain actually landed. Then reset
             // the intent flags so a later page-driven navigation isn't misread as explicit.
