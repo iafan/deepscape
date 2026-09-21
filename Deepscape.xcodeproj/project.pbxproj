@@ -568,7 +568,7 @@
 					"-framework",
 					Carbon,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.ittylab.Deepscape;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ittylab.Deepscape.debug;
 				PRODUCT_NAME = "Deepscape-Debug";
 				REGISTER_APP_GROUPS = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;

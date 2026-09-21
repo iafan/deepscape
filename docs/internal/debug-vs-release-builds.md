@@ -13,12 +13,18 @@ deliberately shared, so debugging exercises live data rather than a parallel pro
 |---|---|---|
 | Product name | `Deepscape-Debug.app` | `Deepscape.app` |
 | `ASSETCATALOG_COMPILER_APPICON_NAME` | `AppIconDebug` | `AppIcon` |
-| Bundle identifier | `com.ittylab.Deepscape` | `com.ittylab.Deepscape` |
+| Bundle identifier | `com.ittylab.Deepscape.debug` | `com.ittylab.Deepscape` |
 
 The distinct product name lets both apps sit in `/Applications` (or a build folder)
-without colliding. The **bundle identifier is intentionally the same** — the debug build
-resolves `~/.deepscape` identically and reads the same shared profile, which is the whole
-point of running it against live data.
+without colliding. The bundle identifier **must also differ**: TCC keys privacy grants
+(Documents / "Files & Folders", camera, mic, notifications) on bundle id + code-signing
+requirement, so two coexisting bundles sharing one id thrash each other's TCC record — the
+Developer ID–signed stable copy and the Apple Development–signed debug build each
+invalidate the other's grant, and neither ever persists (you get re-prompted on every
+launch). A distinct debug id lets each build hold its own grants. This does **not** affect
+the shared profile: `~/.deepscape` resolves from `$HOME` (`AppEnvironment.supportDir`),
+independent of bundle id, so the debug build still reads the same live data — the per-build
+suffix files above are the only separation there.
 
 ## Icon
 
