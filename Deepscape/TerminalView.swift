@@ -359,8 +359,18 @@ final class TerminalContainer: NSView {
         guard let surface, let screen = window?.screen,
               let displayID = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
         else { return }
+        // Skip when the display hasn't changed: set_display_id makes Ghostty's renderer
+        // tear down and restart its CVDisplayLink, which can deadlock (the renderer thread
+        // blocks in CVDisplayLink::stop() holding the renderer mutex the display-link
+        // callback needs). A same-window/same-screen tab reparent pushes the same id, so
+        // only pay that reconfiguration on a genuine cross-display move.
+        guard displayID != lastDisplayID else { return }
+        lastDisplayID = displayID
         ghostty_surface_set_display_id(surface, displayID)
     }
+
+    /// The display id last pushed to the renderer, to dedupe redundant `updateDisplayID()` calls.
+    private var lastDisplayID: UInt32?
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
