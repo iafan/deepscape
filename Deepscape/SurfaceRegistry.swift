@@ -52,13 +52,17 @@ final class SurfaceRegistry {
         /// rebuild it; indefinite — no grace-window reap — until the user wakes it or it closes.
         case suspended
         /// Closed by the user (`closeView`): rendered blank so a pane rendering one last time
-        /// during teardown doesn't flash it; media suspended; reaped once the grace window
-        /// (`since`) elapses — unless an undo re-references it first (revival to `.open`).
-        case closed(since: Date)
+        /// during teardown doesn't flash it; media suspended; reaped once `reapAt` passes —
+        /// unless an undo re-references it first (revival to `.open`). `reapAt` folds the grace
+        /// amount in: an ordinary close sets it a grace window out; an immediate close (a tab
+        /// capturing mic/camera, whose capture must end at once) sets it to *now*, so the very
+        /// next sweep reaps it — no separate teardown path.
+        case closed(reapAt: Date)
         /// Unreferenced by any window (a moved surface's old home, a closing window): media
-        /// suspended and reaped after the grace window (`since`), but still rendered — it may
-        /// be re-homed live in another window.
-        case orphaned(since: Date)
+        /// suspended and reaped once `reapAt` passes, but still rendered — it may be re-homed
+        /// live in another window. Immediate reap (`reapAt` = now) applies here too when a
+        /// capturing surface is genuinely gone (its window closed), never on a re-home.
+        case orphaned(reapAt: Date)
     }
 
     private var lifecycles: [UUID: SurfaceLifecycle] = [:]
@@ -91,7 +95,7 @@ final class SurfaceRegistry {
 
     /// How long an unreferenced surface stays live before the sweep destroys it. Wide
     /// enough for an undo of a tab/window close to bring it back with full state.
-    private let graceInterval: TimeInterval = 60
+    private static let graceInterval: TimeInterval = 60
     /// Periodic sweep so idle (render-less) surfaces still expire; runs only while
     /// something is stamped.
     private var sweepTimer: Timer?
@@ -291,13 +295,19 @@ final class SurfaceRegistry {
         // wake clear the entry explicitly when a surface is truly gone or revived.
     }
 
-    /// Close a surface for good (a tab/pane closed by the user). It is NOT destroyed now:
-    /// its render is blanked (so a collapsing pane doesn't flash it) and it is stamped for
-    /// deferred reaping, so an undo within the grace window can revive it with full state.
-    /// The sweep destroys it once the grace window elapses without a new reference.
+    /// Close a surface for good (a tab/pane closed by the user). Ordinarily it is NOT destroyed
+    /// now: its render is blanked (so a collapsing pane doesn't flash it) and it is stamped for
+    /// deferred reaping, so an undo within the grace window can revive it with full state. The
+    /// sweep destroys it once its deadline passes without a new reference.
+    ///
+    /// A surface actively capturing mic/camera (a live call) instead gets a *zero* grace window
+    /// (`closeGrace`), so the sweep this call triggers reaps it at once: the grace window only
+    /// suspends playback, which does not stop `getUserMedia` — the camera/mic would otherwise
+    /// stay live for the whole grace window while WebKit parks the process warm. Privacy wins
+    /// over undo; the reap fires the `_close` SPI, ending the web content process and its capture.
     func closeView(for surfaceID: UUID?) {
         guard let surfaceID else { return }
-        beginGrace(surfaceID, blanked: true, now: Date())
+        beginGrace(surfaceID, blanked: true, grace: closeGrace(for: surfaceID), now: Date())
         sweepExpired()
     }
 
@@ -322,7 +332,13 @@ final class SurfaceRegistry {
     /// them, unless re-referenced first (which revives them). `excluding` drops a window
     /// that is closing but has not yet left the controller registry, so its surfaces are
     /// stamped promptly. Being referenced clears any pending stamp/blank (revival).
-    func gcUnreferenced(excluding excluded: WindowController? = nil) {
+    ///
+    /// `destroyingCapturers` (set on window close) destroys a newly-orphaned surface that is
+    /// actively capturing mic/camera at once rather than stamping it: an orphan's grace window
+    /// only suspends playback, not `getUserMedia`, so a call in a closed window would keep the
+    /// camera/mic live for the whole grace window. Off for the ordinary path, where an orphan
+    /// may be re-homed live in another window (a drag-move) and must not lose its capture.
+    func gcUnreferenced(excluding excluded: WindowController? = nil, destroyingCapturers: Bool = false) {
         var referenced = Set<UUID>()
         for controller in WindowController.allControllers where controller !== excluded {
             referenced.formUnion(controller.allTabs.compactMap(\.surfaceID))
@@ -350,30 +366,43 @@ final class SurfaceRegistry {
                 // Unreferenced: start the reap countdown — but never downgrade a user-closed
                 // surface (which stays blanked) to a plain orphan.
                 if case .closed = lifecycle(for: id) { continue }
-                beginGrace(id, blanked: false, now: now)
+                // A capturing surface that is genuinely gone (window close) gets a zero grace
+                // window so the sweep below reaps it at once, ending its camera/mic; a re-home
+                // (`destroyingCapturers` off) keeps the full grace window so it survives.
+                let grace = destroyingCapturers ? closeGrace(for: id) : Self.graceInterval
+                beginGrace(id, blanked: false, grace: grace, now: now)
             }
         }
         sweepExpired(now: now)
     }
 
-    /// Begin (or keep) a surface's grace-window countdown — `.closed` (blanked; user-closed)
-    /// or `.orphaned` (still rendered; unreferenced). On first entry it suspends the surface's
-    /// media and starts the sweep timer; a repeat preserves the original stamp so the reap
-    /// clock isn't reset.
-    private func beginGrace(_ surfaceID: UUID, blanked: Bool, now: Date) {
-        let existing = graceSince(surfaceID)
-        let since = existing ?? now
-        lifecycles[surfaceID] = blanked ? .closed(since: since) : .orphaned(since: since)
+    /// Begin (or tighten) a surface's grace-window countdown — `.closed` (blanked; user-closed)
+    /// or `.orphaned` (still rendered; unreferenced) — to reap `grace` seconds from `now`. The
+    /// stored `reapAt` is the *earliest* of any pending deadline and this one, so a repeat with
+    /// the ordinary window preserves the original clock (never pushing the reap later), while an
+    /// immediate close (`grace` == 0) always pulls an already-pending reap forward to now. On
+    /// first entry it suspends the surface's media and starts the sweep timer.
+    private func beginGrace(_ surfaceID: UUID, blanked: Bool, grace: TimeInterval = SurfaceRegistry.graceInterval, now: Date) {
+        let existing = reapDeadline(surfaceID)
+        let reapAt = min(now.addingTimeInterval(grace), existing ?? .distantFuture)
+        lifecycles[surfaceID] = blanked ? .closed(reapAt: reapAt) : .orphaned(reapAt: reapAt)
         if existing == nil {
             suspendMedia(surfaceID)
             scheduleSweepIfNeeded()
         }
     }
 
-    /// The grace-window start time for a surface counting down (`.closed`/`.orphaned`), else nil.
-    private func graceSince(_ surfaceID: UUID) -> Date? {
+    /// The grace window for closing a surface: zero (reap at once) when it is capturing
+    /// mic/camera, so its `getUserMedia` ends immediately instead of outliving the tab; the full
+    /// `graceInterval` otherwise. The single place the immediate-reap rule is decided.
+    private func closeGrace(for surfaceID: UUID) -> TimeInterval {
+        SurfaceMediaStateStore.shared.state(for: surfaceID).isCapturing ? 0 : Self.graceInterval
+    }
+
+    /// The deadline at which a surface counting down (`.closed`/`.orphaned`) is reaped, else nil.
+    private func reapDeadline(_ surfaceID: UUID) -> Date? {
         switch lifecycle(for: surfaceID) {
-        case .closed(let since), .orphaned(let since): return since
+        case .closed(let reapAt), .orphaned(let reapAt): return reapAt
         case .open, .suspended: return nil
         }
     }
@@ -402,12 +431,12 @@ final class SurfaceRegistry {
         coordinators[surfaceID]?.wkWebView ?? pluginCoordinators[surfaceID]?.wkWebView
     }
 
-    /// Destroy surfaces whose grace window has elapsed. Called after every GC/close and by
-    /// the periodic timer.
+    /// Destroy surfaces whose reap deadline has passed. Called after every GC/close (so a
+    /// zero-grace immediate close is reaped in the same turn) and by the periodic timer.
     func sweepExpired(now: Date = Date()) {
         let expired = lifecycles.keys.filter { id in
-            guard let since = graceSince(id) else { return false }
-            return now.timeIntervalSince(since) >= graceInterval
+            guard let reapAt = reapDeadline(id) else { return false }
+            return now >= reapAt
         }
         if !expired.isEmpty {
             debugLog("SurfaceRegistry: sweeping \(expired.count) expired surface(s): \(expired.map { $0.uuidString.prefix(4) })")
@@ -420,7 +449,7 @@ final class SurfaceRegistry {
     }
 
     private func scheduleSweepIfNeeded() {
-        let counting = lifecycles.keys.contains { graceSince($0) != nil }
+        let counting = lifecycles.keys.contains { reapDeadline($0) != nil }
         if !counting {
             sweepTimer?.invalidate()
             sweepTimer = nil

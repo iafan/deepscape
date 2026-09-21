@@ -111,7 +111,7 @@ class WindowManager {
                 // The closing window still appears in `allControllers` here (its weak entry
                 // clears on dealloc), so exclude it explicitly to reap its now-orphaned
                 // surfaces — those not shown in any other window — right away.
-                SurfaceRegistry.shared.gcUnreferenced(excluding: controller)
+                SurfaceRegistry.shared.gcUnreferenced(excluding: controller, destroyingCapturers: true)
             }
             self.frameRestorers.removeValue(forKey: ObjectIdentifier(w))
             self.windows.removeAll { $0 === w }
