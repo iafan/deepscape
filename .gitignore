@@ -10,3 +10,4 @@ app/codespace/dist/ds-codespace
 *.profraw
 Deepscape/BuildInfo.swift
 build/
+build-promote/
