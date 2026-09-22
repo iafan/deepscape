@@ -36,6 +36,16 @@ extension LeaderKeyManager {
             self?.hintController(for: controller)?.backspace()
         }
 
+        // `n` again inside the hint layer toggles the session back off: tear down every frame's
+        // overlay and pop to the leader base (leader mode itself stays up), so the key that opened
+        // hints on the leader layer also closes them. Mirrors the click path's `popTopLayer`. `n` is
+        // safe as the toggle key because it is not in the hint alphabet
+        // (`HintNavigationController.hintStrings` uses `sadfjklewcmpgh`), so it never labels a target.
+        registerCommand("hint.toggleOff") { [weak self] controller in
+            self?.hintController(for: controller)?.exit()
+            self?.popTopLayer()
+        }
+
         // The hint layer's `cancel`: end the session and remove every frame's overlay when leader
         // mode ends (Esc, leader key released).
         registerCommand("hint.exit") { [weak self] controller in

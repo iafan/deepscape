@@ -78,7 +78,8 @@
     },
     "hint": {
       "keypress": {
-        "backspace": "hint.back"
+        "backspace": "hint.back",
+        "n": "hint.toggleOff"
       },
       "capture": "hint.key",
       "cancel": "hint.exit"
