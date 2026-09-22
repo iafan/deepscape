@@ -386,6 +386,20 @@ struct DeepscapeApp: App {
 
                 Divider()
             }
+            CommandGroup(after: .pasteboard) {
+                // "Paste and Match Style" (⇧⌘V): dispatch pasteAsPlainText: down the responder
+                // chain so the focused view handles it. A focused WKWebView implements this (WebKit's
+                // WKWebViewMac.mm maps it to the PasteAsPlainText edit command), pasting the
+                // clipboard's plain string with formatting dropped; sendAction is a no-op when no
+                // responder can paste. Declared via SwiftUI .commands so it survives SwiftUI's menu
+                // rebuilds — a one-off AppKit insertion into the Edit menu does not.
+                Button {
+                    NSApp.sendAction(#selector(NSTextView.pasteAsPlainText(_:)), to: nil, from: nil)
+                } label: {
+                    Label("Paste and Match Style", systemImage: "document.on.clipboard")
+                }
+                .keyboardShortcut("v", modifiers: [.command, .option, .shift])
+            }
             CommandGroup(after: .textEditing) {
                 Button("Find\u{2026}") {
                     guard let controller = WindowController.allControllers.first(where: { $0.window === NSApp.keyWindow }) else { return }
