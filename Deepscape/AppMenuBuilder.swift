@@ -9,8 +9,8 @@
 //  SwiftUI command button cannot express (see `AppMenuActions`).
 //
 //  This file is construction only. App-specific items target `AppMenuActions.shared`, which also
-//  supplies validation and the show/hide of the state-dependent App-menu items. Top-level order
-//  matches the former SwiftUI menu: App, File, Edit, Layout, View, Window, Help.
+//  supplies validation and the show/hide of the state-dependent App-menu items. Top-level order:
+//  App, File, Edit, Layout, View, Window (Preview Theme lives under the App menu, so no Help menu).
 //
 
 import AppKit
@@ -27,7 +27,6 @@ enum AppMenuBuilder {
         main.addItem(topLevel(layoutMenu()))
         main.addItem(topLevel(viewMenu()))
         main.addItem(topLevel(windowMenu()))
-        main.addItem(topLevel(helpMenu()))
         return main
     }
 
@@ -82,6 +81,7 @@ enum AppMenuBuilder {
         menu.addItem(.separator())
 
         item("Settings\u{2026}", #selector(AppMenuActions.showSettings(_:)), key: ",", symbol: "gear", in: menu)
+        item("Preview Theme", #selector(AppMenuActions.previewTheme(_:)), symbol: "paintpalette", in: menu)
         menu.addItem(.separator())
 
         // Shown only while Deepscape isn't the default browser / notifications aren't authorized
@@ -227,11 +227,4 @@ enum AppMenuBuilder {
         return menu
     }
 
-    // MARK: - Help menu
-
-    private static func helpMenu() -> NSMenu {
-        let menu = NSMenu(title: "Help")
-        item("Preview Theme", #selector(AppMenuActions.previewTheme(_:)), in: menu)
-        return menu
-    }
 }
