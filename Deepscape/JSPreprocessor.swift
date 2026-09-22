@@ -39,16 +39,27 @@ enum JSPreprocessor {
         return out.joined(separator: "\n")
     }
 
-    /// Load an injected script from `resources/injected-scripts/<name>/script.js` in the bundle and
-    /// strip it against `defines`. Returns "" (and logs) if the resource is missing — a hint script
-    /// that fails to load leaves the feature inert rather than crashing.
-    static func loadScript(_ name: String, defines: [String: Bool]) -> String {
+    /// Read a file under `resources/injected-scripts/` and strip its `//#if` regions against
+    /// `defines`. `relativePath` is the path below that root (e.g. "hint-navigation/script.js" or
+    /// "adblock/adblock-common.js"). Returns nil if the file is missing, so callers that assemble
+    /// several parts can bail cleanly. With no markers (and/or no defines) the strip is a no-op.
+    static func load(_ relativePath: String, defines: [String: Bool] = [:]) -> String? {
         guard let url = Bundle.main.resourceURL?
-                .appendingPathComponent("resources/injected-scripts/\(name)/script.js"),
+                .appendingPathComponent("resources/injected-scripts/\(relativePath)"),
               let template = try? String(contentsOf: url, encoding: .utf8) else {
+            return nil
+        }
+        return strip(template, defines: defines)
+    }
+
+    /// A single-file script at `resources/injected-scripts/<name>/script.js`, stripped against
+    /// `defines`. Returns "" (and logs) if the resource is missing — a script that fails to load
+    /// leaves its feature inert rather than crashing.
+    static func loadScript(_ name: String, defines: [String: Bool] = [:]) -> String {
+        guard let source = load("\(name)/script.js", defines: defines) else {
             sessionLog("JSPreprocessor: failed to load injected script \"\(name)\"")
             return ""
         }
-        return strip(template, defines: defines)
+        return source
     }
 }

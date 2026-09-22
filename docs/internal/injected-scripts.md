@@ -75,7 +75,12 @@ To use a trace: flip the flag to `true`, rebuild, reproduce, then `tail ~/.deeps
 
 Several bridges still hold their JS as inline Swift strings (`LinkHoverBridge`, `MediaWakeBridge`,
 `NotificationAPIBridge`, `FileSystemAPIBridge`, …). They can migrate to this convention when
-touched; `JSPreprocessor` and the `resources/injected-scripts/<name>/script.js` layout are shared,
-not hint-navigation-specific. The AdBlock scripts (`Deepscape/AdBlock/adblock-*.js`) are a related
-but distinct pattern — resource `.js` files assembled with an embedded rule slice rather than
-preprocessed for debug regions.
+touched; `JSPreprocessor` and the `resources/injected-scripts/` layout are shared, not
+hint-navigation-specific.
+
+Not every script fits the single-`script.js` shape. The ad blocker keeps its engine parts at
+`resources/injected-scripts/adblock/adblock-{common,cosmetic,scriptlets}.js` and reads them with
+`JSPreprocessor.load("adblock/<part>.js")` (the shared lower-level reader), then assembles them
+with an embedded rule slice in `AdBlockUserScripts` — a multi-file, assembled variant rather than a
+single preprocessed script. `load(_:defines:)` is the common entry point for both shapes; `//#if`
+stripping is simply a no-op when a file has no markers.

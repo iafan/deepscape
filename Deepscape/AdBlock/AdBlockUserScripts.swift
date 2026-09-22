@@ -83,11 +83,11 @@ enum AdBlockUserScripts {
         return String(decoding: data, as: UTF8.self)
     }
 
+    /// One of the engine's parts from `resources/injected-scripts/adblock/`. These are plain
+    /// assembled scripts (no `//#if` debug regions), so `JSPreprocessor.load` just reads the file;
+    /// it's the shared reader for the `resources/injected-scripts/` layout (see
+    /// `docs/internal/injected-scripts.md`).
     private static func resource(_ name: String) -> String? {
-        guard let url = Bundle.main.url(forResource: name, withExtension: "js"),
-              let text = try? String(contentsOf: url, encoding: .utf8) else {
-            return nil
-        }
-        return text
+        JSPreprocessor.load("adblock/\(name).js")
     }
 }
