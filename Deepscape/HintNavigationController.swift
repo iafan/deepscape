@@ -64,8 +64,33 @@ final class HintNavigationController: NSObject, WKScriptMessageHandler {
             if !message.frameInfo.isMainFrame { subframes.append(message.frameInfo) }
         case "scroll":
             handleMotion()
+        case "explain":
+            logExplain(body, isMain: message.frameInfo.isMainFrame)
         default:
             break
+        }
+    }
+
+    /// Dump one frame's per-target hint diagnostics to the session log (gated by
+    /// `HintNavigation.DEBUG_EXPLAIN_HINTS`, the same switch that makes a frame post `explain`).
+    /// Each line names the matching `clickableReason` rule, a terse selector, the target's rect,
+    /// and a text snippet — so an over- or under-hinting rule is visible against the real page.
+    private func logExplain(_ body: [String: Any], isMain: Bool) {
+        guard HintNavigation.DEBUG_EXPLAIN_HINTS else { return }
+        let url = body["url"] as? String ?? ""
+        let targets = body["targets"] as? [[String: Any]] ?? []
+        sessionLog("HintNavigationController: explain \(targets.count) target(s) in \(isMain ? "main" : "sub")frame \(url)")
+        for t in targets {
+            let reason = t["reason"] as? String ?? "?"
+            let tag = t["tag"] as? String ?? "?"
+            let id = t["id"] as? String ?? ""
+            let cls = t["cls"] as? String ?? ""
+            let text = t["text"] as? String ?? ""
+            func num(_ key: String) -> Int { (t[key] as? NSNumber)?.intValue ?? 0 }
+            var selector = tag
+            if !id.isEmpty { selector += "#\(id)" }
+            if !cls.isEmpty { selector += "." + cls.split(separator: " ").joined(separator: ".") }
+            sessionLog("  [\(reason)] \(selector) @\(num("x")),\(num("y")) \(num("w"))x\(num("h")) \"\(text)\"")
         }
     }
 

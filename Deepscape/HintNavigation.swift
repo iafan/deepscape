@@ -42,10 +42,21 @@ enum HintNavigation {
     /// leader `n` (`hint.enter`) and torn down when the leader session ends.
     static let layerName = "hint"
 
+    /// Debug switch for diagnosing which hint targets a page yields and why. When true, each
+    /// frame's `collect` posts an `explain` record per hinted target — the `clickableReason` rule
+    /// that matched it, plus the element's tag/id/class, rect, and text — which
+    /// `HintNavigationController` dumps to the session log. Use it to see whether a rule
+    /// over-hints (too many targets) or misses real ones. Ships off; flip locally, rebuild, then
+    /// tail `~/.deepscape/session-debug.log`.
+    static let DEBUG_EXPLAIN_HINTS = false
+
     /// Injected dormant at document start into every frame: it defines `window.__dsHints` and
     /// registers the frame with native; the overlay is built lazily when native calls `paint`.
+    /// The `DEBUG_EXPLAIN_HINTS` flag is compiled into the source as a JS literal so the
+    /// per-target explain reporting is inert (and free) unless the switch is on.
     static let userScript = WKUserScript(
-        source: jsSource,
+        source: jsSource.replacingOccurrences(
+            of: "__DS_DEBUG_EXPLAIN__", with: DEBUG_EXPLAIN_HINTS ? "true" : "false"),
         injectionTime: .atDocumentStart,
         forMainFrameOnly: false,
         in: world
@@ -57,6 +68,11 @@ enum HintNavigation {
 
       var CLICK_ROLES = { button: 1, link: 1, checkbox: 1, radio: 1, menuitem: 1,
         menuitemcheckbox: 1, menuitemradio: 1, tab: 1, switch: 1, option: 1 };
+
+      // Compiled from Swift's HintNavigation.DEBUG_EXPLAIN_HINTS. When true, `collect` posts a
+      // per-target record naming the rule that hinted it, for the session-log trace.
+      var DEBUG_EXPLAIN = __DS_DEBUG_EXPLAIN__;
+      var lastExplain = [];   // explain records for the elements from the last collectTargets()
 
       // A stable id for THIS document, returned by `collect` so native can drop duplicate frame
       // handles that resolve to it — a stale about:blank `WKFrameInfo` for an <iframe> whose
@@ -95,33 +111,47 @@ enum HintNavigation {
         return false;
       }
 
-      function isClickable(el, cs) {
-        if (el.disabled) return false;
-        if (cs.visibility === "hidden" || cs.display === "none" || parseFloat(cs.opacity) === 0) return false;
+      // The rule that makes `el` a hint target, as a short name, or "" if it isn't one. Returning
+      // the reason (rather than a bool) lets the DEBUG_EXPLAIN trace attribute each hint to a
+      // single rule with no parallel copy of this logic to drift.
+      function clickableReason(el, cs) {
+        if (el.disabled) return "";
+        if (cs.visibility === "hidden" || cs.display === "none" || parseFloat(cs.opacity) === 0) return "";
         var tag = el.tagName;
-        if (tag === "A") return el.hasAttribute("href");
-        if (tag === "BUTTON" || tag === "SELECT" || tag === "TEXTAREA" || tag === "SUMMARY") return true;
-        if (tag === "INPUT") return (el.getAttribute("type") || "").toLowerCase() !== "hidden";
-        if (el.isContentEditable) return true;
-        if (el.hasAttribute("onclick") || el.hasAttribute("jsaction")) return true;
-        if (el.hasAttribute("tabindex")) return true;
+        if (tag === "A") return el.hasAttribute("href") ? "a[href]" : "";
+        if (tag === "BUTTON" || tag === "SELECT" || tag === "TEXTAREA" || tag === "SUMMARY") return tag.toLowerCase();
+        if (tag === "INPUT") return (el.getAttribute("type") || "").toLowerCase() !== "hidden" ? "input" : "";
+        // contentEditable is inherited, so every element inside an editor (a ProseMirror/TipTap
+        // tree of ul/li/p/div wrappers) reports editable and would each be hinted. Credit only the
+        // editing host that ORIGINATES it (its parent isn't editable) — one hint to focus the
+        // editor, not one per node. Mirrors the cursor:pointer originator guard below. Real
+        // controls inside the editor (an <input> checkbox) still match via their own rule.
+        if (el.isContentEditable) {
+          var pe = el.parentElement;
+          if (!pe || !pe.isContentEditable) return "contenteditable";
+          return "";
+        }
+        if (el.hasAttribute("onclick")) return "onclick";
+        if (el.hasAttribute("jsaction")) return "jsaction";
+        if (el.hasAttribute("tabindex")) return "tabindex";
         var role = el.getAttribute("role");
-        if (role && CLICK_ROLES[role]) return true;
+        if (role && CLICK_ROLES[role]) return "role:" + role;
         // cursor:pointer catches divs wired up via addEventListener (no inline handler to
         // detect). It's inherited, so a pointer <div> reports pointer on every descendant;
         // only credit the element that ORIGINATES it (its parent isn't pointer), so a
         // clickable card isn't hinted once per child.
         if (cs.cursor === "pointer") {
           var p = el.parentElement;
-          if (!p || getComputedStyle(p).cursor !== "pointer") return true;
+          if (!p || getComputedStyle(p).cursor !== "pointer") return "cursor:pointer";
         }
-        return false;
+        return "";
       }
 
       // Every clickable element whose box is on screen (in THIS frame's viewport) and not fully
       // covered. Re-run on each collect, so the labels describe what the current viewport shows.
       function collectTargets() {
         var out = [];
+        lastExplain = [];
         var vw = window.innerWidth, vh = window.innerHeight;
         var els = document.querySelectorAll("*");
         for (var i = 0; i < els.length; i++) {
@@ -130,14 +160,31 @@ enum HintNavigation {
           if (r.width <= 1 || r.height <= 1) continue;
           if (r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw) continue;
           var cs = getComputedStyle(el);
-          if (!isClickable(el, cs)) continue;
+          var reason = clickableReason(el, cs);
+          if (!reason) continue;
           var x = Math.min(Math.max(r.left + Math.min(r.width / 2, 8), 1), vw - 1);
           var y = Math.min(Math.max(r.top + Math.min(r.height / 2, 8), 1), vh - 1);
           var top = document.elementFromPoint(x, y);
           if (top && !el.contains(top) && !top.contains(el)) continue;
           out.push(el);
+          if (DEBUG_EXPLAIN) lastExplain.push(explainRecord(el, r, reason));
         }
         return out;
+      }
+
+      // One trace record for a hinted element: the rule that matched, a terse CSS-ish selector,
+      // its viewport rect, and a snippet of text. Only built when DEBUG_EXPLAIN is on.
+      function explainRecord(el, r, reason) {
+        var cls = (typeof el.className === "string" ? el.className : "").trim();
+        return {
+          reason: reason,
+          tag: el.tagName.toLowerCase(),
+          id: el.id || "",
+          cls: cls.slice(0, 60),
+          x: Math.round(r.left), y: Math.round(r.top),
+          w: Math.round(r.width), h: Math.round(r.height),
+          text: (el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 40)
+        };
       }
 
       // Badge painted in the tab's find-match colors, so a hint reads like a highlighted search
@@ -256,6 +303,7 @@ enum HintNavigation {
               if (opts.fontSize) theme.fontSize = opts.fontSize;
             }
             targets = collectTargets();
+            if (DEBUG_EXPLAIN) post({ type: "explain", url: location.href, targets: lastExplain });
             return { n: targets.length, id: FRAME_ID };
           } catch (e) { targets = []; return { n: 0, id: FRAME_ID }; }
         },
