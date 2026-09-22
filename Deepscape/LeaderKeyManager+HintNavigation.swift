@@ -21,11 +21,17 @@ extension LeaderKeyManager {
         registerCommand("hint.enter") { [weak self] controller in
             guard let self,
                   AppSettings.shared.keyboardHintNavigation.boolValue,
+                  let surfaceID = controller.selectedSurfaceID,
                   let hint = self.hintController(for: controller) else { return }
             self.pushPersistentLayer(HintNavigation.layerName)
             // A click is the gesture's end: pop the hint layer back to the leader base. Leader mode
             // itself ends on its own terms (leader key released / Esc), like every other layer.
             hint.onActivate = { [weak self] in self?.popTopLayer() }
+            // Shift held on the label-completing letter (the `hintShift` layer) opens a link in a
+            // new foreground tab next to the current one, inheriting its profile/inject scripts.
+            hint.onOpenInNewTab = { [weak controller] url in
+                controller?.openURLInNewTab(url, fromSurface: surfaceID, background: false)
+            }
             hint.enter { [weak self] count in
                 if count <= 0 { self?.popTopLayer() }   // nothing to hint anywhere
             }
@@ -54,12 +60,24 @@ extension LeaderKeyManager {
 
         // The hint layer's modal capture: every key the layer doesn't otherwise bind. A letter is
         // forwarded to the controller; anything else is ignored (swallowed, keeping the layer modal).
+        // `hint.key.newTab` is the same forward from the momentary `hintShift` layer (shift held),
+        // which stamps the keystroke so a link it completes opens in a new tab. Shift is modelled as
+        // a QMK-style hold-layer rather than a queried flag, so any key could play this role.
         registerCapture("hint.key") { [weak self] controller, key in
-            guard let self,
-                  case let .code(code) = key,
-                  let letter = Self.letter(forKeyCode: code) else { return }
-            self.hintController(for: controller)?.type(letter)
+            self?.forwardHintLetter(key, in: controller, newTab: false)
         }
+        registerCapture("hint.key.newTab") { [weak self] controller, key in
+            self?.forwardHintLetter(key, in: controller, newTab: true)
+        }
+    }
+
+    /// Forward a captured key to the active tab's hint controller as a typed letter, tagging it with
+    /// whether the new-tab modifier layer is engaged. Non-letter keys are ignored (swallowed),
+    /// keeping the hint layer modal. Shared by the plain and `hintShift` captures.
+    private func forwardHintLetter(_ key: KeyID, in controller: WindowController, newTab: Bool) {
+        guard case let .code(code) = key,
+              let letter = Self.letter(forKeyCode: code) else { return }
+        hintController(for: controller)?.type(letter, newTab: newTab)
     }
 
     // MARK: - Helpers

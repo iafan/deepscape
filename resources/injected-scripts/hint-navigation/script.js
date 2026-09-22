@@ -309,18 +309,24 @@
       return count;
     },
     // Activate this frame's single hint matching `buffer` (native calls it on the frame whose
-    // `type` returned 1) and tear the overlay down. Returns whether a hint was fired.
-    activate: function (buffer) {
-      if (!active) return false;
+    // `type` returned 1) and tear the overlay down. With `newTab` set (the new-tab modifier held)
+    // and the target a link, return its absolute href so native opens it in a new tab instead of
+    // navigating this page; every other target fires a normal same-tab click. Returns the href
+    // string in the new-tab-link case, else "".
+    activate: function (buffer, newTab) {
+      if (!active) return "";
       for (var i = 0; i < hints.length; i++) {
         if (hints[i].label.indexOf(buffer) === 0) {
           var el = hints[i].el;
           teardown();
+          if (newTab && el.tagName === "A" && el.hasAttribute("href")) {
+            return el.href;  // resolved absolute by the DOM
+          }
           fire(el);
-          return true;
+          return "";
         }
       }
-      return false;
+      return "";
     },
     // Fade the overlay out at once (native calls this on every frame when any frame scrolls),
     // ahead of native re-collecting and repainting once scrolling stills.

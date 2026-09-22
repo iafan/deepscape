@@ -69,9 +69,11 @@ In a browser tab, with leader mode active, **press N** to label every link, butt
 clickable element on the page with a one- or two-letter hint. This switches into a navigation
 layer — keep the leader key held and **type the letters** to activate a target. A single-letter hint fires on the first key; a two-letter hint after the second. As
 you type, hints that no longer match fade out. **Backspace** deletes the last letter. Text
-fields are focused rather than clicked, with the caret placed at the end. Activating a target
-returns you to leader mode; **releasing the leader key or pressing Esc** exits, as everywhere
-else.
+fields are focused rather than clicked, with the caret placed at the end. **Hold Shift** as you
+type the final letter of a link's hint to open it in a new tab instead of navigating the current
+one (non-link targets still activate normally). Activating a target returns you to leader mode;
+**press N again** to dismiss the hints without activating anything, and **releasing the leader key
+or pressing Esc** exits, as everywhere else.
 
 Hints cover anything that behaves like a control — links, buttons, form fields, elements with
 an `onclick` or a button/link/menu role, and anything the page styles with a pointer cursor

@@ -32,6 +32,11 @@ final class HintNavigationController: NSObject, WKScriptMessageHandler {
     /// `LeaderKeyManager+HintNavigation` on each `enter`.
     var onActivate: (() -> Void)?
 
+    /// Called instead of a same-tab click when a link is activated with the new-tab modifier held
+    /// (the `hintShift` layer): the resolved absolute URL to open in a new tab. Set alongside
+    /// `onActivate`. Only links carry a URL here — a non-link target still fires a normal click.
+    var onOpenInNewTab: ((URL) -> Void)?
+
     /// Registered subframes, learned from their `register` messages. The main frame is addressed
     /// with `nil` (see `allFrames`), so it's never stored here. Cleared on main-frame navigation;
     /// dead handles are pruned when a `collect` to them fails.
@@ -47,7 +52,7 @@ final class HintNavigationController: NSObject, WKScriptMessageHandler {
     /// Typed input is serialized: matching a keystroke is an async cross-frame round-trip that
     /// commits the buffer only on completion, so a second keystroke must wait for the first —
     /// otherwise both read the stale buffer and the first letter is lost. One op runs at a time.
-    private enum InputOp { case type(String), backspace }
+    private enum InputOp { case type(String, Bool), backspace }
     private var pendingOps: [InputOp] = []
     private var processingInput = false
 
@@ -139,10 +144,12 @@ final class HintNavigationController: NSObject, WKScriptMessageHandler {
 
     /// Feed one typed letter (serialized — see `pendingOps`). Filters every frame's hints against
     /// the extended buffer; on an invalid key the buffer is left unchanged (visuals reverted), and
-    /// once a single hint survives globally its frame activates it.
-    func type(_ letter: String) {
+    /// once a single hint survives globally its frame activates it. `newTab` carries the modifier
+    /// state of *this* keystroke (the `hintShift` layer) so the label-completing letter decides
+    /// whether a link opens in a new tab — held with the queue, since activation is async.
+    func type(_ letter: String, newTab: Bool) {
         guard active else { return }
-        pendingOps.append(.type(letter))
+        pendingOps.append(.type(letter, newTab))
         processNextInput()
     }
 
@@ -162,12 +169,12 @@ final class HintNavigationController: NSObject, WKScriptMessageHandler {
             self?.processNextInput()
         }
         switch op {
-        case .type(let letter): applyType(letter, done: done)
+        case .type(let letter, let newTab): applyType(letter, newTab: newTab, done: done)
         case .backspace: applyBackspace(done: done)
         }
     }
 
-    private func applyType(_ letter: String, done: @escaping () -> Void) {
+    private func applyType(_ letter: String, newTab: Bool, done: @escaping () -> Void) {
         let candidate = buffer + letter
         broadcastType(candidate) { [weak self] frames, counts in
             guard let self, self.active else { done(); return }
@@ -180,7 +187,15 @@ final class HintNavigationController: NSObject, WKScriptMessageHandler {
             }
             self.buffer = candidate
             if total == 1, let idx = counts.firstIndex(of: 1) {
-                self.eval("window.__dsHints && window.__dsHints.activate(\(Self.jsonString(candidate)))", in: frames[idx])
+                // `activate` returns the target's absolute href only when `newTab` is set and the
+                // target is a link — otherwise it fires a normal same-tab click and returns "".
+                // A returned URL is opened in a new tab natively (the page never navigates).
+                let js = "window.__dsHints ? window.__dsHints.activate(\(Self.jsonString(candidate)), \(newTab)) : null"
+                self.eval(js, in: frames[idx]) { [weak self] value, _ in
+                    if let href = value as? String, !href.isEmpty, let url = URL(string: href) {
+                        self?.onOpenInNewTab?(url)
+                    }
+                }
                 for (j, other) in frames.enumerated() where j != idx {
                     self.eval("window.__dsHints && window.__dsHints.exit()", in: other)
                 }

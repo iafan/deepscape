@@ -81,8 +81,18 @@
         "backspace": "hint.back",
         "n": "hint.toggleOff"
       },
+      "keydown": {
+        "shift": { "layer": "hintShift" }
+      },
       "capture": "hint.key",
       "cancel": "hint.exit"
+    },
+    "hintShift": {
+      "keypress": {
+        "backspace": "hint.back",
+        "n": "hint.toggleOff"
+      },
+      "capture": "hint.key.newTab"
     }
   }
 }
