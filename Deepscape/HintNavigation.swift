@@ -50,13 +50,22 @@ enum HintNavigation {
     /// tail `~/.deepscape/session-debug.log`.
     static let DEBUG_EXPLAIN_HINTS = false
 
+    /// Debug switch for diagnosing why activating a hint does nothing. When true, `fire` posts an
+    /// `activate` record — the target's tag/href, whether it was treated as a text input, and
+    /// whether any handler called `preventDefault` on the synthetic click — which
+    /// `HintNavigationController` dumps to the session log. Use it when a target hints but doesn't
+    /// respond (e.g. a link inside an editor whose click is swallowed). Ships off; flip locally,
+    /// rebuild, then tail `~/.deepscape/session-debug.log`.
+    static let DEBUG_HINT_ACTIVATION = false
+
     /// Injected dormant at document start into every frame: it defines `window.__dsHints` and
     /// registers the frame with native; the overlay is built lazily when native calls `paint`.
-    /// The `DEBUG_EXPLAIN_HINTS` flag is compiled into the source as a JS literal so the
-    /// per-target explain reporting is inert (and free) unless the switch is on.
+    /// The `DEBUG_*` flags are compiled into the source as JS literals so the explain and
+    /// activation traces are inert (and free) unless their switch is on.
     static let userScript = WKUserScript(
-        source: jsSource.replacingOccurrences(
-            of: "__DS_DEBUG_EXPLAIN__", with: DEBUG_EXPLAIN_HINTS ? "true" : "false"),
+        source: jsSource
+            .replacingOccurrences(of: "__DS_DEBUG_EXPLAIN__", with: DEBUG_EXPLAIN_HINTS ? "true" : "false")
+            .replacingOccurrences(of: "__DS_DEBUG_ACTIVATE__", with: DEBUG_HINT_ACTIVATION ? "true" : "false"),
         injectionTime: .atDocumentStart,
         forMainFrameOnly: false,
         in: world
@@ -73,6 +82,10 @@ enum HintNavigation {
       // per-target record naming the rule that hinted it, for the session-log trace.
       var DEBUG_EXPLAIN = __DS_DEBUG_EXPLAIN__;
       var lastExplain = [];   // explain records for the elements from the last collectTargets()
+
+      // Compiled from Swift's HintNavigation.DEBUG_HINT_ACTIVATION. When true, `fire` posts an
+      // `activate` record describing what it dispatched and whether the click was prevented.
+      var DEBUG_ACTIVATE = __DS_DEBUG_ACTIVATE__;
 
       // A stable id for THIS document, returned by `collect` so native can drop duplicate frame
       // handles that resolve to it — a stale about:blank `WKFrameInfo` for an <iframe> whose
@@ -99,8 +112,19 @@ enum HintNavigation {
         try { window.webkit.messageHandlers.hintNav.postMessage(msg); } catch (e) {}
       }
 
+      // The root of an editable region: contentEditable set HERE, not merely inherited from an
+      // ancestor. contentEditable is inherited, so every node inside an editor reports editable;
+      // the host is the one whose parent isn't. Lets us treat the editor itself as one surface
+      // (hint it, focus it) while interactive controls inside it (links, buttons) are handled on
+      // their own terms.
+      function isEditableHost(el) {
+        return el.isContentEditable && (!el.parentElement || !el.parentElement.isContentEditable);
+      }
+
       function isTextInput(el) {
-        if (el.isContentEditable) return true;
+        // Focus-and-place-caret is for the editing surface itself; a control nested in the editor
+        // reports editable by inheritance but should be clicked, not focused.
+        if (el.isContentEditable) return isEditableHost(el);
         var tag = el.tagName;
         if (tag === "TEXTAREA") return true;
         if (tag === "INPUT") {
@@ -123,14 +147,10 @@ enum HintNavigation {
         if (tag === "INPUT") return (el.getAttribute("type") || "").toLowerCase() !== "hidden" ? "input" : "";
         // contentEditable is inherited, so every element inside an editor (a ProseMirror/TipTap
         // tree of ul/li/p/div wrappers) reports editable and would each be hinted. Credit only the
-        // editing host that ORIGINATES it (its parent isn't editable) — one hint to focus the
-        // editor, not one per node. Mirrors the cursor:pointer originator guard below. Real
-        // controls inside the editor (an <input> checkbox) still match via their own rule.
-        if (el.isContentEditable) {
-          var pe = el.parentElement;
-          if (!pe || !pe.isContentEditable) return "contenteditable";
-          return "";
-        }
+        // editing host — one hint to focus the editor, not one per node. A non-host editable node
+        // is content, so fall through: an interactive control inside the editor (an <a>, a
+        // role=button) still matches its own rule below, and a real <input> matched earlier.
+        if (isEditableHost(el)) return "contenteditable";
         if (el.hasAttribute("onclick")) return "onclick";
         if (el.hasAttribute("jsaction")) return "jsaction";
         if (el.hasAttribute("tabindex")) return "tabindex";
@@ -242,6 +262,7 @@ enum HintNavigation {
         if (isTextInput(el)) {
           try { el.focus(); } catch (e) {}
           try { var v = el.value; if (v != null) el.selectionStart = el.selectionEnd = v.length; } catch (e) {}
+          if (DEBUG_ACTIVATE) post({ type: "activate", kind: "textinput", tag: el.tagName.toLowerCase() });
           return;
         }
         var r = el.getBoundingClientRect();
@@ -249,6 +270,7 @@ enum HintNavigation {
         var base = { bubbles: true, cancelable: true, composed: true, view: window,
                      clientX: cx, clientY: cy, button: 0 };
         var seq = ["pointerover", "mouseover", "pointerdown", "mousedown", "pointerup", "mouseup", "click"];
+        var clickPrevented = false;  // a handler cancelled the synthetic click (dispatchEvent → false)
         try { el.focus && el.focus(); } catch (e) {}
         for (var i = 0; i < seq.length; i++) {
           var type = seq[i];
@@ -259,8 +281,15 @@ enum HintNavigation {
             } else {
               ev = new MouseEvent(type, base);
             }
-            el.dispatchEvent(ev);
+            var accepted = el.dispatchEvent(ev);
+            if (type === "click") clickPrevented = !accepted;
           } catch (e) {}
+        }
+        if (DEBUG_ACTIVATE) {
+          post({ type: "activate", kind: "click", tag: el.tagName.toLowerCase(),
+                 href: (el.getAttribute && el.getAttribute("href")) || "",
+                 target: (el.getAttribute && el.getAttribute("target")) || "",
+                 editable: !!el.isContentEditable, clickPrevented: clickPrevented });
         }
       }
 

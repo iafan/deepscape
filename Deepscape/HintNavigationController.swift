@@ -66,9 +66,31 @@ final class HintNavigationController: NSObject, WKScriptMessageHandler {
             handleMotion()
         case "explain":
             logExplain(body, isMain: message.frameInfo.isMainFrame)
+        case "activate":
+            logActivate(body, isMain: message.frameInfo.isMainFrame)
         default:
             break
         }
+    }
+
+    /// Dump one hint activation's diagnostics to the session log (gated by
+    /// `HintNavigation.DEBUG_HINT_ACTIVATION`, the same switch that makes `fire` post `activate`).
+    /// Names what was fired — a text-input focus, or a synthetic click with the anchor's
+    /// href/target and whether a handler cancelled it — so a target that hints but doesn't respond
+    /// (e.g. a link inside an editor) is traceable.
+    private func logActivate(_ body: [String: Any], isMain: Bool) {
+        guard HintNavigation.DEBUG_HINT_ACTIVATION else { return }
+        let where_ = isMain ? "mainframe" : "subframe"
+        let tag = body["tag"] as? String ?? "?"
+        if (body["kind"] as? String) == "textinput" {
+            sessionLog("HintNavigationController: activate <\(tag)> as text input (focus) in \(where_)")
+            return
+        }
+        let href = body["href"] as? String ?? ""
+        let target = body["target"] as? String ?? ""
+        let editable = (body["editable"] as? NSNumber)?.boolValue ?? false
+        let prevented = (body["clickPrevented"] as? NSNumber)?.boolValue ?? false
+        sessionLog("HintNavigationController: activate <\(tag)> click in \(where_) href=\"\(href)\" target=\"\(target)\" editable=\(editable) clickPrevented=\(prevented)")
     }
 
     /// Dump one frame's per-target hint diagnostics to the session log (gated by
