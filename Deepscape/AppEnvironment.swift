@@ -67,4 +67,9 @@ enum AppEnvironment {
     /// The app's SQLite database (URL history today). A debug build uses `data-debug.db3`
     /// so its browsing doesn't fold into a stable copy's history.
     static var databaseFile: URL { perBuildSupportFile("data.db3") }
+
+    /// First port the plugin-app pool hands out. Debug and Release use disjoint ranges
+    /// (9500 vs 9100) so a debug run's plugin apps don't collide with a stable copy's
+    /// listeners when both are running against the shared ~/.deepscape.
+    static var pluginBasePort: Int { isDebugBuild ? 9500 : 9100 }
 }

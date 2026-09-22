@@ -67,7 +67,7 @@ class PluginManager {
     private var resolvedKeys: [String: String] = [:]
 
     /// Port pool
-    private var nextPort = 9100
+    private var nextPort = AppEnvironment.pluginBasePort
     private var recycledPorts: [Int] = []
 
     /// Continuations waiting for a specific instance to become ready
