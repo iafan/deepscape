@@ -8,7 +8,7 @@ import AppKit
 class ConfigSyncManager {
     static let shared = ConfigSyncManager()
 
-    private let debouncer = FSEventDebouncer()
+    private let debouncer = Debouncer()
     private var watchers: [String: FSEventWatcher] = [:]
     /// Tracks file modification times per directory: directory → (relative filename → mtime)
     private var configMtimes: [String: [String: Date]] = [:]
@@ -372,7 +372,7 @@ class ConfigSyncManager {
         watcher.start(path: directory) { [weak self] changedPaths in
             guard let self else { return }
             guard changedPaths.contains(where: { ($0 as NSString).pathExtension == "json" }) else { return }
-            self.debouncer.debounce(path: directory) {
+            self.debouncer.debounce(key: directory) {
                 sessionLog("ConfigSyncManager: directory change detected, diffing \(directory)")
                 self.syncDirectoryDiff(directory: directory)
             }
@@ -395,7 +395,7 @@ class ConfigSyncManager {
         watcher.start(path: directory) { [weak self] changedPaths in
             guard let self else { return }
             guard changedPaths.contains(where: { ($0 as NSString).lastPathComponent == fileName }) else { return }
-            self.debouncer.debounce(path: filePath) {
+            self.debouncer.debounce(key: filePath) {
                 if FileManager.default.fileExists(atPath: filePath) {
                     sessionLog("ConfigSyncManager: file changed: \(filePath)")
                     if let config = self.loadConfig(at: filePath),

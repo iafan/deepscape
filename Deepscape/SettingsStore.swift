@@ -13,7 +13,7 @@ class SettingsStore {
     private let fileURL: URL
     private let dirPath: String
     private let watcher = FSEventWatcher()
-    private let debouncer = FSEventDebouncer()
+    private let debouncer = Debouncer()
     private var isSaving = false
 
     var onExternalChange: (() -> Void)?
@@ -101,7 +101,7 @@ class SettingsStore {
             guard let self else { return }
             let settingsFile = self.fileURL.path
             for path in paths where path == settingsFile {
-                self.debouncer.debounce(path: path) {
+                self.debouncer.debounce(key: path) {
                     self.handleExternalChange()
                 }
             }

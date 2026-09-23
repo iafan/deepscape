@@ -71,7 +71,7 @@
 				ExternalLinkSheet.swift,
 				FindBar.swift,
 				FocusGrabber.swift,
-				FSEventDebouncer.swift,
+				Debouncer.swift,
 				FSEventWatcher.swift,
 				MessageSheet.swift,
 				NoticePanel.swift,

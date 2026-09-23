@@ -78,7 +78,7 @@ class PluginManager {
 
     /// Binary hot-reload watchers, keyed by command path
     private var binaryWatchers: [String: FSEventWatcher] = [:]
-    private let binaryDebouncer = FSEventDebouncer(delay: 0.5)
+    private let binaryDebouncer = Debouncer(delay: 0.5)
 
     // MARK: - Public API
 
@@ -409,7 +409,7 @@ class PluginManager {
         watcher.start(path: directory) { [weak self] changedPaths in
             guard let self else { return }
             guard changedPaths.contains(where: { ($0 as NSString).lastPathComponent == fileName }) else { return }
-            self.binaryDebouncer.debounce(path: binaryPath) {
+            self.binaryDebouncer.debounce(key: binaryPath) {
                 sessionLog("PluginManager: binary change detected for \(key)")
                 self.restartInstance(key: key)
             }

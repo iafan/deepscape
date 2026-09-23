@@ -15,7 +15,7 @@ final class TerminalApp {
     private var config: ghostty_config_t?
     private var configObserver: NSObjectProtocol?
     /// Coalesces a burst of settings writes (e.g. dragging a padding slider) into one reload.
-    private let configDebouncer = FSEventDebouncer()
+    private let configDebouncer = Debouncer()
 
     /// Finalized configs keyed by variant ("light"/"dark"), applied to individual
     /// surfaces so each terminal renders in its tab's resolved theme.
@@ -215,7 +215,7 @@ final class TerminalApp {
         configObserver = NotificationCenter.default.addObserver(
             forName: GhosttyConfigSync.didChange, object: nil, queue: .main
         ) { [weak self] _ in
-            self?.configDebouncer.debounce(path: "ghostty-config") { self?.reloadConfig() }
+            self?.configDebouncer.debounce(key: "ghostty-config") { self?.reloadConfig() }
         }
     }
 

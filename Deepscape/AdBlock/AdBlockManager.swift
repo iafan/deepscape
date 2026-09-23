@@ -68,7 +68,7 @@ final class AdBlockManager {
         .appendingPathComponent("Deepscape/adblock-tier2", isDirectory: true)
 
     private let watcher = FSEventWatcher()
-    private let debouncer = FSEventDebouncer()
+    private let debouncer = Debouncer()
 
     /// Live browser coordinators we've applied ad blocking to, so a folder change (recompile)
     /// or a settings toggle can refresh them. Weak so closed tabs don't leak. A coordinator
@@ -177,7 +177,7 @@ final class AdBlockManager {
             guard let self else { return }
             let dir = self.rulesDir.path
             guard paths.contains(where: { $0.hasPrefix(dir) }) else { return }
-            self.debouncer.debounce(path: dir) {
+            self.debouncer.debounce(key: dir) {
                 // Ignore folder edits while disabled — nothing consumes the result, and a
                 // re-enable recompiles from scratch anyway. (recompile() also guards on this.)
                 Task { await self.recompile() }
