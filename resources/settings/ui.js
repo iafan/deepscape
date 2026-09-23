@@ -323,6 +323,10 @@ class DsSearch extends HTMLElement {
     this._input.addEventListener('input', () => {
       this.dispatchEvent(new CustomEvent('search', { detail: this._input.value }));
     });
+    // The input is built here, after parsing, where the native `autofocus` isn't reliably
+    // honored, so the host's `autofocus` attribute is applied by hand. If the web view isn't
+    // first responder yet, WebKit keeps the focused element and shows the caret once it is.
+    if (this.hasAttribute('autofocus')) this._input.focus();
   }
 }
 customElements.define('ds-search', DsSearch);
