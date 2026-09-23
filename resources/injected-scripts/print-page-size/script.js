@@ -66,9 +66,14 @@
         return null;
     }
 
-    window.print = function() {
+    function dsPrint() {
         try { var s = computePageSize(document); mh.postMessage(s ? [s.w, s.h] : null); }
         catch (e) { try { mh.postMessage(null); } catch (e2) {} }
         if (nativePrint) nativePrint();
-    };
+    }
+    // The host's File > Print (Cmd+P) calls __dsPrint rather than window.print, so it prints this
+    // document even on a page that replaced window.print with its own handler. Defined
+    // non-writable and non-configurable so the page can't overwrite or delete it.
+    try { Object.defineProperty(window, '__dsPrint', { value: dsPrint }); } catch (e) {}
+    window.print = dsPrint;
 })();

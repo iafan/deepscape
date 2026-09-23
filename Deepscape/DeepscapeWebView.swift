@@ -52,4 +52,15 @@ final class DeepscapeWebView: WKWebView {
         clearWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: work)
     }
+
+    /// File → Print… (⌘P). The menu item targets First Responder with AppKit's standard
+    /// `printDocument:` selector, so implementing it here is what enables the item while a browser
+    /// surface is focused. Prints the top-level document through the same path as a page's own
+    /// `window.print()` (see `WebView+Print.swift`): the injected `__dsPrint` reports the `@page`
+    /// size, then fires the native print SPI. `__dsPrint` is used over `window.print` so a page
+    /// that replaced `window.print` still prints; `window.print` is the fallback for a frame the
+    /// probe script didn't reach.
+    @objc func printDocument(_ sender: Any?) {
+        evaluateJavaScript("window.__dsPrint ? window.__dsPrint() : window.print()", completionHandler: nil)
+    }
 }

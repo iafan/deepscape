@@ -18,6 +18,7 @@ Press **Esc** twice in quick succession (within 200ms) to enter sticky mode. The
 |---|---|
 | ⌘ N | Open a new window |
 | ⌘ , | Open Settings |
+| ⌘ P | Print the focused browser page (File → Print…; disabled for terminals) |
 | 􀪗 B | Open a new browser window (about:blank) |
 | 􀪗 T | Open a new terminal window |
 | 􀪗 Enter | Detach the active tab's content into its own focused window (sized to a configurable percentage of the screen, centered). The tab's spot shows a "Content is open in another window" placeholder with **Show** and **Bring it back**. Closing the detached window (or its tab) brings the content back too; pressing this again on the placeholder re-focuses the detached window. |

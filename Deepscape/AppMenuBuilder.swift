@@ -125,6 +125,12 @@ enum AppMenuBuilder {
         item("New Terminal Window (􀪗 T)", #selector(AppMenuActions.newTerminalWindow(_:)), in: menu)
         menu.addItem(.separator())
         responderItem("Close Window", #selector(NSWindow.performClose(_:)), key: "w", in: menu)
+        menu.addItem(.separator())
+        // AppKit's standard document-print selector, routed through the responder chain: only a
+        // surface that can print implements it (`DeepscapeWebView`), so the item greys out when a
+        // terminal or anything else is focused. `print:` is avoided because every NSView answers it.
+        responderItem("Print\u{2026}", #selector(NSDocument.printDocument(_:)), key: "p",
+                      symbol: "printer", in: menu)
         return menu
     }
 
