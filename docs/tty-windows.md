@@ -86,7 +86,7 @@ running. If the path no longer exists, the terminal falls back to the project di
 
 ### Customizing Appearance
 
-Terminal appearance — colors, font, cursor style, etc. — is driven by Deepscape's settings and materialized into Ghostty configuration files (`~/.deepscape/ghostty-light.conf` and `~/.deepscape/ghostty-dark.conf`). See [Configuration Files](configuration-files.md#terminal-configuration) for details.
+Terminal appearance — colors, font, cursor style, etc. — is driven by Deepscape's settings, rendered into Ghostty configuration in memory. See [Configuration Files](configuration-files.md#terminal-configuration) for details.
 
 ### Environment Variables
 

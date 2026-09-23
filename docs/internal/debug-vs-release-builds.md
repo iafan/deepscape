@@ -46,12 +46,10 @@ extension for a debug build and leaves the name untouched for release:
 | Settings | `settings.json` | `settings-debug.json` |
 | Debug log | `session.log` | `session-debug.log` |
 | SQLite database (URL history) | `data.db3` | `data-debug.db3` |
-| Terminal config (light) | `ghostty-light.conf` | `ghostty-light-debug.conf` |
-| Terminal config (dark) | `ghostty-dark.conf` | `ghostty-dark-debug.conf` |
 
 The single knob is `AppEnvironment.isDebugBuild` (a `#if DEBUG` flag). All of the above
 derive from `perBuildSupportFile`, so a debug run keeps its own window layout, preference
-tweaks, debug trace, browsing history, and terminal appearance without disturbing the
+tweaks, debug trace, browsing history, and terminal appearance (rendered from its own settings) without disturbing the
 stable copy — and vice versa.
 
 ## Shared files

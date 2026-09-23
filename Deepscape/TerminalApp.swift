@@ -13,7 +13,8 @@ final class TerminalApp {
 
     private(set) var app: ghostty_app_t?
     private var config: ghostty_config_t?
-    private let configWatcher = FSEventWatcher()
+    private var configObserver: NSObjectProtocol?
+    /// Coalesces a burst of settings writes (e.g. dragging a padding slider) into one reload.
     private let configDebouncer = FSEventDebouncer()
 
     /// Finalized configs keyed by variant ("light"/"dark"), applied to individual
@@ -25,7 +26,7 @@ final class TerminalApp {
     private let liveContainers = NSHashTable<TerminalContainer>.weakObjects()
 
     private init() {
-        // Ensure ghostty.conf exists and reflects current settings.
+        // Render the terminal config from current settings.
         GhosttyConfigSync.sync()
 
         // Point libghostty at its bundled resources (the shell-integration scripts) so it
@@ -45,20 +46,12 @@ final class TerminalApp {
             return
         }
 
-        // Load configuration from ~/.deepscape/ghostty.conf only. We deliberately do NOT
-        // load Ghostty's default user configs (~/.config/ghostty/config,
-        // ~/Library/Application Support/com.mitchellh.ghostty/config): a standalone Ghostty
-        // install would otherwise bleed its settings (e.g. font-size) into Deepscape's
-        // terminals, making them render differently from machine to machine. Deepscape's
-        // terminal appearance is driven solely by its own settings.
-        guard let cfg = ghostty_config_new() else {
-            sessionLog("TerminalApp: ghostty_config_new failed")
+        guard let cfg = Self.makeConfig(variant: GhosttyConfigSync.baseVariant) else {
+            sessionLog("TerminalApp: building the base config failed")
             return
         }
-        GhosttyConfigSync.basePath.withCString { ghostty_config_load_file(cfg, $0) }
-        ghostty_config_finalize(cfg)
         self.config = cfg
-        sessionLog("TerminalApp: loaded config from \(GhosttyConfigSync.basePath)")
+        sessionLog("TerminalApp: loaded \(GhosttyConfigSync.baseVariant) base config")
 
         // Build the per-variant configs used for per-tab theme overrides.
         loadThemeConfigs()
@@ -219,8 +212,28 @@ final class TerminalApp {
         self.app = ghosttyApp
         sessionLog("TerminalApp: initialized successfully")
 
-        // Watch ghostty.conf for changes (from settings sync or manual edits)
-        startConfigWatcher()
+        configObserver = NotificationCenter.default.addObserver(
+            forName: GhosttyConfigSync.didChange, object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.configDebouncer.debounce(path: "ghostty-config") { self?.reloadConfig() }
+        }
+    }
+
+    /// A finalized config built from Deepscape's rendered settings for `variant`.
+    ///
+    /// Only Deepscape's own config is loaded, never Ghostty's default user configs
+    /// (~/.config/ghostty/config, ~/Library/Application Support/com.mitchellh.ghostty/config):
+    /// a standalone Ghostty install would otherwise bleed its settings (e.g. font-size) into
+    /// Deepscape's terminals, making them render differently from machine to machine.
+    private static func makeConfig(variant: String) -> ghostty_config_t? {
+        guard let text = GhosttyConfigSync.config(for: variant),
+              let cfg = ghostty_config_new() else { return nil }
+        let label = "Deepscape \(variant) terminal settings"
+        text.withCString { str in
+            label.withCString { ghostty_config_load_string(cfg, str, UInt(text.utf8.count), $0) }
+        }
+        ghostty_config_finalize(cfg)
+        return cfg
     }
 
     func tick() {
@@ -228,25 +241,22 @@ final class TerminalApp {
         ghostty_app_tick(app)
     }
 
-    /// Reload configuration from disk and push it to the running Ghostty app.
+    /// Rebuild the configuration from the rendered settings and push it to the running Ghostty app.
     /// Existing surfaces pick up the new settings (fonts, colors, etc.) without
     /// needing to be destroyed and recreated.
     func reloadConfig() {
         guard let app else { return }
-        guard let cfg = ghostty_config_new() else {
-            sessionLog("TerminalApp: reloadConfig – ghostty_config_new failed")
+        guard let cfg = Self.makeConfig(variant: GhosttyConfigSync.baseVariant) else {
+            sessionLog("TerminalApp: reloadConfig – building the base config failed")
             return
         }
-        // Load only Deepscape's own config — not external Ghostty configs (see init()).
-        GhosttyConfigSync.basePath.withCString { ghostty_config_load_file(cfg, $0) }
-        ghostty_config_finalize(cfg)
 
         ghostty_app_update_config(app, cfg)
 
         // Replace the old config so deinit frees the right one.
         if let old = self.config { ghostty_config_free(old) }
         self.config = cfg
-        sessionLog("TerminalApp: reloaded config from \(GhosttyConfigSync.basePath)")
+        sessionLog("TerminalApp: reloaded \(GhosttyConfigSync.baseVariant) base config")
 
         // Rebuild the per-variant configs and re-apply each surface's theme, since
         // ghostty_app_update_config reset every surface to the app-level config above.
@@ -258,16 +268,12 @@ final class TerminalApp {
 
     // MARK: - Per-tab theme configs
 
-    /// Build (or rebuild) the light/dark configs from their rendered files, freeing any
+    /// Build (or rebuild) the light/dark configs from the rendered settings, freeing any
     /// previous ones.
     private func loadThemeConfigs() {
         freeThemeConfigs()
-        for (variant, path) in [("light", GhosttyConfigSync.lightPath),
-                                ("dark", GhosttyConfigSync.darkPath)] {
-            guard let cfg = ghostty_config_new() else { continue }
-            path.withCString { ghostty_config_load_file(cfg, $0) }
-            ghostty_config_finalize(cfg)
-            themeConfigs[variant] = cfg
+        for variant in GhosttyConfigSync.variants {
+            themeConfigs[variant] = Self.makeConfig(variant: variant)
         }
         sessionLog("TerminalApp: loaded \(themeConfigs.count) theme config(s)")
     }
@@ -288,23 +294,8 @@ final class TerminalApp {
         liveContainers.add(container)
     }
 
-    private func startConfigWatcher() {
-        let dir = (GhosttyConfigSync.basePath as NSString).deletingLastPathComponent
-        let managed = Set(GhosttyConfigSync.managedPaths)
-        configWatcher.start(path: dir) { [weak self] paths in
-            guard let self else { return }
-            // Coalesce changes across all managed files under one key so a sync that
-            // rewrites several of them triggers a single reload.
-            if paths.contains(where: { managed.contains($0) }) {
-                self.configDebouncer.debounce(path: "ghostty-config") {
-                    sessionLog("TerminalApp: ghostty config changed on disk, reloading")
-                    self.reloadConfig()
-                }
-            }
-        }
-    }
-
     deinit {
+        if let configObserver { NotificationCenter.default.removeObserver(configObserver) }
         if let app { ghostty_app_free(app) }
         if let config { ghostty_config_free(config) }
         freeThemeConfigs()

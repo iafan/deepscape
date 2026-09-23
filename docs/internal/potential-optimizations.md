@@ -218,20 +218,8 @@ the fill style, sharing the common modifiers.
 
 ## 13. TerminalApp: config-loading sequence duplicated in `init` and `reloadConfig`
 
-**File:** `TerminalApp.swift`, lines 34–41 and 167–174
-
-Both `init` and `reloadConfig` perform the exact same 5-line sequence:
-
-```swift
-guard let cfg = ghostty_config_new() else { ... }
-ghostty_config_load_default_files(cfg)
-ghostty_config_load_recursive_files(cfg)
-Self.configPath.withCString { ghostty_config_load_file(cfg, $0) }
-ghostty_config_finalize(cfg)
-```
-
-**Fix:** Extract a `static func loadConfig() -> ghostty_config_t?` that performs all four calls
-and returns the config (or nil). Both `init` and `reloadConfig` call it.
+**Resolved:** `TerminalApp.makeConfig(variant:)` builds every config — the base config in
+`init` and `reloadConfig`, and the per-variant theme configs.
 
 ## 14. TerminalApp: `Unmanaged<TerminalContainer>` unwrap repeated 5 times in `action_cb`
 

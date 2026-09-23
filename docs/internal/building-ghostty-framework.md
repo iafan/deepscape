@@ -79,8 +79,7 @@ the bundled `shell-integration/zsh` directory, and zsh integration silently fail
 The `resources/` folder is a synchronized Xcode group, so the files are bundled into
 `Deepscape.app/Contents/Resources/resources/ghostty/…` automatically on the next build —
 no `project.pbxproj` edit needed. (We don't bundle Ghostty's `themes/` or `terminfo/`;
-terminal colors come from the generated `~/.deepscape/ghostty-light.conf` /
-`ghostty-dark.conf`.)
+terminal colors come from Deepscape's settings via `GhosttyConfigSync`.)
 
 ## Fresh clone
 

@@ -378,7 +378,7 @@ Use `sendSequence` to type text and simulate key presses after the shell starts:
 }
 ```
 
-Terminal appearance (colors, font, cursor style) is driven by Deepscape's settings, materialized into `~/.deepscape/ghostty-light.conf` and `~/.deepscape/ghostty-dark.conf` using [Ghostty's config syntax](https://ghostty.org/docs/config).
+Terminal appearance (colors, font, cursor style) is driven by Deepscape's settings, which Deepscape renders into [Ghostty's config syntax](https://ghostty.org/docs/config) in memory — there are no Ghostty config files to edit.
 
 Each terminal session automatically receives `DS_FOLDER_ID`, `DS_PORT_BASE`, and `DS_PATH` as environment variables, so scripts can use project-specific ports and identifiers without any extra configuration. These are the same values available as `{{…}}` macros in browser surface URLs.
 

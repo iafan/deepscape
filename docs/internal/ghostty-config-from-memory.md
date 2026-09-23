@@ -1,20 +1,20 @@
 # Loading Ghostty config from memory
 
 **Status:** `ghostty_config_load_string` is available through Deepscape's libghostty overlay
-(`ghostty-ext/`); Deepscape doesn't call it yet. Upstream declined the API in
+(`ghostty-ext/`), and Deepscape loads its terminal config with it — no config files on disk. Upstream declined the API in
 [ghostty-org/ghostty#14360](https://github.com/ghostty-org/ghostty/discussions/14360): they
 add new C APIs only when the Ghostty macOS app needs them, and suggest embedders maintain
 their own libghostty extensions.
 
 ## Problem
 
-libghostty's C API loads config only from files on disk. Deepscape generates its terminal
-config itself: `GhosttyConfigSync` renders `resources/settings/ghostty.conf.template` into
-`ghostty-light.conf` / `ghostty-dark.conf` under `~/.deepscape`. `TerminalApp` then loads
-those files back with `ghostty_config_load_file` (for the base config, on reload, and for
-the per-tab theme configs). The files exist only to cross that API boundary.
+libghostty's upstream C API loads config only from files on disk, but Deepscape generates
+its terminal config itself: `GhosttyConfigSync` renders
+`resources/settings/ghostty.conf.template` for the light and dark variants. Going through
+files meant writing them to `~/.deepscape` only to have `TerminalApp` read them straight
+back, plus a file watcher to notice the rewrite.
 
-## What libghostty offers today
+## What upstream libghostty offers
 
 C API (`ghostty/include/ghostty.h`, implemented in `ghostty/src/config/CApi.zig`):
 `ghostty_config_new`, `_clone`, `_load_file`, `_load_default_files`,
@@ -45,9 +45,10 @@ so relative paths in the buffer are not expanded; Deepscape's generated config m
 absolute paths. `label` only names the source in diagnostics. See `ghostty-ext/README.md`
 and `building-ghostty-framework.md` for how the overlay is built.
 
-## What adopting it would change in Deepscape
+## How Deepscape uses it
 
-`GhosttyConfigSync` would return the rendered text instead of writing files, and
-`TerminalApp` would pass it to `ghostty_config_load_string`, with the per-build
-file name as the diagnostics `label`. Whatever currently watches `GhosttyConfigSync.managedPaths`
-for changes would have to be driven by settings changes instead.
+`GhosttyConfigSync.sync()` renders both variants into memory on launch and on every
+settings change, and posts `GhosttyConfigSync.didChange` when the text or the base variant
+changed. `TerminalApp` observes that notification and rebuilds its configs through
+`makeConfig(variant:)`, which calls `ghostty_config_load_string` with a label naming the
+variant (shown in Ghostty's diagnostics).
