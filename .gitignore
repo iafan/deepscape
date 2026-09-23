@@ -11,3 +11,4 @@ app/codespace/dist/ds-codespace
 Deepscape/BuildInfo.swift
 build/
 build-promote/
+/.claude/settings.local.json
