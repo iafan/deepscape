@@ -836,6 +836,9 @@ enum WebView {
         func userContentController(_ userContentController: WKUserContentController,
                                    didReceive message: WKScriptMessage) {
             if message.name == PrintPageSizeProbe.handlerName {
+                // A cross-site embed must not size the paper of a print the top page triggers;
+                // its report is dropped and the print uses default paper.
+                guard WebFrameGuards.isAllowed(message.frameInfo, topURL: message.webView?.url) else { return }
                 let px = PrintPageSizeProbe.pixels(from: message.body)
                 pendingPrintPageSizePx = px
                 pendingPrintPageSizeReportedAt = Date()

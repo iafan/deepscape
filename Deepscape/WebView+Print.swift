@@ -219,12 +219,19 @@ enum PrintPageSizeProbe {
         forMainFrameOnly: false
     )
 
+    /// Accepted length of each page side, in CSS px (96/in). Any page script can post to the handler
+    /// directly, so the size is bounded: below 1in, a long document paginates into thousands of
+    /// pages; above 200in (14400pt) exceeds the PDF page-size limit. Out of range falls back to
+    /// default paper.
+    static let pageSidePxRange: ClosedRange<Double> = 96...19_200
+
     /// Decode a `[w, h]` CSS-px pair posted by the wrapper into a size, or nil for a
-    /// null/malformed/non-positive message body.
+    /// null/malformed/out-of-range message body.
     static func pixels(from body: Any?) -> CGSize? {
         guard let pair = body as? [NSNumber], pair.count == 2 else { return nil }
         let w = pair[0].doubleValue, h = pair[1].doubleValue
-        guard w > 0, h > 0 else { return nil }
+        // ClosedRange.contains is false for NaN, and the finite bounds reject infinity.
+        guard pageSidePxRange.contains(w), pageSidePxRange.contains(h) else { return nil }
         return CGSize(width: w, height: h)
     }
 }
