@@ -39,15 +39,45 @@ final class LinkHoverBridge: NSObject, WKScriptMessageHandler {
         didReceive message: WKScriptMessage
     ) {
         guard WebFrameGuards.isAllowed(message.frameInfo, topURL: webView?.url) else { return }
-        // A string is a hover; the JS sends `null` on leave, which arrives as NSNull.
-        let href = message.body as? String
-        onHover?(href?.isEmpty == true ? nil : href)
+        // A string is a hover; the JS sends `null` on leave, which arrives as NSNull. Anything
+        // that isn't a plausible link URL clears the bar instead of showing it.
+        onHover?((message.body as? String).flatMap(Self.linkURL))
+    }
+
+    /// `href` if it is a plausible link destination, else nil. Any page script can post to this
+    /// handler directly, bypassing the injected listener, so this is what keeps the status bar
+    /// from displaying arbitrary page-chosen text ("Your Mac is infected…"). A serialized
+    /// `a.href` always has a scheme and never contains raw whitespace or control characters;
+    /// `javascript:` is excluded here as it is in the listener. The check is deliberately
+    /// looser than strict RFC 3986 parsing, which rejects characters (`{`, `|`, `^`) that WHATWG
+    /// URL serialization legitimately leaves unescaped in a query.
+    static func linkURL(_ href: String) -> String? {
+        guard !href.isEmpty, !containsSpoofingCharacters(href),
+              let scheme = URL(string: href)?.scheme?.lowercased(), scheme != "javascript"
+        else { return nil }
+        return href
     }
 
     /// The URL a status bar shows: the full address, scheme included, with percent-escapes
     /// decoded for readability. Returns nil for nil, so callers can map hover→status in one step.
+    /// Escapes stay encoded when decoding would reveal whitespace, control or bidi-format
+    /// characters: `%20`-padding or a `%E2%80%AE` right-to-left override could otherwise make
+    /// one URL display as another.
     static func statusText(for href: String?) -> String? {
         guard let href else { return nil }
-        return href.removingPercentEncoding ?? href
+        guard let decoded = href.removingPercentEncoding, !containsSpoofingCharacters(decoded)
+        else { return href }
+        return decoded
+    }
+
+    /// Whether `text` has characters that can disguise how a URL reads: whitespace/newlines
+    /// (push the real host out of view or fake a second line), controls, and Unicode format
+    /// characters (category Cf — bidi overrides/isolates, zero-width joiners).
+    private static func containsSpoofingCharacters(_ text: String) -> Bool {
+        text.unicodeScalars.contains { scalar in
+            scalar.properties.isWhitespace
+                || scalar.properties.generalCategory == .control
+                || scalar.properties.generalCategory == .format
+        }
     }
 }
