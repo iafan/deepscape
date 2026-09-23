@@ -192,7 +192,8 @@ and lock from kicking in) while a tab is doing something you're actively watchin
   awake for the whole call, even if you switch to another tab or app. (A page's own
   `navigator.wakeLock`, which some sites use, is released by WebKit the moment its tab is
   hidden, so this covers the case where you tab away mid-call.)
-- **Playing video** — while a tab is playing unmuted video.
+- **Playing video** — while a visible tab is playing unmuted video (handled by WebKit, as in
+  Safari; a looping clip doesn't count, since that's usually decorative).
 
 The screen is allowed to sleep normally again as soon as the call ends or the video is
 paused or muted.

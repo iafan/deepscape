@@ -73,7 +73,7 @@ To use a trace: flip the flag to `true`, rebuild, reproduce, then `tail ~/.deeps
 
 ## Other inline bridges
 
-Several bridges still hold their JS as inline Swift strings (`LinkHoverBridge`, `MediaWakeBridge`,
+Several bridges still hold their JS as inline Swift strings (`LinkHoverBridge`,
 `NotificationAPIBridge`, `FileSystemAPIBridge`, …). They can migrate to this convention when
 touched; `JSPreprocessor` and the `resources/injected-scripts/` layout are shared, not
 hint-navigation-specific.

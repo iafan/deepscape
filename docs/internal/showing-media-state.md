@@ -34,9 +34,9 @@ display-sleep assertion (mic/camera only), replacing the standalone observation 
 call regardless of tab visibility — the existing behavior. "Playing audio" is the broad
 "this tab is making sound" signal (audio elements, video, WebAudio, games), used only to
 light an icon — background audio must **not** keep the display awake (you don't need the
-screen on for music). The
-existing `MediaWakeBridge` video-playback path (keep screen awake while *watching* unmuted
-video) is a separate concern and stays as-is.
+screen on for music). Keeping
+the screen awake while *watching* unmuted video is WebKit's own job (its "HTMLMediaElement
+playback" assertion), so it contributes no reason here.
 
 ## Architecture
 
@@ -90,7 +90,7 @@ stored on the coordinator for teardown. On `invalidate()`/`deinit` it clears its
 
 `SleepInhibitor` no longer receives capture pushes from the observer. Instead one small
 adapter subscribes to the store and maps `anyCapturing` → a single `SleepInhibitor` reason
-(`"capture"`). The `MediaWakeBridge` video reason is unchanged. Result: the assertion, the
+(`"capture"`). Result: the assertion, the
 leaf tab icons, and the ancestor icons are all pure functions of the one set of active
 surfaces.
 
@@ -116,8 +116,8 @@ plumbing (the observer still stops its KVO).
 
 1. **Verify `_isPlayingAudio` (do this first).** Add temporary `sessionLog` KVO instrumentation
    on `_isPlayingAudio` to a web view and confirm it fires true/false as a YouTube/audio tab
-   plays and pauses. If the SPI is unreliable, fall back to extending `MediaWakeBridge`'s
-   injected JS to report audible media (`<audio>`/`<video>` playing, unmuted, `volume > 0`).
+   plays and pauses. If the SPI is unreliable, fall back to an injected script that reports
+   audible media (`<audio>`/`<video>` playing, unmuted, `volume > 0`).
    Decide the audio source before building the store around it.
 2. **`SurfaceMediaStateStore`** — the model + store, with unit-testable `set`/`clear`/`state`/
    `anyCapturing`.

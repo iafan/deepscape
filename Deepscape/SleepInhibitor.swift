@@ -3,15 +3,13 @@
 //  Deepscape
 //
 //  The single app-wide owner of a macOS power assertion that keeps the display awake —
-//  and thus blocks the screensaver and the automatic lock — while any web surface has a
-//  live reason to stay awake: a screen Wake Lock (`navigator.wakeLock`, which Google Meet
-//  and other calls use) or actively-playing audible video.
+//  and thus blocks the screensaver and the automatic lock — while any web surface is on a
+//  call (live mic/camera, derived from `SurfaceMediaStateStore`).
 //
-//  WebKit's own `navigator.wakeLock` covers only a visible tab (it releases the lock as soon
-//  as the tab is hidden), so it can't keep the screen awake for a call once you tab away.
-//  Deepscape therefore owns this assertion itself, derived from `SurfaceMediaStateStore` (a
-//  surface's live mic/camera — the whole call, visibility-independent) and driven by
-//  `MediaWakeBridge` (playing unmuted video).
+//  WebKit keeps the display awake for ordinary audible video by itself (its
+//  "HTMLMediaElement playback" assertion), but not for a WebRTC call: Google Meet's streams
+//  get no WebKit assertion, and `navigator.wakeLock` is released as soon as the tab is hidden.
+//  Without this assertion the screen locks a few minutes into a call.
 //
 //  Reasons are reference-counted across every tab in every window (an opaque string key per
 //  owner+kind). The one assertion is created when the first reason appears and released when
@@ -43,15 +41,6 @@ final class SleepInhibitor {
         update()
     }
 
-    /// Drop every reason an owner holds — called when a surface is torn down so a closed or
-    /// crashed tab can't strand the assertion. `owner` is the key prefix before the `:`.
-    func clearAll(owner: String) {
-        let prefix = owner + ":"
-        let before = reasons.count
-        reasons = reasons.filter { !$0.hasPrefix(prefix) }
-        if reasons.count != before { update() }
-    }
-
     private func update() {
         let want = !reasons.isEmpty
         guard want != held else { return }
@@ -60,7 +49,7 @@ final class SleepInhibitor {
             let result = IOPMAssertionCreateWithName(
                 kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
                 IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                "Deepscape: video call or media playback" as CFString,
+                "Deepscape: video call" as CFString,
                 &id
             )
             if result == kIOReturnSuccess {

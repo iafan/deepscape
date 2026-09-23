@@ -224,7 +224,6 @@ enum WebView {
         controller.addUserScript(DeepscapeBridge.userScript)
         controller.addUserScript(FileSystemAPIBridge.userScript)
         controller.addUserScript(NotificationAPIBridge.userScript)
-        controller.addUserScript(MediaWakeBridge.userScript)
         // Opt-in Bluetooth-buzz workaround: force browser-side echo cancellation / noise
         // suppression off so WebKit stays off macOS's VoiceProcessingIO path (see
         // MediaCaptureShim). Read live, so a fresh tab reflects the current setting.
@@ -300,7 +299,7 @@ enum WebView {
             // so the re-add below can't raise a duplicate-handler exception or double-inject.
             config.userContentController.removeAllUserScripts()
             config.userContentController.removeAllContentRuleLists()
-            for name in ["logger", "deepscape", "fileSystemAPI", "notificationAPI", "mediaWake", "printPageSize", LinkHoverBridge.handlerName] {
+            for name in ["logger", "deepscape", "fileSystemAPI", "notificationAPI", "printPageSize", LinkHoverBridge.handlerName] {
                 config.userContentController.removeScriptMessageHandler(forName: name)
                 config.userContentController.removeScriptMessageHandler(forName: name, contentWorld: .page)
             }
@@ -331,7 +330,6 @@ enum WebView {
         config.userContentController.addScriptMessageHandler(coordinator.bridge, contentWorld: .page, name: "deepscape")
         config.userContentController.addScriptMessageHandler(coordinator.fileSystemBridge, contentWorld: .page, name: "fileSystemAPI")
         config.userContentController.addScriptMessageHandler(coordinator.notificationBridge, contentWorld: .page, name: "notificationAPI")
-        config.userContentController.add(coordinator.wakeBridge, contentWorld: .page, name: "mediaWake")
         coordinator.linkHoverBridge.onHover = { [weak coordinator] href in
             coordinator?.setStatus(LinkHoverBridge.statusText(for: href), from: .linkHover)
         }
@@ -463,7 +461,6 @@ enum WebView {
         let bridge = DeepscapeBridge()
         let fileSystemBridge = FileSystemAPIBridge()
         let notificationBridge = NotificationAPIBridge()
-        let wakeBridge = MediaWakeBridge()
         let linkHoverBridge = LinkHoverBridge()
         /// Native coordinator for keyboard hint navigation across this tab's frames (see
         /// HintNavigationController). Its `hintNav` message handler and per-frame driving are set
