@@ -65,14 +65,13 @@ struct TooltipBubble: View {
     @State private var naturalWidth: CGFloat = 0
 
     var body: some View {
-        let width = naturalWidth > 0 ? min(naturalWidth, style.maxWidth) : nil
-
         Text(text)
             .font(style.font)
             .foregroundStyle(style.foreground)
             .lineLimit(style.lineLimit)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(width: width, alignment: .leading)
+            .modifier(AnimatableTextWidth(
+                width: min(naturalWidth, style.maxWidth), measured: naturalWidth > 0))
             .padding(.horizontal, style.horizontalPadding)
             .padding(.vertical, style.verticalPadding)
             .background(
@@ -83,23 +82,26 @@ struct TooltipBubble: View {
                 RoundedRectangle(cornerRadius: style.cornerRadius, style: .continuous)
                     .strokeBorder(style.border)
             )
-            // Off-screen probe: the same text on one line reports its natural width.
-            .background(
-                Text(text)
-                    .font(style.font)
-                    .fixedSize()
-                    .hidden()
-                    .background(GeometryReader { proxy in
-                        Color.clear.preference(key: TooltipWidthKey.self, value: proxy.size.width)
-                    })
-            )
-            .onPreferenceChange(TooltipWidthKey.self) { naturalWidth = $0 }
+            .measuringNaturalWidth(of: text, font: style.font) { naturalWidth = $0 }
     }
 }
 
-private struct TooltipWidthKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+/// Frames the bubble's text at `width` (unconstrained until `measured`). Being `Animatable`,
+/// an animated width change re-runs `body` at every intermediate width, so the text is laid
+/// out again each frame — a truncated line reveals more of itself as the bubble grows, rather
+/// than jumping to its final layout while only the frame interpolates.
+private struct AnimatableTextWidth: ViewModifier, Animatable {
+    var width: CGFloat
+    let measured: Bool
+
+    var animatableData: CGFloat {
+        get { width }
+        set { width = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.frame(width: measured ? width : nil, alignment: .leading)
+    }
 }
 
 // MARK: - Floating panel host
@@ -277,9 +279,9 @@ private struct NaturalTextWidthKey: PreferenceKey {
 
 extension View {
     /// Reports the natural, single-line width of `text` rendered in `font`, measured off-screen
-    /// (the same hidden-probe trick `TooltipBubble` uses). Reusable wherever the untruncated
-    /// text width is needed — e.g. detecting truncation to gate a tooltip. `onChange` fires
-    /// whenever the measured width changes.
+    /// (a hidden, fixed-size probe). Used by `TooltipBubble` to size itself, and wherever else
+    /// the untruncated text width is needed — e.g. detecting truncation to gate a tooltip.
+    /// `onChange` fires whenever the measured width changes.
     func measuringNaturalWidth(of text: String, font: Font, _ onChange: @escaping (CGFloat) -> Void) -> some View {
         background(
             Text(text).font(font).lineLimit(1).fixedSize().hidden()

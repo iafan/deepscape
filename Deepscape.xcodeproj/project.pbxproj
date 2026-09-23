@@ -83,6 +83,7 @@
 				TabEditSheet.swift,
 				TabTypeSelectorPane.swift,
 				Tooltip.swift,
+				"Tooltip+PaneHost.swift",
 				URLHistory.swift,
 				URLSuggestionsView.swift,
 			);
