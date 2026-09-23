@@ -317,6 +317,9 @@ enum WebView {
         coordinator.usesEphemeralStore = !config.websiteDataStore.isPersistent
         config.preferences.isElementFullscreenEnabled = true
         config.preferences.setValue(true, forKey: "developerExtrasEnabled")
+        // WebKit's default (like Safari's) lets Tab visit only form fields, reaching links and
+        // buttons only with Option-Tab — so a keyboard user sees no focus ring on a page of links.
+        config.preferences.tabFocusesLinks = AppSettings.shared.tabFocusesLinks.boolValue
         // Expose getDisplayMedia (screen sharing). WKWebView hides screen capture behind an
         // off-by-default WebKit feature flag, so pages like Google Meet feature-detect it as
         // missing and disable their Share button. Turning it on lets WebKit drive the native
