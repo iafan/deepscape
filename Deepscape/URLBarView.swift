@@ -59,6 +59,11 @@ struct URLBarView: View {
     /// Recomputed whenever the text or focus changes; empty when the popup is hidden.
     @State private var suggestions: [URLHistoryEntry] = []
     @State private var selectedIndex: Int?
+    /// Set when Esc reverts `editText`, so the resulting text change doesn't reopen the
+    /// popup on the restored URL (see `revertToCurrentURL`).
+    @State private var suppressNextRefresh = false
+    /// Bumped to re-select the whole field while it stays focused (see `SelectAllOnFocus`).
+    @State private var selectAllRequest = 0
     /// Max rows shown in the popup.
     private let suggestionLimit = 8
 
@@ -137,6 +142,17 @@ struct URLBarView: View {
         isFocused = false
     }
 
+    /// Esc: discard whatever was typed, restore the page's current URL and highlight it,
+    /// so the user can start over (matching a browser's address bar). The field keeps focus.
+    private func revertToCurrentURL() {
+        if editText != urlString {
+            suppressNextRefresh = true
+            editText = urlString
+        }
+        dismissSuggestions()
+        selectAllRequest += 1
+    }
+
     private func dismissSuggestions() {
         suggestions = []
         selectedIndex = nil
@@ -175,7 +191,7 @@ struct URLBarView: View {
                 // the bar on a loaded page doesn't steal focus from the web view.
                 .background(FocusGrabber(isFocused: $isFocused, isEnabled: autofocus))
                 // Highlight the whole address on focus so it can be overtyped in one go.
-                .background(SelectAllOnFocus(isFocused: isFocused))
+                .background(SelectAllOnFocus(isFocused: isFocused, selectAllRequest: selectAllRequest))
                 // Anchor for the predictive-lookup popup. It floats in a borderless child
                 // panel (not a SwiftUI overlay) so it renders above the WKWebView below the
                 // bar, positioned under this field.
@@ -200,7 +216,11 @@ struct URLBarView: View {
                             .map { $0.trimmingCharacters(in: .whitespaces) }
                             .first { !$0.isEmpty } ?? ""
                     }
-                    refreshSuggestions()
+                    if suppressNextRefresh {
+                        suppressNextRefresh = false
+                    } else {
+                        refreshSuggestions()
+                    }
                 }
                 // Focusing alone doesn't open the popup — only editing does (see
                 // refreshSuggestions, called from editText's onChange). So clicking into a bar
@@ -209,8 +229,8 @@ struct URLBarView: View {
                 .onChange(of: isFocused) { _, focused in
                     if !focused { dismissSuggestions() }
                 }
-                // Keyboard-drive the popup: arrows move the highlight, Esc dismisses it.
-                // Return is handled by onSubmit → commit().
+                // Keyboard-drive the popup: arrows move the highlight. Esc reverts the field to
+                // the current URL (closing the popup). Return is handled by onSubmit → commit().
                 .onKeyPress(.upArrow) {
                     guard showSuggestions else { return .ignored }
                     moveSelection(-1); return .handled
@@ -220,8 +240,7 @@ struct URLBarView: View {
                     moveSelection(1); return .handled
                 }
                 .onKeyPress(.escape) {
-                    guard showSuggestions else { return .ignored }
-                    dismissSuggestions(); return .handled
+                    revertToCurrentURL(); return .handled
                 }
                 // Forward-delete (fn+Delete) on a highlighted suggestion forgets that history
                 // entry. Only intercepted while one is highlighted — otherwise it edits text.

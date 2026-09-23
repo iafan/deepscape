@@ -40,14 +40,22 @@ class FocusGrabberView: NSView {
 /// be overtyped (matching a browser's address bar).
 struct SelectAllOnFocus: NSViewRepresentable {
     var isFocused: Bool
+    /// Bumping this re-selects the whole contents while the field stays focused (e.g. the
+    /// URL bar's Esc, which reverts the text and highlights it). Only changes are acted on.
+    var selectAllRequest: Int = 0
 
     func makeNSView(context: Context) -> NSView {
         context.coordinator.wasFocused = isFocused
+        context.coordinator.lastRequest = selectAllRequest
         return NSView()
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
         let coordinator = context.coordinator
+        if selectAllRequest != coordinator.lastRequest {
+            coordinator.lastRequest = selectAllRequest
+            if isFocused { coordinator.selectAllWhenSettled(anchor: nsView) }
+        }
         // Only act on the rising edge (unfocused → focused), not on every re-render while
         // the field stays focused, so we don't clobber a selection the user is adjusting.
         guard isFocused, !coordinator.wasFocused else {
@@ -62,6 +70,7 @@ struct SelectAllOnFocus: NSViewRepresentable {
 
     final class Coordinator {
         var wasFocused = false
+        var lastRequest = 0
 
         /// Select the field editor's whole contents, ordered *after* the click that focused
         /// the field has fully landed. A mouse-down on the field runs the field editor's own
