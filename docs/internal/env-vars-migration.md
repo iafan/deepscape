@@ -1,7 +1,6 @@
 # Environment variable migration: `DS_*` → `DEEPSCAPE_*`
 
 Deepscape's environment variables are moving from the `DS_` prefix to `DEEPSCAPE_`.
-`DEEPSCAPE_SURFACE_ID` already uses the new prefix; everything below still uses `DS_`.
 
 ## Variables to migrate
 
