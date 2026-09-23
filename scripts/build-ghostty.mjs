@@ -6,6 +6,7 @@
 // The overlay is applied only for the duration of the build: the touched upstream files are
 // restored afterwards (and before, in case a previous run was interrupted), so ghostty/ stays
 // a pristine upstream checkout that `git pull` and the check-libghostty skill can diff cleanly.
+// A successful install records the built commit as the local ref refs/deepscape/built.
 //
 // Usage (from anywhere):
 //   node scripts/build-ghostty.mjs [--pull]
@@ -64,7 +65,8 @@ if (!existsSync(ghostty)) {
 
 restoreUpstream();
 if (process.argv.includes("--pull")) run("git", ["pull", "--ff-only"]);
-console.log(`Building libghostty ${git("rev-parse", "--short", "HEAD").trim()} with the Deepscape overlay`);
+const builtCommit = git("rev-parse", "HEAD").trim();
+console.log(`Building libghostty ${builtCommit.slice(0, 9)} with the Deepscape overlay`);
 
 try {
   cpSync(join(ext, "src"), overlayDest, { recursive: true });
@@ -112,5 +114,9 @@ for (const slice of readdirSync(frameworkDest, { withFileTypes: true }).filter((
 rmSync(shellIntegrationDest, { recursive: true, force: true });
 cpSync(join(ghostty, "zig-out", "share", "ghostty", "shell-integration"), shellIntegrationDest,
   { recursive: true });
+
+// Records which upstream commit the installed framework came from; check-ghostty.mjs diffs
+// against it. Set only after a complete install, so a failed build keeps the previous value.
+git("update-ref", "refs/deepscape/built", builtCommit);
 
 console.log(`\nInstalled ${frameworkDest}\nRefreshed ${shellIntegrationDest}\nRebuild Deepscape next.`);

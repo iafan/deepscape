@@ -139,5 +139,5 @@ echo "✅ Published build $BUILD_NUM → $PUBLIC_BASE_URL/$R2_CHANNEL/manifest.j
 # Record the published build number only once the release is live, so a failed run never commits
 # a number that wasn't shipped. The path-limited commit takes only `version`, leaving any other
 # staged or unstaged work untouched.
-echo "▸ Committing build number $BUILD_NUM…"
+echo "▸ Committing build number ${BUILD_NUM}…"
 git -C "$ROOT" commit -q -m "release: bump build to $BUILD_NUM" -- "$VERSION_FILE"

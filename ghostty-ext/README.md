@@ -31,7 +31,8 @@ then `git -C ghostty checkout HEAD -- <file>`.
 ## Upstream dependencies
 
 Upstream files the overlay patches or calls into. A libghostty update that touches any of
-these may break the overlay (the check-libghostty skill flags them):
+these may break the overlay. `scripts/check-ghostty.mjs` (the check-libghostty skill) reads the
+backtick-quoted path at the start of each bullet below and flags changes to it:
 
 - `src/main_c.zig` — patched to import `deepscape/ext.zig` (`0001-import-deepscape-ext.patch`)
 - `src/config/Config.zig` — `Config.loadIter`

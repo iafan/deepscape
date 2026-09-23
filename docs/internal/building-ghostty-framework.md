@@ -45,7 +45,9 @@ The script:
 3. restores `ghostty/` to its pristine upstream state;
 4. copies the framework to `Deepscape/Frameworks/`, adds the overlay header to its module
    map, and checks that the overlay's symbols were exported;
-5. refreshes `resources/ghostty/shell-integration/` (see **Shell-integration resources**).
+5. refreshes `resources/ghostty/shell-integration/` (see **Shell-integration resources**);
+6. records the built commit as the local ref `refs/deepscape/built` in `ghostty/` (see
+   **Update**).
 
 `DEVELOPER_DIR` is required because the default `xcode-select -p` often points to `/Library/Developer/CommandLineTools`, which doesn't include the full SDK. The build will fail with `DarwinSdkNotFound` without it.
 
@@ -95,7 +97,13 @@ node scripts/build-ghostty.mjs --pull
 
 If a patch in `ghostty-ext/patches/` no longer applies, the script stops with the patch's
 name and leaves `ghostty/` clean. Regenerate the patch (see `ghostty-ext/README.md`) and
-rerun. The check-libghostty skill reports this ahead of time.
+rerun. `node scripts/check-ghostty.mjs` (the check-libghostty skill) reports this ahead of
+time, along with whether the upstream changes since the built commit warrant a rebuild at all.
+It remembers the last commit it reviewed in the local ref `refs/deepscape/checked`, so each
+run lists only newer commits. `build-ghostty.mjs` records the commit it installed as
+`refs/deepscape/built`, which the check uses as the rebuild baseline. `--since <rev>`
+summarizes everything from `<rev>` instead, without moving the checked ref; `<rev>` can be a
+name under `refs/deepscape/` (`--since built`) or any git revision.
 
 Then rebuild Deepscape. If the Ghostty C API changed, update `TerminalApp.swift` and `TerminalView.swift` to match.
 
