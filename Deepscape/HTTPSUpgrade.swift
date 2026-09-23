@@ -4,7 +4,8 @@
 //
 //  Chrome-style HTTPS upgrading. Plaintext http main-frame navigations are transparently
 //  retried over https, with silent fallback to http when https can't be reached (a
-//  genuinely http-only site) or when the server redirects https straight back to the same
+//  genuinely http-only site — including one that silently drops connections to its https port,
+//  caught by `upgradeTimeout`) or when the server redirects https straight back to the same
 //  http path (a server that insists on http for that resource).
 //
 //  This mirrors Chrome's DEFAULT "HTTPS Upgrades" — silent upgrade + silent fallback, the
@@ -28,10 +29,21 @@ import Foundation
 final class HTTPSUpgradeManager {
     static let shared = HTTPSUpgradeManager()
 
-    /// Hosts whose https attempt failed at the connection level (DNS/TLS/refused/timeout):
-    /// genuinely http-only, so future navigations skip the upgrade rather than pay a doomed
-    /// https attempt on every load.
-    private var downgradedHosts: Set<String> = []
+    /// How long an upgraded load may go without a response from the server before it's treated
+    /// as unreachable. A server that drops packets to its https port never produces a connection
+    /// error, so without this the fallback waits out WebKit's own ~1 min network timeout. Covers
+    /// connect + TLS + time to first response header; 3 s is ample for any live https server.
+    static let upgradeTimeout: TimeInterval = 3
+
+    /// How long a host stays known-http-only. Bounded so a site that later enables https gets
+    /// upgraded again, and a false positive (an https server slower than `upgradeTimeout`) heals.
+    private static let downgradeExpiry: TimeInterval = 7 * 24 * 60 * 60
+
+    /// Hosts whose https attempt failed at the connection level (DNS/TLS/refused/timeout), with
+    /// when: genuinely http-only, so future navigations skip the upgrade rather than pay a doomed
+    /// https attempt on every load. Seeded from `HTTPSDowngradeStore` so this survives relaunch.
+    private var downgradedHosts: [String: Date] = HTTPSDowngradeStore.shared
+        .load(since: Date().addingTimeInterval(-HTTPSUpgradeManager.downgradeExpiry))
 
     /// https URLs we synthesized and handed to WebKit, so a provisional failure on one can fall
     /// back to its http original — and ONLY ours: a user's own https load that fails must never
@@ -52,7 +64,7 @@ final class HTTPSUpgradeManager {
         guard url.scheme?.lowercased() == "http",
               let host = url.host?.lowercased(),
               !Self.isLoopback(host),
-              !downgradedHosts.contains(host) else { return nil }
+              !isDowngraded(host) else { return nil }
 
         let key = pathKey(for: url)
         pruneRecentUpgrades()
@@ -77,11 +89,17 @@ final class HTTPSUpgradeManager {
     /// If `failingURL` is an https load we synthesized, the http URL to fall back to — recording
     /// the host as http-only so we stop upgrading it. Nil for any load we didn't originate, so a
     /// user's failed https navigation surfaces its error normally instead of being downgraded.
-    func fallbackTarget(forFailed failingURL: URL?) -> URL? {
+    /// `persist` is false for a privacy session, whose browsing must leave nothing on disk; the
+    /// host is then remembered only until quit.
+    func fallbackTarget(forFailed failingURL: URL?, persist: Bool) -> URL? {
         guard let failingURL,
               pendingUpgrades.remove(failingURL.absoluteString) != nil,
               var comps = URLComponents(url: failingURL, resolvingAgainstBaseURL: false) else { return nil }
-        if let host = failingURL.host?.lowercased() { downgradedHosts.insert(host) }
+        if let host = failingURL.host?.lowercased() {
+            let now = Date()
+            downgradedHosts[host] = now
+            if persist { HTTPSDowngradeStore.shared.record(host: host, at: now) }
+        }
         comps.scheme = "http"
         return comps.url
     }
@@ -93,6 +111,13 @@ final class HTTPSUpgradeManager {
     }
 
     // MARK: - Helpers
+
+    private func isDowngraded(_ host: String) -> Bool {
+        guard let at = downgradedHosts[host] else { return false }
+        if Date().timeIntervalSince(at) < Self.downgradeExpiry { return true }
+        downgradedHosts[host] = nil
+        return false
+    }
 
     private func pathKey(for url: URL) -> String {
         let host = url.host?.lowercased() ?? ""

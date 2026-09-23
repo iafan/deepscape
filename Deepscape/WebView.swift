@@ -479,6 +479,10 @@ enum WebView {
         /// Publishes this surface's mic/camera/audio activity into `SurfaceMediaStateStore`.
         /// Created once the surface id is known (`TabViewStore.attachMediaObserver`).
         var mediaObserver: SurfaceMediaObserver?
+        /// The https load this tab's HTTPS upgrade is waiting on, and the timer that falls back to
+        /// http if the server never answers (see `HTTPSUpgradeManager.upgradeTimeout`). Cleared as
+        /// soon as that load gets a response, fails, or is superseded by another navigation.
+        private var pendingUpgrade: (url: URL, timeout: DispatchWorkItem)?
 
         // MARK: - Ad blocking (browser surfaces only)
 
@@ -1074,16 +1078,24 @@ enum WebView {
                 WebView.load(unwrapped, in: webView)
                 return
             }
+            // Any other main-frame navigation — a new load, or a server redirect, which means the
+            // upgraded host did answer — ends the pending upgrade's wait for a response.
+            if navigationAction.targetFrame?.isMainFrame ?? true,
+               let pending = pendingUpgrade, navigationAction.request.url != pending.url {
+                cancelUpgradeTimeout()
+            }
             // HTTPS upgrade: transparently prefer https for a plaintext http main-frame load,
             // mirroring Chrome's default. Runs on redirects too (WebKit re-consults this on each
             // hop), so a server's https→http downgrade redirect gets re-upgraded. Falls back to
-            // http on failure — see reportNavigationError / HTTPSUpgradeManager.
+            // http on failure or on no response within the timeout — see reportNavigationError /
+            // startUpgradeTimeout / HTTPSUpgradeManager.
             if navigationAction.targetFrame?.isMainFrame ?? true,
                let url = navigationAction.request.url,
                let https = HTTPSUpgradeManager.shared.upgradeTarget(for: url) {
                 sessionLog("WebView: HTTPS-upgrading \(Coordinator.redactedURL(url)) → \(Coordinator.redactedURL(https))")
                 decisionHandler(.cancel, preferences)
                 WebView.load(https, in: webView)
+                startUpgradeTimeout(for: https, in: webView)
                 return
             }
             // A real main-frame page load is about to proceed (the cancel cases above have
@@ -1113,6 +1125,8 @@ enum WebView {
                       decidePolicyFor navigationResponse: WKNavigationResponse,
                       decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
             if navigationResponse.isForMainFrame {
+                // The server answered, so the upgraded host is reachable over https.
+                cancelUpgradeTimeout()
                 let status = (navigationResponse.response as? HTTPURLResponse)?.statusCode
                 sessionLog("WebView: response (status=\(status.map(String.init) ?? "?"), canShowMIME=\(navigationResponse.canShowMIMEType)) – \(Coordinator.redactedURL(navigationResponse.response.url))")
             }
@@ -1232,8 +1246,50 @@ enum WebView {
             return false
         }
 
+        // MARK: - HTTPS upgrade fallback
+
+        /// Arm the no-response fallback for an https load we synthesized. A server that drops
+        /// packets to its https port yields no connection error, only WebKit's ~1 min network
+        /// timeout; this cuts that wait to `HTTPSUpgradeManager.upgradeTimeout`.
+        private func startUpgradeTimeout(for https: URL, in webView: WKWebView) {
+            cancelUpgradeTimeout()
+            let timeout = DispatchWorkItem { [weak self, weak webView] in
+                guard let self, let webView, self.pendingUpgrade?.url == https else { return }
+                self.pendingUpgrade = nil
+                // Loading the http URL supersedes the stalled https navigation.
+                _ = self.fallBackFromUpgrade(https, in: webView, reason: "timed out")
+            }
+            pendingUpgrade = (https, timeout)
+            DispatchQueue.main.asyncAfter(deadline: .now() + HTTPSUpgradeManager.upgradeTimeout,
+                                          execute: timeout)
+        }
+
+        private func cancelUpgradeTimeout() {
+            pendingUpgrade?.timeout.cancel()
+            pendingUpgrade = nil
+        }
+
+        /// Load the http original of `https` if it's an upgrade we synthesized, returning whether
+        /// it did. Shared by the connection-failure path (`reportNavigationError`) and the
+        /// no-response timeout (`startUpgradeTimeout`).
+        private func fallBackFromUpgrade(_ https: URL?, in webView: WKWebView, reason: String) -> Bool {
+            guard let fallback = HTTPSUpgradeManager.shared.fallbackTarget(
+                forFailed: https, persist: !usesEphemeralStore) else { return false }
+            sessionLog("WebView: HTTPS upgrade \(reason), falling back to \(Coordinator.redactedURL(fallback))")
+            WebView.load(fallback, in: webView)
+            return true
+        }
+
         private func reportNavigationError(_ error: Error, webView: WKWebView, isProvisional: Bool) {
             let nsError = error as NSError
+            let failingURL = nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL
+                ?? webView.url
+            // The upgraded load is over (failed, or stopped by the user), so its timeout must not
+            // fire later. Matched by URL: a -999 from an older, superseded navigation can arrive
+            // after a fresh upgrade has armed its timer.
+            if let pending = pendingUpgrade, failingURL == pending.url {
+                cancelUpgradeTimeout()
+            }
             // -999 (NSURLErrorCancelled) fires whenever one navigation supersedes another
             // (e.g. clicking a link while a page is still loading, or going back/forward),
             // which is benign — so it never surfaces as a user-visible error banner. But it
@@ -1256,17 +1312,12 @@ enum WebView {
                 return
             }
 
-            let failingURL = nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL
-                ?? webView.url
-
             // HTTPS-upgrade fallback: an https load *we* synthesized couldn't be reached (this is
             // a connection-level provisional failure — a 404 would have committed a response, not
             // landed here), so the site is http-only. Load the original http silently instead of
             // showing an error — the user only ever asked for http. Only ours falls back; a user's
             // own failed https navigation surfaces normally.
-            if isProvisional, let fallback = HTTPSUpgradeManager.shared.fallbackTarget(forFailed: failingURL) {
-                sessionLog("WebView: HTTPS upgrade unreachable, falling back to \(Coordinator.redactedURL(fallback))")
-                WebView.load(fallback, in: webView)
+            if isProvisional, fallBackFromUpgrade(failingURL, in: webView, reason: "unreachable") {
                 return
             }
             // A genuine, surfaced failure (not the benign -999 supersede or a download, both
