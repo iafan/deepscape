@@ -391,7 +391,7 @@ default and is not written; **None** clears the background.
 
 Surface URLs support macros that Deepscape expands before loading. This is useful when multiple windows in the same project need to agree on ports or identity. For example, a terminal surface can start a dev server on a port derived from `DS_PORT_BASE`, while a browser surface loads that same URL using `{{DS_PORT_BASE}}` — both resolve to the same value, so they stay in sync. When multiple projects are open simultaneously, each gets its own port range, avoiding collisions. The folder ID can also be used to construct unique localhost names (e.g. `a1b2c3d4.localhost`), which keeps local storage and cookies isolated between projects.
 
-Embedded terminal surfaces (`"kind": "terminal"`) receive the same values as environment variables (`DS_FOLDER_ID`, `DS_PORT_BASE`, `DS_PATH`) automatically — no macros or extra configuration needed. See [Terminal Windows](tty-windows.md#environment-variables) for details.
+Embedded terminal surfaces (`"kind": "terminal"`) receive the same values as environment variables (`DS_FOLDER_ID`, `DS_PORT_BASE`, `DS_PATH`) automatically — no macros or extra configuration needed. See [Terminal Windows](terminal-emulator-windows.md#environment-variables) for details.
 
 | Macro              | Description                                      |
 |--------------------|--------------------------------------------------|

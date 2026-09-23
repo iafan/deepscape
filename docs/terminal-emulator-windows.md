@@ -97,7 +97,10 @@ Deepscape automatically sets the following environment variables in every embedd
 | `DS_FOLDER_ID`  | Stable 8-character identifier derived from the project folder path |
 | `DS_PORT_BASE`  | Base port number assigned to the project (starts at 5180, increments by 10 per folder) |
 | `DS_PATH`       | Full path to the project folder |
+| `DEEPSCAPE_SURFACE_ID` | Unique ID (UUID) of the terminal pane the session runs in |
 
-These are the same values available as macros in browser tab URLs (see [Macro Expansion in URLs](configuration-files.md#macro-expansion-in-urls)). They let each shell session know which Deepscape project it belongs to and what port range it can use — useful when multiple projects are open simultaneously and need unique server ports or hostnames.
+`DEEPSCAPE_SURFACE_ID` is inherited by every process started from the pane, so a tool can tell which pane a process belongs to by reading its environment.
+
+The `DS_*` variables are the same values available as macros in browser tab URLs (see [Macro Expansion in URLs](configuration-files.md#macro-expansion-in-urls)). They let each shell session know which Deepscape project it belongs to and what port range it can use — useful when multiple projects are open simultaneously and need unique server ports or hostnames.
 
 For example, a shell script can read `$DS_PORT_BASE` to start a dev server on a project-specific port, or use `$DS_FOLDER_ID` to construct a unique localhost name (e.g. `$DS_FOLDER_ID.localhost`) that keeps local storage and cookies isolated between projects.
