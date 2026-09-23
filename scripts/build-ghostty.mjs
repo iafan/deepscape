@@ -1,0 +1,116 @@
+#!/usr/bin/env node
+//
+// build-ghostty.mjs — build GhosttyKit.xcframework from ghostty/ with Deepscape's overlay
+// (ghostty-ext/) applied, and install it plus the shell-integration scripts.
+//
+// The overlay is applied only for the duration of the build: the touched upstream files are
+// restored afterwards (and before, in case a previous run was interrupted), so ghostty/ stays
+// a pristine upstream checkout that `git pull` and the check-libghostty skill can diff cleanly.
+//
+// Usage (from anywhere):
+//   node scripts/build-ghostty.mjs [--pull]
+//
+//   --pull   fast-forward ghostty/ to origin/main before building
+//
+// See docs/internal/building-ghostty-framework.md.
+//
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const ghostty = join(root, "ghostty");
+const ext = join(root, "ghostty-ext");
+const patchesDir = join(ext, "patches");
+// Where the overlay's Zig sources land; ghostty-ext/patches import them from this path.
+const overlayDest = join(ghostty, "src", "deepscape");
+const extHeader = "ghostty_deepscape.h";
+const frameworkDest = join(root, "Deepscape", "Frameworks", "GhosttyKit.xcframework");
+const shellIntegrationDest = join(root, "resources", "ghostty", "shell-integration");
+// Every symbol the overlay exports; checked in the built library so a missing import patch
+// fails here instead of at Deepscape's link step.
+const extSymbols = ["_ghostty_config_load_string"];
+
+const env = { ...process.env, DEVELOPER_DIR: "/Applications/Xcode.app/Contents/Developer" };
+
+function run(cmd, args, opts = {}) {
+  console.log(`$ ${cmd} ${args.join(" ")}`);
+  return execFileSync(cmd, args, { cwd: ghostty, env, stdio: "inherit", ...opts });
+}
+
+function git(...args) {
+  return execFileSync("git", args, { cwd: ghostty, encoding: "utf8" });
+}
+
+const patches = readdirSync(patchesDir).filter((f) => f.endsWith(".patch")).sort()
+  .map((f) => join(patchesDir, f));
+
+// Upstream files the patches modify, from their `+++ b/<path>` headers.
+const patchedFiles = [...new Set(patches.flatMap((p) =>
+  [...readFileSync(p, "utf8").matchAll(/^\+\+\+ b\/(.+)$/gm)].map((m) => m[1])))];
+
+// From HEAD, not the index: `git apply --3way` stages what it applies, so restoring from the
+// index would keep the patch.
+function restoreUpstream() {
+  if (patchedFiles.length) git("checkout", "HEAD", "--", ...patchedFiles);
+  rmSync(overlayDest, { recursive: true, force: true });
+}
+
+if (!existsSync(ghostty)) {
+  console.error("ghostty/ not found — clone it first (see docs/internal/building-ghostty-framework.md).");
+  process.exit(1);
+}
+
+restoreUpstream();
+if (process.argv.includes("--pull")) run("git", ["pull", "--ff-only"]);
+console.log(`Building libghostty ${git("rev-parse", "--short", "HEAD").trim()} with the Deepscape overlay`);
+
+try {
+  cpSync(join(ext, "src"), overlayDest, { recursive: true });
+  for (const p of patches) {
+    try {
+      run("git", ["apply", "--3way", p]);
+    } catch {
+      // Thrown rather than process.exit() so the finally below still restores upstream.
+      throw new Error(`${p} no longer applies to this ghostty revision — update the patch.`);
+    }
+  }
+  run("zig", ["build", "-Doptimize=ReleaseFast", "-Demit-xcframework=true",
+    "-Demit-macos-app=false", "-Dxcframework-target=native"]);
+} finally {
+  restoreUpstream();
+}
+
+// Install the framework, with the overlay header added to each slice's GhosttyKit module so
+// Swift sees it through `import GhosttyKit`.
+const builtFramework = join(ghostty, "macos", "GhosttyKit.xcframework");
+rmSync(frameworkDest, { recursive: true, force: true });
+cpSync(builtFramework, frameworkDest, { recursive: true });
+for (const slice of readdirSync(frameworkDest, { withFileTypes: true }).filter((d) => d.isDirectory())) {
+  const sliceDir = join(frameworkDest, slice.name);
+  const headers = join(sliceDir, "Headers");
+  if (!existsSync(headers)) continue;
+  cpSync(join(ext, "include", extHeader), join(headers, extHeader));
+  const modulemap = join(headers, "module.modulemap");
+  const map = readFileSync(modulemap, "utf8");
+  if (!map.includes(extHeader)) {
+    const patched = map.replace(/(umbrella header "ghostty\.h"\n)/, `$1    header "${extHeader}"\n`);
+    if (patched === map) throw new Error(`${modulemap}: no umbrella header line to extend`);
+    writeFileSync(modulemap, patched);
+  }
+  for (const lib of readdirSync(sliceDir).filter((f) => f.endsWith(".a"))) {
+    const symbols = execFileSync("nm", ["-gUj", join(sliceDir, lib)],
+      { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+    const missing = extSymbols.filter((s) => !new RegExp(`^${s}$`, "m").test(symbols));
+    if (missing.length) throw new Error(`${lib} is missing overlay exports: ${missing.join(", ")}`);
+  }
+}
+
+// Shell-integration scripts must match the embedded libghostty version; `-R`-style copy
+// keeps the hidden zsh/.zshenv.
+rmSync(shellIntegrationDest, { recursive: true, force: true });
+cpSync(join(ghostty, "zig-out", "share", "ghostty", "shell-integration"), shellIntegrationDest,
+  { recursive: true });
+
+console.log(`\nInstalled ${frameworkDest}\nRefreshed ${shellIntegrationDest}\nRebuild Deepscape next.`);

@@ -1,7 +1,10 @@
 # Loading Ghostty config from memory
 
-**Status:** proposed upstream, not implemented. Upstream discussion:
-[ghostty-org/ghostty#14360](https://github.com/ghostty-org/ghostty/discussions/14360).
+**Status:** `ghostty_config_load_string` is available through Deepscape's libghostty overlay
+(`ghostty-ext/`); Deepscape doesn't call it yet. Upstream declined the API in
+[ghostty-org/ghostty#14360](https://github.com/ghostty-org/ghostty/discussions/14360): they
+add new C APIs only when the Ghostty macOS app needs them, and suggest embedders maintain
+their own libghostty extensions.
 
 ## Problem
 
@@ -28,36 +31,23 @@ The Zig side already supports loading from memory, but does not export it:
 - Each parsed line is recorded in `_replay_steps` (`parseManuallyHook`), so conditional-state
   rebuilds (e.g. `theme = light:X,dark:Y`) behave the same as for a file.
 
-## Proposed API
+## Implementation
+
+`ghostty-ext/src/ext.zig` exports:
 
 ```c
-void ghostty_config_load_string(ghostty_config_t, const char* str, uintptr_t len, const char* path);
+void ghostty_config_load_string(ghostty_config_t, const char* str, uintptr_t len, const char* label);
 ```
 
-Implementation sketch for `CApi.zig` (plus making `loadReader` `pub` and declaring the
-function in `ghostty.h`):
-
-```zig
-export fn ghostty_config_load_string(self: *Config, ptr: [*]const u8, len: usize, path: [*:0]const u8) void {
-    var reader: std.Io.Reader = .fixed(ptr[0..len]);
-    self.loadReader(global.alloc(), &reader, std.mem.span(path)) catch |err| {
-        log.err("error loading config from string err={}", .{err});
-    };
-}
-```
-
-## Options
-
-- **Wait for upstream.** If #14360 is accepted, adopt the API once it lands and the
-  framework is rebuilt (see `building-ghostty-framework.md`).
-- **Carry a local patch.** Small, but every libghostty update would have to re-apply it
-  (the `check-libghostty` flow would need to know about it).
-- **Keep the files.** They are derived from Deepscape's own settings and cheap to write,
-  so there is no pressing need.
+It feeds the buffer to the public `Config.loadIter` through a `cli.args.LineIterator` over a
+fixed `std.Io.Reader`. That's what `loadReader` does, minus `expandPaths` (private upstream),
+so relative paths in the buffer are not expanded; Deepscape's generated config must use
+absolute paths. `label` only names the source in diagnostics. See `ghostty-ext/README.md`
+and `building-ghostty-framework.md` for how the overlay is built.
 
 ## What adopting it would change in Deepscape
 
 `GhosttyConfigSync` would return the rendered text instead of writing files, and
-`TerminalApp` would pass it to `ghostty_config_load_string`. The `path` would be virtual,
-e.g. the current per-build path. Whatever currently watches `GhosttyConfigSync.managedPaths`
+`TerminalApp` would pass it to `ghostty_config_load_string`, with the per-build
+file name as the diagnostics `label`. Whatever currently watches `GhosttyConfigSync.managedPaths`
 for changes would have to be driven by settings changes instead.

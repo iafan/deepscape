@@ -18,34 +18,48 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -downloadCom
 
 Without it the build fails with `cannot execute tool 'metal' due to missing Metal Toolchain`.
 
-## Build
+## Build and install
 
-From the project root:
+From the project root, clone Ghostty once:
 
 ```sh
-git clone --depth 1 https://github.com/ghostty-org/ghostty.git
-cd ghostty
-DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
-  zig build -Doptimize=ReleaseFast \
-            -Demit-xcframework=true \
-            -Demit-macos-app=false \
-            -Dxcframework-target=native
+git clone https://github.com/ghostty-org/ghostty.git
 ```
 
-This produces `macos/GhosttyKit.xcframework/` (~135 MB).
+Then build and install with:
+
+```sh
+node scripts/build-ghostty.mjs
+```
+
+The script:
+
+1. applies Deepscape's overlay (`ghostty-ext/`, see **Deepscape's C API overlay** below);
+2. runs, in `ghostty/`:
+   ```sh
+   DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
+     zig build -Doptimize=ReleaseFast -Demit-xcframework=true \
+               -Demit-macos-app=false -Dxcframework-target=native
+   ```
+   which produces `ghostty/macos/GhosttyKit.xcframework/` (~135 MB);
+3. restores `ghostty/` to its pristine upstream state;
+4. copies the framework to `Deepscape/Frameworks/`, adds the overlay header to its module
+   map, and checks that the overlay's symbols were exported;
+5. refreshes `resources/ghostty/shell-integration/` (see **Shell-integration resources**).
 
 `DEVELOPER_DIR` is required because the default `xcode-select -p` often points to `/Library/Developer/CommandLineTools`, which doesn't include the full SDK. The build will fail with `DarwinSdkNotFound` without it.
 
-## Install
-
-From the project root (after building):
-
-```sh
-mkdir -p Deepscape/Frameworks
-cp -R ghostty/macos/GhosttyKit.xcframework Deepscape/Frameworks/
-```
-
 Both `ghostty/` and `Deepscape/Frameworks/` are in `.gitignore`.
+
+## Deepscape's C API overlay
+
+Upstream only adds C APIs the Ghostty macOS app needs, so Deepscape keeps its own in
+`ghostty-ext/`: Zig `export fn`s, a `ghostty_deepscape.h` header, and a minimal set of
+patches to upstream files (currently one line in `src/main_c.zig` that imports the
+overlay). `build-ghostty.mjs` applies it only for the duration of the build, so `ghostty/`
+never carries local changes and `git pull` never conflicts. Swift sees the extra functions
+through the usual `import GhosttyKit`. See `ghostty-ext/README.md` for the exports,
+how to add one, and the upstream files the overlay depends on.
 
 ## Shell-integration resources
 
@@ -57,16 +71,10 @@ to the bundled `resources/ghostty` directory. Without the scripts present, libgh
 `no resources dir set, shell integration disabled` and none of the above works.
 
 Unlike the framework binary, these scripts **are** checked into git (they're small, ~72K)
-at `resources/ghostty/shell-integration/`. The `zig build` above emits them at
-`ghostty/zig-out/share/ghostty/shell-integration/`. Copy them into the bundled resources:
-
-```sh
-rm -rf resources/ghostty/shell-integration
-cp -R ghostty/zig-out/share/ghostty/shell-integration resources/ghostty/
-```
-
-Use `cp -R` so the hidden `zsh/.zshenv` is preserved — Ghostty points `ZDOTDIR` at the
-bundled `shell-integration/zsh` directory, and zsh integration silently fails without it.
+at `resources/ghostty/shell-integration/`. The `zig build` emits them at
+`ghostty/zig-out/share/ghostty/shell-integration/`, and `build-ghostty.mjs` copies them into
+the bundled resources. The copy keeps the hidden `zsh/.zshenv` — Ghostty points `ZDOTDIR` at
+the bundled `shell-integration/zsh` directory, and zsh integration silently fails without it.
 
 The `resources/` folder is a synchronized Xcode group, so the files are bundled into
 `Deepscape.app/Contents/Resources/resources/ghostty/…` automatically on the next build —
@@ -76,27 +84,19 @@ terminal colors come from the generated `~/.deepscape/ghostty-light.conf` /
 
 ## Fresh clone
 
-After cloning Deepscape on a new machine, there is no `ghostty/` directory or framework binary. Follow the full **Prerequisites**, **Build**, and **Install** sections above before building Deepscape.
+After cloning Deepscape on a new machine, there is no `ghostty/` directory or framework binary. Follow the **Prerequisites** and **Build and install** sections above before building Deepscape.
 
 ## Update
 
-To update an existing `ghostty/` checkout to a newer version, from the project root:
+To update `ghostty/` to upstream `main` and rebuild, from the project root:
 
 ```sh
-cd ghostty
-git pull
-DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
-  zig build -Doptimize=ReleaseFast \
-            -Demit-xcframework=true \
-            -Demit-macos-app=false \
-            -Dxcframework-target=native
-cd ..
-cp -R ghostty/macos/GhosttyKit.xcframework Deepscape/Frameworks/
-rm -rf resources/ghostty/shell-integration
-cp -R ghostty/zig-out/share/ghostty/shell-integration resources/ghostty/
+node scripts/build-ghostty.mjs --pull
 ```
 
-Always refresh `resources/ghostty/shell-integration/` together with the framework so the injected scripts match the embedded libghostty version (see **Shell-integration resources**).
+If a patch in `ghostty-ext/patches/` no longer applies, the script stops with the patch's
+name and leaves `ghostty/` clean. Regenerate the patch (see `ghostty-ext/README.md`) and
+rerun. The check-libghostty skill reports this ahead of time.
 
 Then rebuild Deepscape. If the Ghostty C API changed, update `TerminalApp.swift` and `TerminalView.swift` to match.
 

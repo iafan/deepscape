@@ -1,0 +1,14 @@
+diff --git a/src/main_c.zig b/src/main_c.zig
+index 3e331e022..8185af916 100644
+--- a/src/main_c.zig
++++ b/src/main_c.zig
+@@ -38,6 +38,9 @@ comptime {
+     // Our config API
+     _ = @import("config.zig").CApi;
+ 
++    // Deepscape overlay (ghostty-ext/): its export fns join the C API.
++    _ = @import("deepscape/ext.zig");
++
+     // Any apprt-specific C API, mainly libghostty for apprt.embedded.
+     if (@hasDecl(apprt.runtime, "CAPI")) _ = apprt.runtime.CAPI;
+ 
