@@ -4,7 +4,9 @@
 
 The leader key activates command mode — a vim-style shortcut layer that won't conflict with terminal or browser key bindings. Press **modifier + Esc** to activate it (indicated by the 􀪗 symbol throughout the docs and menus).
 
-The modifier key is configurable in Settings under **Leader Key** — choose between Command (default), Option, or Control.
+The modifier key is configurable in Settings under **Leader Key** — choose between Option (default), Command, or Control.
+
+On macOS 26 (Tahoe) and later, **⌘ Esc** is also the system shortcut for **Game Overlay**, which intercepts it before Deepscape sees it. To use ⌘ Esc as the leader key, open **System Settings → Keyboard → Keyboard Shortcuts… → Mission Control** and uncheck **Game Overlay** — or pick a different modifier. Settings shows this reminder while ⌘ Esc is selected.
 
 Once active, a small indicator appears in the top-left corner (at 60% opacity). Keep holding the modifier and press a follow-up key to execute an action. You can chain multiple commands as long as the modifier is held. Releasing it exits command mode. Pressing **Esc** while in command mode also cancels immediately.
 

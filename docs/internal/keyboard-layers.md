@@ -6,7 +6,7 @@ special-casing `LeaderKeyManager`'s event loop.
 
 ## Mental model
 
-Leader mode is a **base layer** of key bindings. After the leader key (e.g. Cmd+Esc), ordinary
+Leader mode is a **base layer** of key bindings. After the leader key (e.g. Opt+Esc), ordinary
 keys mean commands (`b` → new browser window, arrows → move focus between panes, `]` → next
 tab). Layers stack on top of that base and temporarily re-map keys; lookup walks the active
 stack top-down and **falls through** layers that don't bind a key (QMK transparency), so a

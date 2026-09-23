@@ -320,15 +320,16 @@
         "name": "Leader key combination",
         "description": "The key combination that activates command mode.",
         "control": "picker",
-        "default": "command",
+        "default": "option",
         "options": [
-          {
-            "label": "⌘ Esc",
-            "value": "command"
-          },
           {
             "label": "⌥ Esc",
             "value": "option"
+          },
+          {
+            "label": "⌘ Esc",
+            "value": "command",
+            "notice": "On macOS 26 (Tahoe) and later, <b>⌘ Esc</b> is the default shortcut for <b>Game Overlay</b>, which takes the keystroke before Deepscape sees it. To use it as the leader key, open <b>System Settings → Keyboard → Keyboard Shortcuts…</b>, choose <b>Mission Control</b>, and uncheck <b>Game Overlay</b>."
           },
           {
             "label": "⌃ Esc",

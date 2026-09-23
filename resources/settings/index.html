@@ -76,8 +76,22 @@
       row.appendChild(control);
       section.appendChild(row);
 
+      // A picker option may carry a `notice` (safe HTML) shown under the row while that
+      // option is selected — a caveat that applies to one choice, not the whole setting.
+      if (setting.options && setting.options.some(o => o.notice)) {
+        const showNotice = (v) => {
+          const notice = setting.options.find(o => o.value === v)?.notice;
+          if (notice) row.setAttribute('notice', notice);
+          else row.removeAttribute('notice');
+        };
+        showNotice(value);
+        control.addEventListener('change', (e) => showNotice(e.detail));
+      }
+
+      // Search the description's rendered text, so its markup doesn't produce matches.
+      const descText = setting.description ? dsSafeHTML(setting.description).textContent : '';
       const searchText = (group.name + ' ' + setting.name + ' ' + setting.key
-        + ' ' + (setting.description || '')).toLowerCase();
+        + ' ' + descText).toLowerCase();
       sectionRows.push({ el: row, searchText });
       rows.push({ el: row, searchText, setting });
     }

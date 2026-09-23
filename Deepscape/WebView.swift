@@ -992,14 +992,32 @@ enum WebView {
             if navigationAction.targetFrame?.isMainFrame ?? true {
                 sessionLog("WebView: nav action (type=\(navigationAction.navigationType.rawValue)) → \(Coordinator.redactedURL(navigationAction.request.url))")
             }
-            // Prevent deepscape:// pages from navigating to external URLs.
-            // Allow blob:/data: for client-side downloads.
+            // A middle- or command-click asks for a background new tab.
+            // buttonNumber is a bitmask, not a DOM button index: Left = 1, Right = 2,
+            // Middle = 4, Back = 8, Forward = 16. Match the middle bit exactly — a plain
+            // left-click is 1, which must not open a new tab.
+            let middleButton = 1 << 2
+            let modifierNewTab = navigationAction.buttonNumber == middleButton
+                || navigationAction.modifierFlags.contains(.command)
+            // Prevent deepscape:// pages from navigating to external URLs (blob:/data: stay
+            // allowed for client-side downloads). A link the user clicks on such a page (e.g. a reference in a Settings notice)
+            // opens in a new tab instead, so the internal page stays in place; an app-scheme
+            // link (mailto:, …) falls through to the external-scheme handoff below.
             if let currentURL = webView.url, currentURL.scheme == "deepscape",
-               let targetScheme = navigationAction.request.url?.scheme,
+               let url = navigationAction.request.url, let targetScheme = url.scheme,
                !["deepscape", "blob", "data"].contains(targetScheme) {
-                sessionLog("WebView: cancelling cross-scheme nav from deepscape:// → \(targetScheme)")
-                decisionHandler(.cancel, preferences)
-                return
+                let isLinkClick = navigationAction.navigationType == .linkActivated
+                if isLinkClick, ["http", "https"].contains(targetScheme), let onOpenNewTab {
+                    sessionLog("WebView: link from deepscape:// → new tab \(Coordinator.redactedURL(url))")
+                    onOpenNewTab(url, /*background:*/ modifierNewTab)
+                    decisionHandler(.cancel, preferences)
+                    return
+                }
+                if !(isLinkClick && Coordinator.isExternalAppScheme(url)) {
+                    sessionLog("WebView: cancelling cross-scheme nav from deepscape:// → \(targetScheme)")
+                    decisionHandler(.cancel, preferences)
+                    return
+                }
             }
             // A link to a scheme WebKit can't load (zoommtg://, slack://, mailto:, …) is meant
             // for another app. WebKit would otherwise silently swallow it, so cancel the
@@ -1032,13 +1050,6 @@ enum WebView {
             // `window.open()` (navigationType `.other`) is left to `createWebViewWith`, which
             // preserves `window.opener` for auth flows. Only for browser surfaces (nil handler
             // on plugins); a probe surface has no handler either, so it keeps loading in place.
-            //
-            // buttonNumber is a bitmask, not a DOM button index: Left = 1, Right = 2,
-            // Middle = 4, Back = 8, Forward = 16. Match the middle bit exactly — a plain
-            // left-click is 1, which must not open a new tab.
-            let middleButton = 1 << 2
-            let modifierNewTab = navigationAction.buttonNumber == middleButton
-                || navigationAction.modifierFlags.contains(.command)
             if let onOpenNewTab,
                navigationAction.navigationType == .linkActivated,
                navigationAction.targetFrame == nil || modifierNewTab,

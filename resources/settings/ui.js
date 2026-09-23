@@ -74,6 +74,32 @@ _styles.textContent = `
   ds-row > .info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
   ds-row .name { font-size: 13px; color: var(--deepscape-fg); }
   ds-row .desc { font-size: 11px; color: var(--deepscape-text-secondary); line-height: 1.4; white-space: pre-line; }
+  /* Rich text from dsSafeHTML. The newlines between list tags would otherwise render as
+     blank lines under pre-line, and default.css's paragraph and strong rules are sized
+     for documents, not an 11px caption. */
+  ds-row :is(.desc, .notice) :is(ul, ol) { white-space: normal; margin: 2px 0; padding-left: 16px; }
+  ds-row :is(.desc, .notice) p { font: inherit; color: inherit; margin: 0 0 4px; }
+  ds-row :is(.desc, .notice) p:last-child { margin-bottom: 0; }
+  /* Bold matches the setting name's color, so it stands out against the secondary text. */
+  ds-row :is(.desc, .notice) :is(strong, b) { color: var(--deepscape-fg); font-weight: 600; }
+  ds-row :is(.desc, .notice) :is(code, kbd) { font-family: var(--deepscape-font-mono); font-size: 10px; padding: 0 3px; }
+  /* The notice spans the full row beneath both the label and the control, so the row
+     wraps and the notice takes a line of its own. */
+  ds-row { flex-wrap: wrap; row-gap: 0; }
+  ds-row > .notice {
+    flex-basis: 100%;
+    box-sizing: border-box;
+    margin: 6px 0 4px;
+    padding: 6px 10px;
+    border: 1px solid color-mix(in srgb, var(--deepscape-bg) 80%, var(--deepscape-fg));
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--deepscape-bg) 95%, var(--deepscape-fg));
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--deepscape-text-secondary);
+    white-space: pre-line;
+  }
+  ds-row > .notice[hidden] { display: none; }
   ds-row .key { font-family: var(--deepscape-font-mono); font-size: 10px; color: var(--deepscape-text-secondary); opacity: 0.6; }
   ds-row > .control { flex-shrink: 0; }
 
@@ -239,6 +265,47 @@ _styles.textContent = `
 `;
 document.head.appendChild(_styles);
 
+// --- dsSafeHTML ---
+
+// Formatting a settings description or notice may use; any other element is unwrapped to
+// its text. The allowlist is rebuilt into fresh nodes rather than filtered in place, so no
+// attribute survives unless copied below (an `onclick` or `style` in a hand-edited schema).
+const _SAFE_TAGS = new Set(['a', 'b', 'strong', 'i', 'em', 'u', 'code', 'kbd', 'br', 'p', 'ul', 'ol', 'li']);
+// Elements whose text isn't prose, so unwrapping them would leak source code into the page.
+const _DROP_TAGS = new Set(['script', 'style', 'template', 'iframe', 'object', 'embed', 'svg', 'math', 'noscript']);
+
+// Parses `html` into a DocumentFragment holding only the safe subset above. DOMParser builds
+// an inert document, so nothing in the input runs or loads while it's inspected. Links keep
+// only http(s)/mailto hrefs and open in a new tab, so following one never replaces Settings.
+function dsSafeHTML(html) {
+  const source = new DOMParser().parseFromString(String(html), 'text/html').body;
+  const out = document.createDocumentFragment();
+  (function copy(from, to) {
+    for (const node of from.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        to.appendChild(document.createTextNode(node.data));
+        continue;
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE) continue;
+      const tag = node.localName;
+      if (_DROP_TAGS.has(tag)) continue;
+      if (!_SAFE_TAGS.has(tag)) { copy(node, to); continue; }
+      const el = document.createElement(tag);
+      if (tag === 'a') {
+        const href = (node.getAttribute('href') || '').trim();
+        if (/^(https?|mailto):/i.test(href)) {
+          el.setAttribute('href', href);
+          el.setAttribute('target', '_blank');
+          el.setAttribute('rel', 'noopener noreferrer');
+        }
+      }
+      copy(node, el);
+      to.appendChild(el);
+    }
+  })(source, out);
+  return out;
+}
+
 // --- <ds-search> ---
 
 class DsSearch extends HTMLElement {
@@ -275,6 +342,21 @@ customElements.define('ds-section', DsSection);
 // --- <ds-row> ---
 
 class DsRow extends HTMLElement {
+  static get observedAttributes() { return ['notice']; }
+
+  // The notice follows the control's value (e.g. a picker option's `notice`), so it
+  // re-renders on every attribute change rather than only at connect.
+  attributeChangedCallback(name) {
+    if (name === 'notice') this._renderNotice();
+  }
+
+  _renderNotice() {
+    if (!this._notice) return;
+    const html = this.getAttribute('notice');
+    this._notice.replaceChildren(html ? dsSafeHTML(html) : '');
+    this._notice.hidden = !html;
+  }
+
   connectedCallback() {
     const children = [...this.childNodes];
 
@@ -290,7 +372,7 @@ class DsRow extends HTMLElement {
     if (desc) {
       const descEl = document.createElement('div');
       descEl.className = 'desc';
-      descEl.textContent = desc;
+      descEl.appendChild(dsSafeHTML(desc));
       info.appendChild(descEl);
     }
 
@@ -305,6 +387,11 @@ class DsRow extends HTMLElement {
 
     this.appendChild(info);
     this.appendChild(control);
+
+    this._notice = document.createElement('div');
+    this._notice.className = 'notice';
+    this.appendChild(this._notice);
+    this._renderNotice();
   }
 }
 customElements.define('ds-row', DsRow);
