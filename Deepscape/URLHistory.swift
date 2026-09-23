@@ -59,25 +59,30 @@ protocol URLHistoryRecording: AnyObject {
 
 /// Pure matching + scoring, shared by every provider so ranking is identical everywhere.
 enum URLHistoryRanker {
-    /// How a candidate matched the query. The `weight` is a coefficient on the entry's hit
-    /// count — so match quality and popularity trade off rather than one strictly overriding
-    /// the other: a title match with enough visits can outrank a weaker host match. A prefix
-    /// of the host is the strongest signal; a prefix of the title beats a mere substring of
-    /// either; a plain substring of the URL or title is the weakest.
+    /// How one query word matched the candidate. The `weight` is a coefficient on the entry's
+    /// hit count — so match quality and popularity trade off rather than one strictly
+    /// overriding the other: a title match with enough visits can outrank a weaker host match.
+    /// A prefix of the host is the strongest signal; a prefix of the title, then the start of
+    /// an inner segment ("eu" → "sc-eu.local"), beat a mere substring; a plain substring of
+    /// the URL or title is the weakest.
     private enum MatchKind {
-        case hostPrefix      // query is a prefix of the host ("y" → "youtube.com")
-        case titlePrefix     // query is a prefix of the page title
-        case hostContains    // query appears inside the host ("tube" → "youtube.com")
-        case urlContains     // query appears elsewhere in the URL (path/query)
-        case titleContains   // query appears inside the page title
+        case hostPrefix      // word is a prefix of the host ("y" → "youtube.com")
+        case titlePrefix     // word is a prefix of the page title
+        case hostWordPrefix  // word starts a host segment ("cat" → "smart.cat.io", "eu" → "sc-eu")
+        case titleWordPrefix // word starts a word of the page title
+        case hostContains    // word appears inside the host ("tube" → "youtube.com")
+        case urlContains     // word appears elsewhere in the URL (path/query)
+        case titleContains   // word appears inside the page title
 
         var weight: Double {
             switch self {
-            case .hostPrefix:    return 2.0
-            case .titlePrefix:   return 1.5
-            case .hostContains:  return 1.1
-            case .urlContains:   return 1.0
-            case .titleContains: return 1.0
+            case .hostPrefix:      return 2.0
+            case .titlePrefix:     return 1.5
+            case .hostWordPrefix:  return 1.4
+            case .titleWordPrefix: return 1.3
+            case .hostContains:    return 1.1
+            case .urlContains:     return 1.0
+            case .titleContains:   return 1.0
             }
         }
     }
@@ -85,14 +90,17 @@ enum URLHistoryRanker {
     /// Rank `entries` for `query`, best first, capped at `limit`.
     ///
     /// - An empty query returns the most-hit entries (then most-recent).
-    /// - Otherwise each entry is classified by its strongest match (non-matches drop out) and
-    ///   scored as `matchKind.weight × log(hitCount + 1)`, so a frequently visited weaker
-    ///   match can beat a rarely visited stronger one — but with diminishing returns, so a
-    ///   very high visit count can't run away with the ranking. Ties break on most-recent visit.
+    /// - Otherwise the query is split on whitespace into words, matched in any order: "adm eu"
+    ///   finds "admin.smartcat.sc-eu.local". An entry must match every word (non-matches drop
+    ///   out); each word is classified by its strongest match and the entry's match quality is
+    ///   the mean of those weights. It is scored as `quality × log(hitCount + 1)`, so a
+    ///   frequently visited weaker match can beat a rarely visited stronger one — but with
+    ///   diminishing returns, so a very high visit count can't run away with the ranking. Ties
+    ///   break on most-recent visit.
     static func rank(_ entries: [URLHistoryEntry], query: String, limit: Int) -> [URLHistoryEntry] {
-        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        let words = query.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
 
-        guard !q.isEmpty else {
+        guard !words.isEmpty else {
             return Array(entries.sorted { lhs, rhs in
                 if lhs.hitCount != rhs.hitCount { return lhs.hitCount > rhs.hitCount }
                 return lhs.lastVisited > rhs.lastVisited
@@ -100,8 +108,8 @@ enum URLHistoryRanker {
         }
 
         let scored: [(entry: URLHistoryEntry, score: Double)] = entries.compactMap { entry in
-            guard let kind = matchKind(entry, query: q) else { return nil }
-            return (entry, kind.weight * log(Double(entry.hitCount) + 1))
+            guard let quality = matchQuality(entry, words: words) else { return nil }
+            return (entry, quality * log(Double(entry.hitCount) + 1))
         }
 
         let ordered = scored.sorted { lhs, rhs in
@@ -112,17 +120,31 @@ enum URLHistoryRanker {
         return Array(ordered.prefix(limit).map(\.entry))
     }
 
-    /// The strongest way `entry` matches `query` (already lowercased), or nil if it doesn't.
-    /// Checks run in descending weight order, so the first hit is the highest-weighted match.
-    /// The host is compared with any leading `www.` dropped so "y" matches "www.youtube.com".
-    private static func matchKind(_ entry: URLHistoryEntry, query q: String) -> MatchKind? {
+    /// The mean match weight of `words` (already lowercased) against `entry`, or nil if any
+    /// word fails to match. The haystacks are lowercased once per entry, not once per word.
+    private static func matchQuality(_ entry: URLHistoryEntry, words: [String]) -> Double? {
         let host = (entry.url.host ?? "").lowercased().deletingWWWPrefix
         let title = entry.title.lowercased()
-        if host.hasPrefix(q) { return .hostPrefix }
-        if title.hasPrefix(q) { return .titlePrefix }
-        if host.contains(q) { return .hostContains }
-        if entry.url.absoluteString.lowercased().contains(q) { return .urlContains }
-        if title.contains(q) { return .titleContains }
+        let url = entry.url.absoluteString.lowercased()
+        var total = 0.0
+        for word in words {
+            guard let kind = matchKind(word, host: host, title: title, url: url) else { return nil }
+            total += kind.weight
+        }
+        return total / Double(words.count)
+    }
+
+    /// The strongest way `word` matches the entry's lowercased fields, or nil if it doesn't.
+    /// Checks run in descending weight order, so the first hit is the highest-weighted match.
+    /// The host arrives with any leading `www.` dropped so "y" matches "www.youtube.com".
+    private static func matchKind(_ word: String, host: String, title: String, url: String) -> MatchKind? {
+        if host.hasPrefix(word) { return .hostPrefix }
+        if title.hasPrefix(word) { return .titlePrefix }
+        if host.containsWordPrefix(word) { return .hostWordPrefix }
+        if title.containsWordPrefix(word) { return .titleWordPrefix }
+        if host.contains(word) { return .hostContains }
+        if url.contains(word) { return .urlContains }
+        if title.contains(word) { return .titleContains }
         return nil
     }
 }
@@ -131,5 +153,20 @@ private extension String {
     /// The host without a leading `www.`, so a prefix query matches the bare domain.
     var deletingWWWPrefix: String {
         hasPrefix("www.") ? String(dropFirst(4)) : self
+    }
+
+    /// Whether `word` occurs at the start of a segment — right after any non-alphanumeric
+    /// separator (".", "-", " ", "/", …). Position 0 is excluded: the caller checks the whole
+    /// field's prefix separately, at a higher weight.
+    func containsWordPrefix(_ word: String) -> Bool {
+        var searchStart = startIndex
+        while let range = range(of: word, range: searchStart..<endIndex) {
+            if range.lowerBound > startIndex {
+                let before = self[index(before: range.lowerBound)]
+                if !before.isLetter && !before.isNumber { return true }
+            }
+            searchStart = index(after: range.lowerBound)
+        }
+        return false
     }
 }
