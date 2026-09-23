@@ -360,10 +360,11 @@ final class TerminalContainer: NSView {
               let displayID = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
         else { return }
         // Skip when the display hasn't changed: set_display_id makes Ghostty's renderer
-        // tear down and restart its CVDisplayLink, which can deadlock (the renderer thread
-        // blocks in CVDisplayLink::stop() holding the renderer mutex the display-link
-        // callback needs). A same-window/same-screen tab reparent pushes the same id, so
-        // only pay that reconfiguration on a genuine cross-display move.
+        // retarget its CVDisplayLink and, when idle, stop it, and CVDisplayLinkStop can
+        // wedge inside CoreVideo. The renderer then stops draining its mailbox, and once
+        // that fills, this blocking push freezes the main thread. A same-window/same-screen
+        // tab reparent pushes the same id, so only pay that reconfiguration on a genuine
+        // cross-display move. See docs/internal/libghostty-deadlock-issue.md.
         guard displayID != lastDisplayID else { return }
         lastDisplayID = displayID
         ghostty_surface_set_display_id(surface, displayID)
