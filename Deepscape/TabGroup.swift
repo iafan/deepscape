@@ -140,6 +140,23 @@ enum PaneNode: Identifiable, Equatable {
         }
     }
 
+    /// For every surface in this subtree, the tabs to pass through to reach it, outermost
+    /// first: at each ancestor group, the tab whose pane subtree holds it, ending with the
+    /// tab that shows it. Splits contribute no tab. One walk covers every surface, unlike a
+    /// per-surface search such as `revealPath(to:)`.
+    var tabPaths: [UUID: [Tab]] {
+        var paths: [UUID: [Tab]] = [:]
+        func walk(_ node: PaneNode, _ prefix: [Tab]) {
+            switch node {
+            case .surface(let surface): paths[surface.id] = prefix
+            case .group(let group): for tab in group.tabs { walk(tab.pane, prefix + [tab]) }
+            case .split(let split): for child in split.children { walk(child, prefix) }
+            }
+        }
+        walk(self, [])
+        return paths
+    }
+
     /// Every surface (leaf) id in this subtree, depth-first — the keys under which this
     /// pane's live views live in `SurfaceRegistry`.
     var allSurfaceIDs: [UUID] {

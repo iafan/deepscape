@@ -7,14 +7,20 @@
 //  rendering half — `ProcessSample`, `ProcessMonitorViewModel`, `ProcessMonitorView` — is
 //  in `ProcessMonitorView.swift` so it stays previewable.
 //
-//  The app group is the main app process plus every helper it is responsible for (the
-//  WebKit WebContent / Networking / GPU XPC services). Those helpers are reparented to
-//  launchd, so they can't be found by walking PPIDs. The link macOS keeps — and the one
-//  Activity Monitor groups by — is the "responsible PID": every helper this app spawns
-//  reports us as responsible for it. We read that via
+//  The app group is the main app process plus every process it is responsible for: the
+//  WebKit WebContent / Networking / GPU XPC services, plugin apps, and everything started
+//  in a terminal pane. The WebKit helpers are reparented to launchd, so they can't be
+//  found by walking PPIDs. The link macOS keeps — and the one Activity Monitor groups by —
+//  is the "responsible PID": every process this app spawns reports us as responsible for
+//  it. We read that via
 //  `responsibility_get_pid_responsible_for_pid` (resolved at runtime with dlsym, so a
 //  missing symbol on some future OS degrades to just the main process rather than failing
 //  to launch), and refresh on a timer while the window is open.
+//
+//  Rows are named after where the process lives in the layout: a WebContent process after
+//  the tabs it renders, and a terminal pane's processes after the pane's path (window →
+//  tab → …), found by walking the process tree up to the process Deepscape spawned for
+//  the pane.
 //
 
 import AppKit
@@ -79,8 +85,13 @@ final class ProcessMonitorSampler: ProcessMonitorViewModel {
         let now = Date()
         let elapsed = prevSampleAt.map { now.timeIntervalSince($0) } ?? 0
         let pids = Self.groupPIDs()
+        // Where every surface sits: its window title, then the tab titles down to it.
+        let locations = Self.surfaceLocations()
         // WebContent PIDs mapped to the live tab titles they render (main thread only).
-        let tabTitles = Self.webTabTitles()
+        let tabTitles = Self.webTabTitles(locations: locations)
+        // Parent of every live process, and each terminal pane's root process -> its path.
+        let parents = Self.parentPIDs()
+        let paneNames = Self.terminalPaneNames(locations: locations, parents: parents)
         var nextCPU: [pid_t: UInt64] = [:]
 
         func sample(_ pid: pid_t, isMain: Bool) -> ProcessSample? {
@@ -103,6 +114,14 @@ final class ProcessMonitorSampler: ProcessMonitorViewModel {
                 // note how many more share it.
                 name = titles.count == 1 ? titles[0] : "\(titles[0]) (+\(titles.count - 1))"
                 icon = "macwindow"
+            } else if !isMain,
+                      let pane = Self.paneRoot(of: pid, parents: parents).flatMap({ paneNames[$0] }) {
+                // Everything in a terminal pane — its login, shell, and whatever they start —
+                // is named after the pane, with the program in brackets to tell them apart.
+                // A descendant that detached from the terminal (e.g. an MCP server a CLI
+                // started) still counts; one reparented to launchd has no path to the pane.
+                name = "\(pane) (\(Self.displayName(pid)))"
+                icon = "terminal"
             } else {
                 name = Self.displayName(pid)
                 icon = isMain ? "macwindow.on.rectangle" : "puzzlepiece.extension"
@@ -143,11 +162,10 @@ final class ProcessMonitorSampler: ProcessMonitorViewModel {
     /// Browser surfaces are labeled by their live auto-title (the page title). Plugin/app
     /// surfaces don't have a meaningful page title, so they're labeled `{tab} (app: {type})`
     /// — e.g. `Tasks (app: notes)` — from the hosting tab's name and the surface's app type.
-    private static func webTabTitles() -> [pid_t: [String]] {
+    private static func webTabTitles(locations: [UUID: [String]]) -> [pid_t: [String]] {
         typealias PIDFn = @convention(c) (AnyObject, Selector) -> pid_t
         let sel = NSSelectorFromString("_webProcessIdentifier")
         let registry = SurfaceRegistry.shared
-        let tabTitles = surfaceTabTitles()
 
         func pid(of coordinator: WebView.Coordinator) -> pid_t? {
             guard let webView = coordinator.wkWebView,
@@ -168,7 +186,8 @@ final class ProcessMonitorSampler: ProcessMonitorViewModel {
         // Plugin/app surfaces: "{tab} (app: {type})".
         for (surfaceID, coordinator) in registry.pluginCoordinators {
             guard let pid = pid(of: coordinator) else { continue }
-            let tab = tabTitles[surfaceID] ?? coordinator.currentAutoTitle ?? "App"
+            // The last entry of a location is the tab that shows the surface.
+            let tab = locations[surfaceID]?.last ?? coordinator.currentAutoTitle ?? "App"
             let label: String
             if case .plugin(let appType) = registry.cachedSurfaces[surfaceID]?.content {
                 label = "\(tab) (app: \(appType))"
@@ -180,14 +199,64 @@ final class ProcessMonitorSampler: ProcessMonitorViewModel {
         return map
     }
 
-    /// The display title of the tab currently hosting each surface, across all windows —
-    /// so a plugin process can be named after the tab the user sees it in.
-    private static func surfaceTabTitles() -> [UUID: String] {
-        var map: [UUID: String] = [:]
+    /// Every live surface's location, keyed by surface id: its window's title, then the
+    /// display title of each tab on the way down to it (see `PaneNode.tabPaths`), e.g.
+    /// `["Deepscape", "Group", "Terminal"]`. Labels mirror the Layout Tree window's window
+    /// and tab rows. Built in one pass per refresh and shared by the web/plugin and terminal
+    /// naming, so both agree on what a tab is called.
+    private static func surfaceLocations() -> [UUID: [String]] {
+        var map: [UUID: [String]] = [:]
         for controller in WindowController.allControllers {
-            for tab in controller.allTabs {
-                if let id = tab.surfaceID { map[id] = tab.displayTitle }
+            let window = controller.window?.title ?? "Window"
+            for (surfaceID, tabs) in controller.rootPane.tabPaths {
+                map[surfaceID] = [window] + tabs.map(\.displayTitle)
             }
+        }
+        return map
+    }
+
+    /// Each live terminal pane's path, keyed by the pane's root process — the one Deepscape
+    /// started for it (its `login`), found by walking up from libghostty's foreground pid —
+    /// e.g. `Deepscape → Group → Terminal`.
+    private static func terminalPaneNames(locations: [UUID: [String]],
+                                          parents: [pid_t: pid_t]) -> [pid_t: String] {
+        var map: [pid_t: String] = [:]
+        for (surfaceID, location) in locations {
+            guard let container = SurfaceRegistry.shared.views[surfaceID] as? TerminalContainer,
+                  let foreground = container.foregroundPID,
+                  let root = paneRoot(of: foreground, parents: parents) else { continue }
+            map[root] = location.joined(separator: " → ")
+        }
+        return map
+    }
+
+    /// The ancestor of `pid` (or `pid` itself) whose parent is the app — the process
+    /// libghostty spawned for a pane. nil if `pid` doesn't descend from the app.
+    private static func paneRoot(of pid: pid_t, parents: [pid_t: pid_t]) -> pid_t? {
+        var current = pid
+        while let parent = parents[current], parent > 1 {
+            if parent == appPID { return current }
+            current = parent
+        }
+        return nil
+    }
+
+    /// Every live process's parent pid, from one `sysctl(KERN_PROC_ALL)` snapshot. Answers
+    /// for any process, including root-owned ones like a pane's `login`.
+    private static func parentPIDs() -> [pid_t: pid_t] {
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_ALL, 0]
+        var size = 0
+        guard sysctl(&mib, 4, nil, &size, nil, 0) == 0, size > 0 else { return [:] }
+        // Headroom for processes started between the size query and the read.
+        size += size / 8
+        var procs = [kinfo_proc](repeating: kinfo_proc(),
+                                 count: size / MemoryLayout<kinfo_proc>.stride)
+        guard sysctl(&mib, 4, &procs, &size, nil, 0) == 0 else { return [:] }
+        let count = size / MemoryLayout<kinfo_proc>.stride
+        var map: [pid_t: pid_t] = [:]
+        map.reserveCapacity(count)
+        for proc in procs.prefix(count) {
+            map[proc.kp_proc.p_pid] = proc.kp_eproc.e_ppid
         }
         return map
     }

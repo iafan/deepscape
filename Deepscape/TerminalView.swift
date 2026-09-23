@@ -37,6 +37,15 @@ final class TerminalContainer: NSView {
     /// Whether a live terminal surface currently exists.
     var hasSurface: Bool { surface != nil }
 
+    /// The pid of the pane's foreground process group leader — the running job, or the
+    /// shell itself when idle — or nil with no live surface. The process monitor walks up
+    /// from it to find the pane's root process.
+    var foregroundPID: pid_t? {
+        guard let surface else { return nil }
+        let pid = ghostty_surface_foreground_pid(surface)
+        return pid > 0 && pid <= UInt64(Int32.max) ? pid_t(pid) : nil
+    }
+
     /// The spec used to start (or re-start) this terminal. Set by `launch`.
     private var launchSpec: TerminalLaunchSpec?
 

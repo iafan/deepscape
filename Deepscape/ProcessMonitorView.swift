@@ -22,7 +22,8 @@ struct ProcessSample: Identifiable {
     let pid: pid_t
     let name: String
     /// SF Symbol for the row — `macwindow` for a WebContent process we matched to a live
-    /// tab, otherwise a generic helper / app glyph.
+    /// tab, `terminal` for a process running in a terminal pane, otherwise a generic
+    /// helper / app glyph.
     let icon: String
     /// CPU usage as a percentage of one core (so it can exceed 100% on multiple cores,
     /// matching Activity Monitor). nil until a second sample establishes a delta.
@@ -180,6 +181,8 @@ struct ProcessRow: View {
                 .foregroundStyle(fg)
                 .fontWeight(isMain ? .semibold : .regular)
                 .lineLimit(1)
+                // Keep both ends of a long pane name (window … program) visible.
+                .truncationMode(.middle)
             Spacer(minLength: 4)
             Text(Self.formatCPU(sample.cpu))
                 .foregroundStyle(fg).frame(width: Column.cpu, alignment: .trailing)
@@ -219,6 +222,8 @@ struct ProcessRow: View {
     model.children = [
         ProcessSample(pid: 36098, name: "Claude", icon: "macwindow",
                       cpu: 0.3, memBytes: 180 * 1024 * 1024),
+        ProcessSample(pid: 36120, name: "Deepscape / main → Group → Terminal (claude)", icon: "terminal",
+                      cpu: 2.7, memBytes: 150 * 1024 * 1024),
         ProcessSample(pid: 36099, name: "Deepscape Docs (+2)", icon: "macwindow",
                       cpu: 0.1, memBytes: 96 * 1024 * 1024),
         ProcessSample(pid: 36097, name: "WebKit · Networking", icon: "puzzlepiece.extension",
@@ -252,6 +257,10 @@ struct ProcessRow: View {
                    isMain: true, fg: .white, accent: accent)
         ProcessRow(sample: ProcessSample(pid: 36098, name: "Claude", icon: "macwindow",
                                          cpu: 0.3, memBytes: 180 * 1024 * 1024),
+                   isMain: false, fg: .white, accent: accent)
+        ProcessRow(sample: ProcessSample(pid: 36120, name: "Deepscape / main → Group → Terminal (claude)",
+                                         icon: "terminal", cpu: 2.7,
+                                         memBytes: 150 * 1024 * 1024),
                    isMain: false, fg: .white, accent: accent)
         ProcessRow(sample: ProcessSample(pid: 36096, name: "WebKit · GPU",
                                          icon: "puzzlepiece.extension", cpu: nil,
