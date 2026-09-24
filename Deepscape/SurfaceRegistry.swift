@@ -144,6 +144,14 @@ final class SurfaceRegistry {
 
     // MARK: - Routing
 
+    /// The window whose tab tree currently contains `surfaceID` — which may differ from the one
+    /// that created it, since surfaces move between windows. nil when no window references it.
+    private func hostController(forSurface surfaceID: UUID) -> WindowController? {
+        WindowController.allControllers.first { controller in
+            controller.allTabs.contains { $0.surfaceID == surfaceID }
+        }
+    }
+
     /// Deliver a surface's notification to the window that *currently* hosts it (the one
     /// whose tab tree contains the surface), rather than the window that created it — so a
     /// surface that has been moved/attached notifies the right window. Each window installs
@@ -151,9 +159,7 @@ final class SurfaceRegistry {
     /// we invoke the host's. Dropped if no window currently references the surface.
     func deliverNotification(surfaceID: UUID, title: String, body: String, transient: Bool,
                              web: WebNotificationMeta? = nil) {
-        guard let host = WindowController.allControllers.first(where: { controller in
-            controller.allTabs.contains { $0.surfaceID == surfaceID }
-        }) else {
+        guard let host = hostController(forSurface: surfaceID) else {
             sessionLog("SurfaceRegistry: notification for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
             return
         }
@@ -164,9 +170,7 @@ final class SurfaceRegistry {
     /// may differ from the one that created it), mirroring `deliverNotification`'s routing. The
     /// host rings the owning tab unless it's the tab in view. Dropped if no window references it.
     func deliverDialogAttention(surfaceID: UUID) {
-        guard let host = WindowController.allControllers.first(where: { controller in
-            controller.allTabs.contains { $0.surfaceID == surfaceID }
-        }) else {
+        guard let host = hostController(forSurface: surfaceID) else {
             sessionLog("SurfaceRegistry: dialog attention for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
             return
         }
@@ -178,19 +182,16 @@ final class SurfaceRegistry {
     /// returning to the owning surface is what makes its tab the active one and clears its
     /// pending-dialog highlight. Dropped if no window references the surface.
     func focusDialogOwner(surfaceID: UUID) {
-        guard let host = WindowController.allControllers.first(where: { controller in
-            controller.allTabs.contains { $0.surfaceID == surfaceID }
-        }) else { return }
+        guard let host = hostController(forSurface: surfaceID) else { return }
         host.focusSurfaceInPlace(surfaceID)
     }
 
     /// Bring a surface to the foreground: focus its owning tab in whichever window currently
     /// hosts it, make that window key, and activate the app. Used when a system-notification
-    /// banner is clicked. Dropped if no window references the surface.
+    /// banner is clicked, and by `AppMenuActions.showBuiltInPage` to reuse an open Settings /
+    /// Theme Preview page. Dropped if no window references the surface.
     func revealSurface(surfaceID: UUID) {
-        guard let host = WindowController.allControllers.first(where: { controller in
-            controller.allTabs.contains { $0.surfaceID == surfaceID }
-        }) else {
+        guard let host = hostController(forSurface: surfaceID) else {
             sessionLog("SurfaceRegistry: reveal for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
             return
         }
@@ -214,9 +215,7 @@ final class SurfaceRegistry {
     /// hosts it (surfaces can move between windows). Dropped if no window references it.
     /// `background` opens the tab without selecting it (middle-/command-click).
     func openNewTab(fromSurface surfaceID: UUID, url: URL, background: Bool) {
-        guard let host = WindowController.allControllers.first(where: { controller in
-            controller.allTabs.contains { $0.surfaceID == surfaceID }
-        }) else {
+        guard let host = hostController(forSurface: surfaceID) else {
             sessionLog("SurfaceRegistry: new-tab request for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
             return
         }
@@ -228,9 +227,7 @@ final class SurfaceRegistry {
     /// explicit size. Its surface is already registered here, so it reparents with no reload,
     /// keeping the opener link intact. Dropped if no window references the opener.
     func openPopup(fromSurface surfaceID: UUID, liveTab: Tab, asNewWindow: Bool, features: WKWindowFeatures) {
-        guard let host = WindowController.allControllers.first(where: { controller in
-            controller.allTabs.contains { $0.surfaceID == surfaceID }
-        }) else {
+        guard let host = hostController(forSurface: surfaceID) else {
             sessionLog("SurfaceRegistry: popup request for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
             return
         }
@@ -240,9 +237,7 @@ final class SurfaceRegistry {
     /// A surface's page called `window.close()`: close the tab that owns it (or its window,
     /// if that tab is the window's whole content). Dropped if no window references it.
     func closePopup(surfaceID: UUID) {
-        guard let host = WindowController.allControllers.first(where: { controller in
-            controller.allTabs.contains { $0.surfaceID == surfaceID }
-        }) else { return }
+        guard let host = hostController(forSurface: surfaceID) else { return }
         host.closeSurfaceTab(surfaceID)
     }
 
@@ -250,9 +245,7 @@ final class SurfaceRegistry {
     /// applies it to the owning tab (only if that tab's title is still auto-managed). Dropped
     /// if no window references the surface.
     func deliverAutoTitle(surfaceID: UUID, title: String) {
-        guard let host = WindowController.allControllers.first(where: { controller in
-            controller.allTabs.contains { $0.surfaceID == surfaceID }
-        }) else { return }
+        guard let host = hostController(forSurface: surfaceID) else { return }
         host.tabViewStore?.onAutoTitle?(surfaceID, title)
     }
 
@@ -260,9 +253,7 @@ final class SurfaceRegistry {
     /// can reveal the URL bar when the page has navigated away from its initial URL. Dropped
     /// if no window references the surface.
     func deliverLiveURL(surfaceID: UUID, url: URL?) {
-        guard let host = WindowController.allControllers.first(where: { controller in
-            controller.allTabs.contains { $0.surfaceID == surfaceID }
-        }) else { return }
+        guard let host = hostController(forSurface: surfaceID) else { return }
         host.tabViewStore?.onLiveURL?(surfaceID, url)
     }
 
