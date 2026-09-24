@@ -197,6 +197,19 @@ final class SurfaceRegistry {
         host.focusSurface(surfaceID)
     }
 
+    /// The first browser surface, in any window, whose page satisfies `matches` — judged by its
+    /// live URL when the web view exists, else by the tab's seed/restored URL (a restored tab
+    /// that hasn't been opened yet has no web view). nil when no tab qualifies.
+    func browserSurface(where matches: (URL) -> Bool) -> UUID? {
+        for tab in WindowController.allControllers.flatMap(\.allTabs) {
+            guard let surface = tab.surface, let browser = surface.browser else { continue }
+            if let url = coordinators[surface.id]?.wkWebView?.url ?? browser.url, matches(url) {
+                return surface.id
+            }
+        }
+        return nil
+    }
+
     /// Open `url` in a new tab next to the source surface, in whichever window currently
     /// hosts it (surfaces can move between windows). Dropped if no window references it.
     /// `background` opens the tab without selecting it (middle-/command-click).

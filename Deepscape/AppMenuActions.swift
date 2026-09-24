@@ -35,7 +35,7 @@ final class AppMenuActions: NSObject, NSMenuItemValidation, NSMenuDelegate {
     // MARK: - App menu
 
     @objc func showSettings(_ sender: Any?) {
-        WindowManager.shared.createBrowserWindow(url: URL(string: "deepscape://settings"), title: "Settings")
+        showBuiltInPage("settings", title: "Settings")
     }
 
     @objc func registerAsDefaultBrowser(_ sender: Any?) {
@@ -144,7 +144,20 @@ final class AppMenuActions: NSObject, NSMenuItemValidation, NSMenuDelegate {
     // MARK: - Help menu
 
     @objc func previewTheme(_ sender: Any?) {
-        WindowManager.shared.createBrowserWindow(url: URL(string: "deepscape://theme-preview"), title: "Theme Preview")
+        showBuiltInPage("theme-preview", title: "Theme Preview")
+    }
+
+    // MARK: - Built-in pages
+
+    /// Show the bundled `deepscape://<page>`: bring an open copy forward from any window, or
+    /// open a new window when none exists, so repeating the command never stacks duplicates.
+    private func showBuiltInPage(_ page: String, title: String) {
+        let registry = SurfaceRegistry.shared
+        if let id = registry.browserSurface(where: { $0.scheme == "deepscape" && $0.host == page }) {
+            registry.revealSurface(surfaceID: id)
+            return
+        }
+        WindowManager.shared.createBrowserWindow(url: URL(string: "deepscape://\(page)"), title: title)
     }
 
     // MARK: - Validation

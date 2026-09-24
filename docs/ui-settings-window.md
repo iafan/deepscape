@@ -1,6 +1,6 @@
 # Settings Window
 
-Open Settings with **Cmd+,** (or via the app menu). The Defaults tab contains:
+Open Settings with **Cmd+,** (or via the app menu). If a Settings page is already open in any window, it's brought to the front instead of opening another window. The Defaults tab contains:
 
 - **Compact toolbar by default** — new windows use the compact toolbar style.
 - **Dim tabs on inactive windows** — when enabled (default), the tab bar on unfocused windows is rendered at reduced opacity.
