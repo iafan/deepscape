@@ -77,10 +77,6 @@ struct ContentView: View, ThemeResolvingHost {
                 case .reset: tabViewStore.resetZoom(for: tab)
                 }
             }
-            .onChange(of: find.states[selectedTab?.id ?? UUID()]?.query) { _, _ in
-                guard let tab = selectedTab else { return }
-                find.queryChanged(for: tab)
-            }
             .onAppear {
                 find.configure(windowController: windowController, store: tabViewStore)
                 installMonitors()
@@ -145,7 +141,10 @@ struct ContentView: View, ThemeResolvingHost {
             FindBar(
                 query: Binding(
                     get: { find.states[tabID]?.query ?? "" },
-                    set: { find.states[tabID]?.query = $0 }
+                    set: { query in
+                        guard let tab = selectedTab else { return }
+                        find.setQuery(query, for: tab)
+                    }
                 ),
                 matchInfo: find.states[tabID]?.matchInfo,
                 reverseControls: selectedTab?.surface?.app == .terminal,

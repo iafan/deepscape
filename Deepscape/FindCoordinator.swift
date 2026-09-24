@@ -85,9 +85,13 @@ final class FindCoordinator {
         }
     }
 
-    /// Push the current query into the store after the user edits the find field.
-    func queryChanged(for tab: Tab) {
-        store?.updateSearchQuery(for: tab, query: states[tab.id]?.query ?? "")
+    /// Record a find-field edit and push it into the store. Driven by the field's
+    /// binding rather than by observing the selected tab's query: that value also
+    /// changes on a tab switch, which would re-run the search (and re-highlight
+    /// matches) in a tab whose find bar was dismissed.
+    func setQuery(_ query: String, for tab: Tab) {
+        states[tab.id]?.query = query
+        store?.updateSearchQuery(for: tab, query: query)
     }
 
     /// Drop find state for tabs that no longer exist.
