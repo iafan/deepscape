@@ -207,11 +207,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         if visibleOnCurrentSpace {
+            // Raise back-to-front so the existing stacking survives and the frontmost window
+            // stays key. A system-notification banner click also sends a reopen, racing
+            // `SurfaceRegistry.revealSurface`; raising in any other order (e.g. controller order)
+            // would leave an arbitrary window key on top of the one the banner revealed.
             sessionLog("AppDelegate: bringing existing windows to front")
-            for controller in WindowController.allControllers {
-                if let window = controller.window, window.isVisible, window.isOnActiveSpace {
-                    window.makeKeyAndOrderFront(nil)
-                }
+            let ours = Set(WindowController.allControllers.compactMap { $0.window })
+            for window in NSApp.orderedWindows.reversed()
+            where ours.contains(window) && window.isVisible && window.isOnActiveSpace {
+                window.makeKeyAndOrderFront(nil)
             }
         } else {
             sessionLog("AppDelegate: no visible window on current Space, creating new window")
