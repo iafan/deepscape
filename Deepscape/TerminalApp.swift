@@ -135,6 +135,39 @@ final class TerminalApp {
                     }
                     return true
 
+                case GHOSTTY_ACTION_MOUSE_SHAPE:
+                    guard let cursor = NSCursor.ghostty(action.action.mouse_shape) else { return true }
+                    DispatchQueue.main.async {
+                        container.cursor = cursor
+                    }
+                    return true
+
+                case GHOSTTY_ACTION_MOUSE_VISIBILITY:
+                    // Only `mouse-hide-while-typing` drives this, so hiding until the next
+                    // move is the whole contract — mirrors Ghostty.app's `setCursorVisibility`.
+                    let hidden = action.action.mouse_visibility == GHOSTTY_MOUSE_HIDDEN
+                    DispatchQueue.main.async {
+                        NSCursor.setHiddenUntilMouseMoves(hidden)
+                    }
+                    return true
+
+                case GHOSTTY_ACTION_OPEN_URL:
+                    // Regex-detected links (plain URLs in output) fall through to
+                    // libghostty's own `open` fallback. OSC 8 hyperlinks are the one
+                    // kind it refuses on macOS, so they must be handled here.
+                    let open = action.action.open_url
+                    guard open.kind == GHOSTTY_ACTION_OPEN_URL_KIND_OSC8,
+                          let ptr = open.url else { return false }
+                    let value = String(
+                        decoding: UnsafeRawBufferPointer(start: ptr, count: Int(open.len)),
+                        as: UTF8.self)
+                    DispatchQueue.main.async {
+                        container.openHyperlink(value)
+                    }
+                    // Always handled: returning false would hand the target back to
+                    // the core, which refuses OSC 8 on macOS.
+                    return true
+
                 default:
                     return false
                 }

@@ -5,8 +5,9 @@
 //  A dumb, reusable sheet asking whether to hand an external-scheme link (zoommtg://,
 //  slack://, mailto:, msteams://, …) off to another application. Presented when a page
 //  tries to navigate to a scheme WebKit can't load itself, so the link isn't silently
-//  swallowed. Pure SwiftUI so it can be exercised in the DeepscapePreview target without
-//  the app or a web view; the host wires `onOpen` / `onCancel` and dismisses the sheet.
+//  swallowed, and when a clicked terminal hyperlink targets anything but a web page. Pure
+//  SwiftUI so it can be exercised in the DeepscapePreview target without the app or a web
+//  view; the host wires `onOpen` / `onCancel` and dismisses the sheet.
 //
 
 import SwiftUI

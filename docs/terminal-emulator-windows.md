@@ -84,6 +84,22 @@ a restored terminal reopens in whatever directory the shell was last in (`workin
 captured automatically on save), so editing it doesn't disturb a shell that's already
 running. If the path no longer exists, the terminal falls back to the project directory.
 
+### Opening Links
+
+Hold **Cmd** and point at a URL in terminal output: the link is underlined and the pointer
+turns into a hand. **Cmd-click** opens it in your default browser.
+
+Full-screen programs that capture the mouse (editors, pagers, TUI apps) receive mouse
+movement and clicks themselves, so plain Cmd-hover doesn't highlight links there, and a
+plain Cmd-click is handled by the program, which opens the link only if it supports that.
+Hold **Cmd+Shift** to take the mouse back from the program: links are underlined with the
+hand pointer, and Cmd+Shift-click opens them.
+
+Programs can also print hyperlinks whose visible text differs from their target. Web
+links open directly in your default browser. Any other target — an email address, a local
+file, or a link meant for another app — shows its full address and asks for confirmation
+first, the same way a browser tab does.
+
 ### Customizing Appearance
 
 Terminal appearance — colors, font, cursor style, etc. — is driven by Deepscape's settings, rendered into Ghostty configuration in memory. See [Configuration Files](configuration-files.md#terminal-configuration) for details.

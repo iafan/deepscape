@@ -459,6 +459,25 @@ final class TerminalContainer: NSView {
         ))
     }
 
+    // MARK: Cursor
+
+    /// The pointer shape libghostty last requested for this surface (see `NSCursor.ghostty`).
+    /// Starts as the I-beam, matching Ghostty.app, until the surface asks for another.
+    var cursor: NSCursor = .iBeam {
+        didSet {
+            guard cursor !== oldValue, let window else { return }
+            window.invalidateCursorRects(for: self)
+            // Cursor rects only re-apply on the next mouse move, so a shape change driven
+            // by a modifier press (Cmd over a link) would otherwise wait for a wiggle.
+            let pos = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+            if window.isKeyWindow, visibleRect.contains(pos) { cursor.set() }
+        }
+    }
+
+    override func resetCursorRects() {
+        addCursorRect(visibleRect, cursor: cursor)
+    }
+
     // MARK: Keyboard Input
 
     override func keyDown(with event: NSEvent) {
@@ -505,21 +524,6 @@ final class TerminalContainer: NSView {
         var keyEvent = ghostty_input_key_s()
         keyEvent.action = GHOSTTY_ACTION_RELEASE
         keyEvent.mods = Self.ghosttyMods(event.modifierFlags)
-        keyEvent.keycode = UInt32(event.keyCode)
-        _ = ghostty_surface_key(surface, keyEvent)
-    }
-
-    override func flagsChanged(with event: NSEvent) {
-        guard let surface else { return }
-        let mods = Self.ghosttyMods(event.modifierFlags)
-        // flagsChanged fires for both press and release; we determine which
-        // based on whether the modifier is now set.
-        let action: ghostty_input_action_e =
-            event.modifierFlags.intersection([.shift, .control, .option, .command]).isEmpty
-                ? GHOSTTY_ACTION_RELEASE : GHOSTTY_ACTION_PRESS
-        var keyEvent = ghostty_input_key_s()
-        keyEvent.action = action
-        keyEvent.mods = mods
         keyEvent.keycode = UInt32(event.keyCode)
         _ = ghostty_surface_key(surface, keyEvent)
     }
@@ -668,6 +672,14 @@ final class TerminalContainer: NSView {
         if flags.contains(.option)  { mods |= GHOSTTY_MODS_ALT.rawValue }
         if flags.contains(.command) { mods |= GHOSTTY_MODS_SUPER.rawValue }
         if flags.contains(.capsLock) { mods |= GHOSTTY_MODS_CAPS.rawValue }
+        // Sided modifiers, so keybindings and programs can tell right-hand keys apart.
+        // Ghostty's mods can't express both sides held at once; the right bit wins,
+        // as in Ghostty.app's `Ghostty.ghosttyMods` (MIT License, Ghostty contributors).
+        let raw = flags.rawValue
+        if raw & UInt(NX_DEVICERSHIFTKEYMASK) != 0 { mods |= GHOSTTY_MODS_SHIFT_RIGHT.rawValue }
+        if raw & UInt(NX_DEVICERCTLKEYMASK) != 0   { mods |= GHOSTTY_MODS_CTRL_RIGHT.rawValue }
+        if raw & UInt(NX_DEVICERALTKEYMASK) != 0   { mods |= GHOSTTY_MODS_ALT_RIGHT.rawValue }
+        if raw & UInt(NX_DEVICERCMDKEYMASK) != 0   { mods |= GHOSTTY_MODS_SUPER_RIGHT.rawValue }
         return ghostty_input_mods_e(rawValue: mods)
     }
 }
