@@ -24,15 +24,18 @@
 
   WP.registerScene = (name, scene) => { WP.scenes[name] = scene; };
 
-  // Starts the scene named by `?scene=`, or the first one registered.
+  // Starts the scene named by `?scene=`, or the first one registered. The
+  // debug control's scene picker switches scenes in place, keeping the time.
   WP.start = () => {
-    const requested = new URLSearchParams(location.search).get('scene');
-    const scene = WP.scenes[requested] || Object.values(WP.scenes)[0];
-    document.title = scene.title;
-    const paletteAt = makePalette(scene.palette);
-    const components = scene.components();
     const svg = document.getElementById('scene');
-    let layout;
+    let scene, paletteAt, components, layout;
+
+    function useScene(name) {
+      scene = WP.scenes[name];
+      document.title = scene.title;
+      paletteAt = makePalette(scene.palette);
+      components = scene.components();
+    }
 
     function build() {
       const W = H * innerWidth / innerHeight;
@@ -79,6 +82,25 @@
       cancelAnimationFrame(resizeFrame);
       resizeFrame = requestAnimationFrame(() => { build(); render(minutes); });
     });
+    // Scene picker: lists every registered scene by title. Switching mirrors
+    // the choice into ?scene= so a reload stays on it (best effort — some
+    // browsers refuse history edits on file:// pages).
+    const picker = document.getElementById('scene-picker');
+    const requested = new URLSearchParams(location.search).get('scene');
+    const initial = WP.scenes[requested] ? requested : Object.keys(WP.scenes)[0];
+    picker.replaceChildren(...Object.entries(WP.scenes).map(([name, s]) => new Option(s.title, name, false, name === initial)));
+    picker.addEventListener('change', () => {
+      useScene(picker.value);
+      build();
+      render(minutes);
+      try {
+        const url = new URL(location.href);
+        url.searchParams.set('scene', picker.value);
+        history.replaceState(null, '', url);
+      } catch { /* file:// in some browsers */ }
+    });
+
+    useScene(initial);
     build();
     tick();
     setInterval(tick, 30000);

@@ -9,7 +9,7 @@
   // A ridgeline that climbs to its summit, then falls toward a stepped cliff at
   // `tipX`. Noise is sampled by distance from the tip, so a ridge keeps its
   // shape at any window width and only its inland end gets trimmed.
-  function ridge({ water, h, len, tipX, pk, r0, shelf: shelfBase, seed, rough, bushes = 0 }) {
+  function ridge({ water, h, len, tipX, pk, r0, shelf: shelfBase, seed, rough, bushes = 0, wavelength = len / 3.2, ridged = false }) {
     const big = fbm(seed, 3), fine = fbm(seed + 7, 4), rand = rng(seed * 13);
     const cliffW = lerp(28, 60, rand());
     const shelf = shelfBase + (rand() - 0.5) * 0.1;
@@ -21,9 +21,11 @@
     for (let x = -4; x <= cliffX; x += 1.5) {
       const d = tipX - x;                   // distance inland from the tip
       const u = clamp01(1 - d / len);
-      // Large noise adds secondary peaks and saddles; fine noise roughens the edge;
-      // bushes add a scrubby silhouette to the nearest land.
-      const bumps = (big(d / len * 3.2) - 0.5) * rough * 2 * Math.min(1, (1 - u) * 4 + 0.3);
+      // Large noise adds secondary peaks and saddles (folded into sharp crests
+      // when ridged); fine noise roughens the edge; bushes add a scrubby
+      // silhouette to the nearest land.
+      const b = big(d / wavelength);
+      const bumps = ((ridged ? 1 - Math.abs(2 * b - 1) : b) - 0.5) * rough * 2 * Math.min(1, (1 - u) * 4 + 0.3);
       const scrub = (fine(d / 6) - 0.5) * (4 + bushes * 6);
       pts.push([x, water - h * env(u) * (1 + bumps * 0.6) + scrub - (fine(d / 40) - 0.5) * h * 0.08]);
     }
@@ -52,29 +54,47 @@
   //           the height at the inland end
   //   shelf   cliff-top height as a share of `h` (high = flat terrace)
   //   seed, rough, bushes   shape noise; bushes give a scrubby silhouette
+  //   wavelength  spacing of peaks and saddles in units (default len / 3.2);
+  //           set it on long ranges so a narrow window still shows peaks
+  //   ridged  fold the peak noise into sharp alpine crests
+  //   reflect opacity of the layer's mirror image in the water below it
   //   rocks   sea stacks standing off the tip, each with its own surf
   //   foam    surf along the base of the tip (default true)
   //   rim     rim light strength; by default it fades from 1 on the nearest
   //           of the layers that don't set it to 0.3 on the farthest
-  // `tipX(spec, layout)` places each layer's tip. `decorate(args)` adds
-  // scene-specific details on a layer (args: spec, group, pts, yAt, tipX,
-  // water, rand, layout); they share the layer's gradient.
+  //   side    'left' (default) or 'right': which edge the land comes in from.
+  //           A right-side layer is built exactly like a left one and drawn
+  //           mirrored, so its tip and every coordinate below count from the
+  //           right edge.
+  // `tipX(spec, layout)` places each layer's tip, measured from its side.
+  // `decorate(args)` adds scene-specific details on a layer (args: spec, group,
+  // pts, yAt, tipX, water, rand, layout), in the same side-relative frame; they
+  // share the layer's gradient.
   WP.components.ridges = ({ layers, tipX: placeTip, decorate }) => {
-    let rimGrad, rimStops, landStops, foamGroups, layout;
+    let rims, landStops, foamGroups, layout;
     return {
       build(ctx) {
         layout = ctx.layout;
-        const { horizon: Y0 } = layout;
-        rimGrad = el('radialGradient', { id: ctx.id('rim'), gradientUnits: 'userSpaceOnUse' }, ctx.defs);
-        rimStops = Array.from({ length: RIM_STOPS }, (_, i) => el('stop', { offset: i / (RIM_STOPS - 1) }, rimGrad));
+        const { W, horizon: Y0 } = layout;
         landStops = [];
         foamGroups = [];
+
+        // One rim-light gradient per side: gradients in user space live in
+        // the mirrored layer's coordinates, so right-side layers need their
+        // light centered at the mirrored position.
+        rims = {};
+        const rimFor = side => rims[side] || (rims[side] = (() => {
+          const grad = el('radialGradient', { id: ctx.id(`rim-${side}`), gradientUnits: 'userSpaceOnUse' }, ctx.defs);
+          return { grad, id: ctx.id(`rim-${side}`), stops: Array.from({ length: RIM_STOPS }, (_, i) => el('stop', { offset: i / (RIM_STOPS - 1) }, grad)) };
+        })());
 
         const specs = layers(layout);
         const rimDepths = specs.filter(s => s.rim == null).map(s => s.depth);
         const nearD = Math.min(...rimDepths), farD = Math.max(...rimDepths);
 
         specs.forEach((spec, i) => {
+          const side = spec.side || 'left';
+          const container = side === 'right' ? el('g', { transform: `translate(${W} 0) scale(-1 1)` }, ctx.layer) : ctx.layer;
           const water = Y0 + spec.water;
           const tipX = placeTip(spec, layout);
           const pts = ridge({ ...spec, water, tipX });
@@ -84,21 +104,34 @@
           // ridge-to-waterline band in scene units, so everything standing on
           // the layer (trees, sea stacks) shades continuously with the ground;
           // a per-shape bounding-box gradient would restart on each piece.
-          const gid = ctx.id(`land${i}`);
-          const grad = el('linearGradient', { id: gid, gradientUnits: 'userSpaceOnUse', x1: 0, y1: Math.min(...pts.map(p => p[1])), x2: 0, y2: water }, ctx.defs);
+          const gid = ctx.id(`land${i}`), top = Math.min(...pts.map(p => p[1]));
+          const grad = el('linearGradient', { id: gid, gradientUnits: 'userSpaceOnUse', x1: 0, y1: top, x2: 0, y2: water }, ctx.defs);
           landStops.push({ depth: spec.depth, stops: [el('stop', { offset: 0 }, grad), el('stop', { offset: 1 }, grad)] });
-          const group = el('g', { fill: `url(#${gid})` }, ctx.layer);
+
+          // Mirror image in still water: the silhouette flipped about the
+          // waterline with a flipped copy of the gradient, so the reflected
+          // ridge top sits deepest. Drawn in the layer's slot so nearer layers
+          // cover it.
+          if (spec.reflect) {
+            const rid = ctx.id(`reflect${i}`);
+            const rgrad = el('linearGradient', { id: rid, gradientUnits: 'userSpaceOnUse', x1: 0, y1: 2 * water - top, x2: 0, y2: water }, ctx.defs);
+            landStops.push({ depth: spec.depth, stops: [el('stop', { offset: 0 }, rgrad), el('stop', { offset: 1 }, rgrad)] });
+            const mirrored = pts.map(([x, y]) => [x, 2 * water - y]);
+            el('path', { d: polyline(mirrored) + `L-4 ${water}Z`, fill: `url(#${rid})`, opacity: spec.reflect }, container);
+          }
+
+          const group = el('g', { fill: `url(#${gid})` }, container);
           el('path', { d: polyline(pts) + `L-4 ${water}Z` }, group);
 
           // Rim light traces the ridge top only, not the cliff face.
           el('path', { d: polyline(pts.slice(0, -CLIFF_STEPS)),
-                       fill: 'none', stroke: `url(#${ctx.id('rim')})`, 'stroke-width': lerp(0.5, 0.9, 1 - spec.depth), 'stroke-linejoin': 'round',
+                       fill: 'none', stroke: `url(#${rimFor(side).id})`, 'stroke-width': lerp(0.5, 0.9, 1 - spec.depth), 'stroke-linejoin': 'round',
                        opacity: spec.rim ?? lerp(1, 0.3, (spec.depth - nearD) / (farD - nearD)) }, group);
 
           // Surf sits in the layer's own slot in the stack, so nearer layers
           // cover it; it thins and fades with distance like everything else.
           const near = 1 - spec.depth;
-          const foam = el('g', {}, ctx.layer);
+          const foam = el('g', {}, container);
           foamGroups.push({ g: foam, strength: lerp(0.25, 1, near) });
           const surf = lerp(0.8, 3.2, near);
 
@@ -140,11 +173,14 @@
         const bySun = sunRim >= moonRim;
         const rimColor = bySun ? mix(p.glow, '#ffe0b0', 0.3) : '#dfe6ff';
         const rimPeak = bySun ? sunRim * 0.5 : moonRim * 0.4;
-        setAttrs(rimGrad, { cx: (bySun ? sun.x : moon.x).toFixed(1), cy: Y0 - 120, r: Math.max(W * 0.4, 380) });
-        rimStops.forEach((stop, i) => {
-          const o = i / (RIM_STOPS - 1);
-          setAttrs(stop, { 'stop-color': rimColor, 'stop-opacity': (rimPeak * Math.exp(-((o * 2.2) ** 2))).toFixed(3) });
-        });
+        const rimX = bySun ? sun.x : moon.x;
+        for (const [side, rim] of Object.entries(rims)) {
+          setAttrs(rim.grad, { cx: (side === 'right' ? W - rimX : rimX).toFixed(1), cy: Y0 - 120, r: Math.max(W * 0.4, 380) });
+          rim.stops.forEach((stop, i) => {
+            const o = i / (RIM_STOPS - 1);
+            setAttrs(stop, { 'stop-color': rimColor, 'stop-opacity': (rimPeak * Math.exp(-((o * 2.2) ** 2))).toFixed(3) });
+          });
+        }
       },
     };
   };
