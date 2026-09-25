@@ -3,8 +3,8 @@
 //  Deepscape
 //
 //  macOS desktops (Spaces) through the private SkyLight calls — there is no public API for
-//  them. Shared with the `ds` target, so `ds list desktops` / `ds list windows` name desktops
-//  by the same UUID a window placement records.
+//  them. Shared with the `ds` target, so `ds list desktops` names desktops by the same UUID a
+//  window placement records.
 //
 
 import AppKit

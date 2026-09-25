@@ -15,7 +15,7 @@ class HelpCommand: Command {
 
     func run(arguments: [String]) throws {
         if !arguments.isEmpty {
-            // Walk the command tree: ds help list windows → find "list" → find "windows"
+            // Walk the command tree: ds help list desktops → find "list" → find "desktops"
             var remaining = arguments
             var searchScope = commands
             var resolved: Command?

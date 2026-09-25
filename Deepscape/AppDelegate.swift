@@ -151,9 +151,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         case "quit":
             sessionLog("AppDelegate: received quit URL")
             NSApp.terminate(nil)
-        case "request-screen-recording-permissions":
-            sessionLog("AppDelegate: requesting screen recording permissions")
-            CGRequestScreenCaptureAccess()
         default:
             sessionLog("AppDelegate: unknown URL host: \(components.host ?? "nil")")
         }

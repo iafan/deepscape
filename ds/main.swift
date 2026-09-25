@@ -1,7 +1,7 @@
 import Foundation
 
 let help = HelpCommand()
-let listCommand = ListCommand(commands: [ListWindowsCommand(), ListDisplaysCommand(), ListDesktopsCommand()])
+let listCommand = ListCommand(commands: [ListDisplaysCommand(), ListDesktopsCommand()])
 // User-facing commands (shown in `ds help`).
 let visibleCommands: [Command] = [OpenCommand(), CloseCommand(), QuitCommand(), listCommand, help]
 help.commands = visibleCommands
