@@ -9,15 +9,16 @@ class OpenCommand: Command {
 
         Open workspace windows from .deepscape/ in the current directory.
 
-        When called without arguments, opens all JSON configs found in
-        .deepscape/. When called with a name (e.g. 'app'), opens
+        When called without arguments, opens the windows of all JSON configs
+        found in .deepscape/. When called with a name (e.g. 'app'), opens
         .deepscape/app.json. When called with a path ending in .json,
         opens that specific config file. Both absolute and relative paths
         are supported.
 
-        If Deepscape is already running, existing windows are updated and
-        brought to the front. Config files are watched for changes — edits
-        update windows automatically.
+        A window whose "id" matches an open window updates that window in
+        place; any other window (including one without an id) opens as a
+        new window. Configs aren't watched: run 'ds open' again after
+        editing one to apply the changes.
         """
 
     func run(arguments: [String]) throws {

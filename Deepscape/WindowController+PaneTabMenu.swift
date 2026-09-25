@@ -207,26 +207,26 @@ extension WindowController {
     func reloadTab(id tabID: UUID, in group: TabGroup) {
         guard let tab = group.tabs.first(where: { $0.id == tabID }) else { return }
         group.selectedTabID = tabID
-        tabViewStore?.reloadView(for: tab, projectDir: projectDir)
+        tabViewStore?.reloadView(for: tab, projectDir: initialDir)
     }
 
     func reloadFromOriginTab(id tabID: UUID, in group: TabGroup) {
         guard let tab = group.tabs.first(where: { $0.id == tabID }) else { return }
         group.selectedTabID = tabID
-        tabViewStore?.reloadView(for: tab, projectDir: projectDir, fromOrigin: true)
+        tabViewStore?.reloadView(for: tab, projectDir: initialDir, fromOrigin: true)
     }
 
     func recycleTab(id tabID: UUID, in group: TabGroup) {
         guard let tab = group.tabs.first(where: { $0.id == tabID }) else { return }
         group.selectedTabID = tabID
-        tabViewStore?.recycleView(for: tab, projectDir: projectDir)
+        tabViewStore?.recycleView(for: tab, projectDir: initialDir)
     }
 
     func suspendTab(id tabID: UUID, in group: TabGroup) {
         guard let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
         // Don't yank focus to the card: suspend where it sits (background tabs included), and
         // only flip the model gate if the web view was actually torn down.
-        if tabViewStore?.suspendView(for: group.tabs[index], projectDir: projectDir) == true {
+        if tabViewStore?.suspendView(for: group.tabs[index], projectDir: initialDir) == true {
             group.tabs[index].suspended = true
         }
     }
@@ -295,20 +295,20 @@ extension WindowController {
                 group.tabs[i].title = title
                 group.tabs[i].autoTitle = autoTitle
                 group.tabs[i].updateSurface {
-                    $0.terminal?.initialWorkingDirectory = initialDirectory
+                    $0.terminal?.initialDir = initialDirectory
                     $0.terminal?.command = command
                     $0.terminal?.autorun = autorun
                 }
             }
             SheetPresenter.present(on: window) { dismiss in
                 TabEditSheet(
-                    mode: .terminal(initialDirectory: tab.surface?.terminal?.initialWorkingDirectory ?? "",
-                                    defaultDirectory: projectDir ?? "",
+                    mode: .terminal(initialDirectory: tab.surface?.terminal?.initialDir ?? "",
+                                    defaultDirectory: initialDir ?? "",
                                     // Live cwd when the terminal is running, else the directory
                                     // persisted from the last session (an inactive tab has no
                                     // live surface yet).
                                     currentDirectory: tabViewStore?.terminalContainer(for: tab.surfaceID)?.currentPwd
-                                        ?? tab.surface?.terminal?.workingDirectory ?? "",
+                                        ?? tab.surface?.terminal?.currentDir ?? "",
                                     command: tab.surface?.terminal?.command ?? "",
                                     autorun: tab.surface?.terminal?.autorun ?? false),
                     title: tab.title, autoTitle: tab.autoTitle,
@@ -318,7 +318,7 @@ extension WindowController {
                 )
             }
         } else if case .plugin(let name) = tab.surface?.app,
-                  case let properties = PluginManager.shared.properties(appName: name, projectDir: projectDir),
+                  case let properties = PluginManager.shared.properties(appName: name, projectDir: initialDir),
                   !properties.isEmpty {
             // A plugin tab with declared properties edits Title + one field per property,
             // reading and writing the surface's args. Writing new args reloads the tab (see

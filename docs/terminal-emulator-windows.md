@@ -2,18 +2,22 @@
 
 ## Embedded Terminal
 
-Deepscape includes a native terminal powered by [Ghostty](https://ghostty.org)'s libghostty. Set a tab's `app` field to `"terminal"` to embed a terminal. By default a new terminal starts in the project directory — both for the default shell and for custom commands; set `initialWorkingDirectory` to start somewhere else (see [Initial Working Directory](#initial-working-directory)).
+Deepscape includes a native terminal powered by [Ghostty](https://ghostty.org)'s libghostty. Set a tab's `app` field to `"terminal"` to embed a terminal. By default a new terminal starts in the project directory — both for the default shell and for custom commands; set `initialDir` to start somewhere else (see [Initial Working Directory](#initial-working-directory)).
 
 ### Basic Usage
 
 ```json
 {
-    "scene": {
-        "type": "group",
-        "children": [
-            { "type": "surface", "title": "Shell", "kind": "terminal" }
-        ]
-    }
+    "windows": [
+        {
+            "scene": {
+                "type": "group",
+                "children": [
+                    { "type": "surface", "title": "Shell", "kind": "terminal" }
+                ]
+            }
+        }
+    ]
 }
 ```
 
@@ -21,12 +25,16 @@ To run a specific command instead of the default shell, use the `command` field:
 
 ```json
 {
-    "scene": {
-        "type": "group",
-        "children": [
-            { "type": "surface", "title": "Server", "kind": "terminal", "command": "npm run dev" }
-        ]
-    }
+    "windows": [
+        {
+            "scene": {
+                "type": "group",
+                "children": [
+                    { "type": "surface", "title": "Server", "kind": "terminal", "command": "npm run dev" }
+                ]
+            }
+        }
+    ]
 }
 ```
 
@@ -45,12 +53,16 @@ the card reappears so it can be re-run.
 
 ```json
 {
-    "scene": {
-        "type": "group",
-        "children": [
-            { "type": "surface", "title": "Server", "kind": "terminal", "command": "npm run dev", "autorun": false }
-        ]
-    }
+    "windows": [
+        {
+            "scene": {
+                "type": "group",
+                "children": [
+                    { "type": "surface", "title": "Server", "kind": "terminal", "command": "npm run dev", "autorun": false }
+                ]
+            }
+        }
+    ]
 }
 ```
 
@@ -63,24 +75,28 @@ the command reverts the tab to an interactive shell.
 
 ### Initial Working Directory
 
-By default a new terminal starts in the project directory. Set `initialWorkingDirectory`
+By default a new terminal starts in the project directory. Set `initialDir`
 to an absolute path to start somewhere else:
 
 ```json
 {
-    "scene": {
-        "type": "group",
-        "children": [
-            { "type": "surface", "title": "Server", "kind": "terminal", "initialWorkingDirectory": "/Users/me/code/api", "command": "npm run dev" }
-        ]
-    }
+    "windows": [
+        {
+            "scene": {
+                "type": "group",
+                "children": [
+                    { "type": "surface", "title": "Server", "kind": "terminal", "initialDir": "/Users/me/code/api", "command": "npm run dev" }
+                ]
+            }
+        }
+    ]
 }
 ```
 
 This is where the shell (or a `command`, including a manual command started from its
 "click to run" card) begins. You can also set it from the **Edit…** dialog's **Initial
 working directory** field (a leading `~` is expanded). It applies only to **new** sessions:
-a restored terminal reopens in whatever directory the shell was last in (`workingDirectory`,
+a restored terminal reopens in whatever directory the shell was last in (`currentDir`,
 captured automatically on save), so editing it doesn't disturb a shell that's already
 running. If the path no longer exists, the terminal falls back to the project directory.
 

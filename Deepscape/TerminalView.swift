@@ -365,9 +365,7 @@ final class TerminalContainer: NSView {
     /// drawable is never refreshed. Push the current screen's display id (matching Ghostty's
     /// own macOS embedding, which does this on window/screen changes) to rebind the renderer.
     private func updateDisplayID() {
-        guard let surface, let screen = window?.screen,
-              let displayID = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
-        else { return }
+        guard let surface, let displayID = window?.screen?.displayID else { return }
         // Skip when the display hasn't changed: set_display_id makes Ghostty's renderer
         // retarget its CVDisplayLink and, when idle, stop it, and CVDisplayLinkStop can
         // wedge inside CoreVideo. The renderer then stops draining its mailbox, and once

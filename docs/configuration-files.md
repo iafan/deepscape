@@ -1,10 +1,10 @@
 # Configuration Files
 
-Deepscape can be configured using JSON files that control window layout, tabs, and appearance. Each `.json` file in the `.deepscape/` directory opens its own window.
+Deepscape can be configured using JSON files that control window layout, tabs, and appearance. Each `.json` file in the `.deepscape/` directory describes one or more windows.
 
 ## Location
 
-Place one or more `.json` files inside a `.deepscape/` directory in any project. When you run `ds` from that directory, Deepscape opens a window for each config file.
+Place one or more `.json` files inside a `.deepscape/` directory in any project. When you run `ds` from that directory, Deepscape opens the windows of every config file.
 
 ```
 my-project/
@@ -14,7 +14,7 @@ my-project/
   ...
 ```
 
-Running `ds` in `my-project/` opens two windows — one configured by `app.json` and one by `docs.json`.
+Running `ds` in `my-project/` opens the windows described by `app.json` and `docs.json`.
 
 You can also target a single config by name or by explicit path:
 
@@ -25,31 +25,35 @@ ds /path/to/config.json   # opens a specific file
 
 ## Format
 
-The configuration file is a JSON object. The window's content is a single `scene` node (the node tree); the remaining fields configure the window itself. All fields are optional — omit any to use the default.
+The configuration file is a JSON object whose `windows` array lists its windows, back-to-front (the last one ends up on top). Each window's content is a single `scene` node (the node tree); the remaining fields configure the window itself. All window fields are optional — omit any to use the default. The session Deepscape saves between launches (`~/.deepscape/session.json`) uses the same format.
 
 ```json
 {
-    "scene": {
-        "type": "group",
-        "toolbarStyle": "large",
-        "toolbarPosition": "top",
-        "children": [
-            { "type": "surface", "title": "Dashboard", "kind": "browser", "initialUrl": "https://example.com" },
-            { "type": "surface", "title": "Docs", "kind": "browser", "initialUrl": "https://docs.example.com" }
-        ]
-    },
-    "window": {
-        "x": 100,
-        "y": 100,
-        "width": 1200,
-        "height": 800
-    },
-    "alwaysOnTop": false,
-    "trafficLightsHidden": false
+    "windows": [
+        {
+            "scene": {
+                "type": "group",
+                "toolbarStyle": "large",
+                "toolbarPosition": "top",
+                "children": [
+                    { "type": "surface", "title": "Dashboard", "kind": "browser", "initialUrl": "https://example.com" },
+                    { "type": "surface", "title": "Docs", "kind": "browser", "initialUrl": "https://docs.example.com" }
+                ]
+            },
+            "placements": [{
+                "x": 100,
+                "y": 100,
+                "width": 1200,
+                "height": 800
+            }],
+            "alwaysOnTop": false,
+            "trafficLightsHidden": false
+        }
+    ]
 }
 ```
 
-**Window vs. scene.** The top-level keys (`window`, `alwaysOnTop`, `focused`, `focusable`, `trafficLightsHidden`, `personalize`, `apps`) configure the window itself. Everything about *content* — including a tab bar's style, position, and visibility — lives on the nodes in `scene`, because a tab bar belongs to a group, not the window.
+**Window vs. scene.** A window's keys (`id`, `title`, `initialDir`, `placements`, `alwaysOnTop`, `focused`, `focusable`, `trafficLightsHidden`, `personalize`, `style`, `apps`) configure the window itself. Everything about *content* — including a tab bar's style, position, and visibility — lives on the nodes in `scene`, because a tab bar belongs to a group, not the window.
 
 ## The `scene` node
 
@@ -75,8 +79,8 @@ If `scene` is omitted, the window opens empty.
 | `autoOpen`      | bool     | For a browser surface with an `initialUrl`, whether the web view loads immediately on open. Defaults to `false` — the tab shows a "click to open" card with the URL, and the page loads only on click (or Enter while the pane is focused). Set `true` to load right away. The browser analogue of `autorun`. Applies only to seeded tabs: a tab with no `initialUrl` (only a live `currentUrl`, or none at all) always opens immediately |
 | `command`       | string   | Command to run in the terminal (optional, defaults to user's shell) |
 | `autorun`       | bool     | For a terminal surface with a `command`, whether it runs immediately on open. Defaults to `false` — the terminal shows a "click to run" card and starts the command on click (and re-shows the card after it exits). Set `true` to run right away. Ignored without a `command` |
-| `initialWorkingDirectory` | string | Absolute directory a terminal session starts in (terminal surfaces), including the directory a manual command's "click to run" card launches into. Set explicitly by the user; unlike `workingDirectory` it is never overwritten on save. When set it always wins — the command always runs in this directory, and the live `workingDirectory` is not saved. Falls back to the project directory if omitted or if the path no longer exists |
-| `workingDirectory` | string | Absolute directory a **restored** terminal reopens in (terminal surfaces). Written automatically when a layout/session is saved, capturing the shell's live current directory, so a session reopens where it was left. Used only when `initialWorkingDirectory` is unset (and not saved when it is set). Falls back to the project directory if omitted or if the path no longer exists |
+| `initialDir` | string | Absolute directory a terminal session starts in (terminal surfaces), including the directory a manual command's "click to run" card launches into. Set explicitly by the user; unlike `currentDir` it is never overwritten on save. When set it always wins — the command always runs in this directory, and the live `currentDir` is not saved. Falls back to the project directory if omitted or if the path no longer exists |
+| `currentDir` | string | Absolute directory a **restored** terminal reopens in (terminal surfaces). Written automatically when a layout/session is saved, capturing the shell's live current directory, so a session reopens where it was left. Used only when `initialDir` is unset (and not saved when it is set). Falls back to the project directory if omitted or if the path no longer exists |
 | `id`            | string   | Optional stable identifier (see below) |
 | `args`          | object   | Key-value string pairs passed to plugin apps as URL query parameters |
 | `style`         | string   | `"light"`, `"dark"`, or omit to inherit from the tab's container (ultimately global settings). Themes the tab's content (including embedded terminals), not the tab bar around it |
@@ -118,14 +122,18 @@ A group whose `children` are all surfaces is an ordinary tab strip:
 
 ```json
 {
-    "scene": {
-        "type": "group",
-        "children": [
-            { "type": "surface", "title": "Docs", "initialUrl": "../docs/guide.md" },
-            { "type": "surface", "title": "App", "initialUrl": "https://localhost:3000" },
-            { "type": "surface", "title": "Shell", "kind": "terminal" }
-        ]
-    }
+    "windows": [
+        {
+            "scene": {
+                "type": "group",
+                "children": [
+                    { "type": "surface", "title": "Docs", "initialUrl": "../docs/guide.md" },
+                    { "type": "surface", "title": "App", "initialUrl": "https://localhost:3000" },
+                    { "type": "surface", "title": "Shell", "kind": "terminal" }
+                ]
+            }
+        }
+    ]
 }
 ```
 
@@ -133,21 +141,25 @@ A tab can itself contain sub-tabs — make that tab a nested `group`:
 
 ```json
 {
-    "scene": {
-        "type": "group",
-        "toolbarPosition": "left",
-        "children": [
-            {
+    "windows": [
+        {
+            "scene": {
                 "type": "group",
-                "title": "Workspace",
+                "toolbarPosition": "left",
                 "children": [
-                    { "type": "surface", "title": "Shell", "kind": "terminal" },
-                    { "type": "surface", "title": "Logs", "kind": "terminal" }
+                    {
+                        "type": "group",
+                        "title": "Workspace",
+                        "children": [
+                            { "type": "surface", "title": "Shell", "kind": "terminal" },
+                            { "type": "surface", "title": "Logs", "kind": "terminal" }
+                        ]
+                    },
+                    { "type": "surface", "title": "Reference", "initialUrl": "https://example.com" }
                 ]
-            },
-            { "type": "surface", "title": "Reference", "initialUrl": "https://example.com" }
-        ]
-    }
+            }
+        }
+    ]
 }
 ```
 
@@ -176,28 +188,32 @@ Example — a terminal group beside a nested split (a web view above another ter
 
 ```json
 {
-    "scene": {
-        "type": "split",
-        "orientation": "horizontal",
-        "ratios": [0.5, 0.5],
-        "children": [
-            {
-                "type": "group",
-                "children": [
-                    { "type": "surface", "title": "Shell", "kind": "terminal" },
-                    { "type": "surface", "title": "Docs", "kind": "preview", "args": { "file": "../README.md" } }
-                ]
-            },
-            {
+    "windows": [
+        {
+            "scene": {
                 "type": "split",
-                "orientation": "vertical",
+                "orientation": "horizontal",
+                "ratios": [0.5, 0.5],
                 "children": [
-                    { "type": "group", "children": [ { "type": "surface", "title": "App", "initialUrl": "http://localhost:3000" } ] },
-                    { "type": "group", "children": [ { "type": "surface", "title": "Term", "kind": "terminal" } ] }
+                    {
+                        "type": "group",
+                        "children": [
+                            { "type": "surface", "title": "Shell", "kind": "terminal" },
+                            { "type": "surface", "title": "Docs", "kind": "preview", "args": { "file": "../README.md" } }
+                        ]
+                    },
+                    {
+                        "type": "split",
+                        "orientation": "vertical",
+                        "children": [
+                            { "type": "group", "children": [ { "type": "surface", "title": "App", "initialUrl": "http://localhost:3000" } ] },
+                            { "type": "group", "children": [ { "type": "surface", "title": "Term", "kind": "terminal" } ] }
+                        ]
+                    }
                 ]
             }
-        ]
-    }
+        }
+    ]
 }
 ```
 
@@ -209,30 +225,55 @@ An optional object that overrides plugin app resolution for this window. Each ke
 
 ```json
 {
-    "apps": {
-        "preview": { "url": "http://localhost:9100/devtoken1" }
-    },
-    "scene": {
-        "type": "group",
-        "children": [
-            { "type": "surface", "title": "README", "kind": "preview", "args": { "file": "../README.md" } }
-        ]
-    }
+    "windows": [
+        {
+            "apps": {
+                "preview": { "url": "http://localhost:9100/devtoken1" }
+            },
+            "scene": {
+                "type": "group",
+                "children": [
+                    { "type": "surface", "title": "README", "kind": "preview", "args": { "file": "../README.md" } }
+                ]
+            }
+        }
+    ]
 }
 ```
 
 When an app has an entry in `apps`, Deepscape skips process management and uses this URL as the base for all tabs of that app type. The URL must include the security token as a path segment.
 
-## `window`
+## `id`
 
-Controls the window position and size. All sub-fields are optional — omitted values keep the system default.
+Type: `string` (a UUID). Default: absent.
 
-| Field    | Type               | Description                          |
-|----------|--------------------|--------------------------------------|
-| `x`      | number \| string   | X position of the window (relative to usable screen width) |
-| `y`      | number \| string   | Y position of the window (relative to usable screen height, from the top) |
-| `width`  | number \| string   | Window width (relative to usable screen width) |
-| `height` | number \| string   | Window height (relative to usable screen height) |
+The window's identity. When you open a config, a window whose `id` matches an open window updates that window in place — its content, flags and placements — instead of opening another. A window without an `id` opens as a new window every time its config is opened, so give each window an `id` (for example from `uuidgen`) when you plan to edit the config and re-open it. `ds close` closes the open windows whose ids appear in the config.
+
+## `title`
+
+Type: `string`. Default: the config's file name without `.json`.
+
+The window's title, shown in the Window menu and Mission Control.
+
+## `initialDir`
+
+Type: `string`. Default: the project the config belongs to (the parent of `.deepscape/`).
+
+The window's starting directory — the window-level counterpart of a terminal surface's `initialDir`. Terminals without their own `initialDir` start in it, it provides the `DS_PATH` / `DS_PORT_BASE` environment variables and `{{DS_…}}` macros, and plugin apps run per project. A relative path resolves against the config file's directory. The session keeps it, so a restored window stays tied to its project.
+
+## `placements`
+
+Where the window goes, as a list with one entry per display, most preferred first. When the window opens, the first entry whose display is connected is used; if none is, the first entry applies on the display you last used.
+
+| Field     | Type               | Description                          |
+|-----------|--------------------|--------------------------------------|
+| `display` | string             | The display's UUID (see `ds list displays`). Omit to apply the entry to whichever display the window opens on |
+| `x`       | number \| string   | X position of the window (relative to usable screen width) |
+| `y`       | number \| string   | Y position of the window (relative to usable screen height, from the top) |
+| `width`   | number \| string   | Window width (relative to usable screen width) |
+| `height`  | number \| string   | Window height (relative to usable screen height) |
+
+All fields are optional — omitted values fall back to the default window geometry (Settings → Default Window Geometry). Omitting `placements` altogether uses that default too.
 
 Each dimension value can be specified in three formats:
 
@@ -240,30 +281,47 @@ Each dimension value can be specified in three formats:
 - **Percentage string** — percentage of the usable screen dimension (e.g. `"50%"`)
 - **Fraction string** — fraction of the usable screen dimension (e.g. `"1/3"`)
 
-```json
-{
-    "window": {
-        "x": 0,
-        "y": 0,
-        "width": "50%",
-        "height": "100%"
-    }
-}
-```
+Deepscape itself always writes percentages (with up to three decimal places), so a saved position scales with the display's resolution.
 
 ```json
 {
-    "window": {
-        "x": "2/3",
-        "width": "1/3",
-        "height": "100%"
-    }
+    "windows": [
+        {
+            "placements": [{
+                "x": 0,
+                "y": 0,
+                "width": "50%",
+                "height": "100%"
+            }]
+        }
+    ]
+}
+```
+
+A window that should sit on an external display when it's connected, and on the built-in display otherwise:
+
+```json
+{
+    "windows": [
+        {
+            "placements": [
+                { "display": "37D8832A-2D66-02CA-B9F7-8F30A301B230", "x": "50%", "y": 0, "width": "50%", "height": "100%" },
+                { "x": 0, "y": 0, "width": "100%", "height": "100%" }
+            ]
+        }
+    ]
 }
 ```
 
 The coordinate system uses a **top-left origin**: `x: 0, y: 0` places the window at the top-left corner of the usable screen area (below the menu bar), with Y increasing downward. Percentage and fraction values are relative to the usable screen area, which excludes the menu bar and Dock.
 
 > **Note:** The final window frame is affected by the global **Window Inset** setting (Settings → Window Inset). Each window is shrunk by this many points on all sides, creating gaps between adjacent tiled windows. The default is 1 pt; set to 0 for flush tiling.
+
+### Multiple displays
+
+Deepscape remembers where each window sits on every display it has been on, the way macOS does for ordinary apps. Moving or resizing a window — including dragging it to another display — records its position for that display and makes that display the window's first choice. When a display is disconnected, its windows move to a remaining display; when it's reconnected, they return to where they were on it. A window you move while its display is away stays where you put it.
+
+These remembered positions are saved in the session, not written back to the config file: opening the config again places its windows by the config's own `placements`.
 
 ## `alwaysOnTop`
 
@@ -402,12 +460,16 @@ Embedded terminal surfaces (`"kind": "terminal"`) receive the same values as env
 
 ```json
 {
-    "scene": {
-        "type": "group",
-        "children": [
-            { "type": "surface", "title": "App", "initialUrl": "http://{{DS_FOLDER_ID}}.localhost:{{DS_PORT_BASE}}" }
-        ]
-    }
+    "windows": [
+        {
+            "scene": {
+                "type": "group",
+                "children": [
+                    { "type": "surface", "title": "App", "initialUrl": "http://{{DS_FOLDER_ID}}.localhost:{{DS_PORT_BASE}}" }
+                ]
+            }
+        }
+    ]
 }
 ```
 
@@ -438,11 +500,9 @@ cursor-color = #ffffff
 
 These are the *only* Ghostty configs Deepscape loads — it deliberately ignores any standalone Ghostty install's config (`~/.config/ghostty/config` or `~/Library/Application Support/com.mitchellh.ghostty/config`), so embedded terminals look the same on every machine regardless of what else is installed. Change the terminal colors/font in Deepscape's settings. Older versions wrote `~/.deepscape/ghostty-light.conf` and `ghostty-dark.conf`; those files are no longer read and can be deleted.
 
-## Live Reloading
+## Applying Changes
 
-Config files are watched for changes. When you edit a config in your editor, the corresponding window updates automatically. If you add a new `.json` file to `.deepscape/`, a new window appears. If you delete one, the window closes.
-
-This works for both directory mode (`ds`) and single-file mode (`ds app` or `ds path.json`). Rapid saves are debounced so the window only updates once.
+Config files aren't watched. After editing a config, run `ds open` again (`ds`, `ds app` or `ds path.json`): windows whose `id` matches an open window update in place, and the rest open as new windows. Windows that aren't in the config are left alone — use `ds close` to close a config's windows.
 
 ## Example
 
@@ -450,18 +510,22 @@ A monitoring dashboard that stays on top with a compact toolbar:
 
 ```json
 {
-    "scene": {
-        "type": "group",
-        "toolbarStyle": "compact",
-        "children": [
-            { "type": "surface", "title": "Grafana", "initialUrl": "https://grafana.internal:3000" },
-            { "type": "surface", "title": "Logs", "initialUrl": "https://kibana.internal:5601" }
-        ]
-    },
-    "window": {
-        "width": 900,
-        "height": 600
-    },
-    "alwaysOnTop": true
+    "windows": [
+        {
+            "scene": {
+                "type": "group",
+                "toolbarStyle": "compact",
+                "children": [
+                    { "type": "surface", "title": "Grafana", "initialUrl": "https://grafana.internal:3000" },
+                    { "type": "surface", "title": "Logs", "initialUrl": "https://kibana.internal:5601" }
+                ]
+            },
+            "placements": [{
+                "width": 900,
+                "height": 600
+            }],
+            "alwaysOnTop": true
+        }
+    ]
 }
 ```

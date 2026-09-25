@@ -114,7 +114,7 @@ private final class WindowResizeController {
     /// the preview. Shared by the edge cycle and the corner chords.
     private func stage(_ region: CGRect, window: NSWindow) {
         // Shrink the region on every side by the configured window inset, matching how
-        // `WindowController.applyWindowFrame` places any window — so the resized window keeps
+        // `WindowPlacement.frame(on:)` places any window — so the resized window keeps
         // the same edge gap, and the preview frame shows exactly where it will land.
         let inset = CGFloat(AppSettings.shared.windowInset.intValue)
         let frame = region.insetBy(dx: inset, dy: inset)

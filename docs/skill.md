@@ -9,7 +9,7 @@ Quick reference for AI agents to configure Deepscape workspaces.
 
 ## What is Deepscape
 
-Deepscape is a macOS app that combines a browser and a terminal shell into a composable development environment. It is built for focused, intentional, decluttered activity — whether work or entertainment. The entire workspace is controlled through JSON config files: each `.json` file in a project's `.deepscape/` directory opens its own window, and config files are live-reloaded — edit a file and the window updates instantly.
+Deepscape is a macOS app that combines a browser and a terminal shell into a composable development environment. It is built for focused, intentional, decluttered activity — whether work or entertainment. The entire workspace is controlled through JSON config files: each `.json` file in a project's `.deepscape/` directory describes one or more windows, and `ds open` applies it — re-running it after an edit updates the windows in place.
 
 ## Setting Up a Workspace
 
@@ -29,38 +29,43 @@ Run `ds` from the project directory to open all windows at once, or `ds main` to
 
 ## Config Schema
 
-The window's content is a single `scene` node (the node tree); the other fields configure the window. All fields are optional — omit any to use the default.
+A config file holds a `windows` array, back-to-front (the last window ends up on top). Each window's content is a single `scene` node (the node tree); the other fields configure the window. All window fields are optional — omit any to use the default, but give every window an `id` (see below).
 
 ```json
 {
-    "scene": {
-        "type": "group",
-        "toolbarStyle": "large",
-        "toolbarPosition": "top",
-        "children": [
-            {
-                "type": "surface",
-                "title": "Tab Name",
-                "id": "my-tab",
-                "initialUrl": "https://example.com",
-                "style": "dark",
-                "injectScripts": ["script.js"]
-            }
-        ]
-    },
-    "window": {
-        "x": "25%",
-        "y": "25%",
-        "width": "50%",
-        "height": "50%"
-    },
-    "alwaysOnTop": false,
-    "focused": false,
-    "trafficLightsHidden": false
+    "windows": [
+        {
+            "id": "6F1C2E4A-8B3D-4E5F-9A1B-2C3D4E5F6A7B",
+            "scene": {
+                "type": "group",
+                "toolbarStyle": "large",
+                "toolbarPosition": "top",
+                "children": [
+                    {
+                        "type": "surface",
+                        "title": "Tab Name",
+                        "id": "my-tab",
+                        "initialUrl": "https://example.com",
+                        "style": "dark",
+                        "injectScripts": ["script.js"]
+                    }
+                ]
+            },
+            "placements": [{
+                "x": "25%",
+                "y": "25%",
+                "width": "50%",
+                "height": "50%"
+            }],
+            "alwaysOnTop": false,
+            "focused": false,
+            "trafficLightsHidden": false
+        }
+    ]
 }
 ```
 
-**Window vs. scene.** Top-level keys (`window`, `alwaysOnTop`, `focused`, `focusable`, `trafficLightsHidden`, `personalize`, `style`, `apps`) configure the window. Everything about content — including a tab bar's style, position, and visibility — lives on nodes in `scene`, since a tab bar belongs to a group, not the window.
+**Window vs. scene.** A window's keys (`id`, `title`, `initialDir`, `placements`, `alwaysOnTop`, `focused`, `focusable`, `trafficLightsHidden`, `personalize`, `style`, `apps`) configure the window. Everything about content — including a tab bar's style, position, and visibility — lives on nodes in `scene`, since a tab bar belongs to a group, not the window.
 
 ## The Node Tree
 
@@ -82,7 +87,7 @@ The tree is recursive: a `group`'s tab or a `split`'s pane can be any node, so a
 - `currentUrl` — a browser tab's live location, written automatically on save so a session reopens where it was left (after redirects / navigation). Used only when `initialUrl` is unset (and not saved when it is set). Machine-managed — you don't author this.
 - `autoOpen` — for a browser surface with an `initialUrl`, whether the web view loads immediately on open. Defaults to `false`: the tab shows a "click to open" card with the URL, and the page loads only on click (or Enter while the pane is focused). Set to `true` to load right away. The browser analogue of `autorun`. Applies only to seeded tabs — a tab with no `initialUrl` always opens immediately.
 - `command` — command to run in a terminal surface (defaults to the user's shell).
-- `initialWorkingDirectory` — absolute directory a new terminal session starts in (terminal surfaces), including where a manual command's "click to run" card launches. Set by the user and never overwritten on save; falls back to the project directory. When set it always wins — the command always runs in this directory, and the live `workingDirectory` is not saved.
+- `initialDir` — absolute directory a new terminal session starts in (terminal surfaces), including where a manual command's "click to run" card launches. Set by the user and never overwritten on save; falls back to the project directory. When set it always wins — the command always runs in this directory, and the live `currentDir` is not saved.
 - `autorun` — for a terminal surface with a `command`, whether it runs immediately on open. Defaults to `false`: the terminal shows a "click to run" card with the command; clicking it (or pressing Enter while the pane is focused) starts the command (and the card reappears after it exits). Set to `true` to run right away. No effect without a `command`.
 - `args` — key-value string pairs passed to plugin apps as URL query parameters. Relative paths in values are resolved relative to `.deepscape/`.
 - `sendSequence` — an array of steps to execute after a terminal surface is created. Each step is a single-key JSON object. Step types:
@@ -124,8 +129,12 @@ These live on a `group` node — set them on the scene root group for the window
 - `toolbarWidth` — width in points of a vertical (`"left"`/`"right"`) tab sidebar. Default `200`. Also draggable at runtime via the divider between the sidebar and content. Ignored for top/bottom.
 - `toolbarHidden` — hides this group's tab bar; the content fills the pane. Applies only to a single-tab group — a group with two or more tabs always shows its bar so the tabs stay reachable.
 
-### Window properties (top-level)
+### Window properties
 
+- `id` — the window's UUID (generate one with `uuidgen`). Re-opening a config updates the open window with the same `id` in place; a window without an `id` opens as a **new** window on every `ds open`. Always set it on windows you create, so iterating on a config doesn't pile up duplicate windows. `ds close` closes the open windows whose ids appear in the config.
+- `title` — the window's title. Defaults to the config's file name.
+- `initialDir` — the window's starting directory, the window-level counterpart of a terminal's `initialDir` (default cwd for terminals without their own, `DS_PATH` / `DS_PORT_BASE`, per-project plugin apps). Defaults to the parent of `.deepscape/`; a relative path resolves against the config's directory.
+- `placements` — where the window goes: a list of `{ "display", "x", "y", "width", "height" }` entries, most preferred first. The first entry whose `display` (a display UUID from `ds list displays`) is connected wins; otherwise the first entry applies on the display last used. Omit `display` for an entry that applies wherever the window opens — the usual choice. `x`/`y` offset from the top-left of the usable screen area; each value is points (`1200`), a percentage (`"50%"`) or a fraction (`"1/3"`) of that area. Omitted fields use the default window geometry. Deepscape remembers where the user moves a window on each display in its session, not in the config.
 - `trafficLightsHidden` — hides the close/minimize/zoom buttons. Independent of any group's `toolbarHidden`; for a fully chrome-less window set both.
 - `style` — `"light"`, `"dark"`, or omit to inherit from global settings. A window-level theme override sitting above tabs in the chain (config → window → tab → nested tab): a Light/Dark choice themes everything in the window (content and terminals included) unless a tab overrides its own style. When omitted, each content type follows its own default — notably a terminal uses the default terminal theme rather than the global one. Editable at runtime via the toolbar context menu's **Style** submenu.
 - `alwaysOnTop` — keeps the window floating above all others.
@@ -134,30 +143,30 @@ These live on a `group` node — set them on the scene root group for the window
 
 ## Tiling Layouts
 
-Each config file controls one window. Tile the screen by splitting geometry across files.
+Tile the screen by giving each window its own placement — as several windows in one config, or one window per config file. The snippets below show just the placement of each window.
 
 **Two columns:**
 
 ```
-docs.json      → { "window": { "x": "0%",    "y": "0%", "width": "50%", "height": "100%" } }
-dashboard.json → { "window": { "x": "50%",  "y": "0%", "width": "50%", "height": "100%" } }
+docs.json      → { "placements": [{ "x": "0%",    "y": "0%", "width": "50%", "height": "100%" }] }
+dashboard.json → { "placements": [{ "x": "50%",  "y": "0%", "width": "50%", "height": "100%" }] }
 ```
 
 **Three columns:**
 
 ```
-code.json    → { "window": { "x": "0%",     "y": "0%", "width": "33.33%", "height": "100%" } }
-preview.json → { "window": { "x": "33.33%", "y": "0%", "width": "33.33%", "height": "100%" } }
-logs.json    → { "window": { "x": "66.66%", "y": "0%", "width": "33.34%", "height": "100%" } }
+code.json    → { "placements": [{ "x": "0%",     "y": "0%", "width": "33.33%", "height": "100%" }] }
+preview.json → { "placements": [{ "x": "33.33%", "y": "0%", "width": "33.33%", "height": "100%" }] }
+logs.json    → { "placements": [{ "x": "66.66%", "y": "0%", "width": "33.34%", "height": "100%" }] }
 ```
 
 **Banner + two columns + quadrant:**
 
 ```
-banner.json    → { "window": { "x": "0%",   "y": "0%",    "width": "100%", "height": "2.5%" } }
-main.json      → { "window": { "x": "0%",   "y": "2.5%",  "width": "50%",  "height": "97.5%" } }
-docs.json      → { "window": { "x": "50%",  "y": "2.5%",  "width": "50%",  "height": "47.5%" } }
-terminal.json  → { "window": { "x": "50%",  "y": "50%",   "width": "50%",  "height": "50%" } }
+banner.json    → { "placements": [{ "x": "0%",   "y": "0%",    "width": "100%", "height": "2.5%" }] }
+main.json      → { "placements": [{ "x": "0%",   "y": "2.5%",  "width": "50%",  "height": "97.5%" }] }
+docs.json      → { "placements": [{ "x": "50%",  "y": "2.5%",  "width": "50%",  "height": "47.5%" }] }
+terminal.json  → { "placements": [{ "x": "50%",  "y": "50%",   "width": "50%",  "height": "50%" }] }
 ```
 
 ## Split Views (Panes)
@@ -166,28 +175,32 @@ Besides tiling separate windows, a **single** window can be split into panes. Ma
 
 ```json
 {
-    "scene": {
-        "type": "split",
-        "orientation": "horizontal",
-        "ratios": [0.5, 0.5],
-        "children": [
-            {
-                "type": "group",
-                "children": [
-                    { "type": "surface", "title": "Shell", "kind": "terminal" },
-                    { "type": "surface", "title": "Docs", "kind": "preview", "args": { "file": "../README.md" } }
-                ]
-            },
-            {
+    "windows": [
+        {
+            "scene": {
                 "type": "split",
-                "orientation": "vertical",
+                "orientation": "horizontal",
+                "ratios": [0.5, 0.5],
                 "children": [
-                    { "type": "group", "children": [ { "type": "surface", "title": "App", "initialUrl": "http://localhost:3000" } ] },
-                    { "type": "group", "children": [ { "type": "surface", "title": "Term", "kind": "terminal" } ] }
+                    {
+                        "type": "group",
+                        "children": [
+                            { "type": "surface", "title": "Shell", "kind": "terminal" },
+                            { "type": "surface", "title": "Docs", "kind": "preview", "args": { "file": "../README.md" } }
+                        ]
+                    },
+                    {
+                        "type": "split",
+                        "orientation": "vertical",
+                        "children": [
+                            { "type": "group", "children": [ { "type": "surface", "title": "App", "initialUrl": "http://localhost:3000" } ] },
+                            { "type": "group", "children": [ { "type": "surface", "title": "Term", "kind": "terminal" } ] }
+                        ]
+                    }
                 ]
             }
-        ]
-    }
+        }
+    ]
 }
 ```
 
@@ -195,28 +208,32 @@ A tab can also contain sub-tabs — make that tab a nested `group`:
 
 ```json
 {
-    "scene": {
-        "type": "group",
-        "toolbarPosition": "left",
-        "children": [
-            {
+    "windows": [
+        {
+            "scene": {
                 "type": "group",
-                "title": "Workspace",
+                "toolbarPosition": "left",
                 "children": [
-                    { "type": "surface", "title": "Shell", "kind": "terminal" },
-                    { "type": "surface", "title": "Logs", "kind": "terminal" }
+                    {
+                        "type": "group",
+                        "title": "Workspace",
+                        "children": [
+                            { "type": "surface", "title": "Shell", "kind": "terminal" },
+                            { "type": "surface", "title": "Logs", "kind": "terminal" }
+                        ]
+                    },
+                    { "type": "surface", "title": "Reference", "initialUrl": "https://example.com" }
                 ]
-            },
-            { "type": "surface", "title": "Reference", "initialUrl": "https://example.com" }
-        ]
-    }
+            }
+        }
+    ]
 }
 ```
 
 Notes:
 
 - A single `group` scene is just a window with one pane.
-- Editing the tree live reloads it; if the **structure** is unchanged (same node types, orientations, and pane counts), panes keep their sessions (terminal scrollback, scroll position) — only structural changes rebuild.
+- Re-opening an edited config updates the window in place; if the **structure** is unchanged (same node types, orientations, and pane counts), panes keep their sessions (terminal scrollback, scroll position) — only structural changes rebuild.
 - Users can also split/close panes and drag dividers interactively; divider positions are not written back to the config.
 - Prefer a split when the panes belong to the *same* window/task and should move and focus together; prefer separate window configs (tiling) when they're independent surfaces the user may want to rearrange separately.
 
@@ -226,25 +243,29 @@ Sometimes it makes sense to have a small floating window on top of everything el
 
 ```json
 {
-    "scene": {
-        "type": "group",
-        "toolbarHidden": true,
-        "children": [
-            {
-                "type": "surface",
-                "title": "Must Watch",
-                "initialUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
-            }
-        ]
-    },
-    "window": {
-        "x": "70%",
-        "y": "70%",
-        "width": "30%",
-        "height": "30%"
-    },
-    "alwaysOnTop": true,
-    "trafficLightsHidden": true
+    "windows": [
+        {
+            "scene": {
+                "type": "group",
+                "toolbarHidden": true,
+                "children": [
+                    {
+                        "type": "surface",
+                        "title": "Must Watch",
+                        "initialUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+                    }
+                ]
+            },
+            "placements": [{
+                "x": "70%",
+                "y": "70%",
+                "width": "30%",
+                "height": "30%"
+            }],
+            "alwaysOnTop": true,
+            "trafficLightsHidden": true
+        }
+    ]
 }
 ```
 
@@ -254,14 +275,18 @@ Point a surface's `initialUrl` at any web address:
 
 ```json
 {
-    "scene": {
-        "type": "group",
-        "children": [
-            { "type": "surface", "title": "GitHub", "initialUrl": "https://github.com" },
-            { "type": "surface", "title": "Docs", "initialUrl": "https://docs.example.com" },
-            { "type": "surface", "title": "Local App", "initialUrl": "http://localhost:3000" }
-        ]
-    }
+    "windows": [
+        {
+            "scene": {
+                "type": "group",
+                "children": [
+                    { "type": "surface", "title": "GitHub", "initialUrl": "https://github.com" },
+                    { "type": "surface", "title": "Docs", "initialUrl": "https://docs.example.com" },
+                    { "type": "surface", "title": "Local App", "initialUrl": "http://localhost:3000" }
+                ]
+            }
+        }
+    ]
 }
 ```
 
@@ -269,13 +294,17 @@ File paths work too — relative paths resolve from the project root (parent of 
 
 ```json
 {
-    "scene": {
-        "type": "group",
-        "children": [
-            { "type": "surface", "title": "README", "initialUrl": "../README.md" },
-            { "type": "surface", "title": "Guide", "initialUrl": "../docs/guide.md" }
-        ]
-    }
+    "windows": [
+        {
+            "scene": {
+                "type": "group",
+                "children": [
+                    { "type": "surface", "title": "README", "initialUrl": "../README.md" },
+                    { "type": "surface", "title": "Guide", "initialUrl": "../docs/guide.md" }
+                ]
+            }
+        }
+    ]
 }
 ```
 
@@ -302,17 +331,21 @@ Example — hide a sidebar and apply custom CSS on a dashboard:
 
 ```json
 {
-    "scene": {
-        "type": "group",
-        "children": [
-            {
-                "type": "surface",
-                "title": "Dashboard",
-                "initialUrl": "https://example.com/dashboard",
-                "injectScripts": ["customize-dashboard.js"]
+    "windows": [
+        {
+            "scene": {
+                "type": "group",
+                "children": [
+                    {
+                        "type": "surface",
+                        "title": "Dashboard",
+                        "initialUrl": "https://example.com/dashboard",
+                        "injectScripts": ["customize-dashboard.js"]
+                    }
+                ]
             }
-        ]
-    }
+        }
+    ]
 }
 ```
 
@@ -322,24 +355,28 @@ Deepscape includes a native terminal powered by [Ghostty](https://ghostty.org)'s
 
 ```json
 {
-    "scene": {
-        "type": "group",
-        "toolbarHidden": true,
-        "children": [
-            {
-                "type": "surface",
-                "title": "Shell",
-                "kind": "terminal"
-            }
-        ]
-    },
-    "window": {
-        "x": "50%",
-        "y": "50%",
-        "width": "50%",
-        "height": "50%"
-    },
-    "trafficLightsHidden": true
+    "windows": [
+        {
+            "scene": {
+                "type": "group",
+                "toolbarHidden": true,
+                "children": [
+                    {
+                        "type": "surface",
+                        "title": "Shell",
+                        "kind": "terminal"
+                    }
+                ]
+            },
+            "placements": [{
+                "x": "50%",
+                "y": "50%",
+                "width": "50%",
+                "height": "50%"
+            }],
+            "trafficLightsHidden": true
+        }
+    ]
 }
 ```
 
@@ -347,12 +384,16 @@ Use the `command` field to run a specific command instead of the default shell:
 
 ```json
 {
-    "scene": {
-        "type": "group",
-        "children": [
-            { "type": "surface", "title": "Server", "kind": "terminal", "command": "npm run dev" }
-        ]
-    }
+    "windows": [
+        {
+            "scene": {
+                "type": "group",
+                "children": [
+                    { "type": "surface", "title": "Server", "kind": "terminal", "command": "npm run dev" }
+                ]
+            }
+        }
+    ]
 }
 ```
 
@@ -360,21 +401,25 @@ Use `sendSequence` to type text and simulate key presses after the shell starts:
 
 ```json
 {
-    "scene": {
-        "type": "group",
-        "children": [
-            {
-                "type": "surface",
-                "title": "Shell",
-                "kind": "terminal",
-                "sendSequence": [
-                    {"pause": 200},
-                    {"text": "echo hello"},
-                    {"press": "enter"}
+    "windows": [
+        {
+            "scene": {
+                "type": "group",
+                "children": [
+                    {
+                        "type": "surface",
+                        "title": "Shell",
+                        "kind": "terminal",
+                        "sendSequence": [
+                            {"pause": 200},
+                            {"text": "echo hello"},
+                            {"press": "enter"}
+                        ]
+                    }
                 ]
             }
-        ]
-    }
+        }
+    ]
 }
 ```
 
@@ -388,24 +433,28 @@ Use `data:text/html` URLs to embed HTML directly — no server needed. This is i
 
 ```json
 {
-    "scene": {
-        "type": "group",
-        "toolbarHidden": true,
-        "children": [
-            {
-                "type": "surface",
-                "title": "Banner",
-                "initialUrl": "data:text/html;charset=utf-8,<html><head><style>body{margin:0;background:linear-gradient(to right,rgb(74,144,217),rgb(217,74,142));display:flex;align-items:center;justify-content:center;height:100vh;font-family:system-ui}p{margin:0;color:rgba(255,255,255,0.85);font-size:min(70vh,8vw);font-weight:200;white-space:nowrap}</style></head><body><p>My Project</p></body></html>"
-            }
-        ]
-    },
-    "window": {
-        "x": 0,
-        "y": 0,
-        "width": "100%",
-        "height": "2.5%"
-    },
-    "trafficLightsHidden": true
+    "windows": [
+        {
+            "scene": {
+                "type": "group",
+                "toolbarHidden": true,
+                "children": [
+                    {
+                        "type": "surface",
+                        "title": "Banner",
+                        "initialUrl": "data:text/html;charset=utf-8,<html><head><style>body{margin:0;background:linear-gradient(to right,rgb(74,144,217),rgb(217,74,142));display:flex;align-items:center;justify-content:center;height:100vh;font-family:system-ui}p{margin:0;color:rgba(255,255,255,0.85);font-size:min(70vh,8vw);font-weight:200;white-space:nowrap}</style></head><body><p>My Project</p></body></html>"
+                    }
+                ]
+            },
+            "placements": [{
+                "x": 0,
+                "y": 0,
+                "width": "100%",
+                "height": "2.5%"
+            }],
+            "trafficLightsHidden": true
+        }
+    ]
 }
 ```
 
@@ -422,24 +471,28 @@ Key points for inline HTML:
 
 ```json
 {
-    "scene": {
-        "type": "group",
-        "toolbarHidden": true,
-        "children": [
-            {
-                "type": "surface",
-                "title": "Title",
-                "initialUrl": "data:text/html;charset=utf-8,<html><body style='margin:0;background:%23222;color:%23aaa;display:flex;align-items:center;padding-left:2vw;height:100vh;font-family:system-ui;font-size:min(60vh,1.5vw);font-weight:500;letter-spacing:0.05em'>MY PROJECT</body></html>"
-            }
-        ]
-    },
-    "window": {
-        "x": "0%",
-        "y": "0%",
-        "width": "100%",
-        "height": "2%"
-    },
-    "trafficLightsHidden": true
+    "windows": [
+        {
+            "scene": {
+                "type": "group",
+                "toolbarHidden": true,
+                "children": [
+                    {
+                        "type": "surface",
+                        "title": "Title",
+                        "initialUrl": "data:text/html;charset=utf-8,<html><body style='margin:0;background:%23222;color:%23aaa;display:flex;align-items:center;padding-left:2vw;height:100vh;font-family:system-ui;font-size:min(60vh,1.5vw);font-weight:500;letter-spacing:0.05em'>MY PROJECT</body></html>"
+                    }
+                ]
+            },
+            "placements": [{
+                "x": "0%",
+                "y": "0%",
+                "width": "100%",
+                "height": "2%"
+            }],
+            "trafficLightsHidden": true
+        }
+    ]
 }
 ```
 
@@ -447,38 +500,41 @@ Key points for inline HTML:
 
 ```json
 {
-    "scene": {
-        "type": "group",
-        "toolbarHidden": true,
-        "children": [
-            {
-                "type": "surface",
-                "title": "Vibe",
-                "initialUrl": "data:text/html;charset=utf-8,<html><body style='margin:0;background:%23111;color:%23eee;display:flex;align-items:center;justify-content:center;height:100vh;font-family:system-ui;font-size:min(60vh,1.8vw);font-weight:200'><span id='t'></span><script>var start=new Date('2025-06-01T00:00:00');setInterval(()=>{var d=Date.now()-start;var dd=Math.floor(d/864e5);var hh=Math.floor(d%%864e5/36e5);var mm=Math.floor(d%%36e5/6e4);document.getElementById('t').textContent='Vibing for '+dd+' days '+hh+' hours '+mm+' minutes'},1000)</script></body></html>"
-            }
-        ]
-    },
-    "window": {
-        "x": "0%",
-        "y": "0%",
-        "width": "100%",
-        "height": "3%"
-    },
-    "trafficLightsHidden": true
+    "windows": [
+        {
+            "scene": {
+                "type": "group",
+                "toolbarHidden": true,
+                "children": [
+                    {
+                        "type": "surface",
+                        "title": "Vibe",
+                        "initialUrl": "data:text/html;charset=utf-8,<html><body style='margin:0;background:%23111;color:%23eee;display:flex;align-items:center;justify-content:center;height:100vh;font-family:system-ui;font-size:min(60vh,1.8vw);font-weight:200'><span id='t'></span><script>var start=new Date('2025-06-01T00:00:00');setInterval(()=>{var d=Date.now()-start;var dd=Math.floor(d/864e5);var hh=Math.floor(d%%864e5/36e5);var mm=Math.floor(d%%36e5/6e4);document.getElementById('t').textContent='Vibing for '+dd+' days '+hh+' hours '+mm+' minutes'},1000)</script></body></html>"
+                    }
+                ]
+            },
+            "placements": [{
+                "x": "0%",
+                "y": "0%",
+                "width": "100%",
+                "height": "3%"
+            }],
+            "trafficLightsHidden": true
+        }
+    ]
 }
 ```
 
 ## Iterative Workflow
 
-You don't need to build the entire workspace upfront. Start small and iterate — Deepscape watches the `.deepscape/` directory and reacts to every change in real time.
+You don't need to build the entire workspace upfront. Start small and iterate. Deepscape doesn't watch config files — **after you finish editing a config, run `ds open <file.json>`** (or `ds` for every config in `.deepscape/`) to apply it.
 
-1. Create the `.deepscape/` folder and run `ds` from the project directory. This starts Deepscape and begins monitoring the folder.
-2. Add a basic config file with no content (e.g. just `{}`) — a blank window appears. Ask the user what they want to see in it.
-3. As you add more `.json` files, new windows appear automatically.
-4. As you edit existing files, the corresponding windows update in place.
-5. If you delete a `.json` file, its window closes.
+1. Create the `.deepscape/` folder and a config with one window that has only an `id` (e.g. `{ "windows": [{ "id": "<uuidgen output>" }] }`), then run `ds open .deepscape/<name>.json` — a blank window appears. Ask the user what they want to see in it.
+2. To add windows, add entries to `windows` (each with its own `id`) or add more `.json` files, then run `ds open` on the file.
+3. After editing a config, run `ds open` on it again — windows whose `id` matches update in place.
+4. Removing a window from a config doesn't close it; run `ds close <file.json>` before removing it (or ask the user to close it).
 
-This means you can build up a workspace incrementally: start with window positions, then add tabs, then tweak appearance — each save is reflected instantly without restarting anything.
+This means you can build up a workspace incrementally: start with window placements, then add tabs, then tweak appearance — re-opening the config after each change applies it without restarting anything.
 
 In some cases, the user might benefit from having their workspace change dynamically based on the nature of the work. Use your judgment to see if there are ways to optimize the workspace — for example, suggesting a relevant documentation tab or swapping in a different dashboard. But always check with the user before modifying their workspace (adding a tab, replacing a URL, etc.). Never alter the user's workspace without their explicit permission.
 
@@ -490,12 +546,16 @@ Plugin apps are external executables that serve rendered content to Deepscape's 
 
 ```json
 {
-    "scene": {
-        "type": "group",
-        "children": [
-            { "type": "surface", "title": "README", "kind": "preview", "args": { "file": "../README.md" } }
-        ]
-    }
+    "windows": [
+        {
+            "scene": {
+                "type": "group",
+                "children": [
+                    { "type": "surface", "title": "README", "kind": "preview", "args": { "file": "../README.md" } }
+                ]
+            }
+        }
+    ]
 }
 ```
 
@@ -503,17 +563,21 @@ The preview app also supports a `watch` arg for live-reloading when sibling file
 
 ```json
 {
-    "scene": {
-        "type": "group",
-        "children": [
-            {
-                "type": "surface",
-                "title": "Components",
-                "kind": "preview",
-                "args": { "file": "../test/components/index.html", "watch": "ui/*.js" }
+    "windows": [
+        {
+            "scene": {
+                "type": "group",
+                "children": [
+                    {
+                        "type": "surface",
+                        "title": "Components",
+                        "kind": "preview",
+                        "args": { "file": "../test/components/index.html", "watch": "ui/*.js" }
+                    }
+                ]
             }
-        ]
-    }
+        }
+    ]
 }
 ```
 
@@ -523,15 +587,19 @@ HTML files can reference sibling files via relative paths (e.g. `<script src="ui
 
 ```json
 {
-    "apps": {
-        "preview": { "url": "http://localhost:9100/devtoken1" }
-    },
-    "scene": {
-        "type": "group",
-        "children": [
-            { "type": "surface", "title": "README", "kind": "preview", "args": { "file": "../README.md" } }
-        ]
-    }
+    "windows": [
+        {
+            "apps": {
+                "preview": { "url": "http://localhost:9100/devtoken1" }
+            },
+            "scene": {
+                "type": "group",
+                "children": [
+                    { "type": "surface", "title": "README", "kind": "preview", "args": { "file": "../README.md" } }
+                ]
+            }
+        }
+    ]
 }
 ```
 

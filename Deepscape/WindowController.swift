@@ -44,10 +44,10 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// observers of the computed `tabs` / `selectedTabID` proxies still fire.
     private var groupObservers: [AnyCancellable] = []
 
-    /// Stable logical identity for app-wide layout undo/redo. Unlike the NSWindow or this
-    /// controller (both destroyed on close), this id lets a snapshot match — and, when the
-    /// window was closed, recreate — the same logical window across undo/redo. Assigned once;
-    /// `WindowManager` overrides it when recreating a window from a snapshot.
+    /// Stable logical identity, persisted as `WindowConfig.id`. Unlike the NSWindow or this
+    /// controller (both destroyed on close), this id lets an undo snapshot match — and, when
+    /// the window was closed, recreate — the same logical window, and lets opening a config
+    /// update the window it describes. A window from a config or session takes that entry's id.
     var windowID = UUID()
 
     /// Delegate that highlights the area a context-menu item refers to while the item
@@ -303,9 +303,14 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     var isZoomed = false
     private var preZoomFrame: NSRect?
     private var lightboxWindow: NSWindow?
-    var configPath: String? {
+    /// The window's title (see `WindowConfig.title`); nil shows the app name.
+    var title: String? {
         didSet { updateWindowTitle() }
     }
+    /// The window's starting directory (see `WindowConfig.initialDir`).
+    var initialDir: String?
+    /// The window's remembered placements; created when the controller is installed on its window.
+    private(set) var placementTracker: WindowPlacementTracker?
     weak var window: NSWindow?
     /// Set by ContentView so pane context-menu actions (reload) can reach surfaces.
     weak var tabViewStore: TabViewStore?
@@ -320,12 +325,6 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// the new-tab chooser.
     var isPrivacy: Bool { profile.kind == .privacy }
 
-    /// Project directory (parent of `.deepscape/`), derived from the config path.
-    var projectDir: String? {
-        guard let configPath else { return nil }
-        let configDir = (configPath as NSString).deletingLastPathComponent
-        return (configDir as NSString).deletingLastPathComponent
-    }
     private var focusObservers: [NSObjectProtocol] = []
     var toolbarMenuItems: [String: NSMenuItem] = [:]
     lazy var menu: NSMenu = buildToolbarMenu()
@@ -454,6 +453,9 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         self.window = window
         isWindowFocused = window.isKeyWindow
         isFullScreen = window.styleMask.contains(.fullScreen)
+        let tracker = WindowPlacementTracker(window: window) { SessionManager.shared.markDirty() }
+        tracker.isTransient = { [weak self] in self?.isZoomed == true || self?.isFullScreen == true }
+        placementTracker = tracker
         configureWindowChrome()
         // The buttons may not be laid out yet on the first pass; recompute now and once the
         // run loop has positioned them.
@@ -507,48 +509,13 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
 
     private func updateWindowTitle() {
         guard let window else { return }
-        guard let configPath else {
-            window.title = "Deepscape"
-            return
-        }
-        // configPath is like /path/to/project/.deepscape/main.json
-        let nsPath = configPath as NSString
-        let configName = nsPath.lastPathComponent.replacingOccurrences(of: ".json", with: "")
-        let deepscapeDir = nsPath.deletingLastPathComponent
-        let projectDir = (deepscapeDir as NSString).lastPathComponent
-        if projectDir == ".deepscape" {
-            // Parent of .deepscape is the actual project directory
-            let projectName = ((deepscapeDir as NSString).deletingLastPathComponent as NSString).lastPathComponent
-            window.title = "\(projectName) / \(configName)"
-        } else {
-            // Config is not inside a .deepscape directory
-            window.title = "\(projectDir) / \(configName)"
-        }
+        window.title = title.flatMap { $0.isEmpty ? nil : $0 } ?? "Deepscape"
     }
 
-    func applyWindowFrame(_ config: WindowConfig) {
-        guard let frame = config.window, let window else { return }
-        let current = window.frame
-        let visibleRect = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? current
-        let screenW = visibleRect.width
-        let screenH = visibleRect.height
-        let w = frame.width?.resolve(relativeTo: screenW) ?? current.size.width
-        let h = frame.height?.resolve(relativeTo: screenH) ?? current.size.height
-        let x = frame.x.map { visibleRect.origin.x + $0.resolve(relativeTo: screenW) } ?? current.origin.x
-        let y = frame.y.map { visibleRect.origin.y + screenH - $0.resolve(relativeTo: screenH) - h } ?? current.origin.y
-        let inset = CGFloat(AppSettings.shared.windowInset.intValue)
-        let newFrame = NSRect(x: x, y: y, width: w, height: h).insetBy(dx: inset, dy: inset)
-
-        // Skip if frame is unchanged (within 1pt tolerance)
-        if abs(newFrame.origin.x - current.origin.x) < 1 &&
-           abs(newFrame.origin.y - current.origin.y) < 1 &&
-           abs(newFrame.width - current.width) < 1 &&
-           abs(newFrame.height - current.height) < 1 {
-            return
-        }
-
-        sessionLog("applyWindowFrame: setFrame \(NSStringFromRect(newFrame))")
-        window.setFrame(newFrame, display: true)
+    /// Move the window to its resolved placement, on `fallback` when none of its remembered
+    /// displays is connected (see `WindowPlacementTracker.place`).
+    func placeWindow(fallback: NSScreen?) {
+        placementTracker?.place(fallback: fallback)
     }
 
     /// The toolbar defaults a group inherits when its node doesn't override them.
@@ -901,6 +868,8 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         }
     }
 
+    /// Configure the window from `config`. Placements only update what the window remembers;
+    /// the caller places it (a new window must wait for SwiftUI's first layout pass).
     func apply(_ config: WindowConfig) {
         if isZoomed {
             isZoomed = false
@@ -911,6 +880,10 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         focusable = config.focusable ?? true
         personalization = config.personalization?.normalized
         styleOverride = config.style
+        if let id = config.id { windowID = id }
+        if let title = config.title { self.title = title }
+        if let initialDir = config.initialDir { self.initialDir = initialDir }
+        if let placements = config.placements { placementTracker?.setPlacements(placements) }
         applyScene(config)
         if let value = config.alwaysOnTop, value != alwaysOnTop {
             alwaysOnTop = value
@@ -921,7 +894,6 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         if let value = config.trafficLightsHidden {
             trafficLightsHidden = value
         }
-        applyWindowFrame(config)
     }
 
     deinit {

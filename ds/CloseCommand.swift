@@ -7,13 +7,14 @@ class CloseCommand: Command {
     let longDescription = """
         Usage: ds close [name | config-path]
 
-        Close workspace windows managed by configs in the current directory.
+        Close the open windows described by configs in the current directory.
 
-        When called without arguments, closes all windows opened from
-        .deepscape/. When called with a name (e.g. 'app'), closes the
-        window for .deepscape/app.json. When called with a path ending
-        in .json, closes the window for that specific config file. Both
-        absolute and relative paths are supported.
+        A window is closed when its id appears in a config's windows, so a
+        config without ids closes nothing. When called without arguments,
+        uses all configs in .deepscape/. When called with a name (e.g.
+        'app'), uses .deepscape/app.json. When called with a path ending
+        in .json, uses that specific config file. Both absolute and
+        relative paths are supported.
         """
 
     func run(arguments: [String]) throws {

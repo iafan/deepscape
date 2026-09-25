@@ -498,7 +498,7 @@ class PluginManager {
                 return false
             }
             if hasPluginTab {
-                sessionLog("PluginManager: notifying controller (configPath=\(controller.configPath ?? "nil")) of \(appName) restart")
+                sessionLog("PluginManager: notifying window \(controller.windowID) of \(appName) restart")
                 controller.pluginReloadToken = UUID()
             }
         }

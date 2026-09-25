@@ -3,9 +3,9 @@
 //  Deepscape
 //
 //  Export and import of window / tab layouts as JSON. Export serializes the live
-//  pane tree back into the same `WindowConfig` / `PaneConfig` shape used by
+//  pane tree back into the same `Workspace` / `PaneConfig` shape used by
 //  workspace configs (capturing navigated browser URLs and live split ratios);
-//  import reads either form back and builds a new window or a new tab.
+//  import reads either form back and builds new windows or a new tab.
 //
 
 import AppKit
@@ -16,18 +16,24 @@ extension WindowController {
 
     // MARK: - Menu actions
 
-    /// Save the entire window's layout (its pane tree, frame, and window flags) to JSON.
+    /// Save the entire window's layout (its pane tree, placements, and window flags) to JSON,
+    /// as a one-window workspace. It keeps the window's id, so opening the file with `ds open`
+    /// updates this window while it's open.
     func exportWindowLayout() {
-        guard let data = encodeJSON(currentWindowConfig()) else { return }
+        guard let data = Workspace(windows: [currentWindowConfig()]).layoutJSON() else { return }
         presentSavePanel(data: data, suggestedName: "window-layout")
     }
 
-    /// The whole window's live layout as a `WindowConfig` (its pane tree, frame, and
-    /// window flags). Shared by export (to file), copy (to clipboard), and the session.
+    /// The whole window's live layout as a `WindowConfig` (its identity, pane tree,
+    /// placements, and window flags). Shared by export (to file), copy (to clipboard), and
+    /// the session.
     func currentWindowConfig() -> WindowConfig {
         WindowConfig(
+            id: windowID,
+            title: title,
+            initialDir: initialDir,
+            placements: placementTracker.flatMap { $0.placements.isEmpty ? nil : $0.placements },
             scene: paneConfig(from: rootPane, title: nil),
-            window: currentWindowFrame(),
             alwaysOnTop: alwaysOnTop ? true : nil,
             focusable: focusable ? nil : false,
             trafficLightsHidden: trafficLightsHidden ? true : nil,
@@ -37,13 +43,12 @@ extension WindowController {
         )
     }
 
-    /// Open a JSON layout file as a brand-new window. Accepts a full window layout or a
-    /// bare tab/pane layout (which becomes the new window's content).
+    /// Open a JSON layout file as brand-new windows. Accepts a workspace or a bare tab/pane
+    /// layout (which becomes the new window's content).
     func importWindowLayout() {
         presentOpenPanel { [weak self] data in
-            guard let self, let config = self.decodeWindowConfig(from: data) else { return }
-            WindowManager.shared.createWindow(config: config)
-            NSApp.activate(ignoringOtherApps: true)
+            guard let self, let windows = self.decodeWindows(from: data) else { return }
+            self.openAsNewWindows(windows)
         }
     }
 
@@ -51,7 +56,7 @@ extension WindowController {
     /// to JSON.
     func exportCurrentTabLayout() {
         guard let tab = activeGroup.selectedTab else { return }
-        guard let data = encodeJSON(tabConfig(from: tab)) else { return }
+        guard let data = tabConfig(from: tab).layoutJSON() else { return }
         presentSavePanel(data: data, suggestedName: sanitizedFileName(tab.title, fallback: "tab-layout"))
     }
 
@@ -66,24 +71,33 @@ extension WindowController {
 
     // MARK: - Clipboard
 
-    /// Copy the whole window's layout to the clipboard as JSON.
+    /// Copy the whole window's layout to the clipboard as JSON (a one-window workspace).
     func copyWindowLayout() {
-        guard let data = encodeJSON(currentWindowConfig()) else { return }
+        guard let data = Workspace(windows: [currentWindowConfig()]).layoutJSON() else { return }
         writeLayoutToPasteboard(data)
     }
 
-    /// Paste a layout from the clipboard as a brand-new window. Accepts a full window
-    /// layout or a bare tab/pane layout (which becomes the new window's content).
+    /// Paste a layout from the clipboard as brand-new windows. Accepts a workspace or a bare
+    /// tab/pane layout (which becomes the new window's content).
     func pasteWindowLayout() {
         guard let data = readLayoutFromPasteboard(),
-              let config = decodeWindowConfig(from: data) else { return }
-        WindowManager.shared.createWindow(config: config)
+              let windows = decodeWindows(from: data) else { return }
+        openAsNewWindows(windows)
+    }
+
+    /// Open each window as a copy: its id is dropped, so a layout copied from an open window
+    /// duplicates it instead of updating it in place.
+    private func openAsNewWindows(_ windows: [WindowConfig]) {
+        for var config in windows {
+            config.id = nil
+            WindowManager.shared.createWindow(config: config)
+        }
         NSApp.activate(ignoringOtherApps: true)
     }
 
     /// Copy the current (selected) tab's content to the clipboard as JSON.
     func copyCurrentTabLayout() {
-        guard let tab = activeGroup.selectedTab, let data = encodeJSON(tabConfig(from: tab)) else { return }
+        guard let tab = activeGroup.selectedTab, let data = tabConfig(from: tab).layoutJSON() else { return }
         writeLayoutToPasteboard(data)
     }
 
@@ -276,8 +290,8 @@ extension WindowController {
             content = .terminal(.init(
                 command: t.command,
                 // When an initial directory is set it always wins, so the live cwd is moot — skip it.
-                workingDirectory: t.initialWorkingDirectory != nil ? nil : (tabID.map { livePwd(forTab: $0, surface: surface) } ?? t.workingDirectory),
-                initialWorkingDirectory: t.initialWorkingDirectory,
+                currentDir: t.initialDir != nil ? nil : (tabID.map { livePwd(forTab: $0, surface: surface) } ?? t.currentDir),
+                initialDir: t.initialDir,
                 autorun: t.autorun ? true : nil,
                 sendSequence: t.sendSequence
             ))
@@ -308,57 +322,43 @@ extension WindowController {
     /// stored directory. Non-terminal surfaces keep their stored value.
     private func livePwd(forTab tabID: UUID, surface: Surface) -> String? {
         guard let terminal = surface.terminal else { return nil }
-        return tabViewStore?.terminalContainer(for: surface.id)?.currentPwd ?? terminal.workingDirectory
-    }
-
-    /// The window's current frame in the same coordinate convention `applyWindowFrame`
-    /// reads: x/y are offsets from the screen's visible-frame top-left, in points.
-    private func currentWindowFrame() -> WindowConfig.WindowFrame? {
-        guard let window else { return nil }
-        let visible = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? window.frame
-        // Undo the inset applyWindowFrame will re-apply, so the layout round-trips.
-        let inset = CGFloat(AppSettings.shared.windowInset.intValue)
-        let base = window.frame.insetBy(dx: -inset, dy: -inset)
-        let x = base.origin.x - visible.origin.x
-        let y = visible.origin.y + visible.height - base.origin.y - base.height
-        return WindowConfig.WindowFrame(
-            x: .points(Double(x)),
-            y: .points(Double(y)),
-            width: .points(Double(base.width)),
-            height: .points(Double(base.height))
-        )
+        return tabViewStore?.terminalContainer(for: surface.id)?.currentPwd ?? terminal.currentDir
     }
 
     // MARK: - Parsing (config <- data)
 
-    /// A layout file is a full `WindowConfig` unless its top level is a pane node
-    /// (identified by a `type` discriminator), in which case it's a bare `PaneConfig`.
+    /// A layout file is a `Workspace` unless its top level is a pane node (identified by a
+    /// `type` discriminator), in which case it's a bare `PaneConfig`.
     private func topLevelIsPaneConfig(_ data: Data) -> Bool {
         (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["type"] is String
     }
 
-    /// Decode a window layout, wrapping a bare pane layout as the window's scene. Returns
+    /// Decode a layout's windows, wrapping a bare pane layout as one window's scene. Returns
     /// nil and logs the reason when the data isn't a valid layout, so callers do nothing.
-    private func decodeWindowConfig(from data: Data) -> WindowConfig? {
+    private func decodeWindows(from data: Data) -> [WindowConfig]? {
         do {
             if topLevelIsPaneConfig(data) {
-                return WindowConfig(scene: try JSONDecoder().decode(PaneConfig.self, from: data))
+                return [WindowConfig(scene: try JSONDecoder().decode(PaneConfig.self, from: data))]
             }
-            return try JSONDecoder().decode(WindowConfig.self, from: data)
+            return try JSONDecoder().decode(Workspace.self, from: data).windows
         } catch {
             sessionLog("WindowController: ignoring invalid layout: \(error)")
             return nil
         }
     }
 
-    /// Decode a pane layout, unwrapping a full window layout's scene when given one.
+    /// Decode a pane layout, unwrapping a workspace's first window's scene when given one.
     /// Returns nil and logs the reason when the data isn't a valid layout.
     private func decodePaneConfig(from data: Data) -> PaneConfig? {
         do {
             if topLevelIsPaneConfig(data) {
                 return try JSONDecoder().decode(PaneConfig.self, from: data)
             }
-            return try JSONDecoder().decode(WindowConfig.self, from: data).sceneNode
+            guard let window = try JSONDecoder().decode(Workspace.self, from: data).windows.first else {
+                sessionLog("WindowController: ignoring layout with no windows")
+                return nil
+            }
+            return window.sceneNode
         } catch {
             sessionLog("WindowController: ignoring invalid layout: \(error)")
             return nil
@@ -381,12 +381,6 @@ extension WindowController {
             return nil
         }
         return string.data(using: .utf8)
-    }
-
-    private func encodeJSON<T: Encodable>(_ value: T) -> Data? {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .withoutEscapingSlashes]
-        return try? encoder.encode(value)
     }
 
     /// Strip path separators from a tab title so it's usable as a suggested file name.

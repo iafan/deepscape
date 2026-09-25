@@ -163,24 +163,35 @@ enum DimensionValue: Codable, Equatable {
         case .points(let v):
             try container.encode(v)
         case .percent(let p):
-            try container.encode("\(p)%")
+            // At most 3 decimal places, trailing zeros trimmed: "50%", "33.333%".
+            var digits = String(format: "%.3f", p)
+            while digits.hasSuffix("0") { digits.removeLast() }
+            if digits.hasSuffix(".") { digits.removeLast() }
+            try container.encode("\(digits)%")
         case .fraction(let num, let den):
             try container.encode("\(num)/\(den)")
         }
     }
 }
 
+/// One window: its identity, where it goes, and its content. The element of a `Workspace` —
+/// the same shape in `session.json`, project configs and exported layouts.
 struct WindowConfig: Codable {
-    struct WindowFrame: Codable {
-        var x: DimensionValue?
-        var y: DimensionValue?
-        var width: DimensionValue?
-        var height: DimensionValue?
-    }
-    /// The window's content: a uniform node tree (surface / split / group). Toolbar
-    /// chrome lives on the group nodes, not the window. Absent means an empty group.
-    var scene: PaneConfig?
-    var window: WindowFrame?
+    /// The window's stable identity. Opening a config updates the open window with this id
+    /// instead of creating another; absent means the config opens a new window every time.
+    var id: UUID?
+    /// The window's title. Absent in a session means untitled; a config that omits it gets its
+    /// file name when loaded.
+    var title: String?
+    /// The window's starting directory — the window-level counterpart of a terminal surface's
+    /// `initialDir`. Terminals without their own start in it, and it's the project that
+    /// `DS_PATH` / `DS_PORT_BASE`, per-project plugin instances and the web scheme handler
+    /// resolve against. A config that omits it gets the config's own project (the parent of
+    /// `.deepscape/`).
+    var initialDir: String?
+    /// Where the window goes on each display it has lived on, most preferred first. See
+    /// `WindowPlacements` for how one is chosen.
+    var placements: [WindowPlacement]?
     var alwaysOnTop: Bool?
     var focused: Bool?
     var focusable: Bool?
@@ -192,19 +203,22 @@ struct WindowConfig: Codable {
     /// global style and each content type's own default.
     var style: String?
     var apps: [String: AppOverride]?
+    /// The window's content: a uniform node tree (surface / split / group). Toolbar
+    /// chrome lives on the group nodes, not the window. Absent means an empty group.
+    var scene: PaneConfig?
 
     private enum CodingKeys: String, CodingKey {
-        case scene, window, alwaysOnTop, focused, focusable, trafficLightsHidden
-        case personalize
-        /// Legacy key (pre-"Personalize"); decoded as a gradient personalization.
-        case accentColors
-        case style
-        case apps
+        case id, title, initialDir, placements, alwaysOnTop, focused, focusable, trafficLightsHidden
+        case personalization = "personalize"
+        case style, apps, scene
     }
 
     init(
+        id: UUID? = nil,
+        title: String? = nil,
+        initialDir: String? = nil,
+        placements: [WindowPlacement]? = nil,
         scene: PaneConfig? = nil,
-        window: WindowFrame? = nil,
         alwaysOnTop: Bool? = nil,
         focused: Bool? = nil,
         focusable: Bool? = nil,
@@ -213,8 +227,11 @@ struct WindowConfig: Codable {
         style: String? = nil,
         apps: [String: AppOverride]? = nil
     ) {
+        self.id = id
+        self.title = title
+        self.initialDir = initialDir
+        self.placements = placements
         self.scene = scene
-        self.window = window
         self.alwaysOnTop = alwaysOnTop
         self.focused = focused
         self.focusable = focusable
@@ -228,37 +245,6 @@ struct WindowConfig: Codable {
     /// config omits `scene`.
     var sceneNode: PaneConfig {
         scene ?? .group(PaneConfig.GroupConfig(children: []))
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        scene = try container.decodeIfPresent(PaneConfig.self, forKey: .scene)
-        window = try container.decodeIfPresent(WindowFrame.self, forKey: .window)
-        alwaysOnTop = try container.decodeIfPresent(Bool.self, forKey: .alwaysOnTop)
-        focused = try container.decodeIfPresent(Bool.self, forKey: .focused)
-        focusable = try container.decodeIfPresent(Bool.self, forKey: .focusable)
-        trafficLightsHidden = try container.decodeIfPresent(Bool.self, forKey: .trafficLightsHidden)
-        if let personalize = try container.decodeIfPresent(Personalization.self, forKey: .personalize) {
-            personalization = personalize
-        } else if let legacy = try container.decodeIfPresent(GradientColors.self, forKey: .accentColors) {
-            // Legacy `accentColors` (pre-"Personalize") was always a gradient.
-            personalization = Personalization(background: .gradient(legacy))
-        }
-        style = try container.decodeIfPresent(String.self, forKey: .style)
-        apps = try container.decodeIfPresent([String: AppOverride].self, forKey: .apps)
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encodeIfPresent(scene, forKey: .scene)
-        try container.encodeIfPresent(window, forKey: .window)
-        try container.encodeIfPresent(alwaysOnTop, forKey: .alwaysOnTop)
-        try container.encodeIfPresent(focused, forKey: .focused)
-        try container.encodeIfPresent(focusable, forKey: .focusable)
-        try container.encodeIfPresent(trafficLightsHidden, forKey: .trafficLightsHidden)
-        try container.encodeIfPresent(personalization, forKey: .personalize)
-        try container.encodeIfPresent(style, forKey: .style)
-        try container.encodeIfPresent(apps, forKey: .apps)
     }
 
     /// Resolves a URL that may be relative to the config directory.
@@ -277,15 +263,22 @@ struct WindowConfig: Codable {
         return URL(fileURLWithPath: absolutePath)
     }
 
-    /// Expands {{DS_FOLDER_ID}} and {{DS_PORT_BASE}} macros and resolves paths that may be
-    /// given relative to the config file's directory: tab URLs, inject-script paths, path
-    /// args, and the personalization image.
-    mutating func resolveRelativePaths(
-        configPath: String,
+    /// Settles a window loaded from the config file at `configPath`: fills the title (the file
+    /// name) and `initialDir` (the parent of `.deepscape/`) when omitted, resolves a relative
+    /// `initialDir`, expands {{DS_FOLDER_ID}} and {{DS_PORT_BASE}} macros against the project,
+    /// and resolves paths given relative to the config file's directory: tab URLs,
+    /// inject-script paths, path args, and the personalization image.
+    mutating func resolveForConfigFile(
+        at configPath: String,
         resolvePathsForApp: (_ appName: String, _ projectDir: String?) -> [String] = { _, _ in [] }
     ) {
         let configDir = (configPath as NSString).deletingLastPathComponent
-        let projectDir = (configDir as NSString).deletingLastPathComponent
+        if title == nil {
+            title = ((configPath as NSString).lastPathComponent as NSString).deletingPathExtension
+        }
+        let projectDir = initialDir.map { Self.resolvePath($0, configDir: configDir) }
+            ?? (configDir as NSString).deletingLastPathComponent
+        initialDir = projectDir
         let resolve: (PaneConfig.SurfaceConfig) -> PaneConfig.SurfaceConfig = { surface in
             Self.resolveSurfaceConfig(surface, configDir: configDir, projectDir: projectDir,
                                       resolvePathsForApp: resolvePathsForApp)

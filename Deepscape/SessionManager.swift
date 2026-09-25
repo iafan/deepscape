@@ -4,10 +4,9 @@
 //
 //  Persists the set of open windows to ~/.deepscape/session.json (session-debug.json for a
 //  debug build, so it never clobbers a stable copy's layout) and restores them at
-//  launch. A single file mirrors the currently-open windows, in front-to-back order:
-//  a config-backed window is stored as a path reference (reopened from its project file,
-//  keeping live-reload), while an ad-hoc window is stored as its full inline layout.
-//  Empty default windows (a lone "new" chooser) aren't persisted.
+//  launch. The file is a `Workspace` — the same shape as a project config — holding every
+//  open window inline with its live state, back-to-front. Empty default windows (a lone
+//  "new" chooser) aren't persisted.
 //
 
 import AppKit
@@ -16,13 +15,6 @@ import UniformTypeIdentifiers
 
 final class SessionManager {
     static let shared = SessionManager()
-
-    private struct SessionFile: Codable { var windows: [Entry] }
-    /// One window: either a reference to a project config, or an inline ad-hoc layout.
-    private struct Entry: Codable {
-        var configPath: String?
-        var layout: WindowConfig?
-    }
 
     /// Suppresses saves while the app is quitting, so windows closing during termination
     /// don't erase the session we want to restore next launch.
@@ -93,7 +85,7 @@ final class SessionManager {
     /// Write the current open windows to the session file immediately, front-to-back so
     /// z-order is restored (the frontmost window is created last, ending up on top).
     private func saveNow() {
-        guard let data = encodeSession(currentEntries()) else {
+        guard let data = currentWorkspace().layoutJSON() else {
             sessionLog("SessionManager: failed to save session")
             return
         }
@@ -105,30 +97,18 @@ final class SessionManager {
         }
     }
 
-    /// Snapshot the currently-open windows as session entries, front-to-back so z-order is
-    /// restored (the frontmost window is created last, ending up on top). Config-backed
-    /// windows are stored as path references; ad-hoc windows as their full inline layout;
-    /// empty default windows are skipped.
-    private func currentEntries() -> [Entry] {
+    /// Snapshot the currently-open windows, back-to-front so z-order is restored (the
+    /// frontmost window is created last, ending up on top). Empty default windows are skipped.
+    private func currentWorkspace() -> Workspace {
         let ordered = NSApp.orderedWindows.reversed().compactMap { window in
             WindowController.allControllers.first { $0.window === window }
         }
-        return ordered.compactMap { controller in
+        return Workspace(windows: ordered.compactMap { controller in
             // Privacy windows are ephemeral by definition — never persist or restore them,
             // or we'd try to rehydrate a session whose in-memory store no longer exists.
-            guard !controller.isPrivacy else { return nil }
-            if let path = controller.configPath {
-                return Entry(configPath: path, layout: nil)
-            }
-            guard !controller.isEmptyDefault else { return nil }
-            return Entry(configPath: nil, layout: controller.currentWindowConfig())
-        }
-    }
-
-    private func encodeSession(_ entries: [Entry]) -> Data? {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .withoutEscapingSlashes]
-        return try? encoder.encode(SessionFile(windows: entries))
+            guard !controller.isPrivacy, !controller.isEmptyDefault else { return nil }
+            return controller.currentWindowConfig()
+        })
     }
 
     // MARK: - Restore
@@ -139,37 +119,26 @@ final class SessionManager {
     func restoreIfNeeded() -> Bool {
         guard WindowController.allControllers.allSatisfy({ $0.window == nil }) else { return false }
         guard let data = try? Data(contentsOf: sessionURL) else { return false }
-        guard let session = try? JSONDecoder().decode(SessionFile.self, from: data),
-              !session.windows.isEmpty else { return false }
+        let session: Workspace
+        do {
+            session = try JSONDecoder().decode(Workspace.self, from: data)
+        } catch {
+            sessionLog("SessionManager: ignoring unreadable session: \(error)")
+            return false
+        }
+        guard !session.windows.isEmpty else { return false }
 
-        let restored = openWindows(from: session)
+        let restored = WindowManager.shared.open(session.windows).count
         sessionLog("SessionManager: restored \(restored) of \(session.windows.count) window(s)")
         if restored > 0 { NSApp.activate(ignoringOtherApps: true) }
         return restored > 0
-    }
-
-    /// Open every window a session file describes, front-to-back, without touching any
-    /// window already open. Config-backed entries reopen from their project file (keeping
-    /// live-reload); inline entries create an ad-hoc window. Returns how many opened.
-    @discardableResult
-    private func openWindows(from session: SessionFile) -> Int {
-        var opened = 0
-        for entry in session.windows {
-            if let path = entry.configPath {
-                if ConfigSyncManager.shared.restoreConfigWindow(path: path) { opened += 1 }
-            } else if let layout = entry.layout {
-                WindowManager.shared.createWindow(config: layout)
-                opened += 1
-            }
-        }
-        return opened
     }
 
     // MARK: - Manual export / import
 
     /// Save the current session (all open windows) to a JSON file the user picks.
     func exportSession() {
-        guard let data = encodeSession(currentEntries()) else {
+        guard let data = currentWorkspace().layoutJSON() else {
             sessionLog("SessionManager: session export failed to encode")
             return
         }
@@ -193,23 +162,23 @@ final class SessionManager {
         }
     }
 
-    /// Open a session JSON file the user picks, adding its windows to the ones already
-    /// open (nothing existing is closed).
+    /// Open a session JSON file the user picks, merging its windows into the ones already
+    /// open (see `WindowManager.open`; nothing existing is closed).
     func importSession() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = false
-        let complete: (NSApplication.ModalResponse) -> Void = { [weak self] response in
+        let complete: (NSApplication.ModalResponse) -> Void = { response in
             guard response == .OK, let url = panel.url else { return }
             guard let data = try? Data(contentsOf: url) else {
                 sessionLog("SessionManager: could not read session file at \(url.path)")
                 return
             }
-            guard let session = try? JSONDecoder().decode(SessionFile.self, from: data) else {
+            guard let session = try? JSONDecoder().decode(Workspace.self, from: data) else {
                 sessionLog("SessionManager: ignoring invalid session file at \(url.path)")
                 return
             }
-            let opened = self?.openWindows(from: session) ?? 0
+            let opened = WindowManager.shared.open(session.windows).count
             sessionLog("SessionManager: imported \(opened) window(s) from \(url.path)")
             if opened > 0 { NSApp.activate(ignoringOtherApps: true) }
         }

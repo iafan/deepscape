@@ -9,7 +9,7 @@
 //
 //  A surface is exactly one kind at a time, so the kind-specific fields live in
 //  per-kind payloads on the `content` enum (rather than a flat bag of optionals
-//  where a browser could carry a `workingDirectory`). Shared metadata — the
+//  where a browser could carry a `currentDir`). Shared metadata — the
 //  identity and macro `args` every kind needs — stays on the surface itself. Read
 //  or mutate kind-specific state through the typed `browser` / `terminal`
 //  accessors, which are nil for the wrong kind.
@@ -52,11 +52,11 @@ struct Surface: Equatable, Identifiable {
         /// The URL a browser tab loads — the seed set explicitly by the user (config, or the
         /// Edit dialog). Never overwritten by live navigation. When set it always wins: the
         /// tab reopens at this URL and the live `currentUrl` is not even persisted. Analogous
-        /// to a terminal's `initialWorkingDirectory`.
+        /// to a terminal's `initialDir`.
         var initialUrl: URL?
         /// A browser tab's live location, snapshotted on save so a restored tab reopens where
         /// it was left (redirects and link clicks included). Used only when `initialUrl` is
-        /// unset. Analogous to a terminal's `workingDirectory`; nil for a fresh tab.
+        /// unset. Analogous to a terminal's `currentDir`; nil for a fresh tab.
         var currentUrl: URL?
         /// Whether the web view loads immediately. When false (the default), the tab shows a
         /// "click to open" card with the URL and only loads it on click/Enter — the browser
@@ -81,12 +81,12 @@ struct Surface: Equatable, Identifiable {
         var command: String?
         /// Terminal current directory (absolute). Tracked live and persisted so a restored
         /// terminal reopens where it was left; nil falls back to the project directory /
-        /// shell default. Used only when `initialWorkingDirectory` is unset.
-        var workingDirectory: String?
+        /// shell default. Used only when `initialDir` is unset.
+        var currentDir: String?
         /// Terminal initial directory (absolute), set explicitly by the user. When set it
         /// always wins: the command always runs in this directory and the live
-        /// `workingDirectory` is not even persisted. nil falls back to the project directory.
-        var initialWorkingDirectory: String?
+        /// `currentDir` is not even persisted. nil falls back to the project directory.
+        var initialDir: String?
         /// When a `command` is set, whether it runs immediately. False shows a "click to run"
         /// card instead. No effect without a `command`.
         var autorun: Bool = false
@@ -121,8 +121,8 @@ struct Surface: Equatable, Identifiable {
         case .terminal(let t):
             self.content = .terminal(Terminal(
                 command: t.command,
-                workingDirectory: t.workingDirectory,
-                initialWorkingDirectory: t.initialWorkingDirectory,
+                currentDir: t.currentDir,
+                initialDir: t.initialDir,
                 autorun: t.autorun ?? false,
                 sendSequence: t.sendSequence
             ))

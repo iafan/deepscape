@@ -71,13 +71,12 @@ indirect enum PaneConfig: Codable, Equatable {
         struct Browser: Equatable {
             /// The URL a browser tab loads — the seed set explicitly by the user. Live
             /// navigation (redirects, link clicks) never changes this. When set it always
-            /// wins and `currentUrl` is omitted on save. Analogous to `initialWorkingDirectory`
-            /// for terminals.
+            /// wins and `currentUrl` is omitted on save. Analogous to `initialDir` for terminals.
             var initialUrl: URL?
             /// A browser tab's live location, written automatically on save so a restored tab
             /// reopens where it was left. Used only when `initialUrl` is unset (and omitted on
             /// save when it is set). Machine-managed (not authored by hand); analogous to
-            /// `workingDirectory` for terminals.
+            /// `currentDir` for terminals.
             var currentUrl: URL?
             /// Whether the web view loads immediately. Defaults to false (omitted): the tab
             /// shows a "click to open" card that loads the URL only on click. The browser
@@ -93,13 +92,11 @@ indirect enum PaneConfig: Codable, Equatable {
             var command: String?
             /// Terminal current directory (absolute path). Written automatically on save,
             /// capturing the shell's live directory; restores a session where it was left.
-            /// Used only when `initialWorkingDirectory` is unset (and omitted on save when it
-            /// is set).
-            var workingDirectory: String?
+            /// Used only when `initialDir` is unset (and omitted on save when it is set).
+            var currentDir: String?
             /// Terminal initial directory (absolute path), set explicitly by the user. When
-            /// set it always wins: the session starts here and `workingDirectory` is omitted
-            /// on save.
-            var initialWorkingDirectory: String?
+            /// set it always wins: the session starts here and `currentDir` is omitted on save.
+            var initialDir: String?
             /// When a `command` is set, whether it runs immediately on surface creation.
             /// Defaults to false (omitted): the terminal shows a "click to run" card and
             /// only starts the command when the user clicks. Ignored without a `command`.
@@ -108,8 +105,8 @@ indirect enum PaneConfig: Codable, Equatable {
         }
 
         private enum CodingKeys: String, CodingKey {
-            case title, autoTitle, kind, initialUrl, currentUrl, command, workingDirectory,
-                 initialWorkingDirectory, autorun, autoOpen, sendSequence, injectScripts, id, args, style,
+            case title, autoTitle, kind, initialUrl, currentUrl, command, currentDir,
+                 initialDir, autorun, autoOpen, sendSequence, injectScripts, id, args, style,
                  detachLinkID
         }
 
@@ -147,8 +144,8 @@ indirect enum PaneConfig: Codable, Equatable {
             case .terminal:
                 content = .terminal(Terminal(
                     command: try container.decodeIfPresent(String.self, forKey: .command),
-                    workingDirectory: try container.decodeIfPresent(String.self, forKey: .workingDirectory),
-                    initialWorkingDirectory: try container.decodeIfPresent(String.self, forKey: .initialWorkingDirectory),
+                    currentDir: try container.decodeIfPresent(String.self, forKey: .currentDir),
+                    initialDir: try container.decodeIfPresent(String.self, forKey: .initialDir),
                     autorun: try container.decodeIfPresent(Bool.self, forKey: .autorun),
                     sendSequence: try container.decodeIfPresent([SendStep].self, forKey: .sendSequence)
                 ))
@@ -185,8 +182,8 @@ indirect enum PaneConfig: Codable, Equatable {
                 try container.encodeIfPresent(b.injectScripts?.map(\.absoluteString), forKey: .injectScripts)
             case .terminal(let t):
                 try container.encodeIfPresent(t.command, forKey: .command)
-                try container.encodeIfPresent(t.workingDirectory, forKey: .workingDirectory)
-                try container.encodeIfPresent(t.initialWorkingDirectory, forKey: .initialWorkingDirectory)
+                try container.encodeIfPresent(t.currentDir, forKey: .currentDir)
+                try container.encodeIfPresent(t.initialDir, forKey: .initialDir)
                 try container.encodeIfPresent(t.autorun, forKey: .autorun)
                 try container.encodeIfPresent(t.sendSequence, forKey: .sendSequence)
             }

@@ -37,8 +37,10 @@ extension WindowController {
             root: root,
             activeGroupID: activeCloneID ?? activeGroupID,
             rootGroupID: rootCloneID ?? rootGroup.id,
-            configPath: configPath,
+            title: title,
+            initialDir: initialDir,
             frame: window?.frame,
+            placements: placementTracker?.placements ?? [],
             alwaysOnTop: alwaysOnTop,
             focusable: focusable,
             trafficLightsHidden: trafficLightsHidden,
@@ -78,7 +80,9 @@ extension WindowController {
         rootPaneToken = UUID()
 
         // Window-level attributes (mirrors WindowController.apply, minus scene handling).
-        configPath = snapshot.configPath
+        title = snapshot.title
+        initialDir = snapshot.initialDir
+        placementTracker?.setPlacements(snapshot.placements)
         apps = snapshot.apps
         focusable = snapshot.focusable
         personalization = snapshot.personalization

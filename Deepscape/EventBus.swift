@@ -12,7 +12,6 @@ struct Event: Identifiable {
     let id: UUID
     let type: String
     let sourceTabID: UUID?
-    let configPath: String?
     let payload: [String: String]
     let timestamp: Date
 
@@ -44,7 +43,6 @@ class EventBus: ObservableObject {
     func post(
         type: String,
         sourceTabID: UUID? = nil,
-        configPath: String? = nil,
         payload: [String: String] = [:],
         persist: Bool = true
     ) {
@@ -52,11 +50,10 @@ class EventBus: ObservableObject {
             id: UUID(),
             type: type,
             sourceTabID: sourceTabID,
-            configPath: configPath,
             payload: payload,
             timestamp: Date()
         )
-        sessionLog("EventBus: \(type) from tab \(sourceTabID?.uuidString ?? "nil") config: \(configPath ?? "nil") persist: \(persist) — \(payload)")
+        sessionLog("EventBus: \(type) from tab \(sourceTabID?.uuidString ?? "nil") persist: \(persist) — \(payload)")
         if persist { events.append(event) }
         published.send(event)
     }

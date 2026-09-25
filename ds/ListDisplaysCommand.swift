@@ -26,15 +26,8 @@ class ListDisplaysCommand: Command {
             let pixelH = Int(frame.height * backing)
             let name = screen.localizedName
             let isMain = (index == 0)
-            let displayID = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
-            var uuidString = ""
-            if let displayID,
-               let uuid = CGDisplayCreateUUIDFromDisplayID(displayID)?.takeRetainedValue() {
-                uuidString = CFUUIDCreateString(nil, uuid) as String
-            }
-
-            print("{\(displayID ?? 0)} \(name)\(isMain ? " (main)" : "")")
-            print("    uuid: \(uuidString)")
+            print("{\(screen.displayID ?? 0)} \(name)\(isMain ? " (main)" : "")")
+            print("    uuid: \(screen.displayUUID ?? "")")
             print("    \(Int(frame.width))x\(Int(frame.height)) @ \(Int(backing))x (\(pixelW)x\(pixelH) px)")
             print("    origin: (\(Int(frame.origin.x)), \(Int(frame.origin.y)))")
             print("    visible: \(Int(visible.width))x\(Int(visible.height)) at (\(Int(visible.origin.x)), \(Int(visible.origin.y)))")

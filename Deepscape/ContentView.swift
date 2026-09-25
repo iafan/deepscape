@@ -28,12 +28,6 @@ struct ContentView: View, ThemeResolvingHost {
     var themeSelectedTab: Tab? { selectedTab }
     var themeInheritedScheme: ColorScheme? { windowScheme }
 
-    private var projectDir: String? {
-        guard let configPath = windowController.configPath else { return nil }
-        let configDir = (configPath as NSString).deletingLastPathComponent
-        return (configDir as NSString).deletingLastPathComponent
-    }
-
     var body: some View {
         windowContent
             .onChange(of: windowController.selectedTabID) { _, newID in
@@ -55,12 +49,12 @@ struct ContentView: View, ThemeResolvingHost {
             }
             .onChange(of: windowController.reloadToken) { _, _ in
                 if let tab = selectedTab {
-                    tabViewStore.reloadView(for: tab, projectDir: projectDir)
+                    tabViewStore.reloadView(for: tab, projectDir: windowController.initialDir)
                 }
             }
             .onChange(of: windowController.pluginReloadToken) { _, _ in
                 for tab in windowController.allTabs {
-                    tabViewStore.updateView(for: tab, projectDir: projectDir)
+                    tabViewStore.updateView(for: tab, projectDir: windowController.initialDir)
                 }
             }
             .onChange(of: windowController.tabs) { _, _ in syncStore() }
@@ -170,7 +164,7 @@ struct ContentView: View, ThemeResolvingHost {
     /// drop find state for tabs that no longer exist. Used by both layouts.
     private func syncStore() {
         windowController.tabViewStore = tabViewStore
-        tabViewStore.projectDir = projectDir
+        tabViewStore.projectDir = windowController.initialDir
         tabViewStore.appOverrides = windowController.apps
         // Find state is keyed by tab id (per-window). Surface GC is global: the shared
         // registry reaps only surfaces no window references (union across all windows),
@@ -180,7 +174,7 @@ struct ContentView: View, ThemeResolvingHost {
         find.prune(validIDs: Set(windowController.allTabs.map(\.id)))
         SurfaceRegistry.shared.setNeedsGC()
         for tab in windowController.allTabs {
-            tabViewStore.updateView(for: tab, projectDir: projectDir)
+            tabViewStore.updateView(for: tab, projectDir: windowController.initialDir)
         }
     }
 
@@ -227,7 +221,6 @@ struct ContentView: View, ThemeResolvingHost {
                 EventBus.shared.post(
                     type: "notification",
                     sourceTabID: sourceTabID,
-                    configPath: windowController?.configPath,
                     payload: payload,
                     persist: false
                 )
@@ -236,7 +229,6 @@ struct ContentView: View, ThemeResolvingHost {
             EventBus.shared.post(
                 type: "notification",
                 sourceTabID: sourceTabID,
-                configPath: windowController?.configPath,
                 payload: payload
             )
         }
@@ -252,8 +244,7 @@ struct ContentView: View, ThemeResolvingHost {
             guard !onActiveTab else { return }
             EventBus.shared.post(
                 type: "dialog",
-                sourceTabID: windowController?.tabID(forSurface: surfaceID),
-                configPath: windowController?.configPath
+                sourceTabID: windowController?.tabID(forSurface: surfaceID)
             )
         }
         tabViewStore.onOpenNewTab = { [weak windowController] sourceSurfaceID, url, background in
@@ -278,7 +269,7 @@ struct ContentView: View, ThemeResolvingHost {
                 PaneTreeView(
                     node: windowController.rootPane,
                     store: tabViewStore,
-                    projectDir: projectDir,
+                    projectDir: windowController.initialDir,
                     windowController: windowController,
                     inheritedScheme: windowScheme
                 )

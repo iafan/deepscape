@@ -29,8 +29,10 @@ struct WindowLayoutSnapshot {
 
     // Window-level attributes (mirrors what `WindowController.apply` consumes), so a closed
     // window comes back configured, not just structured.
-    var configPath: String?
+    var title: String?
+    var initialDir: String?
     var frame: NSRect?
+    var placements: [WindowPlacement]
     var alwaysOnTop: Bool
     var focusable: Bool
     var trafficLightsHidden: Bool

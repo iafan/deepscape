@@ -1,7 +1,7 @@
 import Foundation
 
+/// The config files a `deepscape://open` / `close` URL names.
 struct ResolvedTarget {
-    var directory: String?
     var configPaths: [String]
 }
 
@@ -16,16 +16,16 @@ class URLResolver {
         let explicitConfig = queryItems.first(where: { $0.name == "config" })?.value
 
         if let explicitConfig {
-            return ResolvedTarget(directory: nil, configPaths: [explicitConfig])
+            return ResolvedTarget(configPaths: [explicitConfig])
         } else if let name, let cwd {
             let path = (cwd as NSString).appendingPathComponent(".deepscape/\(name).json")
-            return ResolvedTarget(directory: nil, configPaths: [path])
+            return ResolvedTarget(configPaths: [path])
         } else if let cwd {
             let dir = (cwd as NSString).appendingPathComponent(".deepscape")
             let paths = (try? FileManager.default.contentsOfDirectory(atPath: dir))?
                 .filter { $0.hasSuffix(".json") }.sorted()
                 .map { (dir as NSString).appendingPathComponent($0) } ?? []
-            return ResolvedTarget(directory: dir, configPaths: paths)
+            return ResolvedTarget(configPaths: paths)
         }
         return nil
     }

@@ -21,11 +21,7 @@ class ListDesktopsCommand: Command {
         // Build display UUID → screen name mapping
         var displayNames: [String: String] = [:]
         for screen in NSScreen.screens {
-            if let displayID = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,
-               let uuid = CGDisplayCreateUUIDFromDisplayID(displayID)?.takeRetainedValue() {
-                let uuidString = CFUUIDCreateString(nil, uuid) as String
-                displayNames[uuidString] = screen.localizedName
-            }
+            if let uuid = screen.displayUUID { displayNames[uuid] = screen.localizedName }
         }
 
         // Group by display

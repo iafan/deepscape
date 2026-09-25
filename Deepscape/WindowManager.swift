@@ -9,10 +9,9 @@ class WindowManager {
     static let shared = WindowManager()
 
     private var windows: [NSWindow] = []
-    /// Per-window frame restorers (keyed by window), kept alive for the window's lifetime.
-    private var frameRestorers: [ObjectIdentifier: WindowFrameRestorer] = [:]
-    /// The screen most recently used by a Deepscape window.
-    private var lastActiveScreen: NSScreen?
+    /// The screen of the Deepscape window that most recently became key: where a window opens
+    /// when none of its remembered displays is connected.
+    private(set) var lastActiveScreen: NSScreen?
     private var windowKeyObserver: NSObjectProtocol?
 
     private init() {
@@ -33,19 +32,18 @@ class WindowManager {
     /// live tab becomes its whole content (its surface, already in the shared registry,
     /// is reused — not recreated), installed synchronously so the surface is referenced
     /// here before the caller removes it from its source window.
-    /// `frame` (screen coords), when given, places the window there instead of the
-    /// config-derived default — used by drag-to-detach to open the new window exactly where
+    /// `frame` (screen coords), when given, places the window there instead of at its
+    /// resolved placement — used by drag-to-detach to open the new window exactly where
     /// its detach preview sat.
     /// `windowID`/`install` support layout undo/redo: recreating a closed window keeps its
     /// stable id and installs a captured snapshot synchronously (like `liveTab`) instead of
     /// applying a config, so its live surfaces are reused rather than rebuilt.
-    func createWindow(config: WindowConfig? = nil, configPath: String? = nil, liveTab: Tab? = nil,
+    func createWindow(config: WindowConfig? = nil, liveTab: Tab? = nil,
                       frame: NSRect? = nil, windowID: UUID? = nil, toolbarHidden: Bool = false,
                       profile: Profile? = nil,
                       install: ((WindowController) -> Void)? = nil) -> NSWindow {
         let windowController = WindowController()
         if let windowID { windowController.windowID = windowID }
-        windowController.configPath = configPath
         // Assign the default profile before applying the config, so tabs built during `apply`
         // are stamped with the right profile (default persistent, or a privacy profile).
         if let profile { windowController.profile = profile }
@@ -72,10 +70,9 @@ class WindowManager {
         window.setFrameAutosaveName("")
         windowController.install(on: window)
 
-        var resolvedConfig = config ?? WindowConfig(scene: .group(.init(children: [
+        let resolvedConfig = config ?? WindowConfig(scene: .group(.init(children: [
             .surface(.init(title: "New Tab", content: .new))
         ])))
-        ConfigSyncManager.shared.applyDefaultWindowFrame(to: &resolvedConfig)
         if let install {
             // Restore from a layout snapshot: install synchronously (no `apply`, whose async
             // scene reconcile would clobber it); the deferred block below applies the frame.
@@ -83,7 +80,7 @@ class WindowManager {
         } else if let liveTab {
             // Detached window: install the live tab synchronously (no `apply`, whose scene
             // path reconciles a placeholder New Tab in asynchronously and would clobber it).
-            // The window frame is still applied by the deferred applyWindowFrame below.
+            // The window is still placed by the deferred block below.
             windowController.adoptSingleTab(liveTab, toolbarHidden: toolbarHidden)
         } else {
             windowController.apply(resolvedConfig)
@@ -91,13 +88,6 @@ class WindowManager {
 
         windows.append(window)
         SessionManager.shared.windowOpened(windowController)
-        // Persist the frame on move/resize (it lives on NSWindow, not the model), and — via
-        // WindowFrameRestorer — put the window back to its intended size after a display
-        // reconfiguration (KVM switch / monitor unplug), which macOS shrinks but won't restore
-        // for a non-movable window.
-        frameRestorers[ObjectIdentifier(window)] = WindowFrameRestorer(window: window) {
-            SessionManager.shared.markDirty()
-        }
         NotificationCenter.default.addObserver(
             forName: NSWindow.willCloseNotification,
             object: window,
@@ -106,37 +96,29 @@ class WindowManager {
             guard let self else { return }
             let w = notification.object as! NSWindow
             if let controller = WindowController.allControllers.first(where: { $0.window === w }) {
-                sessionLog("WindowManager: window closed (configPath=\(controller.configPath ?? "nil"))")
+                sessionLog("WindowManager: window closed (\(controller.windowID))")
                 SessionManager.shared.windowClosed(controller)
                 // The closing window still appears in `allControllers` here (its weak entry
                 // clears on dealloc), so exclude it explicitly to reap its now-orphaned
                 // surfaces — those not shown in any other window — right away.
                 SurfaceRegistry.shared.gcUnreferenced(excluding: controller, destroyingCapturers: true)
             }
-            self.frameRestorers.removeValue(forKey: ObjectIdentifier(w))
             self.windows.removeAll { $0 === w }
         }
 
         // Show the window invisibly so SwiftUI can complete its initial
-        // layout pass (which overrides the frame). Then re-apply the
-        // configured frame and reveal.
+        // layout pass (which overrides the frame). Then place it and reveal.
         window.alphaValue = 0
         window.makeKeyAndOrderFront(nil)
 
-        // Place the window on the screen where Deepscape windows were last used,
-        // so the deferred applyWindowFrame uses that screen's visibleFrame.
-        if let target = lastActiveScreen, window.screen !== target {
-            sessionLog("WindowManager: moving new window to last active screen \(target.localizedName)")
-            window.setFrameOrigin(target.visibleFrame.origin)
-        }
-
-        DispatchQueue.main.async {
+        DispatchQueue.main.async { [weak self] in
             if let frame {
                 // Explicit detach/restore frame: place the window exactly where the drag
-                // preview sat (or where the snapshot recorded), bypassing the config default.
+                // preview sat (or where the snapshot recorded), bypassing its placements.
                 window.setFrame(frame, display: true)
-            } else if install == nil {
-                windowController.applyWindowFrame(resolvedConfig)
+                windowController.placementTracker?.adoptCurrentFrame()
+            } else {
+                windowController.placeWindow(fallback: self?.lastActiveScreen)
             }
             sessionLog("WindowManager: deferred frame=\(NSStringFromRect(window.frame))")
             window.alphaValue = 1
@@ -224,7 +206,6 @@ class WindowManager {
     @discardableResult
     func createWindowForRestore(_ snapshot: WindowLayoutSnapshot) -> NSWindow {
         createWindow(
-            configPath: snapshot.configPath,
             frame: snapshot.frame,
             windowID: snapshot.windowID,
             install: { $0.installWindowSnapshot(snapshot, applyFrame: false) }
@@ -236,79 +217,6 @@ class WindowManager {
 /// tab instead of the window. Closing a populated last tab replaces it with a
 /// fresh New Tab (the window stays open); a second Cmd+W — now on that lone New
 /// Tab — closes the window, matching the standard "close last tab, then window".
-/// Restores a window's frame after a display reconfiguration (KVM switch, monitor
-/// unplug/replug). On disconnect macOS shrinks the window to fit the surviving screen;
-/// for a non-movable window (ours is, so tab-strip drags don't move it) it then fails to
-/// restore the original frame when the display returns — leaving the window shrunk. We
-/// remember the last user-intended frame and re-apply it once a screen that can hold it
-/// comes back.
-final class WindowFrameRestorer {
-    private weak var window: NSWindow?
-    /// Last frame we believe the user (not the OS) chose — the one to restore to.
-    private var intendedFrame: NSRect?
-    private var commitWork: DispatchWorkItem?
-    private var reconcileWork: DispatchWorkItem?
-    private var observers: [NSObjectProtocol] = []
-    /// Called on every move/resize (used to mark the session dirty).
-    private let onGeometryChange: () -> Void
-
-    init(window: NSWindow, onGeometryChange: @escaping () -> Void) {
-        self.window = window
-        self.onGeometryChange = onGeometryChange
-        self.intendedFrame = window.frame
-        let nc = NotificationCenter.default
-        for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
-            observers.append(nc.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
-                self?.onGeometryChange()
-                self?.scheduleCommit()
-            })
-        }
-        observers.append(nc.addObserver(
-            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
-        ) { [weak self] _ in self?.handleScreenChange() })
-    }
-
-    deinit { observers.forEach { NotificationCenter.default.removeObserver($0) } }
-
-    /// After a move/resize settles, record the frame as user-intended — but only if it fits
-    /// its screen. An oversized frame (wider/taller than the screen) is the OS's shrink-to-fit
-    /// clamp, not a real choice, so we never adopt it as the restore target.
-    private func scheduleCommit() {
-        commitWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            guard let self, let window = self.window, let vf = window.screen?.visibleFrame else { return }
-            let f = window.frame
-            if f.width <= vf.width + 1, f.height <= vf.height + 1 { self.intendedFrame = f }
-        }
-        commitWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
-    }
-
-    /// A display was added/removed. The move/resize the OS just did (or is about to do) is not
-    /// a user choice, so drop any pending commit, then — once the arrangement settles — restore
-    /// the intended frame if the current screen can hold it.
-    private func handleScreenChange() {
-        commitWork?.cancel()
-        reconcileWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in self?.reconcile() }
-        reconcileWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
-    }
-
-    private func reconcile() {
-        guard let window, let intended = intendedFrame, let vf = window.screen?.visibleFrame else { return }
-        // Only restore if the current screen can hold the intended frame and we're not there.
-        guard intended.width <= vf.width + 1, intended.height <= vf.height + 1 else { return }
-        guard window.frame != intended else { return }
-        var target = intended
-        // The arrangement may have shifted the screen's origin; keep the window on-screen.
-        target.origin.x = min(max(target.origin.x, vf.minX), vf.maxX - target.width)
-        target.origin.y = min(max(target.origin.y, vf.minY), vf.maxY - target.height)
-        sessionLog("WindowFrameRestorer: restoring frame \(NSStringFromRect(target)) after display change")
-        window.setFrame(target, display: true)
-    }
-}
-
 class DeepscapeWindow: NSWindow {
     // A key the focused web content declines (a plain letter on a non-editable page, say) rides
     // the responder chain up to the window unconsumed, and `NSWindow`'s default `noResponder(for:)`
