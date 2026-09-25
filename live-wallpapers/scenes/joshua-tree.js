@@ -12,7 +12,7 @@
 // moon are never drawn, and clouds stay low, so UI can sit over the sky.
 (() => {
   const WP = window.Wallpaper;
-  const { el, lerp, fbm, rng, mix } = WP.util;
+  const { el, lerp, rng, along, needle, ring, silhouette, subpath, clockwise, scatterAlong } = WP.util;
   const C = WP.components;
 
   // Keyframes (hour of day → colors): warm sand and rust by day, a hot pink
@@ -32,16 +32,6 @@
   ];
 
   // ---- Shapes ----
-  const f1 = v => v.toFixed(1);
-  const subpath = pts => 'M' + pts.map(([x, y]) => `${f1(x)} ${f1(y)}`).join('L') + 'Z';
-  // Winds a polygon clockwise on screen, so every piece of a merged silhouette
-  // adds to the fill under the nonzero rule instead of cutting a hole.
-  function clockwise(pts) {
-    let area = 0;
-    pts.forEach(([x1, y1], i) => { const [x2, y2] = pts[(i + 1) % pts.length]; area += x1 * y2 - x2 * y1; });
-    return area >= 0 ? pts : pts.slice().reverse();
-  }
-
   // Rounded boulder: an ellipse with a lumpy outline and a flattened bottom
   // where it rests.
   function blob(cx, cy, rx, ry, rand) {
@@ -76,7 +66,7 @@
       rowY -= size * (0.22 + rand() * 0.08);
       rowW *= 0.6 + rand() * 0.15;
     }
-    return pieces.map(p => subpath(clockwise(p))).join('');
+    return silhouette(pieces);
   }
 
   // Creosote shrub: a low, lumpy dome.
@@ -96,13 +86,6 @@
     return [...left, ...right.reverse()];
   }
 
-  // Round knot filling a joint, where straight limb segments meeting at an
-  // angle would otherwise leave a wedge of background between them.
-  const knot = (cx, cy, r) => Array.from({ length: 12 }, (_, i) => {
-    const a = (i / 12) * Math.PI * 2;
-    return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
-  });
-
   // Leaf rosette at a branch tip: a starburst of stiff, pointed leaves aimed
   // along the branch (angle `ang`, 0 = up), longer on the outward side, with
   // shorter drooping dead leaves underneath.
@@ -119,23 +102,11 @@
     return pts;
   }
 
-  // Directions below are angles from straight up (0), clockwise, so a point
-  // `len` along angle `a` from (x, y) is (x + sin a · len, y − cos a · len).
-  const along = (x, y, a, len) => [x + Math.sin(a) * len, y - Math.cos(a) * len];
-
-  // A single thin leaf or fiber from (x, y) along angle `a`, `w` wide at the
-  // base and bending by `curl` radians toward its tip.
-  function needle(x, y, a, len, w, curl) {
-    const px = Math.cos(a) * w, py = Math.sin(a) * w;
-    const [mx, my] = along(x, y, a + curl * 0.5, len * 0.55), [tx, ty] = along(x, y, a + curl, len);
-    return [[x - px, y - py], [mx - px * 0.45, my - py * 0.45], [tx, ty], [mx + px * 0.45, my + py * 0.45], [x + px, y + py]];
-  }
-
   // Close-up rosette, as in life: a dense core bristling with thin, slightly
   // curving leaves at uneven angles and lengths, longest where the branch
   // points, and a skirt of dead leaves drooping from the branch end below it.
   function hairyRosette(cx, cy, R, ang, rand) {
-    const pieces = [knot(cx, cy, R * 0.3)];
+    const pieces = [ring(cx, cy, R * 0.3)];
     for (let i = 0, n = 56; i < n; i++) {
       const a = ang + (i / n) * Math.PI * 2 + (rand() - 0.5) * 0.35;
       const facing = Math.cos(a - ang);        // 1 = along the branch, -1 = back toward it
@@ -186,17 +157,17 @@
     const trunkH = h * (young ? 0.55 + rand() * 0.2 : 0.3 + rand() * 0.25), tw = h * 0.045;
     const tx = x + (rand() - 0.5) * 0.15 * trunkH, ty = base - trunkH;
     addLimb(x, base, tx, ty, tw, tw * 0.8);
-    pieces.push(knot(tx, ty, tw * 0.85));
+    pieces.push(ring(tx, ty, tw * 0.85));
     // A branch: two segments with a bend, then either a fork or a rosette.
     const grow = (x0, y0, ang, len, w, forks) => {
       const bend = (rand() - 0.5) * 0.5;
       const mx = x0 + Math.sin(ang) * len * 0.5, my = y0 - Math.cos(ang) * len * 0.5;
       const a2 = ang + bend, ex = mx + Math.sin(a2) * len * 0.5, ey = my - Math.cos(a2) * len * 0.5;
       addLimb(x0, y0, mx, my, w, w * 0.85);
-      pieces.push(knot(mx, my, w * 0.85));
+      pieces.push(ring(mx, my, w * 0.85));
       addLimb(mx, my, ex, ey, w * 0.85, w * 0.7);
       if (forks > 0 && rand() < 0.75) {
-        pieces.push(knot(ex, ey, w * 0.75));
+        pieces.push(ring(ex, ey, w * 0.75));
         const n = rand() < 0.3 ? 3 : 2;
         for (let i = 0; i < n; i++) {
           grow(ex, ey, a2 + lerp(-0.7, 0.7, i / (n - 1)) + (rand() - 0.5) * 0.3, len * (0.6 + rand() * 0.25), w * 0.75, forks - 1);
@@ -213,26 +184,13 @@
         grow(tx, ty, lerp(-0.8, 0.8, i / (n - 1)) + (rand() - 0.5) * 0.4, h * (0.3 + rand() * 0.15), tw * 0.8, mature || rand() < 0.5 ? 2 : 1);
       }
     }
-    return pieces.map(p => subpath(clockwise(p))).join('');
+    return silhouette(pieces);
   }
 
-  // Items scattered along a band's crest, placed from its tip inland so they
-  // stay put as a resize trims the band, thinned into groups by slow noise.
-  // Each item draws from its own seed, so its shape never depends on how many
-  // came before it. `spread` drops items up to that far below the crest.
-  function scatter({ size, gap, clearings = 0, spread = 0 }, { yAt, tipX, layout: { W } }, seed, draw) {
-    const groups = fbm(seed, 2);
-    let d = '';
-    for (let i = 0, back = size * 0.5; tipX - back > -size * 2; i++) {
-      const r = rng(seed * 1000 + i);
-      back += gap * (0.5 + r());
-      const x = tipX - back;
-      if (x > W + size * 2 || groups(back / 160) < clearings) continue;
-      const s = size * (0.6 + r() * 0.7);
-      d += draw(x, yAt(x) + s * 0.04 + r() * spread, s, r);
-    }
-    return d;
-  }
+  // Items scattered along a band's crest (see `scatterAlong`); `spread` drops
+  // them up to that far below the crest, onto the band's face.
+  const scatter = ({ spread = 0, ...opts }, args, seed, draw) =>
+    scatterAlong(opts, args, seed, (x, crest, s, r) => draw(x, crest + s * 0.04 + r() * spread, s, r));
 
   // ---- Layers ----
   // Far to near (see `ridges` for the fields); all run past the right edge.
@@ -278,13 +236,9 @@
   }
 
   // ---- Foreground ----
-  // Close-up pieces on the ground in front of the viewer, drawn in order, so
-  // farther ones come first. `at` is the distance in from the piece's edge as
-  // [narrow, wide]; `lift` stands a piece back from the viewer, raising its
-  // base above the ground line; sizes shrink with the window by FRAME_SCALE
-  // and each piece keeps its exact shape, so a resize grows or slides it
-  // without reshaping. `shade` pushes the nearest land color toward black —
-  // less for pieces farther back. Trees come in three distances like the
+  // Close-up pieces on the ground in front of the viewer (see `foreground`
+  // for the fields), farther ones first; `kind` picks the shape and pieces
+  // farther back are shaded lighter. Trees come in three distances like the
   // lake's frame: the big close-up tree, a mid-size pair behind it, and a
   // smaller pair farther out on the plain.
   const FRAME = [
@@ -297,32 +251,7 @@
     { kind: 'shrub',  side: 'left',  at: [95, 330], size: 40,  shade: 0.4,  seed: 611 },
     { kind: 'shrub',  side: 'right', at: [80, 380], size: 55,  shade: 0.4,  seed: 613 },
   ];
-  const FRAME_SCALE = [0.6, 1];
-  const GROUND_SHADE = 0.45;
   const DRAW = { joshua, pile: boulderPile, shrub };
-
-  function frame() {
-    let shaded;
-    return {
-      build({ layout: { W, H, n }, layer }) {
-        shaded = [];
-        const scrub = fbm(617, 4);
-        const top = H - lerp(30, 52, n);
-        const groundY = x => top + (scrub(x / 30) - 0.5) * 16 + (scrub(x / 5) - 0.5) * 4;
-        const k = lerp(FRAME_SCALE[0], FRAME_SCALE[1], n);
-        for (const p of FRAME) {
-          const inset = lerp(p.at[0], p.at[1], n), x = p.side === 'left' ? inset : W - inset;
-          shaded.push([el('path', { d: DRAW[p.kind](x, groundY(x) + 6 - (p.lift || 0) * k, p.size * k, rng(p.seed), { detailed: true, ...p }) }, layer), p.shade]);
-        }
-        let d = `M-4 ${H + 4}`;
-        for (let x = -4; x <= W + 4; x += 2) d += `L${x} ${f1(groundY(x))}`;
-        shaded.push([el('path', { d: d + `L${W + 4} ${H + 4}Z` }, layer), GROUND_SHADE]);
-      },
-      render({ p }) {
-        shaded.forEach(([path, shade]) => path.setAttribute('fill', mix(p.land, '#000000', shade)));
-      },
-    };
-  }
 
   WP.registerScene('joshua-tree', {
     title: 'Joshua Tree',
@@ -348,7 +277,13 @@
         decorate,
         fade: 0.6,   // horizon hills ≈ 54% of the way to the sky color, nearest band ≈ 5%
       }),
-      frame(),
+      C.foreground({
+        items: FRAME,
+        draw: (item, x, base, size, rand) => DRAW[item.kind](x, base, size, rand, { detailed: true, ...item }),
+        scale: [0.6, 1],
+        sink: 6,
+        ground: { seed: 617, depth: [30, 52], roll: [[30, 16], [5, 4]], shade: 0.45 },
+      }),
     ],
   });
 })();

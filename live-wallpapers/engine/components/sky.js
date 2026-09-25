@@ -1,7 +1,17 @@
 // Sky gradient and the horizon glow on the side the (unseen) sun is on.
 (() => {
   const WP = window.Wallpaper;
-  const { el, setAttrs } = WP.util;
+  const { el, setAttrs, clamp01, mix } = WP.util;
+
+  // Stops of the `sky` gradient: palette `sky` top, middle and horizon colors.
+  const SKY_STOPS = [0, 0.55, 1];
+
+  // The sky's color at height y, matching the `sky` gradient, for blending
+  // distant land or fog toward whatever sky sits behind it.
+  WP.util.skyAt = (p, y, H) => {
+    const t = clamp01(y / H);
+    return t < SKY_STOPS[1] ? mix(p.sky[0], p.sky[1], t / SKY_STOPS[1]) : mix(p.sky[1], p.sky[2], (t - SKY_STOPS[1]) / (1 - SKY_STOPS[1]));
+  };
 
   // Vertical gradient through the palette's `sky` [top, middle, horizon].
   WP.components.sky = () => {
@@ -9,7 +19,7 @@
     return {
       build({ layout: { W, H }, defs, layer, id }) {
         const grad = el('linearGradient', { id: id('sky'), x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
-        stops = [0, 0.55, 1].map(offset => el('stop', { offset }, grad));
+        stops = SKY_STOPS.map(offset => el('stop', { offset }, grad));
         el('rect', { fill: `url(#${id('sky')})`, width: W, height: H }, layer);
       },
       render({ p }) {

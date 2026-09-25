@@ -10,7 +10,7 @@
 // drawn, and clouds stay low, so UI can sit over the sky.
 (() => {
   const WP = window.Wallpaper;
-  const { el, lerp, fbm, rng, mix } = WP.util;
+  const { lerp, el, subpath, clockwise, scatterAlong } = WP.util;
   const C = WP.components;
 
   // Keyframes (hour of day → colors); same fields as California's, in cooler
@@ -63,9 +63,6 @@
     };
   };
 
-  const f1 = v => v.toFixed(1);
-  const subpath = pts => 'M' + pts.map(([x, y]) => `${f1(x)} ${f1(y)}`).join('L') + 'Z';
-
   // Conifer silhouette with its own random build: tier count, overall width,
   // how far each branch tier reaches and droops, and slightly different left
   // and right sides. One closed subpath wound the same way every time (up the
@@ -85,15 +82,6 @@
       return pts;
     };
     return subpath([...side(-1), [x + (rand() - 0.5) * h * 0.02, base - h], ...side(1).reverse()]);
-  }
-
-  // Winds a polygon clockwise on screen, so every piece of a merged silhouette
-  // adds to the fill under the nonzero rule instead of cutting a hole where it
-  // overlaps another.
-  function clockwise(pts) {
-    let area = 0;
-    pts.forEach(([x1, y1], i) => { const [x2, y2] = pts[(i + 1) % pts.length]; area += x1 * y2 - x2 * y1; });
-    return area >= 0 ? pts : pts.slice().reverse();
   }
 
   // One spruce bough: a limb arching out from the trunk and drooping at the
@@ -166,39 +154,25 @@
     return pieces.map(p => subpath(clockwise(lean ? p.map(tilt) : p))).join('');
   }
 
-  // Trees along a ridge, placed from its tip inland so they stay attached to
-  // the same spots on the ridge as a resize trims it, and thinned into stands
-  // and clearings by slow noise. Each tree draws from its own seed, so its
-  // shape never depends on how many trees came before it. `detailed` trees
-  // are built from boughs (see `spruce`), for the nearest ridges; `leans`
-  // tilts particular ones, keyed by their index counted from the tip.
-  function treeline({ size, gap, clearings, detailed, leans = {} }, { yAt, tipX, layout: { W } }, seed) {
-    const stands = fbm(seed, 2);
-    let d = '';
-    for (let i = 0, back = size * 0.3; tipX - back > -size; i++) {
-      const r = rng(seed * 1000 + i);
-      back += gap * (0.6 + r() * 0.8);
-      const x = tipX - back;
-      if (x > W + size || stands(back / 140) < clearings) continue;
-      const base = yAt(x) + size * 0.12, h = size * (0.6 + r() * 0.6);
-      d += detailed ? spruce(x, base, h, r, { lean: leans[i] || 0 }) : conifer(x, base, h, r);
-    }
-    return d;
+  // Trees along a ridge (see `scatterAlong`), thinned into stands and
+  // clearings. `detailed` trees are built from boughs (see `spruce`), for the
+  // nearest ridges; `leans` tilts particular ones, keyed by their index
+  // counted from the tip.
+  function treeline({ size, gap, clearings, detailed, leans = {} }, args, seed) {
+    return scatterAlong({ size, gap, clearings, start: 0.3, step: [0.6, 0.8], vary: [0.6, 0.6], groupScale: 140, margin: 1 }, args, seed,
+      (x, crest, h, r, i) => (detailed ? spruce(x, crest + size * 0.12, h, r, { lean: leans[i] || 0 }) : conifer(x, crest + size * 0.12, h, r)));
   }
 
   function decorate(args) {
     if (args.spec.pines) el('path', { d: treeline(args.spec.pines, args, args.spec.seed + 5) }, args.group);
   }
 
-  // Trees standing in the frame. `at` is the trunk's distance in from its
-  // edge as [narrow, wide] (negative puts it off-screen). `lean` is in
-  // degrees, positive tilting right. `shade` is how far the tree's color is
-  // pushed from the nearest land toward black: the giants are the darkest
-  // thing in the scene, the smaller spruces a touch lighter. Frame trees
-  // shrink with the window (see FRAME_SCALE) and keep their exact shape, so a
-  // resize grows or slides them without reshaping. In a sidebar strip the giants stand at the edges with
-  // just a sliver of trunk in view, and the smaller leaning spruces stand in
-  // front of them near the bottom corners; a wide view shows every trunk.
+  // Trees standing in the foreground (see `foreground` for the fields). The
+  // giants are the darkest thing in the scene, the smaller spruces a touch
+  // lighter; `lean` tilts a tree, in degrees, positive to the right. In a
+  // sidebar strip the giants stand at the edges with just a sliver of trunk
+  // in view, and the smaller spruces stand in front of them near the bottom
+  // corners; a wide view shows every trunk.
   const FRAME_TREES = [
     { side: 'left',  at: [-6, 40],    size: 616,  reach: 0.22, bare: 0.3,  lean: 0,  shade: 0.45, seed: 401 },
     { side: 'right', at: [-5, 30],    size: 532,  reach: 0.2,  bare: 0.28, lean: 0,  shade: 0.45, seed: 409 },
@@ -206,39 +180,6 @@
     { side: 'right', at: [22, 150],   size: 380,  reach: 0.24, bare: 0.14, lean: 0,  shade: 0.28, seed: 421 },
     { side: 'right', at: [52, 250],   size: 210,  reach: 0.26, bare: 0.1,  lean: 4,  shade: 0.28, seed: 431 },
   ];
-  // Frame tree size as [narrow, wide] multipliers: full-size giants would
-  // bury a sidebar strip under their lowest boughs.
-  const FRAME_SCALE = [0.55, 1];
-
-  // Foreground frame, in front of everything: the dark ground the viewer
-  // stands on and trees around the edges — two tall spruces and a few
-  // smaller, leaning ones — so the lake is seen through a gap in the trees.
-  // Their crowns narrow to points well below the top, keeping the upper sky
-  // clear.
-  // Each piece's color is the nearest land pushed toward black by its shade.
-  const GROUND_SHADE = 0.45;
-  function frame() {
-    let shaded;
-    return {
-      build({ layout: { W, H, n }, layer }) {
-        shaded = [];
-        const scrub = fbm(311, 4);
-        const top = H - lerp(34, 60, n);
-        const groundY = x => top + (scrub(x / 25) - 0.5) * 22 + (scrub(x / 4) - 0.5) * 5;
-        for (const t of FRAME_TREES) {
-          const inset = lerp(t.at[0], t.at[1], n), x = t.side === 'left' ? inset : W - inset, base = groundY(x) + 12;
-          const size = t.size * lerp(FRAME_SCALE[0], FRAME_SCALE[1], n);
-          shaded.push([el('path', { d: spruce(x, base, size, rng(t.seed), t) }, layer), t.shade]);
-        }
-        let d = `M-4 ${H + 4}`;
-        for (let x = -4; x <= W + 4; x += 2) d += `L${x} ${groundY(x).toFixed(1)}`;
-        shaded.push([el('path', { d: d + `L${W + 4} ${H + 4}Z` }, layer), GROUND_SHADE]);
-      },
-      render({ p }) {
-        shaded.forEach(([path, shade]) => path.setAttribute('fill', mix(p.land, '#000000', shade)));
-      },
-    };
-  }
 
   WP.registerScene('mountain-lake', {
     title: 'Mountain Lake',
@@ -266,7 +207,18 @@
         decorate,
         fade: 0.6,   // far forest ≈ 54% of the way to the sky color, near slopes 7–9%, the viewer's bank none
       }),
-      frame(),
+      // The dark bank the viewer stands on, with spruces around the edges so
+      // the lake is seen through a gap in the trees. Trees shrink to 55% in a
+      // sidebar strip, where full-size giants would bury it under their
+      // lowest boughs; their crowns end well below the top, keeping the upper
+      // sky clear.
+      C.foreground({
+        items: FRAME_TREES,
+        draw: (t, x, base, size, rand) => spruce(x, base, size, rand, t),
+        scale: [0.55, 1],
+        sink: 12,
+        ground: { seed: 311, depth: [34, 60], roll: [[25, 22], [4, 5]], shade: 0.45 },
+      }),
     ],
   });
 })();

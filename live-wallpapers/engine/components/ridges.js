@@ -4,7 +4,7 @@
 // `haze` (farthest), plus `sky`, `glow` and `stars` for surf and rim light.
 (() => {
   const WP = window.Wallpaper;
-  const { el, setAttrs, rng, fbm, lerp, smooth, clamp01, mix, sliverPath, rockPath } = WP.util;
+  const { el, setAttrs, rng, fbm, lerp, smooth, clamp01, mix, skyAt, sliverPath, rockPath } = WP.util;
 
   // A ridgeline that climbs to its summit, then falls toward a stepped cliff at
   // `tipX`. Noise is sampled by distance from the tip, so a ridge keeps its
@@ -46,12 +46,6 @@
 
   const RIM_STOPS = 9;
 
-  // The sky's color at height y, matching the `sky` component's gradient
-  // (palette `sky` top/middle/horizon at 0, 0.55 and 1 of the height).
-  function skyAt(p, y, H) {
-    const t = clamp01(y / H);
-    return t < 0.55 ? mix(p.sky[0], p.sky[1], t / 0.55) : mix(p.sky[1], p.sky[2], (t - 0.55) / 0.45);
-  }
 
   // `layers(layout)` returns the layers far to near, in scene units:
   //   depth   0 = nearest, 1 = lost in haze; sets color, rim and surf strength
