@@ -264,6 +264,7 @@
         layers: layout => [...LAYERS, bank(layout)],
         tipX: (spec, { W, n }) => (spec.tip == null ? W + 200 : lerp(spec.tip[0], spec.tip[1], n) * W),
         decorate,
+        fade: 0.6,   // far forest ≈ 54% of the way to the sky color, near slopes 7–9%, the viewer's bank none
       }),
       frame(),
     ],
