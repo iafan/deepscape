@@ -857,7 +857,7 @@ enum WebView {
 
         /// URL without query/fragment, so the chatty navigation traces don't leak
         /// tokens (OAuth codes, session state) into the session log.
-        private static func redactedURL(_ url: URL?) -> String {
+        static func redactedURL(_ url: URL?) -> String {
             guard let url else { return "?" }
             guard var comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
                 return url.absoluteString
