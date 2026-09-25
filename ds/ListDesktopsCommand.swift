@@ -11,7 +11,7 @@ class ListDesktopsCommand: Command {
         """
 
     func run(arguments: [String]) throws {
-        let desktops = WindowQuery.allDesktops()
+        let desktops = Desktops.all()
 
         if desktops.isEmpty {
             print("No desktops found.")
@@ -25,7 +25,7 @@ class ListDesktopsCommand: Command {
         }
 
         // Group by display
-        var byDisplay: [(id: String, desktops: [DesktopEntry])] = []
+        var byDisplay: [(id: String, desktops: [Desktop])] = []
         var seen: Set<String> = []
         for desktop in desktops {
             if !seen.contains(desktop.displayIdentifier) {

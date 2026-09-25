@@ -3,13 +3,14 @@
 //  Deepscape
 //
 //  Owns one window's remembered placements (see `WindowPlacements`): records where the user
-//  puts the window, and re-places it whenever the display arrangement changes.
+//  puts the window, and re-places it whenever the display arrangement changes. The desktop
+//  half of a placement lives in `WindowPlacementTracker+Desktop.swift`.
 //
 
 import AppKit
 
 final class WindowPlacementTracker {
-    private weak var window: NSWindow?
+    private(set) weak var window: NSWindow?
     /// Most preferred first.
     private(set) var placements: [WindowPlacement] = []
     /// Whether the window's current frame is a passing state (zoomed, full screen) that
@@ -24,6 +25,8 @@ final class WindowPlacementTracker {
     private var isReconfiguring = false
     private var commitWork: DispatchWorkItem?
     private var reconcileWork: DispatchWorkItem?
+    /// A pending move onto the placement's desktop (see `moveToDesktop`).
+    var desktopMoveWork: DispatchWorkItem?
     private var observers: [NSObjectProtocol] = []
 
     init(window: NSWindow, onChange: @escaping () -> Void) {
@@ -64,6 +67,9 @@ final class WindowPlacementTracker {
             window.setFrame(frame, display: true)
             isPlacing = false
         }
+        if let desktop = placement.desktop {
+            moveToDesktop(desktop, on: screen)
+        }
         if !resolved.matched {
             record(on: screen, promote: placement.display == nil)
         }
@@ -78,7 +84,10 @@ final class WindowPlacementTracker {
 
     private func record(on screen: NSScreen, promote: Bool) {
         guard let window, screen.displayUUID != nil else { return }
-        let placement = WindowPlacement(frame: window.frame, on: screen)
+        var placement = WindowPlacement(frame: window.frame, on: screen)
+        // A window not yet on a desktop (just ordered in) keeps the desktop it had there.
+        placement.desktop = currentDesktop(on: screen)
+            ?? placements.first { $0.display == placement.display }?.desktop
         setPlacements(WindowPlacements.recording(placement, in: placements, promote: promote))
     }
 
@@ -103,6 +112,9 @@ final class WindowPlacementTracker {
     /// A display was added or removed. Once the arrangement settles, re-place the window, which
     /// returns it to a reconnected display it prefers, or keeps it where the OS evacuated it.
     private func handleScreenChange() {
+        // Re-placing moves the window onto its recorded desktop, so record the one it's on
+        // first; a desktop change since the last save would otherwise be undone.
+        syncDesktop()
         isReconfiguring = true
         commitWork?.cancel()
         reconcileWork?.cancel()

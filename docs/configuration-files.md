@@ -268,6 +268,7 @@ Where the window goes, as a list with one entry per display, most preferred firs
 | Field     | Type               | Description                          |
 |-----------|--------------------|--------------------------------------|
 | `display` | string             | The display's UUID (see `ds list displays`). Omit to apply the entry to whichever display the window opens on |
+| `desktop` | string             | The UUID of a desktop (Space) on that display (see `ds list desktops`). The window opens there without switching you to it. Omit, or name a desktop that no longer exists, to use the display's current desktop |
 | `x`       | number \| string   | X position of the window (relative to usable screen width) |
 | `y`       | number \| string   | Y position of the window (relative to usable screen height, from the top) |
 | `width`   | number \| string   | Window width (relative to usable screen width) |
@@ -320,6 +321,8 @@ The coordinate system uses a **top-left origin**: `x: 0, y: 0` places the window
 ### Multiple displays
 
 Deepscape remembers where each window sits on every display it has been on, the way macOS does for ordinary apps. Moving or resizing a window — including dragging it to another display — records its position for that display and makes that display the window's first choice. When a display is disconnected, its windows move to a remaining display; when it's reconnected, they return to where they were on it. A window you move while its display is away stays where you put it.
+
+Each remembered position also records which desktop (Space) of that display the window was on, so after a restart windows return to their desktops — including ones you aren't looking at — without switching you to them. Desktop UUIDs survive restarts, but deleting a desktop retires its UUID: a window whose desktop is gone opens on the display's current desktop.
 
 These remembered positions are saved in the session, not written back to the config file: opening the config again places its windows by the config's own `placements`.
 

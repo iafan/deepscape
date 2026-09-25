@@ -19,6 +19,10 @@ struct WindowPlacement: Codable, Equatable {
     /// The display's UUID (`NSScreen.displayUUID`). Absent means the entry is tied to no
     /// display: it never matches a connected one, so it applies only as the fallback.
     var display: String?
+    /// The UUID of the desktop (Space) the window sits on on that display (`Desktop.uuid`).
+    /// Absent, or naming a desktop that no longer exists, leaves the window on the display's
+    /// current desktop.
+    var desktop: String?
     var x: DimensionValue?
     var y: DimensionValue?
     var width: DimensionValue?

@@ -28,7 +28,8 @@ extension WindowController {
     /// placements, and window flags). Shared by export (to file), copy (to clipboard), and
     /// the session.
     func currentWindowConfig() -> WindowConfig {
-        WindowConfig(
+        placementTracker?.syncDesktop()
+        return WindowConfig(
             id: windowID,
             title: title,
             initialDir: initialDir,

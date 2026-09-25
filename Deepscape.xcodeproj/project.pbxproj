@@ -93,6 +93,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				AppEnvironment.swift,
+				Desktops.swift,
 				"NSScreen+DisplayUUID.swift",
 			);
 			target = 6B33B1A12F3EDB2A00B4C3D8 /* ds */;
