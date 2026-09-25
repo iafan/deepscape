@@ -42,6 +42,7 @@ const builtRef = `${refPrefix}built`;
 // root-level Markdown gets its own `*.md` entry.
 const irrelevant = [
   ".github/**", "src/apprt/gtk/**", "src/apprt/gtk-ng/**", "src/renderer/opengl/**",
+  "src/renderer/OpenGL.zig", "pkg/opengl/**", "vendor/glad/**",
   "po/**", "dist/**", "flatpak/**", "snap/**", "website/**",
   "**/*.blp", "**/*.md", "*.md",
 ];
