@@ -85,14 +85,16 @@
   // at rise and set, and `alt` is its relative altitude. ----
   // Sun: rises on the left (east) at `rise` and sets on the right (west) at
   // `set` — by default 6:30 and 19:30; a scene's `sun` sets its own day.
-  // Moon: crosses the night sky from sunset until half an hour before sunrise.
+  // Moon: crosses the night sky from sunset until half an hour before
+  // sunrise, highest at `transit` (an hour of day), for scenes that follow
+  // it (tides).
   function celestial(h, width, { rise = 6.5, set = 19.5 } = {}) {
     const edge = t => smooth(clamp01(Math.min(t, 1 - t) * 25));
-    const st = (h - rise) / (set - rise);
-    const mt = ((h - set + 24) % 24) / (24 - (set - rise) - 0.5);
+    const st = (h - rise) / (set - rise), night = 24 - (set - rise) - 0.5;
+    const mt = ((h - set + 24) % 24) / night;
     return {
       sun: { t: st, x: lerp(0.1, 0.9, clamp01(st)) * width, up: st > 0 && st < 1, edge: edge(st), alt: Math.sin(Math.PI * clamp01(st)) },
-      moon: { t: mt, x: lerp(0.15, 0.85, clamp01(mt)) * width, up: mt < 1, edge: edge(mt) },
+      moon: { t: mt, x: lerp(0.15, 0.85, clamp01(mt)) * width, up: mt < 1, edge: edge(mt), transit: (set + night / 2) % 24 },
     };
   }
 
