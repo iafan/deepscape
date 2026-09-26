@@ -245,8 +245,12 @@
   --deepscape-font-size-regular: {{typography.fontSizeRegular}}px;
   --deepscape-font-size-mono: {{typography.fontSizeMono}}px;
 
-  /* Headings */
-  --deepscape-heading-font: var(--deepscape-font-{{typography.headingFont}});
+  /* Headings. The regular stack trails the heading font as a per-glyph
+     fallback: the accent font (Charter) lacks the SF Symbols private-use
+     glyphs the docs use (e.g. the leader key), and browsers don't search
+     system fonts for private-use characters, so without a font that names
+     SF Pro they render as tofu. */
+  --deepscape-heading-font: var(--deepscape-font-{{typography.headingFont}}), var(--deepscape-font-regular);
   --deepscape-heading-size: {{typography.headingSize}};
   --deepscape-heading-line-height: {{typography.headingLineHeight}};
   --deepscape-heading-weight: {{typography.headingWeight}};
@@ -254,7 +258,8 @@
   --deepscape-heading-margin-bottom: {{typography.headingMarginBottom}}em;
 
   /* Subheadings */
-  --deepscape-subheading-font: var(--deepscape-font-{{typography.subheadingFont}});
+  /* Same per-glyph fallback as --deepscape-heading-font. */
+  --deepscape-subheading-font: var(--deepscape-font-{{typography.subheadingFont}}), var(--deepscape-font-regular);
   --deepscape-subheading-size: {{typography.subheadingSize}};
   --deepscape-subheading-line-height: {{typography.subheadingLineHeight}};
   --deepscape-subheading-weight: {{typography.subheadingWeight}};
