@@ -9,7 +9,7 @@
 // with per-puff seeds, so a resize slides or trims them without reshaping.
 (() => {
   const WP = window.Wallpaper;
-  const { el, setAttrs, lerp, smooth, clamp01, fbm, rng, mix, desaturate, skyAt, silhouette } = WP.util;
+  const { el, setAttrs, lerp, smooth, clamp01, fbm, rng, mix, desaturate, skyAt, silhouette, lightSide } = WP.util;
   const C = WP.components;
 
   // Keyframes (hour of day → colors). sky: top/mid/horizon; cloud: the cloud
@@ -487,12 +487,7 @@
         // Road: the slope's own brown at about its lightness, drained toward gray.
         grads.road.setAttribute('fill', desaturate(mix(p.land, p.mid, 0.5), 0.6));
         grads.center.setAttribute('stroke', mix(p.dome, p.land, 0.7));
-        // Where the light comes from: -1 far left to 1 far right, from the sun
-        // by day and the moon by night. Each body's pull fades to nothing as
-        // it rises or sets, so the handoff between them passes through
-        // flat, directionless twilight instead of jumping across the sky.
-        const sideOf = body => body.up ? ((body.x - layout.W / 2) / (layout.W / 2)) * body.edge : 0;
-        const side = sideOf(sun) + sideOf(moon);
+        const side = lightSide({ sun, moon }, layout.W);
         // How much of the light falls from the left: 1 with the light far
         // left, ½ with it overhead, 0 far right.
         const fromLeft = smooth(clamp01(0.5 - side * 1.25));

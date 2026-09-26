@@ -16,7 +16,7 @@
 // place in the block, so a resize only shows more or less of the same town.
 (() => {
   const WP = window.Wallpaper;
-  const { el, setAttrs, lerp, smooth, clamp01, rng, mix, skyAt, silhouette, subpath } = WP.util;
+  const { el, setAttrs, lerp, smooth, clamp01, rng, mix, skyAt, silhouette, subpath, lightSide } = WP.util;
   const C = WP.components;
 
   // Keyframes (hour of day → colors). sky: top/mid/horizon; cloud: cloud tops
@@ -64,14 +64,6 @@
   // its height `y`; the blend mostly lifts at night, so the far city stays
   // dark against the sky.
   const hazed = (p, color, d, y) => mix(color, skyAt(p, y, WP.util.H), FADE * d * d * (1 - 0.8 * p.stars));
-
-  // Where the light comes from, -1 far left to 1 far right: the sun by day,
-  // the moon by night, each fading to nothing as it rises or sets (mirrors
-  // the summit lighting in `mauna-loa`).
-  const lightSide = (sun, moon, W) => {
-    const sideOf = body => (body.up ? ((body.x - W / 2) / (W / 2)) * body.edge : 0);
-    return sideOf(sun) + sideOf(moon);
-  };
 
   // ---- Camera ----
   // A level camera EYE meters up with focal length F (scene units), so walls
@@ -349,8 +341,9 @@
   // Each landmark is a list of parts, each drawn as its own piece so the
   // town's depth sort sets them in order: { x, z } where it stands (for the
   // sort), `radius` keeping houses off its site, and `draw(sk, cam)` adding
-  // its faces in its own frame. A part may carry `extras(cam, parent)`,
-  // adding live elements after it and returning their render.
+  // its faces in its own frame. A part may carry `extras(cam, parent, id)`,
+  // adding live elements after it (`id` names any gradient they need) and
+  // returning their render.
 
   // Pyramid roof over the local box x0–x1, z0–z1 at height h, peaking `tall` above.
   const pyramid = (sk, paint, [x0, x1, z0, z1], h, tall) => {
@@ -361,7 +354,6 @@
     sk.face(1, paint, 'r', [[x0, h, z0], apex, [x0, h, z1]], [-s, c, 0]);
     sk.face(1, paint, 'r', [[x1, h, z0], [x1, h, z1], apex], [s, c, 0]);
   };
-  // A plain box's walls.
   // A plain box's walls, floodlit from below at night like every public
   // building's.
   const box = (sk, paint, [x0, x1, z0, z1], h) => {
@@ -415,17 +407,24 @@
         for (const cx of [-2.2, 2.2]) sk.window(pane(cx - 0.8, cx + 0.8, 27, 31.5, 0), N.f, PUBLIC);
         pyramid(sk, COPPER, [-5, 5, 0, 10], 40, 15);
       },
-      extras(cam, parent) {
+      extras(cam, parent, id) {
         const [cx, cy] = cam.at([x, 35, z]), r = 2.3 * cam.scale(z), band = bandOf(z);
-        const face = el('circle', { cx: f1(cx), cy: f1(cy), r: f1(r) }, parent);
-        const ring = el('circle', { cx: f1(cx), cy: f1(cy), r: f1(r), fill: 'none', 'stroke-width': f1(r * 0.12) }, parent);
+        // When lit, the dial glows from its rim, fading toward its middle.
+        const glow = el('radialGradient', { id }, parent);
+        const stops = [el('stop', { offset: 0 }, glow), el('stop', { offset: 1 }, glow)];
+        const face = el('circle', { cx: f1(cx), cy: f1(cy), r: f1(r), fill: `url(#${id})` }, parent);
+        const ring = el('circle', { cx: f1(cx), cy: f1(cy), r: f1(r), fill: 'none', 'stroke-width': f1(r * 0.08) }, parent);
         const hand = (len, width) => el('line', { x1: f1(cx), y1: f1(cy), x2: f1(cx), y2: f1(cy - len), 'stroke-width': f1(width), 'stroke-linecap': 'round' }, parent);
-        const hours = hand(r * 0.55, r * 0.14), minutes = hand(r * 0.85, r * 0.09);
+        const hours = hand(r * 0.55, r * 0.11), minutes = hand(r * 0.85, r * 0.07);
         return (p, h, bands) => {
           const { d, y } = bands[band], lamp = litAt(h, SCHEDULES[PUBLIC]) * clamp01(p.dim / 0.6);
-          face.setAttribute('fill', mix(hazed(p, shaded(p, '#f2ead6', 0.7), d, y), '#e8c890', lamp * 0.35));
-          ring.setAttribute('stroke', hazed(p, shaded(p, '#3a3028', 0.6), d, y));
-          const ink = mix('#2a241e', NIGHT, p.dim * 0.3);
+          // Ring and hands are drawn only partway from the face toward dark
+          // iron, so the clock reads softly against the stone.
+          const dial = mix(hazed(p, shaded(p, '#f2ead6', 0.7), d, y), '#e8c890', lamp * 0.35);
+          stops[0].setAttribute('stop-color', dial);
+          stops[1].setAttribute('stop-color', mix(dial, '#fff0c8', lamp * 0.35));
+          ring.setAttribute('stroke', mix(dial, hazed(p, shaded(p, PAINTS[STONE], 0.4), d, y), 0.55));
+          const ink = mix(dial, '#2a241e', 0.32);
           setAttrs(hours, { stroke: ink, transform: `rotate(${(((h % 12) / 12) * 360).toFixed(2)} ${f1(cx)} ${f1(cy)})` });
           setAttrs(minutes, { stroke: ink, transform: `rotate(${((h % 1) * 360).toFixed(2)} ${f1(cx)} ${f1(cy)})` });
         };
@@ -562,13 +561,13 @@
           piece.faces.sort(byStage).forEach(([, cls, pts]) => paint.draw(cls, pts));
           if (piece.extras) {
             paint.flush();
-            clocks.push(piece.extras(cam, ctx.layer));
+            clocks.push(piece.extras(cam, ctx.layer, ctx.id(`clock${clocks.length}`)));
           }
         }
         paint.flush();
       },
       render({ p, h, sun, moon }) {
-        const side = lightSide(sun, moon, layout.W);
+        const side = lightSide({ sun, moon }, layout.W);
         const lift = sun.up ? 0.4 + 0.6 * sun.alt : 0.4, len = Math.hypot(side * 1.3, lift, 0.5);
         const L = [(side * 1.3) / len, lift / len, -0.5 / len];
         // One style sheet colors every face path by class, so a render sets a
@@ -704,10 +703,13 @@
         // Planters on the balcony floor: the geraniums near the left end, two
         // smaller ones of their own kinds near the right.
         const into = { pots: POTS.map(() => []), leaves: [], blooms: BLOOMS.map(() => []) };
-        planter(lerp(80, 160, n) * s, floorY, 46 * s, 611, into, { shape: 0, pot: 0, bloom: 0 });
-        const right = W - lerp(70, 130, n) * s;
+        // In a narrow strip the geraniums slide out toward the left edge,
+        // partly off it, to keep clear of the planters on the right.
+        planter(Math.min(lerp(80, 160, n) * s, W * 0.16), floorY, 46 * s, 611, into, { shape: 0, pot: 0, bloom: 0 });
+        // The right pair likewise hugs the right edge and closes up in a narrow strip.
+        const right = W - Math.min(lerp(70, 130, n) * s, W * 0.2);
         planter(right, floorY, 30 * s, 613, into);
-        planter(right - lerp(50, 64, n) * s, floorY, 26 * s, 619, into);
+        planter(right - Math.min(lerp(50, 64, n) * s, W * 0.2), floorY, 26 * s, 619, into);
         // [path, paint, how much light it catches]
         parts = [
           [el('path', { d: silhouette([rect(-10, floorY, W + 20, H - floorY + 10)]) }, ctx.layer), '#5a544c', 0.3],
@@ -737,23 +739,71 @@
       C.sky(),
       C.stars(),
       C.horizonGlow(),
+      // High cirrus streaks, behind everything else in the sky.
+      // Long tufts reaching into view from beyond both side edges, their
+      // heads out of sight; those from the right trail left (turned half
+      // round, so their curl reads the other way).
+      C.cirrus({ tufts: [
+        { x: -0.06, above: 440, length: 520, angle: -10,  curl: 0.1,   fan: 0.3,  strands: 70, seed: 301, opacity: 0.5 },
+        { x: -0.04, above: 360, length: 420, angle: -4,   curl: -0.05, fan: 0.25, strands: 60, seed: 303, opacity: 0.45 },
+        { x: -0.08, above: 500, length: 460, angle: -18,  curl: 0.18,  fan: 0.4,  strands: 55, seed: 307, opacity: 0.4 },
+        { x: 1.06,  above: 470, length: 540, angle: 188,  curl: -0.12, fan: 0.3,  strands: 70, seed: 309, opacity: 0.5 },
+        { x: 1.04,  above: 390, length: 400, angle: 184,  curl: 0.06,  fan: 0.3,  strands: 55, seed: 311, opacity: 0.45 },
+        { x: 1.08,  above: 320, length: 360, angle: 181,  curl: -0.04, fan: 0.25, strands: 45, seed: 313, opacity: 0.4 },
+      ] }),
       C.meteors({ times: [22.4, 0.8, 3.3] }),
       C.contrails({ times: [8.2, 11.4, 14.9, 17.3] }),
-      // Partly cloudy: a crowd of clouds at many heights, the big ones low.
+      // Partly cloudy: big banks low over the horizon, and higher up clouds
+      // growing as they climb the sky toward the viewer, the highest nearly
+      // overhead and seen from underneath.
       C.clouds({ clouds: [
         { phase: 0.02, laps: 1, above: 80,  size: 1.6,  seed: 33,  opacity: 0.85 },
         { phase: 0.31, laps: 1, above: 120, size: 1.4,  seed: 47,  opacity: 0.85 },
         { phase: 0.64, laps: 1, above: 60,  size: 1.5,  seed: 58,  opacity: 0.8 },
-        { phase: 0.12, laps: 2, above: 200, size: 1.2,  seed: 61,  opacity: 0.8 },
-        { phase: 0.47, laps: 2, above: 180, size: 1.1,  seed: 72,  opacity: 0.8 },
-        { phase: 0.83, laps: 2, above: 250, size: 1.0,  seed: 84,  opacity: 0.75 },
-        { phase: 0.22, laps: 3, above: 320, size: 0.9,  seed: 95,  opacity: 0.75 },
-        { phase: 0.58, laps: 3, above: 360, size: 0.8,  seed: 103, opacity: 0.7 },
-        { phase: 0.91, laps: 3, above: 300, size: 0.85, seed: 117, opacity: 0.75 },
-        { phase: 0.39, laps: 2, above: 430, size: 0.7,  seed: 129, opacity: 0.7 },
-        { phase: 0.74, laps: 1, above: 470, size: 0.65, seed: 131, opacity: 0.65 },
-        { phase: 0.05, laps: 2, above: 520, size: 0.6,  seed: 143, opacity: 0.6 },
-        { phase: 0.52, laps: 3, above: 560, size: 0.55, seed: 157, opacity: 0.6 },
+      ] }),
+      C.overheadClouds({ clouds: [
+        { phase: 0.12, laps: 2, above: 200, size: 1.9,  seed: 61 },
+        { phase: 0.47, laps: 2, above: 180, size: 1.8,  seed: 72 },
+        { phase: 0.83, laps: 2, above: 250, size: 2.0,  seed: 84 },
+        { phase: 0.22, laps: 3, above: 320, size: 2.25, seed: 95 },
+        { phase: 0.58, laps: 3, above: 360, size: 2.3,  seed: 103 },
+        { phase: 0.91, laps: 3, above: 300, size: 2.15, seed: 117 },
+        { phase: 0.39, laps: 2, above: 430, size: 2.5,  seed: 129 },
+        { phase: 0.74, laps: 1, above: 470, size: 2.55, seed: 131 },
+        { phase: 0.05, laps: 2, above: 520, size: 2.65, seed: 143 },
+        { phase: 0.52, laps: 3, above: 560, size: 2.75, seed: 157 },
+      ] }),
+      // Low banks toward the horizon in rows that sink, shrink, crowd
+      // together and drift slower with distance, like a cloud deck seen in
+      // perspective: the top row a little smaller than the big clouds about
+      // 100 units up, each row below smaller still; the lowest are half
+      // hidden behind the rooftops.
+      C.clouds({ clouds: [
+        { phase: 0.00, laps: 2, above: 87, size: 1.28, seed: 161, opacity: 0.85 },
+        { phase: 0.46, laps: 2, above: 91, size: 1.36, seed: 167, opacity: 0.85 },
+        { phase: 0.91, laps: 2, above: 88, size: 1.06, seed: 173, opacity: 0.85 },
+        { phase: 0.28, laps: 2, above: 64, size: 0.87, seed: 179, opacity: 0.76 },
+        { phase: 0.62, laps: 2, above: 61, size: 0.93, seed: 185, opacity: 0.76 },
+        { phase: 0.96, laps: 2, above: 65, size: 0.98, seed: 191, opacity: 0.76 },
+        { phase: 0.30, laps: 2, above: 62, size: 1.04, seed: 197, opacity: 0.76 },
+        { phase: 0.52, laps: 1, above: 37, size: 0.60, seed: 203, opacity: 0.68 },
+        { phase: 0.79, laps: 1, above: 41, size: 0.64, seed: 209, opacity: 0.68 },
+        { phase: 0.07, laps: 1, above: 38, size: 0.69, seed: 215, opacity: 0.68 },
+        { phase: 0.34, laps: 1, above: 42, size: 0.72, seed: 221, opacity: 0.68 },
+        { phase: 0.61, laps: 1, above: 39, size: 0.77, seed: 227, opacity: 0.68 },
+        { phase: 0.74, laps: 1, above: 27, size: 0.42, seed: 233, opacity: 0.63 },
+        { phase: 0.97, laps: 1, above: 24, size: 0.45, seed: 239, opacity: 0.63 },
+        { phase: 0.20, laps: 1, above: 21, size: 0.48, seed: 245, opacity: 0.63 },
+        { phase: 0.43, laps: 1, above: 25, size: 0.51, seed: 251, opacity: 0.63 },
+        { phase: 0.65, laps: 1, above: 22, size: 0.54, seed: 257, opacity: 0.63 },
+        { phase: 0.88, laps: 1, above: 26, size: 0.42, seed: 263, opacity: 0.63 },
+        { phase: 0.95, laps: 1, above: 11, size: 0.28, seed: 269, opacity: 0.59 },
+        { phase: 0.15, laps: 1, above: 15, size: 0.30, seed: 275, opacity: 0.59 },
+        { phase: 0.34, laps: 1, above: 12, size: 0.32, seed: 281, opacity: 0.59 },
+        { phase: 0.54, laps: 1, above: 9, size: 0.33, seed: 287, opacity: 0.59 },
+        { phase: 0.73, laps: 1, above: 13, size: 0.26, seed: 293, opacity: 0.59 },
+        { phase: 0.93, laps: 1, above: 10, size: 0.28, seed: 299, opacity: 0.59 },
+        { phase: 0.13, laps: 1, above: 14, size: 0.30, seed: 305, opacity: 0.59 },
       ] }),
       town(),
       balcony(),

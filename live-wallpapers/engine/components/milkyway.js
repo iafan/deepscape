@@ -4,7 +4,7 @@
 // gone in hazy skies, full in pristine ones.
 (() => {
   const WP = window.Wallpaper;
-  const { el, rng, lerp, fbm } = WP.util;
+  const { el, rng, lerp, fbm, blurAlpha } = WP.util;
   const f1 = v => v.toFixed(1);
 
   // The glow is built from stacked layers, each an irregular band with
@@ -45,26 +45,12 @@
       pts.forEach(([x, y], i) => (i ? g2d.lineTo : g2d.moveTo).call(g2d, (x - minX) / SCALE, (y - minY) / SCALE));
       g2d.fill();
     }
-    // Blur the alpha with a few box passes (close to a Gaussian); the color
-    // is one tint, so it is simply set throughout afterwards.
-    const img = g2d.getImageData(0, 0, w, h), px = img.data, radius = Math.max(1, Math.round(blurUnits / SCALE));
-    let alpha = new Float32Array(w * h), tmp = new Float32Array(w * h);
+    // Blur the alpha (see `blurAlpha`); the color is one tint, so it is
+    // simply set throughout afterwards.
+    const img = g2d.getImageData(0, 0, w, h), px = img.data;
+    const alpha = new Float32Array(w * h);
     for (let i = 0; i < w * h; i++) alpha[i] = px[i * 4 + 3];
-    const pass = (from, to, len, stride, count, step) => {
-      for (let line = 0; line < count; line++) {
-        const start = line * step;
-        let sum = 0;
-        for (let k = -radius; k <= radius; k++) sum += from[start + Math.min(len - 1, Math.max(0, k)) * stride];
-        for (let i = 0; i < len; i++) {
-          to[start + i * stride] = sum / (radius * 2 + 1);
-          sum += from[start + Math.min(len - 1, i + radius + 1) * stride] - from[start + Math.max(0, i - radius) * stride];
-        }
-      }
-    };
-    for (let k = 0; k < 3; k++) {
-      pass(alpha, tmp, w, 1, h, w);
-      pass(tmp, alpha, h, w, w, 1);
-    }
+    blurAlpha(alpha, w, h, Math.max(1, Math.round(blurUnits / SCALE)));
     for (let i = 0; i < w * h; i++) {
       px[i * 4] = GLOW[0]; px[i * 4 + 1] = GLOW[1]; px[i * 4 + 2] = GLOW[2]; px[i * 4 + 3] = alpha[i];
     }

@@ -95,6 +95,41 @@
     };
   }
 
+  // Which side the light comes from, -1 far left to 1 far right: the sun by
+  // day and the moon by night. Each body's pull fades to nothing as it rises
+  // or sets, so the handoff between them passes through flat, directionless
+  // twilight instead of jumping across the sky.
+  function lightSide({ sun, moon }, width) {
+    const pull = body => (body.up ? ((body.x - width / 2) / (width / 2)) * body.edge : 0);
+    return pull(sun) + pull(moon);
+  }
+
+  // ---- Raster ----
+  // Blurs an alpha channel (w × h values, row by row) with a few box-blur
+  // passes, close to a Gaussian of about `radius` pixels; returns it. For
+  // soft shapes drawn once onto a small canvas and placed as an image, which
+  // turns and recolors for nothing, unlike re-blurring an SVG filter on
+  // every render (see `milkyWay`, `cirrus`).
+  function blurAlpha(alpha, w, h, radius, passes = 3) {
+    const tmp = new Float32Array(w * h);
+    const pass = (from, to, len, stride, count, step) => {
+      for (let line = 0; line < count; line++) {
+        const start = line * step;
+        let sum = 0;
+        for (let k = -radius; k <= radius; k++) sum += from[start + Math.min(len - 1, Math.max(0, k)) * stride];
+        for (let i = 0; i < len; i++) {
+          to[start + i * stride] = sum / (radius * 2 + 1);
+          sum += from[start + Math.min(len - 1, i + radius + 1) * stride] - from[start + Math.max(0, i - radius) * stride];
+        }
+      }
+    };
+    for (let k = 0; k < passes; k++) {
+      pass(alpha, tmp, w, 1, h, w);
+      pass(tmp, alpha, h, w, w, 1);
+    }
+    return alpha;
+  }
+
   // ---- SVG ----
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const el = (tag, attrs, parent) => {
@@ -120,5 +155,5 @@
            `Q${x + w * 0.8} ${base - h * 0.8} ${x + w * 0.88} ${base - h * 0.45}L${x + w} ${base}Z`;
   }
 
-  WP.util = { H, lerp, smooth, clamp01, mix, desaturate, makePalette, rng, noise1D, fbm, celestial, el, setAttrs, sliverPath, rockPath };
+  WP.util = { H, lerp, smooth, clamp01, mix, desaturate, makePalette, rng, noise1D, fbm, celestial, lightSide, blurAlpha, el, setAttrs, sliverPath, rockPath };
 })();
