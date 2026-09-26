@@ -227,11 +227,11 @@
   // of four roofs — a gable with its ridge along the street (a long tiled
   // face toward it, with dormers and skylights), a gable with its ridge
   // running back (a pointed gable on the street), a hipped roof, or a flat
-  // one. With `detail` it gets dormers, skylights and chimneys. `windows` is
-  // 'all' for rows of windows on every wall, 'lights' for a sparser set that
-  // only shows once lit — farther off, where dark glass would be specks — or
-  // nothing. With `lit` ({ level }, see `coreLevel`) its walls catch the
-  // street glow at night.
+  // one. With `detail` it gets dormers, skylights and chimneys. `windows`
+  // ({ glass, gap }) sets rows of windows on every wall, one per `gap`
+  // meters along it, with dark glass by day unless `glass` is false (farther
+  // off, where it would be specks, they only show once lit). With `lit`
+  // ({ level }, see `coreLevel`) its walls catch the street glow at night.
   function building(sk, [x0, x1, z0, z1], r, { detail, windows, lit }) {
     const w = x1 - x0, d = z1 - z0, xm = (x0 + x1) / 2, zm = (z0 + z1) / 2;
     const floors = 3 + Math.floor(r() * 4), h = floors * 3.3 + 1 + r();
@@ -309,9 +309,9 @@
     }
     if (windows) {
       // Rows of windows along a wall from local ground corner a to b.
-      const glass = windows === 'all';
+      const { glass, gap } = windows;
       const row = ([ax, az], [bx, bz], n) => {
-        const len = Math.hypot(bx - ax, bz - az), cols = Math.max(1, Math.floor((len - 1) / (glass ? 2.5 : 5))), half = 0.55 / len;
+        const len = Math.hypot(bx - ax, bz - az), cols = Math.max(1, Math.floor((len - 1) / gap)), half = 0.55 / len;
         const at = (v, yy) => [ax + (bx - ax) * v, yy, az + (bz - az) * v];
         for (let f = 0; f < floors; f++) {
           const y = 1.3 + f * 3.3;
@@ -465,9 +465,11 @@
   // distance and drawn far to near, so houses at odd angles hide each other
   // correctly; beyond, each row is drawn as one batch by class, where a slip
   // in order is too small to see. Houses drop their roof details past DETAIL
-  // meters, their dark window glass past GLASS_TO, and their lit windows past
-  // LIGHTS_TO.
-  const NEAR = 360, DETAIL = 220, GLASS_TO = 240, LIGHTS_TO = 700;
+  // meters and their dark window glass past GLASS_TO; farther off their
+  // windows only show once lit, spaced out with the row's spread so each
+  // house keeps about as many lights as a near one, all the way to the
+  // horizon.
+  const NEAR = 360, DETAIL = 220, GLASS_TO = 240;
   // The church and clock tower keep their places on a wide screen; in a
   // narrow strip, where those places would fall off the edge, each slides
   // in to stay within `inset` of the width from its side (see `within`).
@@ -552,7 +554,7 @@
               if (Math.abs(hx) - radius > cam.reach(hz) || !clear(hx, hz, radius, i, k)) continue;
               placed[i].push({ x: hx, z: hz, radius, block: k });
               const sk = sketch(cam, frame(hx, hz, angle + (r() - 0.5) * 0.14), bandOf(hz));
-              building(sk, [-w / 2, w / 2, -d / 2, d / 2], r, { detail: hz < DETAIL, windows: hz < GLASS_TO ? 'all' : hz < LIGHTS_TO ? 'lights' : null, lit: hz < LIGHTS_TO && { level: coreLevel(hx, hz) } });
+              building(sk, [-w / 2, w / 2, -d / 2, d / 2], r, { detail: hz < DETAIL, windows: hz < GLASS_TO ? { glass: true, gap: 2.5 } : { glass: false, gap: 3.5 * g }, lit: { level: coreLevel(hx, hz) } });
               if (hz < NEAR) near.push({ x: hx, z: hz, faces: sk.faces });
               else rowFaces.push(...sk.faces);
             }
