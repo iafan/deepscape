@@ -6,7 +6,9 @@
 // `.focus-ring` circle that travels with it (shown by CSS while the dial has
 // keyboard focus, so the ring marks the part arrow keys move). Dragging
 // anywhere on it jumps the thumb to that angle; arrow keys step 15 minutes
-// (an hour with Shift).
+// (an hour with Shift, a single minute with Alt for fine nudges).
+// `onInput(minutes, stepped)` reports each pick; `stepped` marks a key step
+// rather than a drag, so the runtime can ease into it.
 (() => {
   const WP = window.Wallpaper;
   // Matches the `.track` circle in the page markup; leaves room for the thumb
@@ -43,11 +45,11 @@
       if (svg.hasPointerCapture(e.pointerId)) onInput(minutesAt(e));
     });
     svg.addEventListener('keydown', e => {
-      const step = e.shiftKey ? 60 : 15;
+      const step = e.altKey ? 1 : e.shiftKey ? 60 : 15;
       const delta = { ArrowRight: step, ArrowUp: step, ArrowLeft: -step, ArrowDown: -step }[e.key];
       if (!delta) return;
       e.preventDefault();
-      onInput((value + delta + 1440) % 1440);
+      onInput((value + delta + 1440) % 1440, true);
     });
 
     return { set };

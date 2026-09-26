@@ -73,6 +73,7 @@
 
   WP.registerScene('california-coast', {
     title: 'California Coast',
+    sky: { latitude: 36, clarity: 0.35 },   // clarity: coastal haze and town light
     palette: PALETTE,
     layout: ({ n }) => ({
       horizon: lerp(700, 560, n),  // low in a tall strip so the sky above stays open
@@ -81,6 +82,7 @@
     components: () => [
       C.sky(),
       C.stars(),
+      C.milkyWay(),
       C.horizonGlow(),
       C.meteors({ times: [22.3, 23.8, 1.1, 2.6, 3.9, 4.7] }),
       C.contrails({ times: [7.3, 8.8, 10.2, 11.5, 13, 14.3, 15.7, 17, 18.2] }),

@@ -10,6 +10,13 @@
 //               the scene width in units, H the height and n how wide the
 //               window is (0 = sidebar strip, 1 = wide screen)
 //   components  () => [component, …] in paint order, back to front
+//   sky         optional { latitude, facing: 'south' | 'north', clarity }:
+//               where the scene is and which way it looks, which sets how its
+//               stars wheel through the night (see `skyPole`), and how clear
+//               its night sky is, from 0 (hazy, lit) to 1 (pristine), which
+//               sets how many stars show, whether the Milky Way does, and
+//               past 0.8 how pristine the sky turns (see `skyClarity`);
+//               defaults to 35°N facing south, clarity 0.6
 //
 // A component is `{ build(ctx), render(frame) }`:
 //   build runs on load and on every resize, into a fresh SVG. ctx holds
@@ -20,7 +27,7 @@
 //     (see `celestial`) and `layout`.
 (() => {
   const WP = window.Wallpaper;
-  const { H, el, clamp01, makePalette, celestial } = WP.util;
+  const { H, el, clamp01, smooth, makePalette, celestial } = WP.util;
 
   WP.registerScene = (name, scene) => { WP.scenes[name] = scene; };
 
@@ -40,7 +47,7 @@
     function build() {
       const W = H * innerWidth / innerHeight;
       const n = clamp01((W / H - 0.15) / (1.4 - 0.15));
-      layout = { W, H, n, ...scene.layout({ W, H, n }) };
+      layout = { W, H, n, sky: { latitude: 35, facing: 'south', clarity: 0.6, ...scene.sky }, ...scene.layout({ W, H, n }) };
       svg.setAttribute('viewBox', `0 0 ${W.toFixed(2)} ${H}`);
       svg.replaceChildren();
       const defs = el('defs', {}, svg);
@@ -61,26 +68,50 @@
 
     // Debug control: follows the wall clock until the dial is moved.
     const liveBtn = document.getElementById('live'), timeEl = document.getElementById('time');
-    let live = true, minutes = 0;
-    function show(m) {
+    // `minutes` is the time picked; `shown` the time the scene is drawn at,
+    // which trails it during a transition.
+    let live = true, minutes = 0, shown = 0, transition = 0;
+    // A stepped change — the live clock's minute tick, an arrow-key nudge,
+    // returning to Live — eases the scene from the time it shows to the new
+    // one over TRANSITION_MS, the short way round midnight, so the light
+    // drifts instead of jumping. Dragging the dial and the first frame draw
+    // the time directly. Frames are drawn at most TRANSITION_FPS a second —
+    // enough for a slow drift, and far cheaper than redrawing the whole scene
+    // on every display refresh.
+    const TRANSITION_MS = 800, TRANSITION_FPS = 10;
+    function show(m, ease = false) {
       minutes = m;
       const label = timeLabel(m);
       timeEl.textContent = label;
       dial.set(m, label);
-      render(m);
+      cancelAnimationFrame(transition);
+      if (!ease) { shown = m; render(m); return; }
+      const from = shown, delta = ((((m - from + 720) % 1440) + 1440) % 1440) - 720, start = performance.now();
+      let drawn = -Infinity;
+      const step = now => {
+        const t = Math.min(1, (now - start) / TRANSITION_MS);
+        // The last frame always lands, so the scene ends exactly on time.
+        if (t === 1 || now - drawn >= 1000 / TRANSITION_FPS) {
+          drawn = now;
+          shown = (from + delta * smooth(t) + 1440) % 1440;
+          render(shown);
+        }
+        if (t < 1) transition = requestAnimationFrame(step);
+      };
+      transition = requestAnimationFrame(step);
     }
-    const dial = WP.timeDial(document.getElementById('dial'), m => {
+    const dial = WP.timeDial(document.getElementById('dial'), (m, stepped) => {
       live = false;
       liveBtn.setAttribute('aria-pressed', 'false');
-      show(m);
+      show(m, stepped);
     });
     const nowMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
-    function tick() { show(live ? nowMinutes() : minutes); }
+    function tick(ease = true) { show(live ? nowMinutes() : minutes, ease); }
     liveBtn.addEventListener('click', () => { live = true; liveBtn.setAttribute('aria-pressed', 'true'); tick(); });
     let resizeFrame = 0;
     addEventListener('resize', () => {
       cancelAnimationFrame(resizeFrame);
-      resizeFrame = requestAnimationFrame(() => { build(); render(minutes); });
+      resizeFrame = requestAnimationFrame(() => { build(); render(shown); });
     });
     // Scene picker: lists every registered scene by title. Switching mirrors
     // the choice into ?scene= so a reload stays on it (best effort — some
@@ -92,7 +123,7 @@
     picker.addEventListener('change', () => {
       useScene(picker.value);
       build();
-      render(minutes);
+      render(shown);
       try {
         const url = new URL(location.href);
         url.searchParams.set('scene', picker.value);
@@ -102,7 +133,8 @@
 
     useScene(initial);
     build();
-    tick();
-    setInterval(tick, 30000);
+    tick(false);
+    // Live time moves in whole minutes, so update on each minute boundary.
+    setTimeout(() => { tick(); setInterval(tick, 60000); }, 60000 - (Date.now() % 60000));
   };
 })();

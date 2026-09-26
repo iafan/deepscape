@@ -1,4 +1,5 @@
-// Sky gradient and the horizon glow on the side the (unseen) sun is on.
+// Sky gradient, the horizon glow on the side the (unseen) sun is on, and
+// the night airglow of pristine skies.
 (() => {
   const WP = window.Wallpaper;
   const { el, setAttrs, clamp01, mix } = WP.util;
@@ -45,6 +46,29 @@
           gradientTransform: `translate(${gx} ${Y0}) scale(1 0.4) translate(${-gx} ${-Y0})` });
         setAttrs(stops[0], { 'stop-color': p.glow, 'stop-opacity': (p.glowA * 0.7).toFixed(3) });
         stops[1].setAttribute('stop-color', p.glow);
+      },
+    };
+  };
+
+  // Airglow: the faint light of the upper air itself, only seen in a
+  // pristine night sky (see `skyClarity`) — a warm amber band hugging the
+  // horizon that cools through a trace of green as it fades up the sky. It
+  // sits over the stars and Milky Way, warming the band where it meets the
+  // horizon. [share of the way from the horizon to the top, color, opacity]
+  const AIRGLOW = [[0, '#ff9848', 0.42], [0.06, '#f07a5a', 0.24], [0.16, '#a06a7a', 0.1], [0.3, '#3a8a7a', 0.05], [0.5, '#3a8a7a', 0]];
+  WP.components.airglow = () => {
+    let group;
+    return {
+      build(ctx) {
+        const { W, horizon } = ctx.layout;
+        group = null;
+        if (!WP.util.skyClarity(ctx.layout).pristine) return;
+        const grad = el('linearGradient', { id: ctx.id('air'), gradientUnits: 'userSpaceOnUse', x1: 0, y1: horizon, x2: 0, y2: 0 }, ctx.defs);
+        for (const [offset, color, opacity] of AIRGLOW) el('stop', { offset, 'stop-color': color, 'stop-opacity': opacity }, grad);
+        group = el('rect', { fill: `url(#${ctx.id('air')})`, width: W, height: horizon + 10 }, ctx.layer);
+      },
+      render({ p, layout }) {
+        if (group) group.setAttribute('opacity', (p.stars * WP.util.skyClarity(layout).pristine).toFixed(3));
       },
     };
   };

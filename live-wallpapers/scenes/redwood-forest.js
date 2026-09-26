@@ -392,6 +392,7 @@
 
   WP.registerScene('redwood-forest', {
     title: 'Redwood Forest',
+    sky: { latitude: 41, clarity: 0.5 },   // clarity: damp forest air
     palette: PALETTE,
     layout: ({ n }) => ({ horizon: lerp(610, 560, n) }),   // eye level, where the farthest rows stand
     components: () => [

@@ -36,6 +36,8 @@
     return '#' + rgb.map(c => Math.round(Math.min(1, Math.max(0, toSrgb(c))) * 255).toString(16).padStart(2, '0')).join('');
   }
   const mix = (a, b, t) => labToHex(hexToLab(a).map((v, i) => v + (hexToLab(b)[i] - v) * t));
+  // Drains a color's hue by t (0 = unchanged, 1 = gray) at the same lightness.
+  const desaturate = (hex, t) => { const [L, A, B] = hexToLab(hex); return labToHex([L, A * (1 - t), B * (1 - t)]); };
 
   // A scene's palette is a list of keyframes ({ h: hour, ...fields }) starting
   // at h = 0. Returns a function of the hour that blends every field of the two
@@ -118,5 +120,5 @@
            `Q${x + w * 0.8} ${base - h * 0.8} ${x + w * 0.88} ${base - h * 0.45}L${x + w} ${base}Z`;
   }
 
-  WP.util = { H, lerp, smooth, clamp01, mix, makePalette, rng, noise1D, fbm, celestial, el, setAttrs, sliverPath, rockPath };
+  WP.util = { H, lerp, smooth, clamp01, mix, desaturate, makePalette, rng, noise1D, fbm, celestial, el, setAttrs, sliverPath, rockPath };
 })();

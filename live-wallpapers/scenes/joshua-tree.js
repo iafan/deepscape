@@ -255,6 +255,7 @@
 
   WP.registerScene('joshua-tree', {
     title: 'Joshua Tree',
+    sky: { latitude: 34, clarity: 0.9 },   // clarity: dark desert sky, just short of a mountaintop's
     palette: PALETTE,
     layout: ({ n }) => ({
       horizon: lerp(640, 560, n),  // low in a tall strip so the big desert sky stays open
@@ -262,8 +263,11 @@
     }),
     components: () => [
       C.sky(),
-      // Dark desert skies: more stars than the coast or the lake.
-      C.stars({ perWidth: 260 / 1600, min: 60 }),
+      C.stars(),
+      // The band climbs steeply out of the horizon near the middle, between
+      // the trees framing the view.
+      C.milkyWay({ start: [0.3, 10], end: [0.62, -0.15] }),
+      C.airglow(),
       C.horizonGlow(),
       C.meteors({ times: [21.5, 22.9, 0.4, 1.7, 3.1, 4.4, 5.1] }),
       C.contrails({ times: [7.8, 9.9, 12.2, 14.5, 16.8] }),

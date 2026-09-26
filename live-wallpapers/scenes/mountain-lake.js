@@ -183,6 +183,7 @@
 
   WP.registerScene('mountain-lake', {
     title: 'Mountain Lake',
+    sky: { latitude: 38, clarity: 0.55 },   // clarity: mountain air, some haze over the water
     palette: PALETTE,
     layout: ({ n }) => ({
       horizon: lerp(620, 500, n),  // far end of the lake; the view from above leaves room for water below
@@ -191,6 +192,7 @@
     components: () => [
       C.sky(),
       C.stars(),
+      C.milkyWay(),
       C.horizonGlow(),
       C.meteors({ times: [21.8, 23.2, 0.9, 2.3, 3.4, 4.6] }),
       C.contrails({ times: [7.6, 9.4, 11, 12.7, 14.6, 16.4, 18] }),
