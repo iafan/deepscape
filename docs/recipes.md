@@ -1,6 +1,8 @@
-# Recipes
+---
+website-description: Useful tricks for getting more out of Deepscape.
+---
 
-Useful tricks for getting more out of Deepscape.
+# Recipes
 
 ## Short Paths in Embedded Terminals
 

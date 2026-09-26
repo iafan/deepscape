@@ -1,3 +1,7 @@
+---
+website-description: Embedded terminals powered by Ghostty's libghostty, and how to configure them.
+---
+
 # Terminal Windows
 
 ## Embedded Terminal

@@ -1,3 +1,7 @@
+---
+website-description: The leader key, command mode, and every keyboard shortcut.
+---
+
 # Keyboard Shortcuts
 
 ## Leader Key (􀪗)

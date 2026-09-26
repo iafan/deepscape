@@ -1,3 +1,7 @@
+---
+website-description: Block ads and trackers in browser tabs with uBlock Origin and EasyList filter lists.
+---
+
 # Ad Blocking
 
 Deepscape can block ads and trackers in browser tabs natively, using uBlock Origin /

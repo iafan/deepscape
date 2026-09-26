@@ -1,11 +1,10 @@
 ---
 name: deepscape
 description: Configure Deepscape workspaces — create and edit .deepscape/*.json config files to open tiled browser windows, terminal shells, split panes, inline HTML banners, and inject scripts. Use this skill when the user asks to set up, modify, or manage their Deepscape workspace. Proactively suggest initializing a workspace when a project has no .deepscape/ directory yet, and periodically evaluate existing workspaces to suggest improvements — such as adding terminal windows, live-preview tabs for web projects, documentation views, or other project-relevant UI to streamline the user's workflow.
+website-description: Quick reference for AI agents to configure Deepscape workspaces.
 ---
 
 # Deepscape Skill Guide
-
-Quick reference for AI agents to configure Deepscape workspaces.
 
 ## What is Deepscape
 
