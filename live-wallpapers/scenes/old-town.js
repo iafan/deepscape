@@ -468,18 +468,27 @@
   // meters, their dark window glass past GLASS_TO, and their lit windows past
   // LIGHTS_TO.
   const NEAR = 360, DETAIL = 220, GLASS_TO = 240, LIGHTS_TO = 700;
-  const landmarks = n => [
-    ...church(lerp(-30, -120, n), 250, 0.18),
-    ...clockTower(lerp(20, 80, n), 200),
-    ...dome(150, 520),
-    ...dome(-300, 800),
-  ];
+  // The church and clock tower keep their places on a wide screen; in a
+  // narrow strip, where those places would fall off the edge, each slides
+  // in to stay within `inset` of the width from its side (see `within`).
+  const landmarks = ({ W, n }) => {
+    const within = (x, z, inset) => {
+      const sx = W / 2 + (F * x) / z, kept = Math.min(Math.max(sx, W * inset), W * (1 - inset));
+      return ((kept - W / 2) * z) / F;
+    };
+    return [
+      ...church(within(lerp(-30, -120, n), 250, 0.12), 250, 0.18),
+      ...clockTower(within(lerp(20, 80, n), 200, 0.12), 200),
+      ...dome(150, 520),
+      ...dome(-300, 800),
+    ];
+  };
   function town() {
     let layout, style, pre, used, bands, clocks, ground, washId, floodId, airGlow;
     return {
       build(ctx) {
         layout = ctx.layout;
-        const { W, H, n, horizon } = layout, cam = camera(layout);
+        const { W, H, horizon } = layout, cam = camera(layout);
         pre = ctx.id('');
         used = new Set();
         clocks = [];
@@ -505,7 +514,7 @@
         airGlow = el('ellipse', { cx: f1(coreX), cy: f1(horizon), rx: f1(Math.max(W * 0.45, 300)), ry: 110, fill: `url(#${ctx.id('air')})` }, ctx.layer);
         el('rect', { y: f1(horizon), width: W, height: H - horizon, fill: `url(#${ctx.id('ground')})` }, ctx.layer);
 
-        const marks = landmarks(n);
+        const marks = landmarks(layout);
         const near = [...marks];                       // pieces to depth-sort: { x, z, faces, extras }
         marks.forEach(m => {
           const sk = sketch(cam, m.T, bandOf(m.z));
