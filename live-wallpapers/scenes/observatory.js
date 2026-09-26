@@ -1,9 +1,10 @@
-// Mauna Loa observatory: standing on the summit above a sea of clouds.
+// Observatory: standing on a volcano's summit above a sea of clouds.
 // Nearly the whole view is sky; the bare volcanic summit fills the lower
 // quarter, rising to a plateau on the right where a white observatory dome
 // stands beside a small tank tower, with a road winding down the slope. Below
 // the summit, banks of cloud stretch to the horizon. At night the pristine
-// sky fills with stars, the Milky Way and a glow of airglow on the horizon. East (sunrise) is on the left, west on the right.
+// sky fills with stars, the Milky Way and a glow of airglow on the horizon.
+// East (sunrise) is on the left, west on the right.
 //
 // The summit is anchored to the right edge and the cloud sea to the left,
 // with per-puff seeds, so a resize slides or trims them without reshaping.
@@ -515,8 +516,8 @@
     };
   }
 
-  WP.registerScene('mauna-loa', {
-    title: 'Mauna Loa',
+  WP.registerScene('observatory', {
+    title: 'Observatory',
     // Near the tropics the pole sits just below the horizon, so stars rise
     // steeply; high and dry above the clouds, the sky is pristine.
     sky: { latitude: 19.5, clarity: 1 },

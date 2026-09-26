@@ -1,5 +1,5 @@
-// California coast, looking south: east (sunrise) is on the left behind the
-// coastal range, west (sunset) is on the right over the Pacific. Headlands
+// Coastline, looking south: east (sunrise) is on the left behind the
+// coastal range, west (sunset) is on the right over the ocean. Headlands
 // recede toward the horizon, so nearer ones sit lower and reach further out.
 //
 // Each headland is anchored at its seaward tip, so a narrow window trims its
@@ -71,8 +71,8 @@
     el('path', { d: rockPath(W - rw * 1.25, H + 4, rw * 0.35, rw * 0.3, rand) }, group);
   }
 
-  WP.registerScene('california-coast', {
-    title: 'California Coast',
+  WP.registerScene('coastline', {
+    title: 'Coastline',
     sky: { latitude: 36, clarity: 0.35 },   // clarity: coastal haze and town light
     palette: PALETTE,
     layout: ({ n }) => ({

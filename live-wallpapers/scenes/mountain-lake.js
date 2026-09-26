@@ -13,7 +13,7 @@
   const { lerp, el, subpath, clockwise, scatterAlong } = WP.util;
   const C = WP.components;
 
-  // Keyframes (hour of day → colors); same fields as California's, in cooler
+  // Keyframes (hour of day → colors); same fields as the Coastline's, in cooler
   // alpine greens and teals by day.
   const PALETTE = [
     { h: 0,    sky: ['#040a16', '#0b1630', '#172646'], haze: '#233257', mid: '#111b36', land: '#040810', ocean: ['#1a2748', '#040913'], cloud: ['#1c2649', '#131b3a'], glow: '#3a3f7a', glowA: 0,    stars: 1   },
@@ -54,7 +54,7 @@
   ];
 
   // The viewer's bank: a rise in the bottom-left corner holding a few big
-  // spruces up close, the way the cypresses stand on the California cliff.
+  // spruces up close, the way the cypresses stand on the Coastline's cliff.
   const bank = ({ H, n, horizon }) => {
     const size = lerp(75, 150, n);
     return {
