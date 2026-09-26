@@ -63,8 +63,8 @@
   //   reflect opacity of the layer's mirror image in the water below it
   //   rocks   sea stacks standing off the tip, each with its own surf
   //   foam    surf along the base of the tip (default true)
-  //   rim     rim light strength; by default it fades from 1 on the nearest
-  //           of the layers that don't set it to 0.3 on the farthest
+  //   rim     rim light strength (0 = none); by default it fades from 1 on
+  //           the nearest of the layers that don't set it to 0.3 on the farthest
   //   side    'left' (default) or 'right': which edge the land comes in from.
   //           A right-side layer is built exactly like a left one and drawn
   //           mirrored, so its tip and every coordinate below count from the
@@ -75,12 +75,16 @@
   // (default 0: no blending). Each end of a layer's gradient blends toward
   // the sky color at its own height (see `skyAt`), so a ridge standing high
   // against deep blue turns blue rather than taking the pale horizon tint. Layers stay opaque, so nothing
-  // behind them (a contrail, a far layer) shows through.
+  // behind them (a contrail, a far layer) shows through. `rim: false` turns
+  // rim light off for every layer. `nightDark` (0–1) is how far every layer
+  // sinks toward the nearest land's color at night, haze and sky blend
+  // fading with it, so distant ridges stand as near-black silhouettes against
+  // the night sky instead of glowing paler than it (default 0: unchanged).
   // `tipX(spec, layout)` places each layer's tip, measured from its side.
   // `decorate(args)` adds scene-specific details on a layer (args: spec, group,
   // pts, yAt, tipX, water, rand, layout), in the same side-relative frame; they
   // share the layer's gradient.
-  WP.components.ridges = ({ layers, tipX: placeTip, decorate, fade = 0 }) => {
+  WP.components.ridges = ({ layers, tipX: placeTip, decorate, fade = 0, rim: rimLight = true, nightDark = 0 }) => {
     let rims, landStops, foamGroups, layout;
     return {
       build(ctx) {
@@ -130,13 +134,29 @@
             el('path', { d: polyline(mirrored) + `L-4 ${water}Z`, fill: `url(#${rid})`, opacity: spec.reflect }, container);
           }
 
+          // Rim light hugs the layer's whole skyline: the ridge top (not the
+          // cliff face) and every shape standing on it — trees, rocks — so a
+          // forested ridge catches the light along its treetops rather than
+          // only in the gaps between trees. It is a stroke drawn under the
+          // land, which covers its inner half and every outline buried in the
+          // ground, leaving a glow just outside the silhouette. Toward the tip
+          // it fades out through a mask over the last stretch of ridge, so it
+          // tapers off where the ridge top turns into the cliff face.
+          // A layer with `rim: 0` gets none.
+          let rim = null;
+          if (rimLight && spec.rim !== 0) {
+            const fadeLen = Math.min(spec.len * 0.3, 140), fadeId = ctx.id(`rim-fade${i}`);
+            const fadeGrad = el('linearGradient', { id: `${fadeId}-g`, gradientUnits: 'userSpaceOnUse', x1: (tipX - fadeLen).toFixed(1), y1: 0, x2: tipX.toFixed(1), y2: 0 }, ctx.defs);
+            el('stop', { offset: 0, 'stop-color': '#ffffff' }, fadeGrad);
+            el('stop', { offset: 1, 'stop-color': '#000000' }, fadeGrad);
+            const fadeMask = el('mask', { id: fadeId, maskUnits: 'userSpaceOnUse', x: -W, y: -layout.H, width: W * 3, height: layout.H * 3 }, ctx.defs);
+            el('rect', { x: -W, y: -layout.H, width: W * 3, height: layout.H * 3, fill: `url(#${fadeId}-g)` }, fadeMask);
+            rim = el('g', { fill: 'none', stroke: `url(#${rimFor(side).id})`, 'stroke-width': lerp(0.7, 1.2, 1 - spec.depth), 'stroke-linejoin': 'round',
+                            mask: `url(#${fadeId})`, opacity: spec.rim ?? lerp(1, 0.3, (spec.depth - nearD) / (farD - nearD)) }, container);
+            el('path', { d: polyline(pts.slice(0, -CLIFF_STEPS)) }, rim);
+          }
           const group = el('g', { fill: `url(#${gid})` }, container);
           el('path', { d: polyline(pts) + `L-4 ${water}Z` }, group);
-
-          // Rim light traces the ridge top only, not the cliff face.
-          el('path', { d: polyline(pts.slice(0, -CLIFF_STEPS)),
-                       fill: 'none', stroke: `url(#${rimFor(side).id})`, 'stroke-width': lerp(0.5, 0.9, 1 - spec.depth), 'stroke-linejoin': 'round',
-                       opacity: spec.rim ?? lerp(1, 0.3, (spec.depth - nearD) / (farD - nearD)) }, group);
 
           // Surf sits in the layer's own slot in the stack, so nearer layers
           // cover it; it thins and fades with distance like everything else.
@@ -156,6 +176,13 @@
             }
           }
           if (decorate) decorate({ spec, group, pts, yAt: x => ridgeYAt(pts, x), tipX, water, rand, layout });
+          if (rim) {
+            for (const shape of [...group.children].slice(1)) {
+              const outline = shape.cloneNode(false);
+              outline.removeAttribute('fill');
+              rim.appendChild(outline);
+            }
+          }
           if (spec.foam !== false) {
             el('path', { d: sliverPath(tipX - lerp(24, 60, near), tipX + lerp(4, 10, near), water, surf) }, foam);
           }
@@ -163,11 +190,13 @@
       },
       render({ p, sun, moon }) {
         const { W, horizon: Y0 } = layout;
+        const night = p.stars * nightDark, skyFade = fade * (1 - night);
         landStops.forEach(({ depth: d, ys, stops }) => {
           const c = d < 0.5 ? mix(p.land, p.mid, d / 0.5) : mix(p.mid, p.haze, (d - 0.5) / 0.5);
-          const toSky = (color, y) => (fade ? mix(color, skyAt(p, y, layout.H), fade * d * d) : color);
-          stops[0].setAttribute('stop-color', toSky(c, ys[0]));
-          stops[1].setAttribute('stop-color', toSky(mix(c, p.haze, 0.12 + d * 0.3), ys[1]));
+          const toSky = (color, y) => (skyFade ? mix(color, skyAt(p, y, layout.H), skyFade * d * d) : color);
+          const darken = color => (night ? mix(color, p.land, night) : color);
+          stops[0].setAttribute('stop-color', toSky(darken(c), ys[0]));
+          stops[1].setAttribute('stop-color', toSky(darken(mix(c, p.haze, 0.12 + d * 0.3)), ys[1]));
         });
 
         const foamColor = mix(p.sky[2], '#ffffff', 0.5), foamLight = 0.4 + (1 - p.stars) * 0.4;
@@ -183,7 +212,7 @@
         const moonRim = moon.up ? moon.edge * p.stars : 0;
         const bySun = sunRim >= moonRim;
         const rimColor = bySun ? mix(p.glow, '#ffe0b0', 0.3) : '#dfe6ff';
-        const rimPeak = bySun ? sunRim * 0.5 : moonRim * 0.4;
+        const rimPeak = bySun ? sunRim * 0.22 : moonRim * 0.15;
         const rimX = bySun ? sun.x : moon.x;
         for (const [side, rim] of Object.entries(rims)) {
           setAttrs(rim.grad, { cx: (side === 'right' ? W - rimX : rimX).toFixed(1), cy: Y0 - 120, r: Math.max(W * 0.4, 380) });

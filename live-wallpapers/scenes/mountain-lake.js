@@ -59,7 +59,7 @@
     const size = lerp(75, 150, n);
     return {
       side: 'left', depth: 0, water: H - horizon, h: lerp(110, 190, n), len: 900, tip: [0.8, 0.4], pk: 0.35, r0: 0.9, shelf: 0.35,
-      seed: 271, rough: 0.3, bushes: 1, pines: { size, gap: size * 0.4, clearings: 0, detailed: true, leans: { 1: -8 } }, foam: false, rim: 0.35,
+      seed: 271, rough: 0.3, bushes: 1, pines: { size, gap: size * 0.4, clearings: 0, detailed: true, leans: { 1: -8 } }, foam: false,
     };
   };
 
@@ -207,7 +207,9 @@
         layers: layout => [...LAYERS, bank(layout)],
         tipX: (spec, { W, n }) => (spec.tip == null ? W + 200 : lerp(spec.tip[0], spec.tip[1], n) * W),
         decorate,
-        fade: 0.6,   // far forest ≈ 54% of the way to the sky color, near slopes 7–9%, the viewer's bank none
+        rim: false,
+        nightDark: 0.85,   // at night the far forest turns to near-black silhouettes, barely separated
+        fade: 0.6,   // by day, far forest ≈ 54% of the way to the sky color, near slopes 7–9%, the viewer's bank none
       }),
       // The dark bank the viewer stands on, with spruces around the edges so
       // the lake is seen through a gap in the trees. Trees shrink to 55% in a

@@ -121,6 +121,9 @@
     const initial = WP.scenes[requested] ? requested : Object.keys(WP.scenes)[0];
     picker.replaceChildren(...Object.entries(WP.scenes).map(([name, s]) => new Option(s.title, name, false, name === initial)));
     picker.addEventListener('change', () => {
+      // Hand focus back to the page, so arrow keys meant for the dial don't
+      // flip scenes and the picker doesn't sit highlighted after its menu closes.
+      picker.blur();
       useScene(picker.value);
       build();
       render(shown);

@@ -4,7 +4,7 @@
 //
 // Expects an <svg viewBox="0 0 48 48"> holding a `.thumb` circle and a
 // `.focus-ring` circle that travels with it (shown by CSS while the dial has
-// keyboard focus, so the ring marks the part arrow keys move). Dragging
+// focus, so the ring marks the part arrow keys move). Dragging
 // anywhere on it jumps the thumb to that angle; arrow keys step 15 minutes
 // (an hour with Shift, a single minute with Alt for fine nudges).
 // `onInput(minutes, stepped)` reports each pick; `stepped` marks a key step
@@ -35,15 +35,34 @@
       return Math.round(((a / (2 * Math.PI)) * 1440 + 1440) % 1440);
     }
 
-    svg.addEventListener('pointerdown', e => {
-      svg.setPointerCapture(e.pointerId);
+    // A drag follows pointer events, captured so it keeps tracking outside
+    // the dial. WebKit sometimes drops the pointerdown of the first click
+    // after a native popup (the scene picker's menu) closes, delivering only
+    // the mouse events, so a mousedown that no pointerdown preceded starts
+    // the drag too, followed through mouse events on the window. Handled
+    // pointerdowns are default-prevented, which suppresses their mousedown.
+    let mouseDrag = false;
+    const press = e => {
       e.preventDefault();
       svg.focus();
       onInput(minutesAt(e));
+    };
+    svg.addEventListener('pointerdown', e => {
+      svg.setPointerCapture(e.pointerId);
+      press(e);
     });
     svg.addEventListener('pointermove', e => {
       if (svg.hasPointerCapture(e.pointerId)) onInput(minutesAt(e));
     });
+    svg.addEventListener('mousedown', e => {
+      if (e.button !== 0) return;
+      mouseDrag = true;
+      press(e);
+    });
+    addEventListener('mousemove', e => {
+      if (mouseDrag) onInput(minutesAt(e));
+    });
+    addEventListener('mouseup', () => { mouseDrag = false; });
     svg.addEventListener('keydown', e => {
       const step = e.altKey ? 1 : e.shiftKey ? 60 : 15;
       const delta = { ArrowRight: step, ArrowUp: step, ArrowLeft: -step, ArrowDown: -step }[e.key];
