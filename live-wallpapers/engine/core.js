@@ -83,12 +83,13 @@
   // rim light) follows these positions. `t` runs 0→1 while the body is up,
   // `x` is its horizontal position across `width`, `edge` fades it in and out
   // at rise and set, and `alt` is its relative altitude. ----
-  // Sun: rises on the left (east) at 6:30 and sets on the right (west) at 19:30.
-  // Moon: crosses the night sky from 19:30 to 6:00.
-  function celestial(h, width) {
+  // Sun: rises on the left (east) at `rise` and sets on the right (west) at
+  // `set` — by default 6:30 and 19:30; a scene's `sun` sets its own day.
+  // Moon: crosses the night sky from sunset until half an hour before sunrise.
+  function celestial(h, width, { rise = 6.5, set = 19.5 } = {}) {
     const edge = t => smooth(clamp01(Math.min(t, 1 - t) * 25));
-    const st = (h - 6.5) / 13;
-    const mt = ((h - 19.5 + 24) % 24) / 10.5;
+    const st = (h - rise) / (set - rise);
+    const mt = ((h - set + 24) % 24) / (24 - (set - rise) - 0.5);
     return {
       sun: { t: st, x: lerp(0.1, 0.9, clamp01(st)) * width, up: st > 0 && st < 1, edge: edge(st), alt: Math.sin(Math.PI * clamp01(st)) },
       moon: { t: mt, x: lerp(0.15, 0.85, clamp01(mt)) * width, up: mt < 1, edge: edge(mt) },

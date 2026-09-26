@@ -17,6 +17,9 @@
 //               sets how many stars show, whether the Milky Way does, and
 //               past 0.8 how pristine the sky turns (see `skyClarity`);
 //               defaults to 35°N facing south, clarity 0.6
+//   sun         optional { rise, set }: the hours the sun rises and sets
+//               (see `celestial`), for a day shorter or longer than the
+//               default 6:30 to 19:30; the palette's keyframes should match
 //
 // A component is `{ build(ctx), render(frame) }`:
 //   build runs on load and on every resize, into a fresh SVG. ctx holds
@@ -56,7 +59,7 @@
 
     function render(minutes) {
       const h = (minutes % 1440) / 60;
-      const frame = { minutes, h, day: minutes / 1440, p: paletteAt(h), layout, ...celestial(h, layout.W) };
+      const frame = { minutes, h, day: minutes / 1440, p: paletteAt(h), layout, ...celestial(h, layout.W, scene.sun) };
       components.forEach(c => c.render && c.render(frame));
       document.body.style.background = frame.p.sky[0];
     }

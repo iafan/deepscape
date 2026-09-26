@@ -16,7 +16,7 @@
 // place in the block, so a resize only shows more or less of the same town.
 (() => {
   const WP = window.Wallpaper;
-  const { el, setAttrs, lerp, smooth, clamp01, rng, mix, skyAt, silhouette, subpath, lightSide } = WP.util;
+  const { el, setAttrs, lerp, smooth, clamp01, rng, mix, silhouette, subpath, lightSide, dot3: dot, camera, frame, distanceBands, shade: shaded, hazeToSky, painter, byStage, litAt } = WP.util;
   const C = WP.components;
 
   // Keyframes (hour of day → colors). sky: top/mid/horizon; cloud: cloud tops
@@ -46,38 +46,19 @@
   const FACADES = 6, TILE = 6, TILE2 = 7, SLATE = 8, COPPER = 9, STONE = 10, RENDER = 11, STREET = '#6a5c50', GLASS = '#2c3440';
   // Lamp colors of lit windows, from warm orange to near white.
   const LAMPS = ['#ffc062', '#ffd49a', '#ffe6c0'];
-  const NIGHT = '#0b0e1c';
   // How far the farthest surfaces blend into the sky behind them by day.
   const FADE = 0.8;
 
   const f1 = v => v.toFixed(1);
-  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-  // A face's color in this light: its paint, lit or shaded by `k` (how
-  // squarely it meets the light, 0–1) — lit faces take the light's tint,
-  // shaded ones cool toward the sky — then sunk toward night blue.
-  const shaded = (p, paint, k) => {
-    const lit = mix(paint, p.light, p.lightA), shade = mix(mix(paint, p.sky[1], 0.3), '#000000', 0.3);
-    return mix(mix(shade, lit, k), NIGHT, p.dim);
-  };
-  // Blends a color with distance (`d`, 0 near to 1 far) toward the sky at
-  // its height `y`; the blend mostly lifts at night, so the far city stays
-  // dark against the sky.
-  const hazed = (p, color, d, y) => mix(color, skyAt(p, y, WP.util.H), FADE * d * d * (1 - 0.8 * p.stars));
+  // A color blended toward the sky with distance (see `hazeToSky`), so the
+  // far city fades into the haze by day and stays dark against it at night.
+  const hazed = (p, color, d, y) => hazeToSky(p, color, d, y, FADE);
 
   // ---- Camera ----
-  // A level camera EYE meters up with focal length F (scene units), so walls
-  // stay upright like a painter's. World x runs right, y up, z away from
-  // the viewer, in meters; the ground is y = 0 and its far edge meets the
-  // layout's `horizon`.
+  // A camera high on a balcony, EYE meters up with focal length F (see
+  // `camera`), looking out over the roofs.
   const F = 720, EYE = 45;
-  const camera = ({ W, horizon }) => ({
-    at: ([x, y, z]) => [W / 2 + (F * x) / z, horizon + (F * (EYE - y)) / z],
-    // Scene units per meter at distance z.
-    scale: z => F / z,
-    // Half-width of the ground in view at distance z, with a margin.
-    reach: z => ((W / 2 + 60) * z) / F,
-  });
 
   // Faces are colored by which way they point: walls and pitched roof
   // planes by the compass direction of their normal in BINS steps (bin 0
@@ -98,8 +79,7 @@
   // Distance bands, for haze: BANDS steps from the nearest row to Z_FAR on a
   // log scale, so the near town gets as many steps as the far city.
   const Z_NEAR = 60, Z_FAR = 1400, BANDS = 8;
-  const bandOf = z => Math.max(0, Math.min(BANDS - 1, Math.floor((Math.log(z / Z_NEAR) / Math.log(Z_FAR / Z_NEAR)) * BANDS)));
-  const bandZ = b => Z_NEAR * (Z_FAR / Z_NEAR) ** ((b + 0.5) / BANDS);
+  const { of: bandOf, list: bandList } = distanceBands(Z_NEAR, Z_FAR, BANDS);
 
   // ---- Window lights ----
   // Homes' windows share SLOTS lighting schedules. Most are an evening:
@@ -109,8 +89,8 @@
   // few are someone up only in the small hours, some add an early morning,
   // and the odd flat stays dark. Public buildings (churches, towers, domes)
   // keep their own schedule, PUBLIC: lit from 7 pm to 6 am. Hours past
-  // midnight count on from 24, so an evening never wraps.
-  const SLOTS = 40, PUBLIC = SLOTS, SWITCH_H = 0.05;
+  // midnight count on from 24, so an evening never wraps (see `litAt`).
+  const SLOTS = 40, PUBLIC = SLOTS;
   function schedule(r) {
     r(); r();   // neighbouring seeds start with near-identical draws; skip them so schedules differ
     const spans = [], kind = r();
@@ -135,10 +115,6 @@
     return spans;
   }
   const SCHEDULES = [...Array.from({ length: SLOTS }, (_, s) => schedule(rng(7001 + s * 97))), [[19, 30]]];
-  const litAt = (h, spans) => Math.max(0, ...spans.map(([on, off]) => {
-    const t = on >= 12 && h < 12 ? h + 24 : h;
-    return smooth(clamp01((t - on) / SWITCH_H)) * smooth(clamp01((off - t) / SWITCH_H));
-  }));
 
   // ---- Street glow ----
   // Shop windows and street lamps light the lower facades from between the
@@ -158,12 +134,6 @@
   };
 
   // ---- Sketches ----
-  // A frame turns a building's local coordinates (x along its street front,
-  // z back from it) by `angle` about the vertical through (cx, cz).
-  const frame = (cx, cz, angle) => {
-    const c = Math.cos(angle), s = Math.sin(angle);
-    return { point: ([x, y, z]) => [cx + x * c - z * s, y, cz + x * s + z * c], normal: ([x, y, z]) => [x * c - z * s, y, x * s + z * c] };
-  };
   // One building's (or landmark part's) faces on screen, each tagged with a
   // stage — walls, street glow, roof, roof details, window glass, lit
   // windows — and a class naming its paint, orientation and distance band;
@@ -175,9 +145,7 @@
       faces,
       face(stage, paint, kind, pts, n) {
         const world = pts.map(T.point), normal = T.normal(n);
-        if (world.some(p => p[2] < 4)) return;
-        const [x, y, z] = world[0];
-        if (dot(normal, [-x, EYE - y, -z]) <= 0) return;
+        if (world.some(p => p[2] < 4) || !cam.faces(normal, world[0])) return;
         faces.push([stage, `p${paint}${kind}${kind === 'u' ? 0 : binOf(normal)}b${band}`, world.map(cam.at)]);
       },
       // A shape already on screen (domes), facing `bin`.
@@ -185,8 +153,8 @@
       // A window: dark glass (unless `glass` is false), and lit on schedule
       // `slot` (never, for -1).
       window(pts, n, slot, glass = true) {
-        const world = pts.map(T.point), normal = T.normal(n), [x, y, z] = world[0];
-        if (world.some(p => p[2] < 4) || dot(normal, [-x, EYE - y, -z]) <= 0) return;
+        const world = pts.map(T.point), normal = T.normal(n);
+        if (world.some(p => p[2] < 4) || !cam.faces(normal, world[0])) return;
         const screen = world.map(cam.at);
         if (glass) faces.push([3, `g${band}`, screen]);
         if (slot >= 0) faces.push([4, `s${slot}`, screen]);
@@ -195,33 +163,12 @@
       // the roofs: street glow (`sg`, see `streetGlow`) or a public
       // building's floodlight (`fl`). `light` names the class without its band.
       glow(pts, n, light) {
-        const world = pts.map(T.point), normal = T.normal(n), [x, y, z] = world[0];
-        if (world.some(p => p[2] < 4) || dot(normal, [-x, EYE - y, -z]) <= 0) return;
+        const world = pts.map(T.point), normal = T.normal(n);
+        if (world.some(p => p[2] < 4) || !cam.faces(normal, world[0])) return;
         faces.push([0.5, `${light}b${band}`, world.map(cam.at)]);
       },
     };
   }
-  // Draws faces in order into `parent`, merging runs of one class into one
-  // path; records every class used.
-  function painter(parent, pre, used) {
-    let cls = null, list = [];
-    const flush = () => {
-      if (list.length) {
-        el('path', { d: silhouette(list), class: pre + cls }, parent);
-        used.add(cls);
-      }
-      list = [];
-    };
-    return {
-      draw(c, pts) {
-        if (c !== cls) { flush(); cls = c; }
-        list.push(pts);
-      },
-      flush,
-    };
-  }
-  const byStage = (a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0);
-
   // ---- Buildings ----
   // One building on the local footprint x0–x1, z0–z1: 3–6 stories under one
   // of four roofs — a gable with its ridge along the street (a long tiled
@@ -490,12 +437,12 @@
     return {
       build(ctx) {
         layout = ctx.layout;
-        const { W, H, horizon } = layout, cam = camera(layout);
+        const { W, H, horizon } = layout, cam = camera(layout, { focal: F, eye: EYE });
         pre = ctx.id('');
         used = new Set();
         clocks = [];
         style = el('style', {}, ctx.layer);
-        bands = Array.from({ length: BANDS }, (_, b) => ({ d: (b + 0.5) / BANDS, y: cam.at([0, 0, bandZ(b)])[1] }));
+        bands = bandList(cam);
         const grad = el('linearGradient', { id: ctx.id('ground'), x1: 0, y1: 0, x2: 0, y2: 1 }, ctx.defs);
         ground = [el('stop', { offset: 0 }, grad), el('stop', { offset: 1 }, grad)];
         // The street glow fades up each lit wall: bright at the street, gone by
