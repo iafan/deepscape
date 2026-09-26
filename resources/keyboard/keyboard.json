@@ -26,32 +26,34 @@
   },
   "layers": {
     "leader": {
+      "description": "Entered with the leader key (􀪗).",
       "trigger": { "type": "leader" },
       "keypress": {
-        "return": "tab.detach",
-        "b": "window.new.browser",
-        "t": "window.new.terminal",
-        "slash": "menu.content",
-        "quote": "menu.toolbar",
-        "tab": "tab.next",
-        "leftBracket": "tab.previous",
-        "rightBracket": "tab.next",
-        "minus": "split.vertical",
-        "backslash": "split.horizontal",
-        "x": "group.close",
-        "n": "hint.enter",
-        "z": "layout.undo",
-        "backspace": "focus.togglePrevious",
-        "left": "nav.left",
-        "right": "nav.right",
-        "up": "nav.up",
-        "down": "nav.down"
+        "return": { "command": "tab.detach", "description": "Detach the active tab's content into its own focused window; on the placeholder it leaves behind, re-focus that window." },
+        "b": { "command": "window.new.browser", "description": "Open a new browser window (about:blank)." },
+        "t": { "command": "window.new.terminal", "description": "Open a new terminal window." },
+        "slash": { "command": "menu.content", "description": "Open the context menu for the active tab's content." },
+        "quote": { "command": "menu.toolbar", "description": "Open the toolbar menu." },
+        "tab": { "command": "tab.next", "description": "Switch to the next tab in the active tab bar." },
+        "leftBracket": { "command": "tab.previous", "description": "Switch to the previous tab in the active tab bar." },
+        "rightBracket": { "command": "tab.next", "description": "Switch to the next tab in the active tab bar." },
+        "minus": { "command": "split.vertical", "description": "Split the active tab's content stacked (top/bottom)." },
+        "backslash": { "command": "split.horizontal", "description": "Split the active tab's content side by side (left/right)." },
+        "x": { "command": "group.close", "description": "Close the active group." },
+        "n": { "command": "hint.enter", "description": "Label every clickable target in the active browser tab with a letter hint." },
+        "z": { "command": "layout.undo", "description": "Undo the last layout change." },
+        "backspace": { "command": "focus.togglePrevious", "description": "Toggle between the two most recently focused panes." },
+        "left": { "command": "nav.left", "description": "Focus the nearest window or pane to the left." },
+        "right": { "command": "nav.right", "description": "Focus the nearest window or pane to the right." },
+        "up": { "command": "nav.up", "description": "Focus the nearest window or pane above." },
+        "down": { "command": "nav.down", "description": "Focus the nearest window or pane below." }
       },
       "keydown": {
-        "shift": { "layer": "shift" }
+        "shift": { "layer": "shift", "description": "Hold to resize the active window." }
       }
     },
     "shift": {
+      "description": "Entered by holding `Shift` in the `leader` layer.",
       "combos": [
         { "keys": ["up", "left"], "name": "resizeUpLeft" },
         { "keys": ["up", "right"], "name": "resizeUpRight" },
@@ -59,40 +61,42 @@
         { "keys": ["down", "right"], "name": "resizeDownRight" }
       ],
       "keypress": {
-        "tab": "tab.previous",
-        "z": "layout.redo",
-        "left": "window.resize.left",
-        "right": "window.resize.right",
-        "up": "window.resize.up",
-        "down": "window.resize.down",
-        "f": "window.resize.full",
-        "resizeUpLeft": "window.resize.upLeft",
-        "resizeUpRight": "window.resize.upRight",
-        "resizeDownLeft": "window.resize.downLeft",
-        "resizeDownRight": "window.resize.downRight"
+        "tab": { "command": "tab.previous", "description": "Switch to the previous tab in the active tab bar." },
+        "z": { "command": "layout.redo", "description": "Redo the last undone layout change." },
+        "left": { "command": "window.resize.left", "description": "Frame the active window against the left edge of the screen; repeat to cycle 2/3, 1/2, 1/3." },
+        "right": { "command": "window.resize.right", "description": "Frame the active window against the right edge of the screen; repeat to cycle 2/3, 1/2, 1/3." },
+        "up": { "command": "window.resize.up", "description": "Frame the active window against the top edge of the screen; repeat to cycle 2/3, 1/2, 1/3." },
+        "down": { "command": "window.resize.down", "description": "Frame the active window against the bottom edge of the screen; repeat to cycle 2/3, 1/2, 1/3." },
+        "f": { "command": "window.resize.full", "description": "Frame the active window across the whole screen." },
+        "resizeUpLeft": { "command": "window.resize.upLeft", "description": "Frame the active window as the top-left quarter of the screen." },
+        "resizeUpRight": { "command": "window.resize.upRight", "description": "Frame the active window as the top-right quarter of the screen." },
+        "resizeDownLeft": { "command": "window.resize.downLeft", "description": "Frame the active window as the bottom-left quarter of the screen." },
+        "resizeDownRight": { "command": "window.resize.downRight", "description": "Frame the active window as the bottom-right quarter of the screen." }
       },
       "keyup": {
-        "shift": "window.resize.commit"
+        "shift": { "command": "window.resize.commit", "description": "Resize the window to the previewed frame." }
       },
-      "cancel": "window.resize.cancel"
+      "cancel": { "command": "window.resize.cancel", "description": "Discard the previewed frame, leaving the window as it was." }
     },
     "hint": {
+      "description": "Entered by pressing `N` in the `leader` layer.",
       "keypress": {
-        "backspace": "hint.back",
-        "n": "hint.toggleOff"
+        "backspace": { "command": "hint.back", "description": "Delete the last typed hint letter." },
+        "n": { "command": "hint.toggleOff", "description": "Dismiss the hints without activating anything." }
       },
       "keydown": {
-        "shift": { "layer": "hintShift" }
+        "shift": { "layer": "hintShift", "description": "Hold while typing a link's final hint letter to open it in a new tab." }
       },
-      "capture": "hint.key",
-      "cancel": "hint.exit"
+      "capture": { "command": "hint.key", "description": "Type a hint's letters to activate its target." },
+      "cancel": { "command": "hint.exit", "description": "Remove the hints when leader mode ends." }
     },
     "hintShift": {
+      "description": "Entered by holding `Shift` in the `hint` layer.",
       "keypress": {
-        "backspace": "hint.back",
-        "n": "hint.toggleOff"
+        "backspace": { "command": "hint.back", "description": "Delete the last typed hint letter." },
+        "n": { "command": "hint.toggleOff", "description": "Dismiss the hints without activating anything." }
       },
-      "capture": "hint.key.newTab"
+      "capture": { "command": "hint.key.newTab", "description": "Type a hint's letters to activate its target, opening a link in a new tab." }
     }
   }
 }

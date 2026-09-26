@@ -28,6 +28,9 @@ private struct KeyboardConfigFile: Decodable {
     let commands: [String: CommandMeta]?
     /// Layers keyed by name. The base layer is the one whose trigger type is "leader";
     /// every other is reached via a `keydown` `{ "layer": "<name>" }` action.
+    ///
+    /// Layers and binding entries also carry a `description`, used only by the website's
+    /// generated docs; it is deliberately not decoded here.
     let layers: [String: LayerConfig]
 }
 
@@ -42,13 +45,30 @@ private struct CommandMeta: Decodable {
 private struct LayerConfig: Decodable {
     let trigger: TriggerConfig?
     let combos: [ComboConfig]?
-    let keypress: [String: String]?
+    let keypress: [String: CommandRef]?
     let keydown: [String: KeyActionConfig]?
-    let keyup: [String: String]?
-    let cancel: String?
+    let keyup: [String: CommandRef]?
+    let cancel: CommandRef?
     /// A capture-command id: the modal catch-all for keys this layer doesn't bind (see
     /// `KeyLayer.capture`). Resolved against the capture-handler registry, not `commands`.
-    let capture: String?
+    let capture: CommandRef?
+}
+
+/// A binding's command id, written either bare (`"tab.next"`) or as an object
+/// (`{ "command": "tab.next", "description": "…" }`). The object form exists so the shipped
+/// keymap can document every entry; bare ids keep older user overrides loading.
+private struct CommandRef: Decodable {
+    let id: String
+
+    private enum CodingKeys: String, CodingKey { case command }
+
+    init(from decoder: Decoder) throws {
+        if let id = try? decoder.singleValueContainer().decode(String.self) {
+            self.id = id
+        } else {
+            id = try decoder.container(keyedBy: CodingKeys.self).decode(String.self, forKey: .command)
+        }
+    }
 }
 
 /// A chord: the physical keys that must be held together and the virtual-key name they resolve
@@ -62,8 +82,8 @@ private struct TriggerConfig: Decodable {
     let type: String   // "leader" (base) — on-demand layers omit the trigger
 }
 
-/// A `keydown` value: a bare command id, or `{ "layer": "<name>" }` to enter a layer while
-/// the key is held.
+/// A `keydown` value: a command (see `CommandRef`), or `{ "layer": "<name>" }` to enter a
+/// layer while the key is held.
 private enum KeyActionConfig: Decodable {
     case command(String)
     case enterLayer(String)
@@ -72,10 +92,10 @@ private enum KeyActionConfig: Decodable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
-        if let id = try? container.decode(String.self) {
-            self = .command(id)
+        if let ref = try? container.decode(LayerRef.self) {
+            self = .enterLayer(ref.layer)
         } else {
-            self = .enterLayer(try container.decode(LayerRef.self).layer)
+            self = .command(try container.decode(CommandRef.self).id)
         }
     }
 }
@@ -160,12 +180,12 @@ enum KeyboardConfig {
             let keyup = resolveMap(cfg.keyup, layer: name, comboNames: comboNames, in: commands)
 
             var cancel: KeyCommand?
-            if let cancelID = cfg.cancel {
+            if let cancelID = cfg.cancel?.id {
                 cancel = resolveCommand(cancelID, keyName: "cancel", layer: name, in: commands)
             }
 
             var capture: KeyCaptureCommand?
-            if let captureID = cfg.capture {
+            if let captureID = cfg.capture?.id {
                 if let handler = captureHandlers[captureID] {
                     capture = KeyCaptureCommand(id: captureID, handler: handler)
                 } else {
@@ -198,13 +218,13 @@ enum KeyboardConfig {
         return out
     }
 
-    private static func resolveMap(_ map: [String: String]?, layer: String,
+    private static func resolveMap(_ map: [String: CommandRef]?, layer: String,
                                    comboNames: Set<String>,
                                    in commands: [String: KeyCommand]) -> [KeyID: KeyCommand] {
         var out: [KeyID: KeyCommand] = [:]
-        for (keyName, id) in map ?? [:] {
+        for (keyName, ref) in map ?? [:] {
             guard let key = resolveKey(keyName, layer: layer, comboNames: comboNames) else { continue }
-            if let command = resolveCommand(id, keyName: keyName, layer: layer, in: commands) {
+            if let command = resolveCommand(ref.id, keyName: keyName, layer: layer, in: commands) {
                 out[key] = command
             }
         }

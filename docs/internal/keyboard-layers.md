@@ -15,7 +15,9 @@ layer can rebind just a few keys while everything else still resolves below it.
 Two files split the concern:
 
 - **Data** — `resources/keyboard/keyboard.json`: which key, on which layer, on which edge, runs
-  which command *by id*. Also each command's metadata and each chord.
+  which command *by id*. Also each command's metadata and each chord, plus a `description` on
+  every layer (how it's entered) and every entry (what the key does). The app ignores
+  descriptions; the website generates its Keyboard Layers docs page from them.
 - **Behavior** — Swift: a `LeaderKeyManager+<Feature>.swift` extension registers what each id
   *does*. `KeyboardConfig.buildStack` merges the two into the runtime `LayerStack`.
 
@@ -60,10 +62,14 @@ A one-shot action on the base layer (like `b` → new browser window).
        controller.duplicateActiveTab()
    }
    ```
-2. **Bind the key** in `keyboard.json` under the `leader` layer's `keypress`:
+2. **Bind the key** in `keyboard.json` under the `leader` layer's `keypress`, describing it:
    ```json
-   "keypress": { "d": "tab.duplicate" }
+   "keypress": {
+     "d": { "command": "tab.duplicate", "description": "Duplicate the active tab." }
+   }
    ```
+   An entry may also be a bare id (`"d": "tab.duplicate"`) — the app accepts both, so older user
+   overrides keep loading — but the shipped keymap uses the object form so every key is documented.
    Key names come from `KeyName.codes` (`KeyboardConfig.swift`) — add the name there if missing.
 3. **Optional metadata** in the `commands` block: `"navigation": true` keeps the leader
    highlight up (focus/selection moves, no dismiss); `"exitsCommandMode": true` drops leader
@@ -74,17 +80,22 @@ A one-shot action on the base layer (like `b` → new browser window).
 A layer active only while a key is held (like Shift → window resize).
 
 1. **Declare the layer** in `keyboard.json` `layers`, with the keys it rebinds and, usually, a
-   `keyup` that commits and a `cancel` that discards:
+   `keyup` that commits and a `cancel` that discards. The layer's `description` says how it's
+   entered:
    ```json
    "myLayer": {
-     "keypress": { "left": "my.left", "right": "my.right" },
-     "keyup": { "shift": "my.commit" },
-     "cancel": "my.cancel"
+     "description": "Entered by holding `Shift` in the `leader` layer.",
+     "keypress": {
+       "left": { "command": "my.left", "description": "…" },
+       "right": { "command": "my.right", "description": "…" }
+     },
+     "keyup": { "shift": { "command": "my.commit", "description": "…" } },
+     "cancel": { "command": "my.cancel", "description": "…" }
    }
    ```
 2. **Enter it from the base layer** via a `keydown` action:
    ```json
-   "leader": { "keydown": { "shift": { "layer": "myLayer" } } }
+   "leader": { "keydown": { "shift": { "layer": "myLayer", "description": "…" } } }
    ```
 3. **Register** `my.left` / `my.commit` / `my.cancel` as commands. The layer exits automatically
    when the entering key is released (its `keyup` runs first, then a clean exit — no `cancel`);
@@ -99,15 +110,16 @@ Hint navigation is the reference implementation — see `LeaderKeyManager+HintNa
    the modal catch-all, and a `cancel` to clean up on teardown:
    ```json
    "hint": {
-     "keypress": { "backspace": "hint.back" },
-     "capture": "hint.key",
-     "cancel": "hint.exit"
+     "description": "Entered by pressing `N` in the `leader` layer.",
+     "keypress": { "backspace": { "command": "hint.back", "description": "…" } },
+     "capture": { "command": "hint.key", "description": "…" },
+     "cancel": { "command": "hint.exit", "description": "…" }
    }
    ```
 2. **Bind the entry key** on the base layer as a normal `keypress` command (not a `keydown`
    `enterLayer`, which would be hold-to-stay):
    ```json
-   "leader": { "keypress": { "n": "hint.enter" } }
+   "leader": { "keypress": { "n": { "command": "hint.enter", "description": "…" } } }
    ```
 3. **Register the entry command** to push the layer, and the capture to handle each key:
    ```swift
@@ -126,6 +138,8 @@ Hint navigation is the reference implementation — see `LeaderKeyManager+HintNa
 
 ## Rules of thumb
 
+- **Describe every layer and entry.** A layer's `description` says how you get to it; an entry's
+  says what the key does. The website's docs generator warns about any that's missing.
 - **No keycode literals in feature code.** Bind by name in `keyboard.json` (resolved via
   `KeyName.codes`); if you need the letter a key types, map through `KeySpec.keyNameToCode`, as
   hint navigation does — it's position-based, like every other binding.
