@@ -49,10 +49,27 @@ final class SystemNotificationForwarder: NSObject, UNUserNotificationCenterDeleg
 
     private override init() { super.init() }
 
+    // MARK: - Action categories
+
+    /// `MemoryGuard`'s warning for a visible tab over the memory limit: Recycle frees the
+    /// memory in place, Suspend parks the tab on its open card.
+    static let memoryLimitCategoryID = "tabMemoryLimit"
+    private static let recycleActionID = "recycle"
+    private static let suspendActionID = "suspend"
+    private static let memoryLimitCategory = UNNotificationCategory(
+        identifier: memoryLimitCategoryID,
+        actions: [
+            UNNotificationAction(identifier: recycleActionID, title: "Recycle"),
+            UNNotificationAction(identifier: suspendActionID, title: "Suspend"),
+        ],
+        intentIdentifiers: []
+    )
+
     /// Subscribe to the notification pipeline and become the click delegate. Call once at
     /// launch, before any notification can fire.
     func start() {
         UNUserNotificationCenter.current().delegate = self
+        UNUserNotificationCenter.current().setNotificationCategories([Self.memoryLimitCategory])
         cancellable = EventBus.shared.published
             .filter { $0.type == "notification" }
             .sink { [weak self] event in self?.forward(event) }
@@ -129,6 +146,7 @@ final class SystemNotificationForwarder: NSObject, UNUserNotificationCenterDeleg
         let tag = event.payload["tag"]
         let silent = event.payload["silent"] == "true"
         let icon = event.payload["icon"]
+        let category = event.payload["category"]
 
         ensureAuthorized { [weak self] granted in
             guard granted, let self else { return }
@@ -148,6 +166,7 @@ final class SystemNotificationForwarder: NSObject, UNUserNotificationCenterDeleg
             content.title = title
             content.body = body
             content.sound = silent ? nil : .default
+            if let category { content.categoryIdentifier = category }
 
             // Icon (URL or data:) becomes a banner thumbnail. Loading may hit the network, so
             // build the attachment first, then post — degrading to no thumbnail on any failure.
@@ -256,14 +275,20 @@ final class SystemNotificationForwarder: NSObject, UNUserNotificationCenterDeleg
     // MARK: - UNUserNotificationCenterDelegate
 
     // A banner was clicked: focus the owning tab for both sources; additionally fire the
-    // page's `onclick` for web notifications.
+    // page's `onclick` for web notifications. An action button runs its action on the tab
+    // in place instead.
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         let requestID = response.notification.request.identifier
         let route = routes[requestID]
+        let action = response.actionIdentifier
         DispatchQueue.main.async {
-            if let surfaceID = route?.surfaceID {
+            if let surfaceID = route?.surfaceID, action == Self.recycleActionID {
+                MemoryGuard.shared.recycle(surfaceID: surfaceID)
+            } else if let surfaceID = route?.surfaceID, action == Self.suspendActionID {
+                MemoryGuard.shared.suspend(surfaceID: surfaceID)
+            } else if let surfaceID = route?.surfaceID {
                 SurfaceRegistry.shared.revealSurface(surfaceID: surfaceID)
                 if let jsId = route?.jsNotificationId,
                    let webView = SurfaceRegistry.shared.coordinators[surfaceID]?.wkWebView {

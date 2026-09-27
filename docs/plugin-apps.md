@@ -122,7 +122,7 @@ Deepscape writes newline-delimited JSON events to the app's stdin:
 
 | Event   | Description |
 |---------|-------------|
-| `close` | A tab was closed. The `tab` field contains the tab UUID. The app should clean up the corresponding session. |
+| `close` | A tab was closed or suspended. The `tab` field contains the tab UUID. The app should clean up the corresponding session. A suspended tab that's opened again gets a fresh page load with its current args, so an app that derives its per-tab state from the args loses nothing. |
 | `args`  | A tab's arguments changed — edited in its **Edit…** dialog or a config file, or saved by the app (see Stdout Events). `args` holds the complete new set. Every app must handle it: see [Applying new arguments](#applying-new-arguments). |
 
 ```json

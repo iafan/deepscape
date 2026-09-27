@@ -12,9 +12,10 @@ import Darwin
 @_silgen_name("responsibility_get_pid_responsible_for_pid")
 private func responsibility_get_pid_responsible_for_pid(_ pid: pid_t) -> pid_t
 
-/// Logs memory-pressure transitions and the churn of WebKit helper processes to the debug log,
-/// so a partial freeze — e.g. a jetsam storm killing the shared GPU process mid-call — leaves a
-/// trace in `~/.deepscape/session.log` instead of only in the system's ephemeral unified log.
+/// Logs memory-pressure transitions and the churn of WebKit helper processes to the session
+/// log, so a partial freeze — e.g. a jetsam storm killing the shared GPU process mid-call — leaves
+/// a trace there instead of only in the system's ephemeral unified log. Critical pressure is also
+/// handed to `MemoryGuard`, which suspends hidden tabs to relieve it.
 ///
 /// Both are logged from the same memory-pressure events: the OS emits `.warning`/`.critical`
 /// repeatedly while under pressure, which is exactly the window in which the GPU process gets
@@ -50,6 +51,10 @@ final class SystemHealthMonitor {
     private func handlePressure() {
         guard let event = source?.data else { return }
         let level = event.contains(.critical) ? "CRITICAL" : "warning"
+        // Ahead of the log throttle: every critical event may need tabs suspended.
+        if event.contains(.critical) {
+            DispatchQueue.main.async { MemoryGuard.shared.relievePressure() }
+        }
 
         // Throttle: skip a repeat of the same level within 5s, but always log a level change.
         let now = ProcessInfo.processInfo.systemUptime

@@ -84,6 +84,17 @@ enum TabApp: Hashable, Codable {
     }
 }
 
+extension TabApp {
+    /// Whether a tab of this kind renders into a `WKWebView` with its own web content process
+    /// (a browser tab or a plugin app) — the tabs that can be recycled and suspended.
+    var isWebBacked: Bool {
+        switch self {
+        case .browser, .plugin: return true
+        case .new, .terminal, .detachedPlaceholder: return false
+        }
+    }
+}
+
 struct AppOverride: Codable {
     var url: String
 }

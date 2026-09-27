@@ -162,11 +162,7 @@ extension WindowController {
     /// (one group, one tab), close the window outright rather than leaving an empty New Tab
     /// behind — a popup window that dismisses itself should just disappear.
     func closeSurfaceTab(_ surfaceID: UUID) {
-        guard let group = rootPane.allGroups.first(where: { group in
-                  group.tabs.contains { $0.surfaceID == surfaceID }
-              }),
-              let index = group.tabs.firstIndex(where: { $0.surfaceID == surfaceID })
-        else { return }
+        guard let (group, index) = tabLocation(forSurface: surfaceID) else { return }
         if rootPane.allGroups.count == 1 && group.tabs.count == 1 {
             window?.close()
             return
@@ -178,28 +174,22 @@ extension WindowController {
     /// while that tab's title is still auto-managed (a user rename makes it sticky). No-op if
     /// the title is unchanged, so navigation churn doesn't thrash the tab list.
     func applyAutoTitle(_ title: String, forSurface surfaceID: UUID) {
-        for group in rootPane.allGroups {
-            guard let i = group.tabs.firstIndex(where: { $0.surfaceID == surfaceID }) else { continue }
-            guard group.tabs[i].autoTitle, group.tabs[i].title != title else { return }
-            group.tabs[i].title = title
-            return
-        }
+        guard let (group, i) = tabLocation(forSurface: surfaceID),
+              group.tabs[i].autoTitle, group.tabs[i].title != title else { return }
+        group.tabs[i].title = title
     }
 
     /// Save args a plugin app asked to keep for its surface's tab, just as the Edit dialog's
     /// submit does — so the app gets them echoed back as the stdin `args` event, confirming
     /// the save. Ignored unless the tab runs that app, so one app can't rewrite another's tab.
     func applyPluginArgs(_ args: [String: String], app: String, forSurface surfaceID: UUID) {
-        for group in rootPane.allGroups {
-            guard let i = group.tabs.firstIndex(where: { $0.surfaceID == surfaceID }) else { continue }
-            guard case .plugin(let name) = group.tabs[i].surface?.app, name == app else {
-                sessionLog("WindowController: args from \(app) ignored — surface \(surfaceID.uuidString.prefix(4)) isn't its tab")
-                return
-            }
-            sessionLog("WindowController: save plugin tab [\(group.tabs[i].title)] args=\(args)")
-            group.tabs[i].updateSurface { $0.args = args }
+        guard let (group, i) = tabLocation(forSurface: surfaceID) else { return }
+        guard case .plugin(let name) = group.tabs[i].surface?.app, name == app else {
+            sessionLog("WindowController: args from \(app) ignored — surface \(surfaceID.uuidString.prefix(4)) isn't its tab")
             return
         }
+        sessionLog("WindowController: save plugin tab [\(group.tabs[i].title)] args=\(args)")
+        group.tabs[i].updateSurface { $0.args = args }
     }
 
     /// Auto-reveal a browser tab's URL bar when its live page has navigated away from the
@@ -207,17 +197,13 @@ extension WindowController {
     /// configured URL — so the user can see and correct where they are. One-directional:
     /// it only shows the bar; the user hides it manually from the tab menu.
     func revealURLBarIfNavigatedAway(forSurface surfaceID: UUID, liveURL: URL?) {
-        guard let liveURL else { return }
-        for group in rootPane.allGroups {
-            guard let i = group.tabs.firstIndex(where: { $0.surfaceID == surfaceID }) else { continue }
-            guard !group.tabs[i].showURLBar else { return }
-            // No explicit seed → the tab has no "home" to match, so any live URL counts as
-            // navigated-away. Otherwise show only on a meaningful difference from the seed.
-            let initialUrl = group.tabs[i].surface?.browser?.initialUrl
-            guard initialUrl == nil || liveURL != initialUrl else { return }
-            group.tabs[i].showURLBar = true
-            return
-        }
+        guard let liveURL, let (group, i) = tabLocation(forSurface: surfaceID),
+              !group.tabs[i].showURLBar else { return }
+        // No explicit seed → the tab has no "home" to match, so any live URL counts as
+        // navigated-away. Otherwise show only on a meaningful difference from the seed.
+        let initialUrl = group.tabs[i].surface?.browser?.initialUrl
+        guard initialUrl == nil || liveURL != initialUrl else { return }
+        group.tabs[i].showURLBar = true
     }
 
     func reloadTab(id tabID: UUID, in group: TabGroup) {
@@ -240,11 +226,31 @@ extension WindowController {
 
     func suspendTab(id tabID: UUID, in group: TabGroup) {
         guard let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
-        // Don't yank focus to the card: suspend where it sits (background tabs included), and
-        // only flip the model gate if the web view was actually torn down.
-        if tabViewStore?.suspendView(for: group.tabs[index], projectDir: initialDir) == true {
-            group.tabs[index].suspended = true
-        }
+        suspendTab(at: index, in: group, reason: .manual)
+    }
+
+    /// Suspend the tab owning `surfaceID` for `reason` — `MemoryGuard`'s entry point, which
+    /// speaks surface ids. False when no tab here owns it or its web view couldn't be torn down.
+    @discardableResult
+    func suspendSurfaceTab(_ surfaceID: UUID, reason: TabSuspension) -> Bool {
+        guard let (group, index) = tabLocation(forSurface: surfaceID) else { return false }
+        return suspendTab(at: index, in: group, reason: reason)
+    }
+
+    /// Recycle the tab owning `surfaceID` in place (the memory-limit banner's Recycle action),
+    /// without selecting it — mirrors `suspendSurfaceTab`.
+    func recycleSurfaceTab(_ surfaceID: UUID) {
+        guard let (group, index) = tabLocation(forSurface: surfaceID) else { return }
+        tabViewStore?.recycleView(for: group.tabs[index], projectDir: initialDir)
+    }
+
+    /// Suspend the tab at `index` where it sits (background tabs included) without pulling
+    /// focus to its card, recording `reason` only if the web view was actually torn down.
+    @discardableResult
+    private func suspendTab(at index: Int, in group: TabGroup, reason: TabSuspension) -> Bool {
+        guard tabViewStore?.suspendView(for: group.tabs[index], projectDir: initialDir) == true else { return false }
+        group.tabs[index].suspension = reason
+        return true
     }
 
     func editTab(id tabID: UUID, in group: TabGroup) {
@@ -847,10 +853,9 @@ extension WindowController {
         suspendItem.image = NSImage(systemSymbolName: "moon.zzz", accessibilityDescription: nil)
         suspendItem.isAlternate = true
         suspendItem.keyEquivalentModifierMask = .control
-        // Only a live browser tab has a web view worth tearing down; a tab already on the
-        // open card (or non-browser) has nothing to suspend.
-        suspendItem.isEnabled = tab.surface?.app == .browser
-            && tabViewStore?.coordinator(for: tab.surfaceID)?.wkWebView != nil
+        // Only a live web-backed (browser or app) tab has a web view worth tearing down; a tab
+        // already on the open card (or a terminal) has nothing to suspend.
+        suspendItem.isEnabled = tabViewStore?.coordinator(for: tab.surfaceID)?.wkWebView != nil
         menu.addItem(suspendItem)
 
         return menu

@@ -6,6 +6,19 @@
 import AppKit
 import WebKit
 
+/// How a tab notification is routed beyond the defaults (`TabNotificationOptions()`).
+struct TabNotificationOptions {
+    /// Skip the active-tab check (`notifications.allowWhenActive`): the notification is about
+    /// the tab in view — `MemoryGuard`'s memory-limit warning. Still honors
+    /// `notifications.useSystem` and the macOS authorization.
+    var urgent = false
+    /// A `UNNotificationCategory` identifier giving the banner action buttons, handled in
+    /// `SystemNotificationForwarder`.
+    var category: String?
+    /// Coalesces banners: a newer one with the same tag replaces the older (the web `tag`).
+    var tag: String?
+}
+
 /// Per-window facade over the app-level `SurfaceRegistry`. Lazily creates persistent
 /// tab views (WKWebView / terminal surfaces) so they survive tab switches without being
 /// destroyed and recreated, and carries the per-window context — project directory, app
@@ -31,7 +44,8 @@ class TabViewStore {
     /// skipping the throwaway web page and prompt. Owns its probe surfaces (see the type).
     lazy var silentRedirectProber = SilentRedirectProber(store: self)
 
-    var onTabNotification: ((_ surfaceID: UUID, _ title: String, _ body: String, _ transient: Bool, _ web: WebNotificationMeta?) -> Void)?
+    var onTabNotification: ((_ surfaceID: UUID, _ title: String, _ body: String, _ transient: Bool,
+                             _ web: WebNotificationMeta?, _ options: TabNotificationOptions) -> Void)?
 
     /// A surface raised a JS dialog (alert / confirm / prompt). The host rings the owning tab
     /// when it isn't the one in view (a background tab or a backgrounded window), so a waiting
@@ -62,7 +76,7 @@ class TabViewStore {
         // down. Return a throwaway blank view without creating/caching a real surface.
         // Closed (don't flash during teardown) or suspended (torn down deliberately — a stale
         // reassert / transitional render must not rebuild it behind the open card): blank.
-        if reg.rendersBlank(key) { return NSView() }
+        if reg.isClosedOrSuspended(key) { return NSView() }
         if let cached = reg.cachedSurfaces[key] {
             // App type changed — destroy the stale view so we recreate below.
             if cached.app != surface.app {
@@ -123,11 +137,6 @@ class TabViewStore {
         }
     }
 
-    /// Session state (scroll, form fields, back/forward list) captured from a webview about to
-    /// be torn down by `recycleView`, keyed by surface and consumed by `createView` when it
-    /// rebuilds the webview — so a recycled tab returns to exactly where it was.
-    private var pendingRestoreState: [UUID: Any] = [:]
-
     func reloadView(for tab: Tab, projectDir: String?, fromOrigin: Bool = false) {
         guard case .surface(let surface) = tab.pane, reg.views[surface.id] != nil else { return }
         switch surface.app {
@@ -154,60 +163,72 @@ class TabViewStore {
         }
     }
 
-    /// Recycle a browser tab: tear its `WKWebView` (and web content process) down and rebuild a
-    /// fresh one, restoring scroll/form/history via `interactionState`. Unlike reload, this
-    /// returns the old process's resident memory to the OS. Falls back to a plain reload for a
-    /// tab that isn't a live browser view or is capturing media (recycling would drop a call).
+    /// Recycle a web-backed tab (browser or app): tear its `WKWebView` (and web content
+    /// process) down and rebuild a fresh one in place. Unlike reload, this returns the old
+    /// process's resident memory to the OS. A browser tab gets its scroll/form/history back via
+    /// `interactionState`; an app tab reloads from its args (see `tearDownWebView`). Falls back
+    /// to a plain reload for a tab that isn't a live web view or is capturing media (recycling
+    /// would drop a call).
     func recycleView(for tab: Tab, projectDir: String?) {
-        guard case .surface(let surface) = tab.pane, surface.app == .browser,
-              let coordinator = reg.coordinators[surface.id],
-              let oldWebView = coordinator.wkWebView,
-              let oldContainer = reg.views[surface.id] else {
+        guard let (surface, oldContainer) = liveWebSurface(tab) else {
             reloadView(for: tab, projectDir: projectDir)
             return
         }
-        if oldWebView.cameraCaptureState != .none || oldWebView.microphoneCaptureState != .none {
+        if SurfaceMediaStateStore.shared.state(for: surface.id).isCapturing {
             sessionLog("TabViewStore: recycle skipped for \(tab.title) — media capture active; reloading instead")
             reloadView(for: tab, projectDir: projectDir)
             return
         }
         let parent = oldContainer.superview
-        if let state = oldWebView.interactionState { pendingRestoreState[surface.id] = state }
-        oldContainer.removeFromSuperview()
-        reg.removeView(for: surface.id)                       // tears down the old web content process
+        tearDownWebView(surface, container: oldContainer)
         let newView = view(for: tab, projectDir: projectDir)  // rebuilds via createView, restoring state
         if let parent {
             newView.frame = parent.bounds
             newView.autoresizingMask = [.width, .height]
             parent.addSubview(newView)
         }
-        sessionLog("TabViewStore: recycled browser tab \(tab.title)")
+        sessionLog("TabViewStore: recycled \(surface.app) tab \(tab.title)")
     }
 
-    /// Suspend a browser tab: tear its `WKWebView` (and web content process) down to reclaim
-    /// memory, stashing session state so a later wake restores it. Unlike recycle it does NOT
-    /// rebuild — the tab drops back to the "Enter to open" card until woken. Returns false
-    /// (nothing suspended) for a tab that isn't a live browser view or is capturing media.
+    /// Suspend a web-backed tab (browser or app): tear its `WKWebView` (and web content process)
+    /// down to reclaim memory, stashing a browser tab's session state so a later wake restores
+    /// it. Unlike recycle it does NOT rebuild — the tab drops back to the "Enter to open" card
+    /// until woken. Returns false (nothing suspended) for a tab that isn't a live web view or is
+    /// capturing media. The caller records why on `Tab.suspension`.
     @discardableResult
     func suspendView(for tab: Tab, projectDir: String?) -> Bool {
-        guard case .surface(let surface) = tab.pane, surface.app == .browser,
-              let coordinator = reg.coordinators[surface.id],
-              let oldWebView = coordinator.wkWebView,
-              let oldContainer = reg.views[surface.id] else {
-            return false
-        }
-        if oldWebView.cameraCaptureState != .none || oldWebView.microphoneCaptureState != .none {
+        guard let (surface, oldContainer) = liveWebSurface(tab) else { return false }
+        if SurfaceMediaStateStore.shared.state(for: surface.id).isCapturing {
             sessionLog("TabViewStore: suspend skipped for \(tab.title) — media capture active")
             return false
         }
-        if let state = oldWebView.interactionState { pendingRestoreState[surface.id] = state }
         // Mark suspended *before* teardown so any reassert racing the teardown sees it and
         // returns a blank view instead of rebuilding the process.
         reg.markSuspended(surface.id)
-        oldContainer.removeFromSuperview()
-        reg.removeView(for: surface.id)   // frees the web content process
-        sessionLog("TabViewStore: suspended browser tab \(tab.title) — freed web content process")
+        tearDownWebView(surface, container: oldContainer)
+        sessionLog("TabViewStore: suspended \(surface.app) tab \(tab.title) — freed web content process")
         return true
+    }
+
+    /// The surface and live view of a web-backed tab (browser or app) whose web view exists —
+    /// the precondition for recycle and suspend. nil for any other tab.
+    private func liveWebSurface(_ tab: Tab) -> (Surface, NSView)? {
+        guard case .surface(let surface) = tab.pane, surface.app.isWebBacked,
+              reg.coordinators[surface.id]?.wkWebView != nil,
+              let container = reg.views[surface.id] else { return nil }
+        return (surface, container)
+    }
+
+    /// The teardown half shared by recycle and suspend. A browser tab's session state is stashed
+    /// for `createView` to restore. An app tab's isn't: its URLs embed the plugin instance's port
+    /// and token, which a restarted binary changes, so it rebuilds from its current args instead
+    /// (`removeView` ends its session with the app; the rebuilt page starts a new one).
+    private func tearDownWebView(_ surface: Surface, container: NSView) {
+        if surface.app == .browser, let state = reg.coordinators[surface.id]?.wkWebView?.interactionState {
+            reg.restoreStates[surface.id] = state
+        }
+        container.removeFromSuperview()
+        reg.removeView(for: surface.id)   // frees the web content process
     }
 
     /// Wake a suspended surface so `view(for:)` rebuilds its web view (restoring the stashed
@@ -643,16 +664,19 @@ class TabViewStore {
         }
         coordinator.observeAutoTitle()
         reg.coordinators[surfaceID] = coordinator
-        attachMediaObserver(coordinator, surfaceID: surfaceID)
+        wireWebSurface(coordinator, surfaceID: surfaceID)
     }
 
-    /// Start publishing a WKWebView-backed surface's mic/camera/audio activity into
-    /// `SurfaceMediaStateStore` (keyed by surface id). Called for both browser and plugin/app
-    /// surfaces — both are web views that can capture or play sound. Torn down in
-    /// `SurfaceRegistry.removeView`.
-    private func attachMediaObserver(_ coordinator: WebView.Coordinator, surfaceID: UUID) {
+    /// Hooks every web-backed tab surface needs, browser and plugin/app alike: publishing its
+    /// mic/camera/audio activity into `SurfaceMediaStateStore` (torn down in
+    /// `SurfaceRegistry.removeView`), and letting `MemoryGuard` handle its web content process
+    /// dying.
+    private func wireWebSurface(_ coordinator: WebView.Coordinator, surfaceID: UUID) {
         guard let webView = coordinator.wkWebView else { return }
         coordinator.mediaObserver = SurfaceMediaObserver(webView: webView, surfaceID: surfaceID)
+        coordinator.onWebContentProcessTerminated = {
+            MemoryGuard.shared.webContentProcessTerminated(surfaceID: surfaceID)
+        }
     }
 
     /// Build a live web view for a `window.open()` popup from the child `configuration`
@@ -753,7 +777,7 @@ class TabViewStore {
             return makeBrowserView(surfaceID: surfaceID, url: url,
                                    injectScripts: surface.browser?.injectScripts ?? [],
                                    profile: profile, userInitiated: userInitiated,
-                                   restoreState: pendingRestoreState.removeValue(forKey: surfaceID)).container
+                                   restoreState: reg.restoreStates.removeValue(forKey: surfaceID)).container
 
         case .terminal:
             let container = TerminalContainer(frame: .zero)
@@ -788,7 +812,7 @@ class TabViewStore {
             let page = AppPage(app: name, surfaceID: surfaceID, args: surface.args,
                                projectDir: projectDir, appOverrides: appOverrides)
             reg.coordinators[surfaceID] = page.coordinator
-            attachMediaObserver(page.coordinator, surfaceID: surfaceID)
+            wireWebSurface(page.coordinator, surfaceID: surfaceID)
             page.onLaunchFailure = { [weak container = page.container] error in
                 container?.showError(message: error.localizedDescription, detail: title)
             }

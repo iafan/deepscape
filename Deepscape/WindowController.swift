@@ -166,8 +166,8 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// raise the window, and activate the app. Used when a system-notification banner for
     /// this surface is clicked. No-op if this window no longer owns the surface.
     func focusSurface(_ surfaceID: UUID) {
-        guard let (group, tab) = groupAndTab(forSurface: surfaceID) else { return }
-        revealGroup(group, selectTab: tab.id)
+        guard let (group, index) = tabLocation(forSurface: surfaceID) else { return }
+        revealGroup(group, selectTab: group.tabs[index].id)
     }
 
     /// Focus a surface *without* raising the window or activating the app: select its owning
@@ -177,17 +177,21 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// highlight — while leaving the window ordering the user already chose untouched. No-op if
     /// this window no longer owns the surface.
     func focusSurfaceInPlace(_ surfaceID: UUID) {
-        guard let (group, tab) = groupAndTab(forSurface: surfaceID) else { return }
-        focusGroup(group, selectTab: tab.id)
+        guard let (group, index) = tabLocation(forSurface: surfaceID) else { return }
+        focusGroup(group, selectTab: group.tabs[index].id)
     }
 
-    /// The group and tab hosting `surfaceID` in this window's pane tree, or nil if absent.
-    private func groupAndTab(forSurface surfaceID: UUID) -> (TabGroup, Tab)? {
-        guard let group = rootPane.allGroups.first(where: { group in
-                  group.tabs.contains { $0.surfaceID == surfaceID }
-              }),
-              let tab = group.tabs.first(where: { $0.surfaceID == surfaceID }) else { return nil }
-        return (group, tab)
+    /// Where the tab owning `surfaceID` sits in this window's pane tree — its group and index,
+    /// so callers can mutate it in place (`group.tabs[index]`) — or nil if no tab here owns it.
+    /// The one surface-to-tab lookup for the handlers that relay a surface's events (titles,
+    /// args, focus, suspension) to its tab.
+    func tabLocation(forSurface surfaceID: UUID) -> (group: TabGroup, index: Int)? {
+        for group in rootPane.allGroups {
+            if let index = group.tabs.firstIndex(where: { $0.surfaceID == surfaceID }) {
+                return (group, index)
+            }
+        }
+        return nil
     }
 
     /// Bring `group`'s pane to the foreground: raise and key this window, activate the app,

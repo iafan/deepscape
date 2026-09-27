@@ -173,7 +173,7 @@ struct ContentView: View, ThemeResolvingHost {
 
     /// Store callbacks (search match info, tab notifications). Set once per layout.
     private func configureStoreCallbacks() {
-        tabViewStore.onTabNotification = { [weak windowController] surfaceID, title, body, transient, web in
+        tabViewStore.onTabNotification = { [weak windowController] surfaceID, title, body, transient, web, options in
             // The store identifies the source by surface id; map it back to the owning tab.
             let sourceTabID = windowController?.tabID(forSurface: surfaceID)
             // surfaceID lets the system-notification forwarder focus the tab (and, for web,
@@ -186,16 +186,19 @@ struct ContentView: View, ThemeResolvingHost {
                 if let tag = web.tag { payload["tag"] = tag }
                 if web.silent { payload["silent"] = "true" }
             }
+            if let tag = options.tag { payload["tag"] = tag }
+            if let category = options.category { payload["category"] = category }
 
             let onActiveTab = windowController?.selectedSurfaceID == surfaceID
                 && windowController?.isWindowFocused == true
             if transient, onActiveTab {
                 // You're already looking at the tab, so it never needs a highlight ring. Whether
                 // a system banner still fires is the user's choice: "Allow system notifications
-                // even when the tab is active" (requires system notifications to be on).
+                // even when the tab is active" (requires system notifications to be on) — unless
+                // the notification is urgent, i.e. about the tab in view itself.
                 let useSystem = SettingsStore.shared.bool(forKey: "notifications.useSystem")
                 let allowWhenActive = SettingsStore.shared.bool(forKey: "notifications.allowWhenActive")
-                guard useSystem, allowWhenActive else {
+                guard useSystem, allowWhenActive || options.urgent else {
                     sessionLog("ContentView: suppressed notification from active tab \(surfaceID) — title: \(title), body: \(body)")
                     return
                 }

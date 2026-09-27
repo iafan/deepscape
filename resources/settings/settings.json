@@ -320,6 +320,36 @@
     ]
   },
   {
+    "name": "Memory",
+    "settings": [
+      {
+        "key": "memory.suspendUnderPressure",
+        "name": "Suspend background tabs when memory runs low",
+        "description": "When macOS reports that memory is critically low, suspend the largest browser and app tabs that aren't on screen, one at a time, until it recovers. A suspended tab shows why, and reloads where it left off when you open it. Tabs using the microphone, camera, or playing audio are never suspended.",
+        "control": "toggle",
+        "default": true
+      },
+      {
+        "key": "memory.tabLimitEnabled",
+        "name": "Limit memory per tab",
+        "description": "Guard against a tab whose memory keeps growing. A tab over the limit is suspended once it has been off screen for a minute; while you're looking at it, you get a notification offering to recycle or suspend it instead.",
+        "control": "toggle",
+        "default": true
+      },
+      {
+        "key": "memory.tabLimitGB",
+        "name": "Memory limit per tab",
+        "description": "How much memory one browser or app tab may use before it is suspended or you are warned.",
+        "control": "integer",
+        "default": 5,
+        "unit": "GB",
+        "min": 1,
+        "max": 64,
+        "dependsOn": "memory.tabLimitEnabled"
+      }
+    ]
+  },
+  {
     "name": "Leader Key (􀪗)",
     "settings": [
       {

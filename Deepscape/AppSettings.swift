@@ -48,6 +48,9 @@ class AppSettings {
     let useSystemNotifications = Setting(key: "notifications.useSystem")
     let allowNotificationsWhenActive = Setting(key: "notifications.allowWhenActive")
     let updateChannel = Setting(key: "updateChannel")
+    let suspendUnderPressure = Setting(key: "memory.suspendUnderPressure")
+    let tabMemoryLimitEnabled = Setting(key: "memory.tabLimitEnabled")
+    let tabMemoryLimitGB = Setting(key: "memory.tabLimitGB")
 
     // MARK: - Helpers
 

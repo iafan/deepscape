@@ -551,12 +551,8 @@ struct PaneView: View, ThemeResolvingHost {
                                 browserURL: tab.surface?.browserURL,
                                 autoOpen: tab.surface?.browser?.autoOpen ?? false,
                                 startOpened: tab.surface?.browser?.startOpened ?? false,
-                                suspended: tab.suspended,
-                                onWake: {
-                                    store.wake(surfaceID: tab.surfaceID)
-                                    setSelected { $0.suspended = false }
-                                    sessionLog("PaneView: woke suspended browser tab \(tab.title)")
-                                },
+                                suspension: tab.suspension,
+                                onWake: { wakeSelected(tab) },
                                 bgColor: contentTheme.bg,
                                 fgColor: contentTheme.fg,
                                 urlFont: ThemeFont.regular(),
@@ -617,6 +613,25 @@ struct PaneView: View, ThemeResolvingHost {
                             // @State doesn't carry over when this single selected-tab slot
                             // switches from one browser tab to another (which would let an
                             // opened tab's state auto-open the next one).
+                            .id(tab.surfaceID)
+                        } else if let suspension = tab.suspension {
+                            // A suspended app tab: its web view is torn down (the store renders
+                            // it blank), so stand in the open card until it's woken — the app
+                            // counterpart of BrowserPane's suspended card.
+                            OpenCard(
+                                text: tab.displayTitle,
+                                note: suspension.note,
+                                font: ThemeFont.regular(),
+                                bgColor: contentTheme.bg,
+                                fgColor: contentTheme.fg,
+                                isActive: isActivePane && windowController.isWindowFocused,
+                                onOpen: {
+                                    wakeSelected(tab)
+                                    // Focus the page once SwiftUI has rebuilt it (a no-op until
+                                    // the view exists), as BrowserPane's open does.
+                                    DispatchQueue.main.async { store.focusView(for: tab.surfaceID) }
+                                }
+                            )
                             .id(tab.surfaceID)
                         } else {
                             TabContentContainerView(
@@ -756,6 +771,14 @@ struct PaneView: View, ThemeResolvingHost {
                 onPasteLayout: { windowController.pasteLayoutIntoTab(in: group) }
             )
         }
+    }
+
+    /// Wake the selected (suspended) tab: clear its registry suspension so the next render
+    /// rebuilds its web view, and its model gate so the card gives way.
+    private func wakeSelected(_ tab: Tab) {
+        store.wake(surfaceID: tab.surfaceID)
+        setSelected { $0.suspension = nil }
+        sessionLog("PaneView: woke suspended tab \(tab.title)")
     }
 
     private func setSelected(_ mutate: (inout Tab) -> Void) {

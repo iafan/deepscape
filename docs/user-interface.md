@@ -220,6 +220,40 @@ group or split tab shows the combined icons of everything nested inside it, so a
 group still reveals that one of its hidden tabs is on a call or playing audio. The icons
 apply to plugin/app surfaces as well as browser tabs.
 
+## Suspending Tabs to Save Memory
+
+Every browser and app tab runs its page in its own process, which keeps its memory for as long
+as the tab is open. Three tab-menu actions differ in whether that memory is given back:
+
+- **Reload** (⌘R) re-loads the page in the same process. It does not free memory.
+- **Recycle** (⌘⌃R, or hold Control on the tab menu's Reload) replaces the page's process with a
+  fresh one and puts you back where you were — same scroll position, form fields, and back/forward
+  history. Use it when a long-running page has grown large.
+- **Suspend Tab** (hold Control on the tab menu's Close Tab) shuts the page's process down and
+  leaves the tab showing a card with its address. Press Enter or click the card to bring the page
+  back where it left off. An app tab starts its page afresh with its current settings.
+
+A tab that is using the microphone or camera is never recycled or suspended, so a call can't be
+dropped by accident.
+
+### Automatic suspension
+
+Deepscape also suspends tabs on its own, so one heavy session can't exhaust the Mac's memory. It
+only ever suspends a tab that isn't on screen, hasn't been for at least a minute, and isn't using
+the microphone or camera or playing sound. A tab suspended this way says why on its card.
+
+- **When memory runs critically low**, Deepscape suspends the largest such tabs one at a time until
+  macOS reports that memory has recovered.
+- **When a tab grows past the per-tab memory limit** (5 GB by default), it is suspended once it's
+  off screen. If you're looking at it, you get a notification with **Recycle** and **Suspend**
+  buttons instead — shown even though the tab is in front, as long as system notifications are
+  on. To see the buttons, hover over the notification, or set Deepscape's notification style to
+  **Alerts** in System Settings.
+- **When macOS itself unloads a hidden tab's page** to free memory, the tab stays suspended until
+  you open it, instead of reloading straight away.
+
+Both automatic behaviors can be turned off, and the limit changed, under **Settings → Memory**.
+
 ## Saving & Restoring Layouts
 
 The **Layout** menu (in the menu bar, right after **Edit**) exports and imports layouts as JSON files, using the same format as [configuration files](configuration-files.md).

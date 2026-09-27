@@ -25,9 +25,9 @@ struct BrowserPane<Content: View>: View {
     /// Runtime-only override forcing the tab to start opened even when `autoOpen` is off —
     /// set when duplicating a currently-loaded tab, so the copy loads too.
     var startOpened: Bool
-    /// Whether the tab is manually suspended — forces the open card (regardless of `autoOpen`
-    /// or prior open state) until the user wakes it, at which point `onWake` fires.
-    var suspended: Bool
+    /// Why the tab is suspended, if it is — forces the open card (regardless of `autoOpen` or
+    /// prior open state), captioned with the reason, until the user wakes it and `onWake` fires.
+    var suspension: TabSuspension?
     /// Called when the user opens the card for a *suspended* tab, to clear the suspension so
     /// the web view is rebuilt (and its session state restored).
     var onWake: () -> Void
@@ -45,7 +45,7 @@ struct BrowserPane<Content: View>: View {
     @State private var didOpen: Bool
 
     init(store: TabViewStore, surfaceID: UUID?, initialUrl: URL?, browserURL: URL?,
-         autoOpen: Bool, startOpened: Bool = false, suspended: Bool, onWake: @escaping () -> Void,
+         autoOpen: Bool, startOpened: Bool = false, suspension: TabSuspension?, onWake: @escaping () -> Void,
          bgColor: Color, fgColor: Color, urlFont: Font, isActive: Bool,
          @ViewBuilder content: @escaping () -> Content) {
         self.store = store
@@ -54,7 +54,7 @@ struct BrowserPane<Content: View>: View {
         self.browserURL = browserURL
         self.autoOpen = autoOpen
         self.startOpened = startOpened
-        self.suspended = suspended
+        self.suspension = suspension
         self.onWake = onWake
         self.bgColor = bgColor
         self.fgColor = fgColor
@@ -68,14 +68,14 @@ struct BrowserPane<Content: View>: View {
     /// Show the open card for a suspended tab (always), or a seeded, non-auto-open tab that
     /// hasn't opened yet.
     private var showCard: Bool {
-        suspended || (initialUrl != nil && !autoOpen && !didOpen)
+        suspension != nil || (initialUrl != nil && !autoOpen && !didOpen)
     }
 
     var body: some View {
         ZStack {
             if showCard, let url = browserURL ?? initialUrl {
-                BrowserOpenCard(url: url, font: urlFont, bgColor: bgColor, fgColor: fgColor,
-                                isActive: isActive, onOpen: open)
+                BrowserOpenCard(url: url, note: suspension?.note, font: urlFont, bgColor: bgColor,
+                                fgColor: fgColor, isActive: isActive, onOpen: open)
             } else {
                 content()
             }
@@ -85,7 +85,7 @@ struct BrowserPane<Content: View>: View {
     private func open() {
         // Waking a suspended tab: clear the suspension so the web view rebuilds (and its
         // session state is restored). Harmless for a normal deferred-open card.
-        if suspended { onWake() }
+        if suspension != nil { onWake() }
         didOpen = true
         // Hand focus to the web view once SwiftUI has inserted it (focusView is a no-op
         // until the view exists, so defer past this render pass).
@@ -93,11 +93,14 @@ struct BrowserPane<Content: View>: View {
     }
 }
 
-/// The "click to open" card for a deferred browser tab: a globe glyph, the URL to be
-/// opened, and an "Enter" accelerator badge. Mirrors the terminal's RunCard; the whole
-/// line is one click target and Enter opens it while the pane is active.
+/// The "click to open" card for a deferred or suspended browser tab: the URL to be opened,
+/// the reason it's suspended (if any), and an "Enter" accelerator badge. Mirrors the
+/// terminal's RunCard; the whole card is one click target and Enter opens it while the pane is
+/// active.
 struct BrowserOpenCard: View {
     var url: URL
+    /// Why the tab is suspended (`TabSuspension.note`); nil for a plain deferred open.
+    var note: String?
     /// Theme font for the URL text (passed in — this view reads no settings itself).
     var font: Font
     var bgColor: Color
@@ -106,18 +109,8 @@ struct BrowserOpenCard: View {
     var onOpen: () -> Void
 
     var body: some View {
-        LaunchCard(bgColor: bgColor, isActive: isActive, onActivate: onOpen) {
-            HStack(spacing: 14) {
-                Text(displayURL)
-                    .font(font)
-                    .foregroundStyle(fgColor)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                EnterBadge(fgColor: fgColor)
-            }
-            .padding(.horizontal, 40)
-            .padding(.vertical, 8)
-        }
+        OpenCard(text: displayURL, note: note, font: font, bgColor: bgColor, fgColor: fgColor,
+                 isActive: isActive, onOpen: onOpen)
     }
 
     /// Inline `data:` URIs have no meaningful address to show, so label them generically;
@@ -129,6 +122,14 @@ struct BrowserOpenCard: View {
 
 #Preview("Open card") {
     BrowserOpenCard(url: URL(string: "https://example.com/dashboard")!,
+                    font: .system(size: 13), bgColor: Color(white: 0.1), fgColor: .white,
+                    isActive: true, onOpen: {})
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Suspended card") {
+    BrowserOpenCard(url: URL(string: "https://example.com/dashboard")!,
+                    note: TabSuspension.overLimit(footprintMB: 5530, limitMB: 5120).note,
                     font: .system(size: 13), bgColor: Color(white: 0.1), fgColor: .white,
                     isActive: true, onOpen: {})
         .preferredColorScheme(.dark)

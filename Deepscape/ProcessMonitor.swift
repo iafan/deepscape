@@ -95,7 +95,7 @@ final class ProcessMonitorSampler: ProcessMonitorViewModel {
         var nextCPU: [pid_t: UInt64] = [:]
 
         func sample(_ pid: pid_t, isMain: Bool) -> ProcessSample? {
-            guard let usage = Self.rusage(pid) else { return nil }
+            guard let usage = ProcessMetrics.rusage(pid) else { return nil }
             // ri_user_time/ri_system_time are in mach absolute-time units, not nanoseconds.
             let cpuTicks = usage.ri_user_time + usage.ri_system_time
             nextCPU[pid] = cpuTicks
@@ -154,25 +154,17 @@ final class ProcessMonitorSampler: ProcessMonitorViewModel {
         return buf.prefix(n).filter { $0 == appPID || responsible($0) == appPID }
     }
 
-    /// Maps each live WebContent process to the labels of the surfaces it renders, using
-    /// WebKit's `-[WKWebView _webProcessIdentifier]` SPI. Called via a typed IMP guarded by
-    /// `responds(to:)`, so a future OS dropping the selector simply yields no matches (and
-    /// the generic "WebKit · Web Content" name) rather than crashing. Main thread only.
+    /// Maps each live WebContent process to the labels of the surfaces it renders (see
+    /// `ProcessMetrics.webContentPID`). Main thread only.
     ///
     /// Browser surfaces are labeled by their live auto-title (the page title). Plugin/app
     /// surfaces don't have a meaningful page title, so they're labeled `{tab} (app: {type})`
     /// — e.g. `Tasks (app: notes)` — from the hosting tab's name and the surface's app type.
     private static func webTabTitles(locations: [UUID: [String]]) -> [pid_t: [String]] {
-        typealias PIDFn = @convention(c) (AnyObject, Selector) -> pid_t
-        let sel = NSSelectorFromString("_webProcessIdentifier")
         let registry = SurfaceRegistry.shared
 
         func pid(of coordinator: WebView.Coordinator) -> pid_t? {
-            guard let webView = coordinator.wkWebView,
-                  webView.responds(to: sel),
-                  let imp = webView.method(for: sel) else { return nil }
-            let value = unsafeBitCast(imp, to: PIDFn.self)(webView, sel)
-            return value > 0 ? value : nil
+            coordinator.wkWebView.flatMap(ProcessMetrics.webContentPID(of:))
         }
 
         var map: [pid_t: [String]] = [:]
@@ -254,16 +246,6 @@ final class ProcessMonitorSampler: ProcessMonitorViewModel {
             map[proc.kp_proc.p_pid] = proc.kp_eproc.e_ppid
         }
         return map
-    }
-
-    private static func rusage(_ pid: pid_t) -> rusage_info_v2? {
-        var info = rusage_info_v2()
-        let rc = withUnsafeMutablePointer(to: &info) { ptr in
-            ptr.withMemoryRebound(to: (rusage_info_t?).self, capacity: 1) {
-                proc_pid_rusage(pid, RUSAGE_INFO_V2, $0)
-            }
-        }
-        return rc == 0 ? info : nil
     }
 
     private static func displayName(_ pid: pid_t) -> String {

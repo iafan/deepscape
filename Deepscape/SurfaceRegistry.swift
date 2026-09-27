@@ -38,6 +38,11 @@ final class SurfaceRegistry {
     var appPages: [UUID: AppPage] = [:]
     /// Live match-info state for an in-progress find, keyed by surface id.
     var searchStates: [UUID: SearchState] = [:]
+    /// Session state (`WKWebView.interactionState`: scroll, form fields, back/forward list)
+    /// of a browser surface torn down by recycle or suspend, consumed when its web view is
+    /// rebuilt. App-level rather than per window, so a suspended tab moved to another window
+    /// still wakes where it was. Dropped with the surface's other state once it's truly gone.
+    var restoreStates: [UUID: Any] = [:]
 
     // MARK: Lifecycle state
 
@@ -49,9 +54,10 @@ final class SurfaceRegistry {
     enum SurfaceLifecycle {
         /// Live and referenced by a tab — the default, never stored.
         case open
-        /// Manually suspended (`TabViewStore.suspendView`): the web view was torn down to free
-        /// memory and the tab shows its open card. Rendered blank so a stale render can't
-        /// rebuild it; indefinite — no grace-window reap — until the user wakes it or it closes.
+        /// Suspended (`TabViewStore.suspendView`, by the user or `MemoryGuard`): the web view
+        /// was torn down to free memory and the tab shows its open card. Rendered blank so a
+        /// stale render can't rebuild it; indefinite — no grace-window reap — until the user
+        /// wakes it or it closes.
         case suspended
         /// Closed by the user (`closeView`): rendered blank so a pane rendering one last time
         /// during teardown doesn't flash it; media suspended; reaped once `reapAt` passes —
@@ -72,17 +78,17 @@ final class SurfaceRegistry {
     /// The surface's lifecycle state (`.open` when it has no entry).
     func lifecycle(for id: UUID) -> SurfaceLifecycle { lifecycles[id] ?? .open }
 
-    /// Whether `view(for:)` should hand back a blank throwaway rather than build/return the
-    /// real view — true for closed and suspended surfaces; false for open and orphaned (an
-    /// orphan may still be re-homed and rendered live).
-    func rendersBlank(_ id: UUID) -> Bool {
+    /// Whether the surface was deliberately torn down — closed by the user or suspended — as
+    /// opposed to open or orphaned (an orphan may still be re-homed and rendered live).
+    /// `TabViewStore.view(for:)` renders such a surface blank rather than rebuilding it.
+    func isClosedOrSuspended(_ id: UUID) -> Bool {
         switch lifecycle(for: id) {
         case .closed, .suspended: return true
         case .open, .orphaned: return false
         }
     }
 
-    /// Enter the manual-suspended state (the web view has already been torn down).
+    /// Enter the suspended state (the web view has already been torn down).
     func markSuspended(_ id: UUID) { lifecycles[id] = .suspended }
 
     /// Leave the suspended state so the next render rebuilds the view. No-op if not suspended.
@@ -157,7 +163,7 @@ final class SurfaceRegistry {
 
     /// The window whose tab tree currently contains `surfaceID` — which may differ from the one
     /// that created it, since surfaces move between windows. nil when no window references it.
-    private func hostController(forSurface surfaceID: UUID) -> WindowController? {
+    func hostController(forSurface surfaceID: UUID) -> WindowController? {
         WindowController.allControllers.first { controller in
             controller.allTabs.contains { $0.surfaceID == surfaceID }
         }
@@ -169,12 +175,13 @@ final class SurfaceRegistry {
     /// its own delivery closure on its `TabViewStore` facade (suppression + EventBus post);
     /// we invoke the host's. Dropped if no window currently references the surface.
     func deliverNotification(surfaceID: UUID, title: String, body: String, transient: Bool,
-                             web: WebNotificationMeta? = nil) {
+                             web: WebNotificationMeta? = nil,
+                             options: TabNotificationOptions = TabNotificationOptions()) {
         guard let host = hostController(forSurface: surfaceID) else {
             sessionLog("SurfaceRegistry: notification for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
             return
         }
-        host.tabViewStore?.onTabNotification?(surfaceID, title, body, transient, web)
+        host.tabViewStore?.onTabNotification?(surfaceID, title, body, transient, web, options)
     }
 
     /// Deliver a JS-dialog attention cue to the window that currently hosts the surface (which
@@ -375,6 +382,14 @@ final class SurfaceRegistry {
                 beginGrace(id, blanked: false, grace: grace, now: now)
             }
         }
+        // A suspended surface has no view, so the loop above never sees it. Once no window
+        // references it (its window closed), nothing can wake it: drop its lifecycle entry and
+        // stashed session state rather than keeping them for the life of the app.
+        for (id, lifecycle) in lifecycles where !referenced.contains(id) {
+            guard case .suspended = lifecycle else { continue }
+            lifecycles.removeValue(forKey: id)
+            restoreStates.removeValue(forKey: id)
+        }
         sweepExpired(now: now)
     }
 
@@ -453,6 +468,8 @@ final class SurfaceRegistry {
         for id in expired {
             lifecycles.removeValue(forKey: id)
             removeView(for: id)
+            // A suspended tab closed by the user reaches here with no view but a stash.
+            restoreStates.removeValue(forKey: id)
         }
         scheduleSweepIfNeeded()
     }

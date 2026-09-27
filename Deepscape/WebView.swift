@@ -505,8 +505,11 @@ enum WebView {
         var pendingPrintPageSizeReportedAt: Date?
         var awaitingPrintPageSize: ((CGSize?) -> Void)?
         /// Publishes this surface's mic/camera/audio activity into `SurfaceMediaStateStore`.
-        /// Created once the surface id is known (`TabViewStore.attachMediaObserver`).
+        /// Created once the surface id is known (`TabViewStore.wireWebSurface`).
         var mediaObserver: SurfaceMediaObserver?
+        /// Asked when the web content process dies; returns true when the host took care of the
+        /// tab (`MemoryGuard` suspends a hidden one), false to reload it in place.
+        var onWebContentProcessTerminated: (() -> Bool)?
         /// The https load this tab's HTTPS upgrade is waiting on, and the timer that falls back to
         /// http if the server never answers (see `HTTPSUpgradeManager.upgradeTimeout`). Cleared as
         /// soon as that load gets a response, fails, or is superseded by another navigation.
@@ -963,8 +966,13 @@ enum WebView {
         }
 
         /// The tab's web content process died (a crash, or a jetsam kill under memory pressure) —
-        /// the page goes blank until reloaded. Log which tab, then reload to recover it.
+        /// the page goes blank until reloaded. The host decides first: reloading a hidden tab at
+        /// once would re-inflate memory while the system is short of it. Otherwise reload.
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            if onWebContentProcessTerminated?() == true {
+                sessionLog("WebView: web content process terminated for \(Coordinator.redactedURL(webView.url)) — handed to host")
+                return
+            }
             sessionLog("WebView: web content process terminated for \(Coordinator.redactedURL(webView.url)) — reloading")
             webView.reload()
         }

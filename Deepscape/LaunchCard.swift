@@ -3,9 +3,10 @@
 //  Deepscape
 //
 //  The shared "click to start" card used by deferred surfaces: a terminal's manual
-//  command (RunCard) and a browser tab that shouldn't auto-open (BrowserOpenCard).
-//  Both show a themed line of content with an "Enter" accelerator badge, sit on top of
-//  their pane, and start their action on click or on Enter while the pane is active.
+//  command (RunCard), and a browser tab that shouldn't auto-open or a suspended browser or
+//  app tab (OpenCard). All show a themed line of content with an "Enter" accelerator badge,
+//  sit on top of their pane, and start their action on click or on Enter while the pane is
+//  active.
 //  This factors out the shared focus/keyboard handling so each card only supplies its
 //  own content.
 //
@@ -56,6 +57,43 @@ struct LaunchCard<Label: View>: View {
         // it, matching pressing Enter — the empty area around the label is a valid target.
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { onActivate() }
+    }
+}
+
+/// A launch card whose content is one line of text — a browser tab's URL, a suspended app
+/// tab's title — with an optional dimmer note beneath it (why the tab is suspended) and the
+/// Enter badge. `BrowserOpenCard` and suspended app tabs (`PaneView`) both render through it.
+struct OpenCard: View {
+    var text: String
+    var note: String?
+    var font: Font
+    var bgColor: Color
+    var fgColor: Color
+    var isActive: Bool
+    var onOpen: () -> Void
+
+    var body: some View {
+        LaunchCard(bgColor: bgColor, isActive: isActive, onActivate: onOpen) {
+            VStack(spacing: 6) {
+                HStack(spacing: 14) {
+                    Text(text)
+                        .font(font)
+                        .foregroundStyle(fgColor)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    EnterBadge(fgColor: fgColor)
+                }
+                if let note {
+                    Text(note)
+                        .font(.system(size: 11))
+                        .foregroundStyle(fgColor.opacity(0.5))
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                }
+            }
+            .padding(.horizontal, 40)
+            .padding(.vertical, 8)
+        }
     }
 }
 

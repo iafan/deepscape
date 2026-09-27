@@ -34,11 +34,11 @@ struct Tab: Identifiable, Hashable {
     /// `.browser` surface. Ephemeral UI state (not serialized), so it resets to hidden
     /// on relaunch.
     var showURLBar: Bool
-    /// Whether this browser tab is manually suspended: its web view (and web content process)
-    /// have been torn down to reclaim memory, and the "Enter to open" card is shown in its
-    /// place until the user wakes it. Ephemeral UI state (not serialized), like `showURLBar`;
-    /// only meaningful for a `.browser` surface.
-    var suspended: Bool = false
+    /// Why this web-backed (browser or app) tab is suspended, or nil while it's live: its web
+    /// view (and web content process) have been torn down to reclaim memory, and the "Enter to
+    /// open" card is shown in its place until the user wakes it. Ephemeral UI state (not
+    /// serialized), like `showURLBar`.
+    var suspension: TabSuspension?
     /// Shared token linking a detached tab to the placeholder left in its old spot
     /// (leader+Enter "focus a tab"). Both the placeholder tab (whose pane is a
     /// `.detachedPlaceholder` surface) and the detached content tab carry the same value;
@@ -158,6 +158,7 @@ struct Tab: Identifiable, Hashable {
             && lhs.configKey == rhs.configKey
             && lhs.styleOverride == rhs.styleOverride
             && lhs.showURLBar == rhs.showURLBar
+            && lhs.suspension == rhs.suspension
             && lhs.detachLinkID == rhs.detachLinkID
             && lhs.pane == rhs.pane
     }
