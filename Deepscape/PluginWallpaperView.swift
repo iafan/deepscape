@@ -9,7 +9,9 @@
 //  does. What persists is the window's `AppWallpaper` args. The page takes no clicks (the tab
 //  strip on top gets them) and learns it runs as a wallpaper from
 //  `window.deepscape.wallpaperMode`, so it can leave out anything interactive, and which of
-//  its edges lie hidden under the window's content from `wallpaperInsets`.
+//  its edges lie hidden under the window's content from `wallpaperInsets`. Its web view wears
+//  the window's toolbar theme, so the page's `prefers-color-scheme` (and `deepscape://theme.css`)
+//  follows the window's light/dark style.
 //
 
 import SwiftUI
@@ -25,6 +27,8 @@ struct PluginWallpaperView: NSViewRepresentable {
     /// How far the page reaches under the window's content on each side — the fill's bleed
     /// past the strip — so it can keep what matters in the visible part.
     let hiddenInsets: EdgeInsets
+    /// The window's toolbar scheme, which the band behind the strip belongs to.
+    let colorScheme: ColorScheme
 
     func makeCoordinator() -> WallpaperInstance { WallpaperInstance() }
 
@@ -35,7 +39,8 @@ struct PluginWallpaperView: NSViewRepresentable {
 
     func updateNSView(_ view: NSView, context: Context) {
         context.coordinator.update(wallpaper, projectDir: projectDir, appOverrides: appOverrides,
-                                   reloadToken: reloadToken, hiddenInsets: hiddenInsets)
+                                   reloadToken: reloadToken, hiddenInsets: hiddenInsets,
+                                   colorScheme: colorScheme)
     }
 
     static func dismantleNSView(_ view: NSView, coordinator: WallpaperInstance) {
@@ -77,7 +82,8 @@ final class WallpaperInstance {
     private var hiddenInsets = EdgeInsets()
 
     func update(_ wallpaper: AppWallpaper, projectDir: String?, appOverrides: [String: AppOverride]?,
-                reloadToken: UUID, hiddenInsets: EdgeInsets) {
+                reloadToken: UUID, hiddenInsets: EdgeInsets, colorScheme: ColorScheme) {
+        defer { page?.container.applyColorScheme(colorScheme) }
         let insetsChanged = hiddenInsets != self.hiddenInsets
         self.hiddenInsets = hiddenInsets
         if let page, page.app == wallpaper.app {

@@ -156,6 +156,7 @@ A wallpaper runs like a tab. Each top-level pane of the window loads its own cop
 - **It takes no clicks.** The tab bar above it receives them. Mouse moves may still reach the page.
 - **It knows it's a wallpaper.** `window.deepscape.wallpaperMode` is `true` before the page's scripts run, so the page can leave out anything interactive.
 - **Part of it is hidden.** The page reaches a little past the toolbar strip, under the window's content, so the fill has no seam. `window.deepscape.wallpaperInsets` (`{ top, right, bottom, left }`, in points) and the CSS variables `--deepscape-wallpaper-inset-top`, `-right`, `-bottom` and `-left` give how far on each side; they change if the toolbar moves to another edge. Pad by them to keep content in view.
+- **It follows the window's theme.** The page's `prefers-color-scheme` matches the window's toolbar style and changes live when the window switches between light and dark.
 - **It can't save settings.** A stdout `args` event for a wallpaper is ignored; its settings change only in the Personalize dialog.
 
 ## URL Structure

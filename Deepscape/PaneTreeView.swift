@@ -395,7 +395,8 @@ struct PaneView: View, ThemeResolvingHost {
                 PluginWallpaperView(wallpaper: wallpaper, projectDir: projectDir,
                                     appOverrides: store.appOverrides,
                                     reloadToken: windowController.pluginReloadToken,
-                                    hiddenInsets: bleedInsets)
+                                    hiddenInsets: bleedInsets,
+                                    colorScheme: toolbarColorScheme)
                     .padding(gradientBleedEdge, -gradientBleed)
             }
         }

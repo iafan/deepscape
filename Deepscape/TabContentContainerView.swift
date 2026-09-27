@@ -4,7 +4,6 @@
 //
 
 import SwiftUI
-import WebKit
 
 /// NSViewRepresentable that hosts a single child NSView from TabViewStore.
 /// On each SwiftUI update it swaps the visible child to match the selected tab.
@@ -45,18 +44,9 @@ struct TabContentContainerView: NSViewRepresentable {
             return
         }
 
-        // Ensure the appearance matches the current theme before the view
-        // becomes visible, to avoid a flash of the previous theme color.
-        // Set on the container (for NSHostingView error overlays) and
-        // on the WKWebView directly (for prefers-color-scheme).
-        let desired = (style == "light" ? ColorScheme.light : .dark).nsAppearance
-        if child.appearance?.name != desired?.name {
-            child.appearance = desired
-        }
-        if let webView = child.subviews.first(where: { $0 is WKWebView }),
-           webView.appearance?.name != desired?.name {
-            webView.appearance = desired
-        }
+        // Match the current theme before the view becomes visible, to avoid a flash of the
+        // previous theme color.
+        child.applyColorScheme(style == "light" ? .light : .dark)
         // The terminal ignores NSAppearance — its colors come from a per-surface Ghostty
         // config, so push the matching variant down explicitly.
         if let terminal = child as? TerminalContainer {

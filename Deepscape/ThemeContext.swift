@@ -15,6 +15,7 @@
 
 import AppKit
 import SwiftUI
+import WebKit
 
 extension ColorScheme {
     /// The AppKit appearance Deepscape forces for this scheme. Windows and plain NSViews can't
@@ -22,6 +23,21 @@ extension ColorScheme {
     /// (dialogs, tool windows, the About box, standalone overlays, web views) maps through here
     /// rather than re-deriving `.aqua`/`.darkAqua` itself.
     var nsAppearance: NSAppearance? { NSAppearance(named: self == .light ? .aqua : .darkAqua) }
+}
+
+extension NSView {
+    /// Pins a hosted surface to `scheme`: this view (for AppKit/SwiftUI chrome inside it, such
+    /// as an error overlay) and its direct `WKWebView` child, whose appearance drives the page's
+    /// `prefers-color-scheme`. A web view otherwise keeps the style it was created with. Setting
+    /// only on a change avoids a redundant restyle on every SwiftUI update.
+    func applyColorScheme(_ scheme: ColorScheme) {
+        let desired = scheme.nsAppearance
+        if appearance?.name != desired?.name { appearance = desired }
+        if let webView = subviews.first(where: { $0 is WKWebView }),
+           webView.appearance?.name != desired?.name {
+            webView.appearance = desired
+        }
+    }
 }
 
 /// The resolved theme for a context: its effective `ColorScheme` plus the colors it
