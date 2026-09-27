@@ -48,6 +48,7 @@ private struct LayerConfig: Decodable {
     let keypress: [String: CommandRef]?
     let keydown: [String: KeyActionConfig]?
     let keyup: [String: CommandRef]?
+    let enter: CommandRef?
     let cancel: CommandRef?
     /// A capture-command id: the modal catch-all for keys this layer doesn't bind (see
     /// `KeyLayer.capture`). Resolved against the capture-handler registry, not `commands`.
@@ -179,6 +180,11 @@ enum KeyboardConfig {
             let keypress = resolveMap(cfg.keypress, layer: name, comboNames: comboNames, in: commands)
             let keyup = resolveMap(cfg.keyup, layer: name, comboNames: comboNames, in: commands)
 
+            var enter: KeyCommand?
+            if let enterID = cfg.enter?.id {
+                enter = resolveCommand(enterID, keyName: "enter", layer: name, in: commands)
+            }
+
             var cancel: KeyCommand?
             if let cancelID = cfg.cancel?.id {
                 cancel = resolveCommand(cancelID, keyName: "cancel", layer: name, in: commands)
@@ -195,7 +201,7 @@ enum KeyboardConfig {
 
             let layer = KeyLayer(name: name, isBase: isBase,
                                  trigger: isBase ? .leader : .onDemand,
-                                 keydown: keydown, keypress: keypress, keyup: keyup, cancel: cancel,
+                                 keydown: keydown, keypress: keypress, keyup: keyup, enter: enter, cancel: cancel,
                                  combos: combos, capture: capture)
             if isBase { stack.setBase(layer) } else { stack.register(layer) }
             sessionLog("KeyboardConfig: built layer '\(name)' (press \(keypress.count), down \(keydown.count), up \(keyup.count), combos \(combos.count))")

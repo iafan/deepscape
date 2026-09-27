@@ -71,7 +71,7 @@ enum LayerTrigger {
     case onDemand
 }
 
-/// One layer: its per-edge keymaps plus the optional teardown command.
+/// One layer: its per-edge keymaps plus the optional entry and teardown commands.
 final class KeyLayer {
     let name: String
     let isBase: Bool
@@ -79,6 +79,9 @@ final class KeyLayer {
     let keydown: [KeyID: LayerAction]
     let keypress: [KeyID: KeyCommand]
     let keyup: [KeyID: KeyCommand]
+    /// Run as the layer is pushed onto the stack — the gesture's setup, e.g. drawing the state
+    /// its keys will act on before any of them is pressed.
+    let enter: KeyCommand?
     /// Run when the layer is torn down *without* a clean key-release exit (leader mode
     /// dismissed while the entering key is held) — the gesture's "cancel".
     let cancel: KeyCommand?
@@ -93,7 +96,7 @@ final class KeyLayer {
 
     init(name: String, isBase: Bool, trigger: LayerTrigger,
          keydown: [KeyID: LayerAction] = [:], keypress: [KeyID: KeyCommand] = [:],
-         keyup: [KeyID: KeyCommand] = [:], cancel: KeyCommand? = nil,
+         keyup: [KeyID: KeyCommand] = [:], enter: KeyCommand? = nil, cancel: KeyCommand? = nil,
          combos: [ComboDef] = [], capture: KeyCaptureCommand? = nil) {
         self.name = name
         self.isBase = isBase
@@ -101,6 +104,7 @@ final class KeyLayer {
         self.keydown = keydown
         self.keypress = keypress
         self.keyup = keyup
+        self.enter = enter
         self.cancel = cancel
         self.combos = combos
         self.capture = capture
@@ -159,21 +163,25 @@ final class LayerStack {
 
     // MARK: - Layer entry / exit
 
-    func enterLayer(_ name: String, enteredBy: KeyID) {
+    /// Push a held layer, returning it so the caller can run its `enter` — nil when the name
+    /// is unknown or the layer is already up.
+    func enterLayer(_ name: String, enteredBy: KeyID) -> KeyLayer? {
         guard let layer = layersByName[name],
-              !active.contains(where: { $0.layer === layer }) else { return }
+              !active.contains(where: { $0.layer === layer }) else { return nil }
         active.append(ActiveEntry(layer: layer, enteredBy: enteredBy))
+        return layer
     }
 
     /// Switch into an on-demand layer that stays until the whole stack is torn down (leader
     /// mode ending), rather than until a key is released — for a layer entered by a *tap*, not
     /// a hold (hint navigation's `n`). Its `cancel` still runs on `tearDownAll`, like any
     /// on-demand layer's; `popTopOnDemand` ends it cleanly instead. `enteredBy` is nil, so no
-    /// keyup can exit it.
-    func pushPersistentLayer(_ name: String) {
+    /// keyup can exit it. Returns the pushed layer, like `enterLayer`.
+    func pushPersistentLayer(_ name: String) -> KeyLayer? {
         guard let layer = layersByName[name],
-              !active.contains(where: { $0.layer === layer }) else { return }
+              !active.contains(where: { $0.layer === layer }) else { return nil }
         active.append(ActiveEntry(layer: layer, enteredBy: nil))
+        return layer
     }
 
     /// Pop the topmost on-demand layer back toward the base *without* running its `cancel` —

@@ -28,8 +28,10 @@ a modifier, or a recognized chord).
 ## The primitives
 
 **Edges.** A layer binds actions on three edges: `keypress` (tap), `keydown` (press edge, used
-to enter a held layer), `keyup` (release edge), plus an optional `cancel` (run when the layer is
-torn down from below — leader mode dismissed while the entering key is still held).
+to enter a held layer), `keyup` (release edge), plus two optional lifecycle commands: `enter`
+(run as the layer is pushed, whether held or tap-persisted — the gesture's setup, like the resize
+layer framing the window's current size) and `cancel` (run when the layer is torn down from
+below — leader mode dismissed while the entering key is still held).
 
 **Two ways to enter a layer:**
 

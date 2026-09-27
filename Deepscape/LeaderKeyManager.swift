@@ -99,7 +99,7 @@ class LeaderKeyManager {
 
     /// Switch into an on-demand layer that persists until the leader session ends (entered by a
     /// tap, not a hold) — hint navigation's `n`. See `LayerStack.pushPersistentLayer`.
-    func pushPersistentLayer(_ name: String) { layerStack.pushPersistentLayer(name) }
+    func pushPersistentLayer(_ name: String) { runEnter(of: layerStack.pushPersistentLayer(name)) }
 
     /// Pop the topmost on-demand layer back toward the leader base without running its `cancel`
     /// — a tap-entered gesture completing cleanly (hint navigation, after a target is clicked).
@@ -454,11 +454,20 @@ class LeaderKeyManager {
     private func applyKeyDown(_ action: LayerAction, key: KeyID, leaderHeld: Bool) {
         switch action {
         case .enterLayer(let name):
-            layerStack.enterLayer(name, enteredBy: key)
+            runEnter(of: layerStack.enterLayer(name, enteredBy: key))
             sessionLog("LeaderKeyManager: entered layer '\(name)'")
         case .command(let command):
             execute(command, leaderHeld: leaderHeld)
         }
+    }
+
+    /// Run a just-pushed layer's `enter` command, if it has one. Called directly rather than
+    /// through `execute`, like `cancel` in `deactivate`: layer setup is part of the gesture, so
+    /// it must neither clear the leader highlight nor end the session.
+    private func runEnter(of layer: KeyLayer?) {
+        guard let enter = layer?.enter, let controller = targetController() else { return }
+        sessionLog("LeaderKeyManager: entering layer '\(layer?.name ?? "")' — \(enter.id)")
+        enter.handler(controller)
     }
 
     /// Handle a key's up edge: run any `keyup` command (resolved while the layer it entered
@@ -496,17 +505,18 @@ class LeaderKeyManager {
         isSticky = false
         indicatorState.isSticky = false
         lastActivationTime = Date()
-        // Engage the base (leader) layer, then treat any modifier already held at activation
-        // as a down edge, so a layer entered by holding that modifier stacks on immediately.
         let flags = NSEvent.modifierFlags
         previousModifierFlags = flags
+        lastFocusedWindow = NSApp.keyWindow
+        // Engage the base (leader) layer, then treat any modifier already held at activation
+        // as a down edge, so a layer entered by holding that modifier stacks on immediately.
+        // After `lastFocusedWindow` is set, so a layer's `enter` acts on the window in focus.
         layerStack.activateBase()
         for mod in Self.trackedModifiers where flags.contains(mod) {
             if case .enterLayer(let name)? = layerStack.resolveKeyDown(.modifier(mod)) {
-                layerStack.enterLayer(name, enteredBy: .modifier(mod))
+                runEnter(of: layerStack.enterLayer(name, enteredBy: .modifier(mod)))
             }
         }
-        lastFocusedWindow = NSApp.keyWindow
         if let target = currentPaneTarget() {
             navigationCursor = CGPoint(x: target.frame.midX, y: target.frame.midY)
             // Focus tracking is already live via the subscription; no need to record here.

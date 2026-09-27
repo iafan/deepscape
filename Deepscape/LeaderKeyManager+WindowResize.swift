@@ -5,14 +5,16 @@
 //  The window-resize gesture: while the shift layer is held (leader mode + shift), the
 //  arrow keys frame the focused window at a fraction of the screen — cycling 2/3 → 1/2 →
 //  1/3 on repeated presses, pinned to the edge the arrow points at, full-span on the cross
-//  axis. Each press only draws the target frame (the same accent border navigation uses);
-//  the window is resized to it when shift is released. Dropping leader mode while shift is
-//  still held cancels — the frame is discarded and the window left untouched.
+//  axis. Entering the layer frames the window where it stands, so its starting size is
+//  visible before any arrow is pressed. Each press only draws the target frame (the same
+//  accent border navigation uses); the window is resized to it when shift is released.
+//  Dropping leader mode while shift is still held cancels — the frame is discarded and the
+//  window left untouched.
 //
-//  This is a self-contained layer: the arrows, the shift-release commit, and the cancel all
-//  live in `keyboard.json` (the "shift" layer — entered by the leader layer's `keydown`
-//  shift, with `keyup` shift → `window.resize.commit` and `cancel` → `window.resize.cancel`).
-//  All gesture state lives in the `WindowResizeController` captured by the command closures
+//  This is a self-contained layer: the arrows, the initial frame, the shift-release commit,
+//  and the cancel all live in `keyboard.json` (the "shift" layer — entered by the leader
+//  layer's `keydown` shift, with `enter` → `window.resize.showCurrent`, `keyup` shift →
+//  `window.resize.commit` and `cancel` → `window.resize.cancel`). All gesture state lives in the `WindowResizeController` captured by the command closures
 //  below — nothing leaks onto `LeaderKeyManager`. Commit applies the framed size; cancel
 //  (leader mode dismissed mid-gesture) discards it.
 //
@@ -51,6 +53,13 @@ private final class WindowResizeController {
     /// The window and frame the next commit will apply; nil when no resize is staged, which
     /// is what makes a stray shift-tap (no arrow pressed) commit to nothing.
     private var pending: (window: NSWindow, frame: CGRect)?
+
+    /// Frame the window at its current size as the gesture begins, in the same style as a
+    /// staged target, so the size an arrow press would change from is on screen. Nothing is
+    /// staged: releasing shift without an arrow still commits nothing.
+    func showCurrent(window: NSWindow) {
+        overlay.show(screenFrame: window.frame, windowFrame: window.frame, filled: true)
+    }
 
     /// Handle one arrow press: advance the cycle (or restart it when the direction changed),
     /// compute the target frame, and draw it. Does not resize the window yet.
@@ -166,6 +175,12 @@ extension LeaderKeyManager {
         registerResize("window.resize.right", .right)
         registerResize("window.resize.up", .up)
         registerResize("window.resize.down", .down)
+
+        // The layer's `enter`: frame the window as it stands the moment shift goes down.
+        registerCommand("window.resize.showCurrent") { [weak self] _ in
+            guard let window = self?.currentPaneTarget()?.window else { return }
+            resizer.showCurrent(window: window)
+        }
 
         // The corner chords (up+left, …) frame a screen quarter. They stage and commit through
         // the same pending/commit path as the edges — shift-release applies, leader-drop cancels.

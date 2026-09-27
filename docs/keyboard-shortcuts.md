@@ -53,7 +53,8 @@ Press **Esc** twice in quick succession (within 200ms) to enter sticky mode. The
 
 ### Window resizing
 
-While leader mode is active, **hold Shift and press an arrow** to frame the active window
+While leader mode is active, **hold Shift** and the active window is framed at its current
+size, so you can see what you are resizing from. Then **press an arrow** to frame the window
 against that edge of the screen: ← and → give a left- or right-aligned column spanning the
 full height, ↑ and ↓ a top- or bottom-aligned band spanning the full width. Each press
 cycles the size through **2/3 → 1/2 → 1/3** of the screen. Only a target frame is drawn as

@@ -76,6 +76,7 @@
       "keyup": {
         "shift": { "command": "window.resize.commit", "description": "Resize the window to the previewed frame." }
       },
+      "enter": { "command": "window.resize.showCurrent", "description": "Frame the active window at its current size." },
       "cancel": { "command": "window.resize.cancel", "description": "Discard the previewed frame, leaving the window as it was." }
     },
     "hint": {
