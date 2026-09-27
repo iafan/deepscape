@@ -70,11 +70,13 @@ final class AdBlockManager {
     private let watcher = FSEventWatcher()
     private let debouncer = Debouncer()
 
-    /// Live browser coordinators we've applied ad blocking to, so a folder change (recompile)
-    /// or a settings toggle can refresh them. Weak so closed tabs don't leak. A coordinator
-    /// (rather than a raw controller) is tracked because a live toggle needs the tab's inject
+    /// Live browser tabs under ad blocking, so a folder change (recompile) or a settings toggle
+    /// can refresh them: the web views tracked by `BrowserSettingsSync` that `register` marked.
+    /// Coordinators (rather than raw controllers) because a live toggle needs the tab's inject
     /// scripts and its per-tab notice state, both of which hang off the coordinator.
-    private let coordinators = NSHashTable<WebView.Coordinator>.weakObjects()
+    private var coordinators: [WebView.Coordinator] {
+        BrowserSettingsSync.shared.liveCoordinators.filter(\.adBlockRegistered)
+    }
 
     /// Whether ad blocking is currently on. Seeded from settings in `start()` and flipped by
     /// `setEnabled` when the user toggles the setting. When off, tabs get no content rule
@@ -145,8 +147,8 @@ final class AdBlockManager {
     func setEnabled(_ newValue: Bool) {
         guard newValue != enabled else { return }
         enabled = newValue
-        sessionLog("AdBlockManager: setEnabled(\(newValue)) — notifying \(coordinators.allObjects.count) tab(s) (deferred to reload)")
-        for coordinator in coordinators.allObjects {
+        sessionLog("AdBlockManager: setEnabled(\(newValue)) — notifying \(coordinators.count) tab(s) (deferred to reload)")
+        for coordinator in coordinators {
             coordinator.refreshAdBlockNotice()
         }
         // Turning on: reconcile against the rules folder — the first compile if we launched
@@ -187,12 +189,11 @@ final class AdBlockManager {
 
     // MARK: - Registration (called from WebView.createWebView for browser tabs)
 
-    /// Track a browser tab's coordinator and, when ad blocking is on, add the current
-    /// compiled lists and tier-2 injected scripts to its controller. Tracked even when off
+    /// Mark a browser tab as under ad blocking (see `coordinators`) and, when it's on, add the
+    /// current compiled lists and tier-2 injected scripts to its controller. Marked even when off
     /// so a later `setEnabled(true)` reaches it. Seeds the coordinator's applied state to
     /// the current setting so a freshly created tab shows no stale notice.
     func register(coordinator: WebView.Coordinator) {
-        coordinators.add(coordinator)
         coordinator.adBlockRegistered = true
         coordinator.appliedAdBlockEnabled = enabled
         guard let controller = coordinator.contentController, enabled else { return }
@@ -207,7 +208,7 @@ final class AdBlockManager {
         // release any tab whose initial navigation is gated on `awaitEngineReady`.
         engineReady = true
         guard enabled else { return }
-        for coordinator in coordinators.allObjects {
+        for coordinator in coordinators {
             guard let controller = coordinator.contentController else { continue }
             // Skip tabs still awaiting a reload after an enable toggle: their page loaded
             // while blocking was off and must stay fully unblocked until it reloads (which

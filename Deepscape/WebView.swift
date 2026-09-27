@@ -334,9 +334,7 @@ enum WebView {
         coordinator.usesEphemeralStore = !config.websiteDataStore.isPersistent
         config.preferences.isElementFullscreenEnabled = true
         config.preferences.setValue(true, forKey: "developerExtrasEnabled")
-        // WebKit's default (like Safari's) lets Tab visit only form fields, reaching links and
-        // buttons only with Option-Tab — so a keyboard user sees no focus ring on a page of links.
-        config.preferences.tabFocusesLinks = AppSettings.shared.tabFocusesLinks.boolValue
+        BrowserSettingsSync.applyPreferences(to: config.preferences)
         // Expose getDisplayMedia (screen sharing). WKWebView hides screen capture behind an
         // off-by-default WebKit feature flag, so pages like Google Meet feature-detect it as
         // missing and disable their Share button. Turning it on lets WebKit drive the native
@@ -366,6 +364,9 @@ enum WebView {
         // Caller-supplied scripts (e.g. a probe's document-visibility spoof) — added last so
         // they run after the standard injects.
         for script in extraUserScripts { config.userContentController.addUserScript(script) }
+
+        // Every web view, so a later Settings change reaches it (see BrowserSettingsSync).
+        BrowserSettingsSync.shared.register(coordinator)
 
         // Ad blocking (browser tabs only): register the coordinator so the manager can add
         // the compiled lists / tier-2 scripts and keep this tab in sync when the rules folder

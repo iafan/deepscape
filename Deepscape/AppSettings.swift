@@ -156,14 +156,10 @@ class AppSettings {
         store.save()
 
         // Notify all window controllers when any setting changes
-        store.onExternalChange = { [weak self] in
+        store.onExternalChange = {
             GhosttyConfigSync.sync()
             DispatchQueue.main.async {
-                // Apply an ad-block enable/disable toggle to live tabs (idempotent — a no-op
-                // when the flag is unchanged, so it's safe on every settings write).
-                if let self {
-                    AdBlockManager.shared.setEnabled(self.enableAdblock.boolValue)
-                }
+                BrowserSettingsSync.shared.settingsDidChange()
                 // Reflect a notifications-enabled toggle into the "Allow Notifications…" menu item.
                 SystemNotificationForwarder.shared.refreshAuthorization()
                 for wc in WindowController.allControllers {

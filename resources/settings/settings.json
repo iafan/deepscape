@@ -253,7 +253,7 @@
       {
         "key": "tabFocusesLinks",
         "name": "Press Tab to highlight each item",
-        "description": "In a browser tab, the Tab key moves focus through links and buttons as well as form fields. When off, Tab visits only form fields and Option-Tab reaches everything. Applies to newly opened tabs.",
+        "description": "In a browser tab, the Tab key moves focus through links and buttons as well as form fields. When off, Tab visits only form fields and Option-Tab reaches everything.",
         "control": "toggle",
         "default": false
       },
