@@ -793,6 +793,16 @@ extension WindowController {
             menu.addItem(urlBarItem)
         }
 
+        // A pane a page opened by name (see `NamedTarget`) can be released from that page, so
+        // its links stop navigating it.
+        if tab.surface?.target != nil {
+            let unlinkItem = NSMenuItem(title: "Unlink from Opener", action: #selector(paneContextUnlinkTarget(_:)), keyEquivalent: "")
+            unlinkItem.target = self
+            unlinkItem.representedObject = info()
+            unlinkItem.image = NSImage(systemSymbolName: "scissors", accessibilityDescription: nil)
+            menu.addItem(unlinkItem)
+        }
+
         // Split the tab's content into a nested layout (only for a single-surface tab;
         // an already-subdivided tab is split further via its sub-panes' own menus).
         if tab.surface != nil {
@@ -1103,6 +1113,11 @@ extension WindowController {
         guard let group = group(from: sender), let id = tabID(from: sender),
               let index = group.tabs.firstIndex(where: { $0.id == id }) else { return }
         group.tabs[index].showURLBar.toggle()
+    }
+
+    @objc private func paneContextUnlinkTarget(_ sender: NSMenuItem) {
+        guard let group = group(from: sender), let id = tabID(from: sender) else { return }
+        unlinkTarget(tabID: id, in: group)
     }
 
     @objc private func paneContextSetStyle(_ sender: NSMenuItem) {

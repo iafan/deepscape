@@ -16,3 +16,4 @@ Each API is documented separately:
 | [Notifications API](webapi/notifications-api.md) | Secure contexts, per-origin consent | `window.Notification`, backed by tab highlighting and the macOS Notification Center. Polyfills the Web Notifications API that WKWebView does not ship. |
 | [Deepscape Bridge](webapi/deepscape-bridge.md) | `deepscape://` pages | `window.deepscape` — read/write app settings and open the native color picker. |
 | [Printing](webapi/printing.md) | All pages | `window.print()` and ⌘P render the page to a PDF sized to its `@page` and open it. WKWebView's built-in `window.print()` is a no-op. |
+| [Named Targets](webapi/named-targets.md) | All pages (`window.open` and placement: plugin, `deepscape://` and `file:` pages) | `<a target="name">` and `window.open(url, "name")` load into a saved, named pane — a tab, split pane or window — that the page's later opens reuse. |

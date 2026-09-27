@@ -163,7 +163,9 @@ extension WindowController {
     /// copied with new ids throughout.
     func duplicateTab(id tabID: UUID, in group: TabGroup) {
         guard let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
-        let config = tabConfig(from: group.tabs[index])
+        // A copy never takes over the original's named-target panes (see `withFreshTargetScopes`).
+        var freshScopes: [String: String] = [:]
+        let config = tabConfig(from: group.tabs[index]).withFreshTargetScopes(&freshScopes)
         var tab = PaneBuilder.buildTab(config, defaults: buildDefaults)
         // A tab whose page is already loaded should duplicate into a loaded tab, even when
         // its Auto-open setting is off (the config path serializes the setting, not the live
@@ -305,6 +307,8 @@ extension WindowController {
             args: surface.args.isEmpty ? nil : surface.args,
             style: style,
             detachLinkID: detachLinkID,
+            targetScope: surface.targetScope,
+            target: surface.target,
             content: content
         )
     }
@@ -337,15 +341,18 @@ extension WindowController {
     /// Decode a layout's windows, wrapping a bare pane layout as one window's scene, each
     /// resolved against `baseDir` (see `WindowConfig.resolveForLayout`): the layout file's
     /// folder, or the home folder for the clipboard. Returns nil and logs the reason when the
-    /// data isn't a valid layout, so callers do nothing.
+    /// data isn't a valid layout, so callers do nothing. Every caller opens the layout as a
+    /// copy, so its named-target scopes are made fresh (see `withFreshTargetScopes`).
     private func decodeWindows(from data: Data, baseDir: String) -> [WindowConfig]? {
         do {
             let windows = topLevelIsPaneConfig(data)
                 ? [WindowConfig(scene: try JSONDecoder().decode(PaneConfig.self, from: data))]
                 : try JSONDecoder().decode(Workspace.self, from: data).windows
+            var freshScopes: [String: String] = [:]
             return windows.map { window in
                 var window = window
                 window.resolveForLayout(baseDir: baseDir, pathKeysForApp: PluginManager.shared.pathKeys)
+                window.scene = window.scene?.withFreshTargetScopes(&freshScopes)
                 return window
             }
         } catch {

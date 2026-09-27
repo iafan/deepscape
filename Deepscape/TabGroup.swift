@@ -194,12 +194,14 @@ final class SplitNode: ObservableObject, Identifiable {
         self.ratios = SplitNode.normalize(ratios, count: children.count)
     }
 
-    /// Insert a child after `index`, splitting that slot's ratio between the two.
-    func insertChild(_ child: PaneNode, after index: Int) {
+    /// Insert a child beside the one at `index` — after it, or before it when `leading` —
+    /// splitting that slot's ratio between the two.
+    func insertChild(_ child: PaneNode, beside index: Int, leading: Bool = false) {
         let half = ratios.indices.contains(index) ? ratios[index] / 2 : 1.0 / Double(children.count + 1)
-        children.insert(child, at: index + 1)
-        if index < ratios.count { ratios[index] = half }
-        ratios.insert(half, at: min(index + 1, ratios.count))
+        let slot = leading ? index : index + 1
+        children.insert(child, at: slot)
+        if ratios.indices.contains(index) { ratios[index] = half }
+        ratios.insert(half, at: min(slot, ratios.count))
         ratios = SplitNode.normalize(ratios, count: children.count)
     }
 

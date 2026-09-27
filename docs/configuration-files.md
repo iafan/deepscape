@@ -89,6 +89,8 @@ If `scene` is omitted, the window opens empty.
 | `args`          | object   | Key-value string pairs passed to plugin apps as URL query parameters |
 | `style`         | string   | `"light"`, `"dark"`, or omit to inherit from the tab's container (ultimately global settings). Themes the tab's content (including embedded terminals), not the tab bar around it |
 | `injectScripts` | string[] | JavaScript files to inject into the page (optional, browser surfaces only) |
+| `target`        | object   | The pane's name as a link target: `{ "scope": …, "name": … }`, written when a page opens a pane by name (see [Named Targets](webapi/named-targets.md)). Machine-managed |
+| `targetScope`   | string   | The scope in which this pane's pages name their target panes (see [Named Targets](webapi/named-targets.md)). Machine-managed |
 
 The `kind` field selects which renderer to use. The default is `"browser"` (WKWebView). Set it to `"terminal"` to embed a native terminal powered by [Ghostty](https://ghostty.org). Terminal surfaces don't need an `initialUrl` — they start the user's default shell in the project directory; use `command` to run a specific command instead. Any other value is treated as a **plugin app name** — see [Plugin Apps](plugin-apps.md).
 

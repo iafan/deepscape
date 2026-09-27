@@ -214,7 +214,10 @@ enum WebView {
         }
     }
 
-    private static func addAllScripts(to controller: WKUserContentController, injectScripts: [URL]) {
+    /// `appPage` picks the plugin-app variant of scripts that trust an app's own page (see
+    /// `NamedTargetBridge`).
+    private static func addAllScripts(to controller: WKUserContentController, injectScripts: [URL],
+                                      appPage: Bool = false) {
         if sendConsoleMessagesToHost {
             controller.addUserScript(consoleLoggerScript)
         }
@@ -241,6 +244,7 @@ enum WebView {
         }
         controller.addUserScript(PrintPageSizeProbe.userScript)
         controller.addUserScript(ThemeStylesheet.userScript)
+        controller.addUserScript(appPage ? NamedTargetBridge.appPageUserScript : NamedTargetBridge.userScript)
         for script in DownloadManager.userScripts() {
             controller.addUserScript(script)
         }
@@ -303,7 +307,8 @@ enum WebView {
         userInitiatedLoad: Bool = false,
         dataStore: WKWebsiteDataStore? = nil,
         configuration: WKWebViewConfiguration? = nil,
-        extraUserScripts: [WKUserScript] = []
+        extraUserScripts: [WKUserScript] = [],
+        appPage: Bool = false
     ) -> (WebViewContainer, WKWebView, Coordinator) {
         let coordinator = Coordinator()
 
@@ -314,7 +319,7 @@ enum WebView {
             // so the re-add below can't raise a duplicate-handler exception or double-inject.
             config.userContentController.removeAllUserScripts()
             config.userContentController.removeAllContentRuleLists()
-            for name in ["logger", "deepscape", "fileSystemAPI", "notificationAPI", "printPageSize", LinkHoverBridge.handlerName] {
+            for name in ["logger", "deepscape", "fileSystemAPI", "notificationAPI", "printPageSize", LinkHoverBridge.handlerName, NamedTargetBridge.handlerName] {
                 config.userContentController.removeScriptMessageHandler(forName: name)
                 config.userContentController.removeScriptMessageHandler(forName: name, contentWorld: .page)
             }
@@ -352,6 +357,8 @@ enum WebView {
             coordinator?.setStatus(LinkHoverBridge.statusText(for: href), from: .linkHover)
         }
         config.userContentController.add(coordinator.linkHoverBridge, contentWorld: .page, name: LinkHoverBridge.handlerName)
+        coordinator.namedTargetBridge.trustsAppPage = appPage
+        config.userContentController.add(coordinator.namedTargetBridge, contentWorld: .page, name: NamedTargetBridge.handlerName)
         // Hint navigation (all frames): the handler lives in the isolated hint world so the page
         // world can't reach it. Frames post `register`/`scroll` here; native drives them back via
         // evaluateJavaScript(in: frame, in: world). See HintNavigationController.
@@ -360,7 +367,7 @@ enum WebView {
         // isolated world, so a theme color change reaches them live (see ThemeStylesheet).
         config.userContentController.add(coordinator.themeStylesheetController, contentWorld: ThemeStylesheet.world, name: ThemeStylesheet.handlerName)
         config.userContentController.add(coordinator, contentWorld: .page, name: PrintPageSizeProbe.handlerName)
-        addAllScripts(to: config.userContentController, injectScripts: injectScripts)
+        addAllScripts(to: config.userContentController, injectScripts: injectScripts, appPage: appPage)
         // Caller-supplied scripts (e.g. a probe's document-visibility spoof) — added last so
         // they run after the standard injects.
         for script in extraUserScripts { config.userContentController.addUserScript(script) }
@@ -490,6 +497,7 @@ enum WebView {
         let fileSystemBridge = FileSystemAPIBridge()
         let notificationBridge = NotificationAPIBridge()
         let linkHoverBridge = LinkHoverBridge()
+        let namedTargetBridge = NamedTargetBridge()
         /// Native coordinator for keyboard hint navigation across this tab's frames (see
         /// HintNavigationController). Its `hintNav` message handler and per-frame driving are set
         /// up in `createWebView`; `LeaderKeyManager+HintNavigation` drives it.

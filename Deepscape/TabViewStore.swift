@@ -669,10 +669,13 @@ class TabViewStore {
 
     /// Hooks every web-backed tab surface needs, browser and plugin/app alike: publishing its
     /// mic/camera/audio activity into `SurfaceMediaStateStore` (torn down in
-    /// `SurfaceRegistry.removeView`), and letting `MemoryGuard` handle its web content process
-    /// dying.
+    /// `SurfaceRegistry.removeView`), letting `MemoryGuard` handle its web content process
+    /// dying, and routing its named-target opens.
     private func wireWebSurface(_ coordinator: WebView.Coordinator, surfaceID: UUID) {
         guard let webView = coordinator.wkWebView else { return }
+        coordinator.namedTargetBridge.onOpen = { url, name, features in
+            SurfaceRegistry.shared.openInTarget(fromSurface: surfaceID, url: url, name: name, features: features)
+        }
         coordinator.mediaObserver = SurfaceMediaObserver(webView: webView, surfaceID: surfaceID)
         coordinator.onWebContentProcessTerminated = {
             MemoryGuard.shared.webContentProcessTerminated(surfaceID: surfaceID)

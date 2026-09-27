@@ -41,7 +41,8 @@ final class AppPage {
         schemeHandler.projectDir = projectDir
         schemeHandler.appOverrides = appOverrides
         (container, _, coordinator) = WebView.createWebView(schemeHandler: schemeHandler,
-                                                            extraUserScripts: extraUserScripts)
+                                                            extraUserScripts: extraUserScripts,
+                                                            appPage: true)
         SurfaceRegistry.shared.appPages[surfaceID] = self
     }
 

@@ -55,6 +55,10 @@ indirect enum PaneConfig: Codable, Equatable {
         /// Shared token linking a detached tab to its placeholder (see `Tab.detachLinkID`).
         /// Tab-level metadata: for a leaf tab it lives on this surface config.
         var detachLinkID: String?
+        /// The pane's scope as an opener of named targets (see `Surface.targetScope`).
+        var targetScope: String?
+        /// The pane's name as a link target (see `Surface.target`).
+        var target: NamedTarget?
         /// The kind-specific state. The one place a config's kind is decided.
         var content: Content
 
@@ -107,18 +111,20 @@ indirect enum PaneConfig: Codable, Equatable {
         private enum CodingKeys: String, CodingKey {
             case title, autoTitle, kind, initialUrl, currentUrl, command, currentDir,
                  initialDir, autorun, autoOpen, sendSequence, injectScripts, id, args, style,
-                 detachLinkID
+                 detachLinkID, targetScope, target
         }
 
         init(title: String? = nil, autoTitle: Bool? = nil, id: String? = nil,
              args: [String: String]? = nil, style: String? = nil, detachLinkID: String? = nil,
-             content: Content) {
+             targetScope: String? = nil, target: NamedTarget? = nil, content: Content) {
             self.title = title
             self.autoTitle = autoTitle
             self.id = id
             self.args = args
             self.style = style
             self.detachLinkID = detachLinkID
+            self.targetScope = targetScope
+            self.target = target
             self.content = content
         }
 
@@ -130,6 +136,8 @@ indirect enum PaneConfig: Codable, Equatable {
             args = try container.decodeIfPresent([String: String].self, forKey: .args)
             style = try container.decodeIfPresent(String.self, forKey: .style)
             detachLinkID = try container.decodeIfPresent(String.self, forKey: .detachLinkID)
+            targetScope = try container.decodeIfPresent(String.self, forKey: .targetScope)
+            target = try container.decodeIfPresent(NamedTarget.self, forKey: .target)
 
             // Dispatch on `kind` (defaulting to browser when omitted); each kind reads only
             // its own fields, so the field list can't drift between kinds.
@@ -191,6 +199,8 @@ indirect enum PaneConfig: Codable, Equatable {
             try container.encodeIfPresent(args, forKey: .args)
             try container.encodeIfPresent(style, forKey: .style)
             try container.encodeIfPresent(detachLinkID, forKey: .detachLinkID)
+            try container.encodeIfPresent(targetScope, forKey: .targetScope)
+            try container.encodeIfPresent(target, forKey: .target)
         }
 
         static func parseURL(_ string: String) -> URL {

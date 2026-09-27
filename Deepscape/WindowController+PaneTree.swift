@@ -35,40 +35,34 @@ extension WindowController {
     /// Split `group` along `orientation`, inserting a new blank group beside it and
     /// focusing the new group (which shows the Browser/Terminal chooser).
     func splitGroup(_ group: TabGroup, orientation: PaneOrientation) {
-        let active = group
         let newGroup = TabGroup(
             tabs: [Tab.newTab()],
-            toolbarHidden: active.toolbarHidden,
-            toolbarStyle: active.toolbarStyle
+            toolbarHidden: group.toolbarHidden,
+            toolbarStyle: group.toolbarStyle
         )
+        insertGroup(newGroup, beside: group, orientation: orientation)
+        activeGroupID = newGroup.id
+        sessionLog("WindowController: split active pane \(orientation)")
+    }
 
-        if let (parent, index) = findParentSplit(of: active, in: rootPane) {
-            if parent.orientation == orientation {
-                // Same orientation → add a sibling (natural tiling, no nesting).
-                parent.insertChild(.group(newGroup), after: index)
-            } else {
-                // Different orientation → nest a new split in this slot.
-                parent.children[index] = .split(SplitNode(
-                    orientation: orientation,
-                    children: [.group(active), .group(newGroup)],
-                    ratios: nil
-                ))
-            }
+    /// Insert `newGroup` beside `group` along `orientation` — after it, or before it when
+    /// `leading`. Shared by `splitGroup` and named-target panes (`createTarget`).
+    func insertGroup(_ newGroup: TabGroup, beside group: TabGroup, orientation: PaneOrientation,
+                     leading: Bool = false) {
+        if case .splitChild(let parent, let index)? = locateGroup(group), parent.orientation == orientation {
+            // Same orientation → add a sibling (natural tiling, no nesting).
+            parent.insertChild(.group(newGroup), beside: index, leading: leading)
         } else {
-            // Active pane is the whole window content → wrap it in a split.
-            rootPane = .split(SplitNode(
-                orientation: orientation,
-                children: [.group(active), .group(newGroup)],
-                ratios: nil
-            ))
+            // Anywhere else — the window root, a split of the other orientation, or a tab's own
+            // pane — a new split takes the group's slot.
+            let pair: [PaneNode] = leading ? [.group(newGroup), .group(group)] : [.group(group), .group(newGroup)]
+            replaceGroupNode(group, with: .split(SplitNode(orientation: orientation, children: pair, ratios: nil)))
         }
 
-        activeGroupID = newGroup.id
         observeGroups()
         rootPaneToken = UUID()
         // Interactive layout changes aren't reflected back into the JSON split config.
         appliedRoot = nil
-        sessionLog("WindowController: split active pane \(orientation)")
     }
 
     /// Split a *tab's content* (not the pane): subdivide the tab identified by `tabID`

@@ -32,6 +32,12 @@ struct Surface: Equatable, Identifiable {
     /// window's profile only decides what *new* tabs get). Only browser surfaces use the
     /// derived data store today; on other kinds it's inert metadata for now. See [[ProfileKind]].
     var profileKind: ProfileKind = .default
+    /// This pane's scope as an opener of named targets: the pages it shows reach the panes
+    /// named in this scope (see `NamedTarget`). Assigned on its first named-target open.
+    var targetScope: String?
+    /// This pane's name as a link target, when an opener created it. Surface-level
+    /// rather than per kind, so it survives the pane switching between browser and app.
+    var target: NamedTarget?
     /// The kind-specific state. The one place a surface's kind is decided.
     var content: Content
 
@@ -104,6 +110,8 @@ struct Surface: Equatable, Identifiable {
     init(from config: PaneConfig.SurfaceConfig) {
         self.id = UUID()
         self.args = config.args ?? [:]
+        self.targetScope = config.targetScope
+        self.target = config.target
         switch config.content {
         case .new:
             self.content = .new
