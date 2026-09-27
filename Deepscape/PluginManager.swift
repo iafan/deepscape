@@ -13,9 +13,6 @@ class PluginManager {
     struct AppManifest: Codable {
         var name: String
         var command: String
-        /// Legacy list of path-typed arg keys. Superseded by `properties` with `type: "path"`
-        /// (see `resolvePathsFor(appName:projectDir:)`); kept for apps that predate `properties`.
-        var resolvePathsFor: [String]?
         /// User-editable arguments surfaced in the tab Edit dialog.
         var properties: [AppProperty]?
         /// Whether the app can run as a window's toolbar wallpaper (Personalize → Wallpaper):
@@ -27,7 +24,6 @@ class PluginManager {
         var name: String
         var commandPath: String
         var appDir: String
-        var resolvePathsFor: [String] = []
         var properties: [AppProperty] = []
         var wallpaperMode = false
     }
@@ -201,13 +197,11 @@ class PluginManager {
         return URL(string: urlString)!
     }
 
-    /// Returns the list of arg keys that should be resolved as file paths for the given app.
-    /// A `path`-typed property is the source of truth; the legacy `resolvePathsFor` manifest
-    /// list is used only for apps that declare no such properties (back-compat).
-    func resolvePathsFor(appName: String, projectDir: String?) -> [String] {
+    /// The app's arg keys that hold filesystem paths — its `path`-typed properties — which a
+    /// config resolves relative to its own directory (see `WindowConfig.resolveForConfigFile`).
+    func pathKeys(appName: String, projectDir: String?) -> [String] {
         guard let reg = resolveApp(name: appName, projectDir: projectDir) else { return [] }
-        let fromProps = reg.properties.filter { $0.type == .path }.map(\.key)
-        return fromProps.isEmpty ? reg.resolvePathsFor : fromProps
+        return reg.properties.filter { $0.type == .path }.map(\.key)
     }
 
     /// The user-editable arguments an app declares, driving the tab Edit dialog. Empty for an
@@ -287,7 +281,6 @@ class PluginManager {
             return nil
         }
         return AppRegistration(name: appName, commandPath: commandPath, appDir: appDir,
-                               resolvePathsFor: manifest.resolvePathsFor ?? [],
                                properties: manifest.properties ?? [],
                                wallpaperMode: manifest.wallpaperMode ?? false)
     }

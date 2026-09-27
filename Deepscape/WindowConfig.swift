@@ -270,7 +270,7 @@ struct WindowConfig: Codable {
     /// inject-script paths, path args, and the personalization image.
     mutating func resolveForConfigFile(
         at configPath: String,
-        resolvePathsForApp: (_ appName: String, _ projectDir: String?) -> [String] = { _, _ in [] }
+        pathKeysForApp: (_ appName: String, _ projectDir: String?) -> [String] = { _, _ in [] }
     ) {
         let configDir = (configPath as NSString).deletingLastPathComponent
         if title == nil {
@@ -281,7 +281,7 @@ struct WindowConfig: Codable {
         initialDir = projectDir
         let resolve: (PaneConfig.SurfaceConfig) -> PaneConfig.SurfaceConfig = { surface in
             Self.resolveSurfaceConfig(surface, configDir: configDir, projectDir: projectDir,
-                                      resolvePathsForApp: resolvePathsForApp)
+                                      pathKeysForApp: pathKeysForApp)
         }
         if let scene {
             self.scene = scene.mappingSurfaces(resolve)
@@ -308,7 +308,7 @@ struct WindowConfig: Codable {
         _ surface: PaneConfig.SurfaceConfig,
         configDir: String,
         projectDir: String,
-        resolvePathsForApp: (_ appName: String, _ projectDir: String?) -> [String]
+        pathKeysForApp: (_ appName: String, _ projectDir: String?) -> [String]
     ) -> PaneConfig.SurfaceConfig {
         var resolved = surface
         if let raw = surface.browser?.rawURLString {
@@ -327,17 +327,15 @@ struct WindowConfig: Codable {
         if let args = resolved.args {
             let pathKeys: Set<String>
             if case .plugin(let name) = surface.kind {
-                pathKeys = Set(resolvePathsForApp(name, projectDir))
+                pathKeys = Set(pathKeysForApp(name, projectDir))
             } else {
                 pathKeys = []
             }
             var resolvedArgs: [String: String] = [:]
             for (key, value) in args {
                 var v = MacroExpander.expandMacros(in: value, folderPath: projectDir)
-                if pathKeys.contains(key) && !v.hasPrefix("/") {
-                    v = ((configDir as NSString)
-                        .appendingPathComponent(v) as NSString)
-                        .standardizingPath
+                if pathKeys.contains(key) {
+                    v = Self.resolvePath(v, configDir: configDir)
                 }
                 resolvedArgs[key] = v
             }

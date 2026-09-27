@@ -20,7 +20,7 @@ struct Workspace: Codable {
         do {
             return try JSONDecoder().decode(Workspace.self, from: data).windows.map { window in
                 var window = window
-                window.resolveForConfigFile(at: path, resolvePathsForApp: PluginManager.shared.resolvePathsFor)
+                window.resolveForConfigFile(at: path, pathKeysForApp: PluginManager.shared.pathKeys)
                 return window
             }
         } catch {

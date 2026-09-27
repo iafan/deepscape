@@ -38,7 +38,6 @@ Per-project apps (under `<project>/.deepscape/apps/`) override global apps with 
 | `command`         | string        | Path to the executable, relative to the manifest directory |
 | `properties`      | Property[]    | User-editable arguments (see [Editable Properties](#editable-properties)). A `path`-typed property also marks its key for path resolution. |
 | `wallpaperMode`   | bool          | The app can run as a window's toolbar wallpaper (see [Running as a wallpaper](#running-as-a-wallpaper)). Defaults to false. |
-| `resolvePathsFor` | string[]      | **Legacy.** Arg keys whose values are file paths. Superseded by a `path`-typed property; used only when an app declares no `properties`. |
 
 ### Editable Properties
 
@@ -63,7 +62,7 @@ A `time` property holds a time of day as `HH:MM`; the dialog shows it as a time 
 
 An `enum` without `options` is **dynamic**: the dialog asks the running app for its choices with `GET <base>/options/<key>?<args>`, where `<base>` is the app's root (`http://127.0.0.1:<port>/<token>`) and `<args>` are the dialog's current values. The app answers with a JSON array of `{ "value": …, "label": … }`. The dialog asks again whenever another field changes, so one field's choices can depend on another's value. An empty field takes the first choice; a value the app doesn't list shows as a blank choice and is kept unless another is picked.
 
-A `path` property is the single declaration that its arg is a filesystem path: Deepscape resolves non-absolute config values relative to the config directory (as the legacy `resolvePathsFor` did), and expands a leading `~` in values typed into the Edit dialog. An app with no `properties` still edits the title only, and may keep `resolvePathsFor` for path resolution.
+A `path` property is the single declaration that its arg is a filesystem path: in a config, Deepscape resolves its value relative to the config directory unless it is absolute or starts with `~` (the home folder), and a value typed into the Edit dialog expands a leading `~` too. An app with no `properties` edits the title only.
 
 ## Lifecycle Protocol
 

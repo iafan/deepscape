@@ -1,5 +1,7 @@
 {
     "name": "codespace",
     "command": "./ds-codespace",
-    "resolvePathsFor": ["file"]
+    "properties": [
+        { "key": "file", "label": "Graph file", "type": "path", "required": true, "help": "The JSON graph data to show" }
+    ]
 }

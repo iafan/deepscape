@@ -1,5 +1,10 @@
 {
     "name": "statusbar",
     "command": "./ds-statusbar",
-    "resolvePathsFor": ["path"]
+    "properties": [
+        { "key": "path", "label": "Project folder", "type": "path", "help": "The folder the project and git widgets report on" },
+        { "key": "widgets", "label": "Widgets", "type": "string", "placeholder": "project, spacer:flex, git-branch, git-stats", "help": "Comma-separated, each written type:param=value" },
+        { "key": "font", "label": "Font", "type": "string", "placeholder": "\"SF Compact Display\", sans-serif" },
+        { "key": "fontSize", "label": "Font size", "type": "number", "placeholder": "15" }
+    ]
 }

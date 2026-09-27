@@ -7,9 +7,8 @@
 //  from and written back to the surface's `args`. Kept free of any app/manager
 //  dependency so the sheet stays buildable in the DeepscapePreview target.
 //
-//  A `path`-typed property is also the single source of truth for which arg keys
-//  Deepscape resolves as filesystem paths at config load (see
-//  `PluginManager.resolvePathsFor`), replacing the separate `resolvePathsFor` list.
+//  A `path`-typed property is also what marks an arg key as a filesystem path, which
+//  Deepscape resolves relative to the config at load (see `PluginManager.pathKeys`).
 //
 
 import Foundation
