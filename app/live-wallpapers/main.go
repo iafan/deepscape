@@ -18,7 +18,14 @@ func main() {
 		}
 		packs := newPackRegistry(filepath.Join(home, ".deepscape", "live-wallpapers"))
 		sessions := newSessionStore(packs)
-		packs.onChange = sessions.packsChanged
+		// Pages reload a pack whose files changed; the Edit and Personalize
+		// dialogs only need new choices when the listing did.
+		packs.onChange = func(changed map[string]bool, listingChanged bool) {
+			sessions.packsChanged(changed)
+			if listingChanged {
+				pluginkit.PropertiesChanged()
+			}
+		}
 		packs.start()
 
 		return &server{token: token, packs: packs, sessions: sessions},

@@ -57,10 +57,15 @@ type packRegistry struct {
 
 	mu    sync.RWMutex
 	packs []*pack // sorted by ID
+	// scanned is set by the first rescan, which finds what is installed
+	// rather than a change, so it reports nothing.
+	scanned bool
 
 	// onChange receives the IDs of packs that appeared, disappeared or changed
-	// content after a rescan.
-	onChange func(changed map[string]bool)
+	// content after a rescan, and whether the packs or their wallpapers, as
+	// listed by ID and name, changed. Editing a pack's scripts changes its
+	// content but not the listing.
+	onChange func(changed map[string]bool, listingChanged bool)
 
 	watcher     *fsevents.Watcher
 	watchedKeys string
@@ -125,6 +130,7 @@ func (r *packRegistry) rescan(touched []string) {
 	}
 
 	r.mu.Lock()
+	before := listing(r.packs)
 	previous := map[string]*pack{}
 	for _, p := range r.packs {
 		previous[p.ID] = p
@@ -193,11 +199,29 @@ func (r *packRegistry) rescan(touched []string) {
 	}
 	sort.Slice(r.packs, func(i, j int) bool { return r.packs[i].ID < r.packs[j].ID })
 	r.rewatchLocked()
+	listingChanged := listing(r.packs) != before
+	first := !r.scanned
+	r.scanned = true
 	r.mu.Unlock()
 
-	if len(changed) > 0 && r.onChange != nil {
-		r.onChange(changed)
+	if !first && len(changed) > 0 && r.onChange != nil {
+		r.onChange(changed, listingChanged)
 	}
+}
+
+// listing identifies what the pack and wallpaper pickers show — every pack's
+// ID and name and its wallpapers' IDs and titles — so a rescan can tell
+// whether it changed. packs must be sorted.
+func listing(packs []*pack) string {
+	var b strings.Builder
+	for _, p := range packs {
+		b.WriteString(p.ID + "\x00" + p.Name + "\x00")
+		for _, w := range p.Wallpapers {
+			b.WriteString(w.ID + "\x00" + w.Title + "\x00")
+		}
+		b.WriteString("\x01")
+	}
+	return b.String()
 }
 
 func (r *packRegistry) loadFolder(id, path string) *pack {

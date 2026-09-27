@@ -5,28 +5,43 @@
 //  The fields for a plugin app's declared `properties`: a plugin tab's own args in its Edit
 //  dialog (`TabEditSheet`), and a toolbar wallpaper's in the Personalize dialog
 //  (`PersonalizationView`). A dumb view
-//  over a values dictionary; the host injects `loadOptions` to ask the app for a dynamic
-//  enum's choices, keeping this buildable in the DeepscapePreview target.
+//  over a values dictionary; the host injects `loadProperties` to ask the app for its
+//  runtime properties (`AppProperty.Patch`), keeping this buildable in the DeepscapePreview
+//  target.
 //
 
 import SwiftUI
 
 struct AppPropertyFields: View {
+    /// The app whose properties these are, matched against `.appPropertiesChanged`.
+    let app: String
+    /// The properties the app's manifest declares.
     let properties: [AppProperty]
     @Binding var values: [String: String]
-    /// The choices for a dynamic enum (`AppProperty.hasDynamicOptions`), given the current
-    /// values; nil when the app can't be asked.
-    let loadOptions: (_ key: String, _ values: [String: String]) async -> [AppProperty.Option]?
+    /// The app's runtime properties, given the current values; nil when the app declares
+    /// none or can't be asked.
+    let loadProperties: (_ values: [String: String]) async -> [AppProperty.Patch]?
 
-    /// The loaded choices per dynamic enum key; refreshed whenever any value changes, so a
-    /// choice list can follow another field (a pack's wallpapers follow the pack).
-    @State private var dynamicOptions: [String: [AppProperty.Option]] = [:]
+    /// The app's last answer, laid over `properties` for display. Refreshed whenever any
+    /// value changes, so a choice list can follow another field (a pack's wallpapers follow
+    /// the pack), and whenever the app reports its answers stale.
+    @State private var patches: [AppProperty.Patch] = []
+    /// Bumped on each `.appPropertiesChanged` for `app`, which re-runs the refresh.
+    @State private var revision = 0
+
+    private struct Refresh: Equatable {
+        var values: [String: String]
+        var revision: Int
+    }
 
     var body: some View {
-        ForEach(properties) { property in
+        ForEach(AppProperty.resolve(properties, patches: patches)) { property in
             field(property)
         }
-        .task(id: values) { await refreshOptions() }
+        .task(id: Refresh(values: values, revision: revision)) { await refreshProperties() }
+        .onReceive(NotificationCenter.default.publisher(for: .appPropertiesChanged)) { note in
+            if note.object as? String == app { revision += 1 }
+        }
     }
 
     /// Seed values for `properties` from existing args, falling back to each default.
@@ -53,16 +68,17 @@ struct AppPropertyFields: View {
         return args
     }
 
-    /// Loads each dynamic enum's choices. An empty field takes the first choice, so the
-    /// dropdown names what the app would show for it (and stores it) rather than a blank.
+    /// Loads the app's runtime properties. An empty dynamic enum takes its first choice, so
+    /// the dropdown names what the app would show for it (and stores it) rather than a blank.
     /// That changes `values`, which re-runs this — so a field whose choices follow it (a
-    /// pack's wallpapers) loads, and fills, next.
-    private func refreshOptions() async {
-        for property in properties where property.hasDynamicOptions {
-            let options = await loadOptions(property.key, values) ?? []
-            if Task.isCancelled { return }
-            dynamicOptions[property.key] = options
-            if (values[property.key] ?? "").isEmpty, let first = options.first {
+    /// pack's wallpapers) fills next.
+    private func refreshProperties() async {
+        let loaded = await loadProperties(values) ?? []
+        if Task.isCancelled { return }
+        patches = loaded
+        let resolved = AppProperty.resolve(properties, patches: loaded)
+        for (declared, property) in zip(properties, resolved) where declared.hasDynamicOptions {
+            if (values[property.key] ?? "").isEmpty, let first = property.options?.first {
                 values[property.key] = first.value
                 return
             }
@@ -89,13 +105,7 @@ struct AppPropertyFields: View {
         case .enum:
             EditFieldRow(label: property.displayLabel + ":") {
                 Picker("", selection: binding(for: property.key)) {
-                    if property.hasDynamicOptions {
-                        dynamicChoices(property)
-                    } else {
-                        ForEach(property.options ?? [], id: \.value) { option in
-                            Text(option.label).tag(option.value)
-                        }
-                    }
+                    choices(property)
                 }
                 .labelsHidden()
                 helpText(property)
@@ -115,13 +125,12 @@ struct AppPropertyFields: View {
         }
     }
 
-    /// A dynamic enum's choices: the app's list, plus a blank entry holding the current
-    /// value when the app doesn't offer it (yet to load, or no longer installed). The
-    /// dropdown then shows it empty, and opening the dialog never silently changes the
-    /// setting.
+    /// An enum's choices, plus a blank entry holding the current value when they don't
+    /// include it (an app's list yet to load, or a choice no longer installed). The dropdown
+    /// then shows it empty, and opening the dialog never silently changes the setting.
     @ViewBuilder
-    private func dynamicChoices(_ property: AppProperty) -> some View {
-        let options = dynamicOptions[property.key] ?? []
+    private func choices(_ property: AppProperty) -> some View {
+        let options = property.options ?? []
         let current = values[property.key] ?? ""
         ForEach(options, id: \.value) { option in
             Text(option.label).tag(option.value)

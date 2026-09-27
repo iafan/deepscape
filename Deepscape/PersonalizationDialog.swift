@@ -85,9 +85,9 @@ final class PersonalizationModel: ObservableObject {
     /// the panel can refit it.
     var onLayoutChange: (() -> Void)?
     /// Provided by the hosting dialog, resolved against the window's apps: a wallpaper
-    /// app's editable properties, and the choices for its dynamic enums.
+    /// app's declared properties, and its runtime properties for the current values.
     var wallpaperProperties: (String) -> [AppProperty] = { _ in [] }
-    var loadWallpaperOptions: (_ app: String, _ key: String, _ values: [String: String]) async -> [AppProperty.Option]? = { _, _, _ in nil }
+    var loadWallpaperProperties: (_ app: String, _ values: [String: String]) async -> [AppProperty.Patch]? = { _, _ in nil }
     /// Provided by the hosting dialog: presents an image file chooser (as a sheet on the
     /// dialog, so the floating panel keeps focus) and calls back with the chosen absolute
     /// path. Not called if the user cancels.
@@ -348,10 +348,11 @@ struct PersonalizationView: View {
                 }
                 if let app = model.wallpaperApp {
                     AppPropertyFields(
+                        app: app,
                         properties: model.wallpaperProperties(app),
                         values: Binding(get: { model.wallpaperValues[app] ?? [:] },
                                         set: { model.wallpaperValues[app] = $0 }),
-                        loadOptions: { await model.loadWallpaperOptions(app, $0, $1) })
+                        loadProperties: { await model.loadWallpaperProperties(app, $0) })
                     // A fresh field set per app, so one app's loaded choices don't linger.
                     .id(app)
                 }
@@ -481,9 +482,9 @@ class PersonalizationDialog: NSPanel, NSWindowDelegate {
 
         model.onChange = { [weak self] personalization in self?.onChange?(personalization) }
         model.wallpaperProperties = { PluginManager.shared.properties(appName: $0, projectDir: projectDir) }
-        model.loadWallpaperOptions = { app, key, values in
-            await PluginManager.shared.fetchOptions(appName: app, key: key, args: values,
-                                                    projectDir: projectDir, appOverrides: appOverrides)
+        model.loadWallpaperProperties = { app, values in
+            await PluginManager.shared.fetchProperties(appName: app, args: values,
+                                                       projectDir: projectDir, appOverrides: appOverrides)
         }
         model.load(personalization,
                    bg: AppSettings.shared.globalTheme.bg,

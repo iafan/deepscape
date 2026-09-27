@@ -29,6 +29,12 @@ func Status(status string) {
 	Emit(map[string]string{"status": status})
 }
 
+// PropertiesChanged tells Deepscape that the app's runtime properties (see
+// Property) went stale, so open Edit and Personalize dialogs ask for them again.
+func PropertiesChanged() {
+	Emit(map[string]string{"status": "properties-changed"})
+}
+
 // Info writes a message that Deepscape only records in its session log.
 func Info(msg string) {
 	Emit(map[string]string{"status": "info", "message": msg})

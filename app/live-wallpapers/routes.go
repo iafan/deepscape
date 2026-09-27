@@ -24,7 +24,7 @@ type server struct {
 
 // Routes, all under /<token>/:
 //
-//	options/<key>?<args>      choices for a dynamic `enum` property (the Edit dialog)
+//	properties?<args>         runtime properties: the pack and wallpaper choices
 //	pack/<pack>/<path>        a pack's files
 //	static/<file>             the wallpaper page's own scripts and styles
 //	<uuid>/?<args>            the app's tab: the wallpaper with the preview controls
@@ -37,8 +37,8 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	switch first {
-	case "options":
-		s.handleOptions(w, r, rest)
+	case "properties":
+		s.handleProperties(w, r)
 	case "pack":
 		s.handlePack(w, r, rest)
 	case "static":
@@ -97,34 +97,21 @@ func (s *server) handleSave(w http.ResponseWriter, r *http.Request, uuid string)
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// option is one choice of a dynamic `enum` property.
-type option struct {
-	Value string `json:"value"`
-	Label string `json:"label"`
-}
-
-// handleOptions lists the choices for the `pack` and `wallpaper` properties.
-// The wallpaper list follows the `pack` arg, so the Edit dialog re-asks when
-// the pack changes.
-func (s *server) handleOptions(w http.ResponseWriter, r *http.Request, key string) {
-	options := []option{}
-	switch key {
-	case "pack":
-		for _, p := range s.packs.list() {
-			options = append(options, option{p.ID, p.Name})
-		}
-	case "wallpaper":
-		if p := s.sessions.packFor(r.URL.Query().Get("pack")); p != nil {
-			for _, wp := range p.Wallpapers {
-				options = append(options, option{wp.ID, wp.Title})
-			}
-		}
-	default:
-		http.NotFound(w, r)
-		return
+// handleProperties lists the choices for the `pack` and `wallpaper`
+// properties, which the manifest declares without any. The wallpaper list
+// follows the `pack` arg, so the dialog re-asks when the pack changes.
+func (s *server) handleProperties(w http.ResponseWriter, r *http.Request) {
+	packs := pluginkit.Property{Key: "pack"}
+	for _, p := range s.packs.list() {
+		packs.Options = append(packs.Options, pluginkit.Option{Value: p.ID, Label: p.Name})
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(options)
+	wallpapers := pluginkit.Property{Key: "wallpaper"}
+	if p := s.sessions.packFor(r.URL.Query().Get("pack")); p != nil {
+		for _, wp := range p.Wallpapers {
+			wallpapers.Options = append(wallpapers.Options, pluginkit.Option{Value: wp.ID, Label: wp.Title})
+		}
+	}
+	pluginkit.ServeProperties(w, []pluginkit.Property{packs, wallpapers})
 }
 
 // handlePack serves a file from a pack. No caching: a development pack's

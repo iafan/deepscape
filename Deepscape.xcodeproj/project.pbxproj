@@ -83,6 +83,7 @@
 				TabBar.swift,
 				TabEditSheet.swift,
 				TabTypeSelectorPane.swift,
+				TimeOfDayPicker.swift,
 				Tooltip.swift,
 				"Tooltip+PaneHost.swift",
 				URLHistory.swift,

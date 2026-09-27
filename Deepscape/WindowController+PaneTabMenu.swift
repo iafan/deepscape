@@ -347,19 +347,19 @@ extension WindowController {
                 group.tabs[i].autoTitle = autoTitle
                 group.tabs[i].updateSurface { $0.args = args }
             }
-            // Dynamic enum choices come from the running app (see `AppPropertyFields`).
+            // Runtime properties come from the running app (see `AppPropertyFields`).
             let projectDir = initialDir
             let appOverrides = tabViewStore?.appOverrides
-            let loadOptions: (String, String, [String: String]) async -> [AppProperty.Option]? = { app, key, values in
-                await PluginManager.shared.fetchOptions(appName: app, key: key, args: values,
-                                                        projectDir: projectDir, appOverrides: appOverrides)
+            let loadProperties: (String, [String: String]) async -> [AppProperty.Patch]? = { app, values in
+                await PluginManager.shared.fetchProperties(appName: app, args: values,
+                                                           projectDir: projectDir, appOverrides: appOverrides)
             }
             SheetPresenter.present(on: window) { dismiss in
                 TabEditSheet(
                     mode: .plugin(app: name, properties: properties, values: tab.surface?.args ?? [:]),
                     title: tab.title, autoTitle: tab.autoTitle,
                     currentTitle: PaneBuilder.defaultTitle(forKind: .plugin(name)),
-                    loadOptions: loadOptions,
+                    loadProperties: loadProperties,
                     onPluginSubmit: onPluginSubmit,
                     dismiss: dismiss
                 )

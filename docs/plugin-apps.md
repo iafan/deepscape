@@ -37,6 +37,7 @@ Per-project apps (under `<project>/.deepscape/apps/`) override global apps with 
 | `name`            | string        | App name (must match the directory name) |
 | `command`         | string        | Path to the executable, relative to the manifest directory |
 | `properties`      | Property[]    | User-editable arguments (see [Editable Properties](#editable-properties)). A `path`-typed property also marks its key for path resolution. |
+| `dynamicProperties` | bool        | The running app refines `properties` at runtime (see [Runtime properties](#runtime-properties)). Defaults to false. |
 | `wallpaperMode`   | bool          | The app can run as a window's toolbar wallpaper (see [Running as a wallpaper](#running-as-a-wallpaper)). Defaults to false. |
 
 ### Editable Properties
@@ -54,15 +55,30 @@ Each entry in `properties` declares one argument a user can edit from a tab's **
 | `type`        | string   | `string` (default), `path`, `bool`, `number`, `enum`, or `time`. |
 | `default`     | string   | Seed value when the tab has no value for `key` yet. |
 | `placeholder` | string   | Placeholder shown while the field is empty. |
-| `options`     | object[] | Choices for an `enum` field, each `{ "value": …, "label": … }`: the stored value and the text shown for it. Omit them to have the app supply the choices (see below). |
+| `options`     | object[] | Choices for an `enum` field, each `{ "value": …, "label": … }`: the stored value and the text shown for it. Omit them to have the app supply the choices (see [Runtime properties](#runtime-properties)). |
 | `required`    | bool     | When true, the dialog blocks OK while the field is blank. |
 | `help`        | string   | One-line hint shown beneath the field. |
 
 A `time` property holds a time of day as `HH:MM`; the dialog shows it as a time picker.
 
-An `enum` without `options` is **dynamic**: the dialog asks the running app for its choices with `GET <base>/options/<key>?<args>`, where `<base>` is the app's root (`http://127.0.0.1:<port>/<token>`) and `<args>` are the dialog's current values. The app answers with a JSON array of `{ "value": …, "label": … }`. The dialog asks again whenever another field changes, so one field's choices can depend on another's value. An empty field takes the first choice; a value the app doesn't list shows as a blank choice and is kept unless another is picked.
+A value an `enum`'s choices don't include shows as a blank choice and is kept unless another is picked.
 
 A `path` property is the single declaration that its arg is a filesystem path: in a config, Deepscape resolves its value relative to the config directory unless it is absolute or starts with `~` (the home folder), and a value typed into the Edit dialog expands a leading `~` too. An app with no `properties` edits the title only.
+
+### Runtime properties
+
+Some of what a dialog shows can only come from the running app — choices that depend on what's installed, or on another field's value. An app whose manifest sets `dynamicProperties` supplies it: the dialog asks with `GET <base>/properties?<args>`, where `<base>` is the app's root (`http://127.0.0.1:<port>/<token>`) and `<args>` are the dialog's current values, launching the app if needed. The app answers with a JSON array of updates to the properties its manifest declares, each naming a property by `key`:
+
+```json
+[
+    { "key": "pack", "options": [{ "value": "landscapes", "label": "Landscapes" }] },
+    { "key": "wallpaper", "options": [{ "value": "coastline", "label": "Coastline" }] }
+]
+```
+
+Each field an update sets — `label`, `placeholder`, `options` or `help` — replaces the declared one; an update for a key the manifest doesn't declare is ignored. The manifest stays the only declaration of what a property stores, so an update can't change its `type`, and it can't change its `default` or `required` either, which the dialog applies as it opens. The dialog shows the manifest's properties at once and lays the app's answer over them when it arrives.
+
+The dialog asks again whenever a field changes, so one field's choices can follow another's value, and whenever the app reports `properties-changed` on stdout (see [Stdout Events](#stdout-events)) — for instance when something it lists is installed or removed. An `enum` whose choices come from the app (it declares no `options`) and is empty takes the first choice.
 
 ## Lifecycle Protocol
 
@@ -85,11 +101,14 @@ The app should handle `SIGTERM` gracefully.
 {"status":"error","tab":"ABC-123","message":"file not found: /path/to/file.md"}
 {"message":{"type":"fetch","url":"raw"},"tab":"ABC-123"}
 {"args":{"key":"value"},"tab":"ABC-123"}
+{"status":"properties-changed"}
 ```
 
 Errors are app-wide by default. The app may include a `tab` field to report a tab-specific error.
 
 Tab messages (`message` + `tab`) push data to a specific tab's WebView. Deepscape forwards the `message` payload via `window.postMessage()`. The web app listens for `message` events and acts on the payload. This replaces per-tab SSE connections, avoiding WebKit's per-origin connection limit.
+
+`properties-changed` tells Deepscape that the app's [runtime properties](#runtime-properties) are stale: every open dialog showing the app's properties asks for them again.
 
 Saved args (`args` + `tab`) replace a tab's arguments, as if they were edited in its **Edit…** dialog — typically settings the user picked in the app's own page. `args` is the complete new set, and the tab keeps them across launches. Only a tab running the sending app is changed. The tab then updates as after any edit: the app receives the `args` stdin event, which confirms the save.
 

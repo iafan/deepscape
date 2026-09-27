@@ -10,6 +10,10 @@
 //  A `path`-typed property is also what marks an arg key as a filesystem path, which
 //  Deepscape resolves relative to the config at load (see `PluginManager.pathKeys`).
 //
+//  An app that declares `dynamicProperties` refines its properties at runtime: it answers
+//  `GET properties?<args>` with a `Patch` per property it updates (an enum's choices, say),
+//  and reports `properties-changed` when those answers go stale.
+//
 
 import Foundation
 
@@ -26,7 +30,8 @@ struct AppProperty: Codable, Equatable, Identifiable {
     /// Field placeholder shown while empty.
     var placeholder: String?
     /// Allowed choices for an `.enum` field; ignored for other types. An `.enum` without
-    /// them is dynamic: its choices come from the app (see `hasDynamicOptions`).
+    /// them is dynamic: its choices come from the app's runtime properties (see
+    /// `hasDynamicOptions`).
     var options: [Option]?
     /// When true, the dialog blocks submit while the value is blank.
     var required: Bool?
@@ -38,10 +43,36 @@ struct AppProperty: Codable, Equatable, Identifiable {
     /// The label to display: the explicit `label`, else the raw key.
     var displayLabel: String { label ?? key }
 
-    /// An `.enum` that declares no `options` asks its app for them (`GET options/<key>`, see
-    /// `PluginManager.fetchOptions`), re-asking as other fields change — for choices that
-    /// depend on what's installed or on another field's value.
+    /// An `.enum` that declares no `options` takes them from its app's runtime properties
+    /// (`Patch`) — for choices that depend on what's installed or on another field's value.
     var hasDynamicOptions: Bool { type == .enum && options == nil }
+
+    /// An app's runtime update to the declared property of the same `key`: each field it sets
+    /// replaces the declared one. It can't change the `type`, so a field never changes what
+    /// it stores, nor the `default` or `required`, which the dialog applies from the manifest
+    /// as it opens.
+    struct Patch: Decodable, Equatable {
+        var key: String
+        var label: String?
+        var placeholder: String?
+        var options: [Option]?
+        var help: String?
+    }
+
+    /// `declared`, in its order, with each patch laid over the property of its key. A patch
+    /// for a key the manifest doesn't declare is ignored.
+    static func resolve(_ declared: [AppProperty], patches: [Patch]) -> [AppProperty] {
+        let byKey = Dictionary(patches.map { ($0.key, $0) }, uniquingKeysWith: { _, last in last })
+        return declared.map { property in
+            guard let patch = byKey[property.key] else { return property }
+            var patched = property
+            if let label = patch.label { patched.label = label }
+            if let placeholder = patch.placeholder { patched.placeholder = placeholder }
+            if let options = patch.options { patched.options = options }
+            if let help = patch.help { patched.help = help }
+            return patched
+        }
+    }
 
     enum PropertyType: String, Codable {
         case string
@@ -53,8 +84,8 @@ struct AppProperty: Codable, Equatable, Identifiable {
         case time
     }
 
-    /// One choice of an `.enum`, from the manifest's `options` or its app's dynamic list: the
-    /// stored `value` and the `label` shown for it.
+    /// One choice of an `.enum`, from the manifest's `options` or its app's runtime
+    /// properties: the stored `value` and the `label` shown for it.
     struct Option: Codable, Equatable, Hashable {
         var value: String
         var label: String
@@ -90,4 +121,10 @@ struct AppProperty: Codable, Equatable, Identifiable {
         self.required = required
         self.help = help
     }
+}
+
+extension Notification.Name {
+    /// Posted by `PluginManager` when an app reports `properties-changed`; `object` is the
+    /// app's name. Open `AppPropertyFields` for that app ask for its runtime properties again.
+    static let appPropertiesChanged = Notification.Name("appPropertiesChanged")
 }

@@ -35,8 +35,8 @@ struct TabEditSheet: View {
     /// (submit is then blocked and the sheet stays open). Injected so this view needn't
     /// depend on InputResolver, keeping it buildable in the preview target.
     private let resolveURL: (String) -> (url: URL, defaultTitle: String)?
-    /// Asks an app for a dynamic enum property's choices (see `AppPropertyFields`).
-    private let loadOptions: (_ app: String, _ key: String, _ values: [String: String]) async -> [AppProperty.Option]?
+    /// Asks an app for its runtime properties (see `AppPropertyFields`).
+    private let loadProperties: (_ app: String, _ values: [String: String]) async -> [AppProperty.Patch]?
 
     private let onBrowserSubmit: (_ url: URL?, _ title: String, _ autoTitle: Bool, _ autoOpen: Bool) -> Void
     private let onTerminalSubmit: (_ title: String, _ initialDirectory: String?,
@@ -58,7 +58,7 @@ struct TabEditSheet: View {
 
     init(mode: Mode, title: String, autoTitle: Bool, currentTitle: String = "",
          resolveURL: @escaping (String) -> (url: URL, defaultTitle: String)? = { _ in nil },
-         loadOptions: @escaping (String, String, [String: String]) async -> [AppProperty.Option]? = { _, _, _ in nil },
+         loadProperties: @escaping (String, [String: String]) async -> [AppProperty.Patch]? = { _, _ in nil },
          onBrowserSubmit: @escaping (URL?, String, Bool, Bool) -> Void = { _, _, _, _ in },
          onTerminalSubmit: @escaping (String, String?, String?, Bool, Bool) -> Void = { _, _, _, _, _ in },
          onPluginSubmit: @escaping (String, Bool, [String: String]) -> Void = { _, _, _ in },
@@ -69,7 +69,7 @@ struct TabEditSheet: View {
         self.originalAutoTitle = autoTitle
         self.currentTitle = currentTitle
         self.resolveURL = resolveURL
-        self.loadOptions = loadOptions
+        self.loadProperties = loadProperties
         self.onBrowserSubmit = onBrowserSubmit
         self.onTerminalSubmit = onTerminalSubmit
         self.onPluginSubmit = onPluginSubmit
@@ -136,8 +136,8 @@ struct TabEditSheet: View {
                 Toggle("Auto-run on open", isOn: $autorun)
 
             case let .plugin(app, properties, _):
-                AppPropertyFields(properties: properties, values: $propertyValues,
-                                  loadOptions: { await loadOptions(app, $0, $1) })
+                AppPropertyFields(app: app, properties: properties, values: $propertyValues,
+                                  loadProperties: { await loadProperties(app, $0) })
 
             case .titleOnly:
                 EmptyView()
@@ -255,7 +255,7 @@ struct TabEditSheet: View {
             ],
             values: ["file": "~/Projects/Deepscape/README.md", "readonly": "false"]),
         title: "Docs", autoTitle: false, currentTitle: "notes",
-        loadOptions: { _, _, _ in [.init(value: "landscapes", label: "Landscapes")] })
+        loadProperties: { _, _ in [.init(key: "pack", options: [.init(value: "landscapes", label: "Landscapes")])] })
 }
 
 #Preview("Title only") {

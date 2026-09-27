@@ -15,6 +15,8 @@ class PluginManager {
         var command: String
         /// User-editable arguments surfaced in the tab Edit dialog.
         var properties: [AppProperty]?
+        /// Whether the running app refines `properties` at runtime (`fetchProperties`).
+        var dynamicProperties: Bool?
         /// Whether the app can run as a window's toolbar wallpaper (Personalize → Wallpaper):
         /// its page fills any strip size, including none, and needs no input.
         var wallpaperMode: Bool?
@@ -25,6 +27,7 @@ class PluginManager {
         var commandPath: String
         var appDir: String
         var properties: [AppProperty] = []
+        var dynamicProperties = false
         var wallpaperMode = false
     }
 
@@ -210,23 +213,25 @@ class PluginManager {
         resolveApp(name: appName, projectDir: projectDir)?.properties ?? []
     }
 
-    /// The choices for a dynamic `enum` property (`AppProperty.hasDynamicOptions`), asked of
-    /// the app at `<base>/options/<key>?<args>` — the args being the dialog's current values,
-    /// so a choice list can follow another field. Launches the app if needed; nil when it
-    /// can't be reached or doesn't answer with a list.
-    func fetchOptions(appName: String, key: String, args: [String: String], projectDir: String?,
-                      appOverrides: [String: AppOverride]?) async -> [AppProperty.Option]? {
+    /// The app's runtime properties (`AppProperty.Patch`), asked of it at
+    /// `<base>/properties?<args>` — the args being the dialog's current values, so one
+    /// field's choices can follow another's. Launches the app if needed. nil, without
+    /// launching it, for an app whose manifest doesn't declare `dynamicProperties`; nil too
+    /// when it can't be reached or doesn't answer with a list.
+    func fetchProperties(appName: String, args: [String: String], projectDir: String?,
+                         appOverrides: [String: AppOverride]?) async -> [AppProperty.Patch]? {
+        guard resolveApp(name: appName, projectDir: projectDir)?.dynamicProperties == true else { return nil }
         do {
             let base = try await acquireInstance(appName: appName, projectDir: projectDir,
                                                  appOverrides: appOverrides)
-            var components = URLComponents(url: base.appendingPathComponent("options/\(key)"),
+            var components = URLComponents(url: base.appendingPathComponent("properties"),
                                            resolvingAgainstBaseURL: false)
             components?.queryItems = args.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
             guard let url = components?.url else { return nil }
             let (data, _) = try await URLSession.shared.data(from: url)
-            return try JSONDecoder().decode([AppProperty.Option].self, from: data)
+            return try JSONDecoder().decode([AppProperty.Patch].self, from: data)
         } catch {
-            sessionLog("PluginManager: options for \(appName).\(key) failed: \(error)")
+            sessionLog("PluginManager: properties for \(appName) failed: \(error)")
             return nil
         }
     }
@@ -282,6 +287,7 @@ class PluginManager {
         }
         return AppRegistration(name: appName, commandPath: commandPath, appDir: appDir,
                                properties: manifest.properties ?? [],
+                               dynamicProperties: manifest.dynamicProperties ?? false,
                                wallpaperMode: manifest.wallpaperMode ?? false)
     }
 
@@ -400,6 +406,12 @@ class PluginManager {
             }
             terminationTimers[key] = workItem
             DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: workItem)
+
+        case "properties-changed":
+            // The app's runtime properties went stale; open property fields re-ask.
+            if let name = instances[key]?.registration.name {
+                NotificationCenter.default.post(name: .appPropertiesChanged, object: name)
+            }
 
         case "error":
             let message = json["message"] as? String ?? "unknown error"

@@ -2,6 +2,7 @@
     "name": "live-wallpapers",
     "command": "./ds-live-wallpapers",
     "wallpaperMode": true,
+    "dynamicProperties": true,
     "properties": [
         { "key": "pack", "label": "Pack", "type": "enum", "help": "Wallpaper pack from ~/.deepscape/live-wallpapers" },
         { "key": "wallpaper", "label": "Wallpaper", "type": "enum" },
