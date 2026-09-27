@@ -40,6 +40,7 @@ class AppSettings {
     let unwrapTrackingURLs = Setting(key: "unwrapTrackingURLs")
     let showLinkURLOnHover = Setting(key: "showLinkURLOnHover")
     let tabFocusesLinks = Setting(key: "tabFocusesLinks")
+    let tabCyclesWithinTab = Setting(key: "tabCyclesWithinTab")
     let keyboardHintNavigation = Setting(key: "keyboardHintNavigation")
     let silentRedirectPatterns = Setting(key: "silentRedirect.patterns")
     let silentRedirectAbortPatterns = Setting(key: "silentRedirect.abortPatterns")

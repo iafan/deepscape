@@ -475,6 +475,9 @@ enum WebView {
 
     class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
         weak var wkWebView: WKWebView?
+        /// The URL bar showing above this tab's page, registered while it's on screen, so Tab
+        /// leaving the page can land in its address field (see WebView+FocusCycle.swift).
+        weak var addressBar: BrowserNavState?
         var currentURL: URL?
         var currentInjectScripts: [URL] = []
         /// True when this tab's website data store is non-persistent (a privacy session).

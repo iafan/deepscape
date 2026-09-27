@@ -258,6 +258,13 @@
         "default": false
       },
       {
+        "key": "tabCyclesWithinTab",
+        "name": "Keep Tab inside the browser tab",
+        "description": "In a browser tab, pressing Tab past the last item on the page moves focus to the URL bar (when shown) and then back to the start of the page, instead of leaving for other controls in the window. Shift-Tab cycles the other way.",
+        "control": "toggle",
+        "default": true
+      },
+      {
         "key": "keyboardHintNavigation",
         "name": "Keyboard hint navigation",
         "description": "In a browser tab, press the leader key then N to label every link and button with a letter hint; type the letters to click it, without the mouse. Applies to newly loaded pages.",

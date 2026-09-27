@@ -38,6 +38,9 @@ struct URLBarView: View {
     /// When true, the address field claims keyboard focus (a freshly opened browser tab
     /// with no URL yet — the field is where the user types the first address).
     var autofocus: Bool
+    /// Bumped to move keyboard focus into the address field from outside (Tab leaving the page
+    /// below the bar). Only changes are acted on.
+    var focusRequest: Int = 0
     /// History source for predictive suggestions. When nil, no popup is shown (e.g. a
     /// context where history isn't wired). The bar queries it on every keystroke.
     var historyProvider: URLHistoryProviding?
@@ -49,6 +52,9 @@ struct URLBarView: View {
     /// Forget a history entry (forward-delete on a highlighted suggestion). No-op by default
     /// so contexts without history wiring can omit it.
     var onDeleteSuggestion: (URLHistoryEntry) -> Void = { _ in }
+    /// Tab (`true`) or Shift-Tab (`false`) in the address field. Returns whether it was
+    /// consumed; when not, the key falls through to the window's key-view loop.
+    var onTab: (_ forward: Bool) -> Bool = { _ in false }
 
     /// The text being edited. Kept in sync with `urlString` while the field is unfocused,
     /// so live navigation updates the address, but never clobbered mid-edit.
@@ -66,6 +72,8 @@ struct URLBarView: View {
     @State private var selectAllRequest = 0
     /// Max rows shown in the popup.
     private let suggestionLimit = 8
+    /// The character AppKit reports for Shift-Tab (NSBackTabCharacter).
+    private static let backtab = KeyEquivalent("\u{19}")
 
     var body: some View {
         ObstructionReader { insets in
@@ -229,6 +237,7 @@ struct URLBarView: View {
                 .onChange(of: isFocused) { _, focused in
                     if !focused { dismissSuggestions() }
                 }
+                .onChange(of: focusRequest) { _, _ in isFocused = true }
                 // Keyboard-drive the popup: arrows move the highlight. Esc reverts the field to
                 // the current URL (closing the popup). Return is handled by onSubmit → commit().
                 .onKeyPress(.upArrow) {
@@ -241,6 +250,11 @@ struct URLBarView: View {
                 }
                 .onKeyPress(.escape) {
                     revertToCurrentURL(); return .handled
+                }
+                // Shift-Tab can arrive as the backtab character rather than Tab + Shift.
+                .onKeyPress(keys: [.tab, Self.backtab]) { press in
+                    let backward = press.key == Self.backtab || press.modifiers.contains(.shift)
+                    return onTab(!backward) ? .handled : .ignored
                 }
                 // Forward-delete (fn+Delete) on a highlighted suggestion forgets that history
                 // entry. Only intercepted while one is highlighted — otherwise it edits text.
@@ -440,6 +454,7 @@ struct BrowserURLBar: View {
             homeEnabled: homeEnabled,
             // A tab with no URL yet is a fresh browser tab: focus the field for typing.
             autofocus: isActive && surfaceURL == nil,
+            focusRequest: nav.addressFocusRequest,
             historyProvider: URLHistoryStore.shared,
             onBack: { nav.goBack() },
             onForward: { nav.goForward() },
@@ -455,9 +470,16 @@ struct BrowserURLBar: View {
             },
             onHome: { if let initialURL { nav.loadURL(initialURL) } },
             onSubmit: { submit($0) },
-            onDeleteSuggestion: { URLHistoryStore.shared.removeEntry(url: $0.url) }
+            onDeleteSuggestion: { URLHistoryStore.shared.removeEntry(url: $0.url) },
+            onTab: { forward in
+                guard AppSettings.shared.tabCyclesWithinTab.boolValue else { return false }
+                // With no page yet (a fresh tab), the field is the whole cycle: Tab stays put.
+                nav.enterPage(forward: forward)
+                return true
+            }
         )
         .onAppear { nav.attach(store: store, surfaceID: surfaceID) }
+        .onDisappear { nav.detach() }
         .onChange(of: surfaceID) { _, _ in nav.attach(store: store, surfaceID: surfaceID) }
         .onChange(of: surfaceURL) { _, _ in nav.attach(store: store, surfaceID: surfaceID) }
     }
@@ -482,6 +504,8 @@ final class BrowserNavState: ObservableObject {
     @Published var urlString: String = ""
     @Published var canGoBack: Bool = false
     @Published var canGoForward: Bool = false
+    /// Bumped when Tab leaves the page for the address field. Feeds `URLBarView.focusRequest`.
+    @Published var addressFocusRequest = 0
 
     private weak var coordinator: WebView.Coordinator?
     private weak var webView: WKWebView?
@@ -511,6 +535,9 @@ final class BrowserNavState: ObservableObject {
             return
         }
         retriesLeft = 0
+        if self.coordinator !== coordinator { detach() }
+        // Registered on every attach, including a re-shown bar still bound to the same view.
+        coordinator.addressBar = self
         guard webView !== self.webView else { return }  // already bound to this view
 
         self.coordinator = coordinator
@@ -538,6 +565,18 @@ final class BrowserNavState: ObservableObject {
         canGoBack = coordinator.canNavigateBack
         canGoForward = coordinator.canNavigateForward
     }
+
+    /// Unregister from the coordinator when the bar leaves the screen, so Tab off the page wraps
+    /// within it instead of targeting a hidden field. Guarded by identity: a bar rebuilt for the
+    /// same surface may attach before the old one disappears.
+    func detach() {
+        if coordinator?.addressBar === self { coordinator?.addressBar = nil }
+    }
+
+    func requestAddressFocus() { addressFocusRequest += 1 }
+
+    /// Move focus from the address field into the page, at its first (`forward`) or last element.
+    func enterPage(forward: Bool) { coordinator?.enterPage(forward: forward) }
 
     /// Whether a live web view is currently bound (so navigation can happen in place).
     var hasWebView: Bool { webView != nil }
