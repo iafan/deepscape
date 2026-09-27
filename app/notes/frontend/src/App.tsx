@@ -53,7 +53,7 @@ function App() {
       })
   }, [editor])
 
-  // The tab's args changed (see argsMessage in main.go): save unsaved edits to the
+  // The tab's args changed (see pluginkit.ArgsChanged): save unsaved edits to the
   // file being left, then reload on the new args.
   useEffect(() => {
     if (!editor) return

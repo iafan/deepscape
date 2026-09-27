@@ -1,0 +1,103 @@
+package pluginkit
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+)
+
+// Hooks are an app's handlers for the stdin events Deepscape sends.
+type Hooks struct {
+	// OnClose runs when a tab closes; the app drops the tab's session.
+	OnClose func(tab string)
+	// OnArgs runs when a tab's args change. Nil sends `ArgsChanged`, which
+	// suits a page built from its args at load.
+	OnArgs func(tab string, args map[string]string)
+	// OnExit runs once Deepscape has gone, before the HTTP server shuts down,
+	// to release what the app holds beyond its sessions (e.g. file watchers).
+	OnExit func()
+}
+
+// Run serves an app for its whole life and never returns: it takes the
+// `--port`/`--token` launch flags, builds the app with `setup(token)`, serves
+// its handler on the port, reports "ready", dispatches stdin events to its
+// hooks, and exits when stdin reaches EOF.
+func Run(setup func(token string) (http.Handler, Hooks)) {
+	port := flag.Int("port", 0, "port to listen on")
+	token := flag.String("token", "", "security token")
+	flag.Parse()
+	if *port == 0 || *token == "" {
+		fmt.Fprintf(os.Stderr, "usage: %s --port PORT --token TOKEN\n", filepath.Base(os.Args[0]))
+		os.Exit(1)
+	}
+
+	handler, hooks := setup(*token)
+
+	// Bind before reporting "ready": Deepscape loads the tab's URL as soon as
+	// it reads it, and a request ahead of the bind fails the page load.
+	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *port))
+	if err != nil {
+		Error(fmt.Sprintf("failed to start: %v", err))
+		os.Exit(1)
+	}
+	srv := &http.Server{Handler: handler}
+	go func() {
+		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			Error(fmt.Sprintf("server stopped: %v", err))
+			os.Exit(1)
+		}
+	}()
+	Status("ready")
+
+	readEvents(hooks)
+
+	// EOF: Deepscape exited (even via kill -9), so don't linger as an orphan.
+	if hooks.OnExit != nil {
+		hooks.OnExit()
+	}
+	srv.Shutdown(context.Background())
+	os.Exit(0)
+}
+
+// stdinEvent is one line Deepscape writes to the app's stdin.
+type stdinEvent struct {
+	Event string            `json:"event"`
+	Tab   string            `json:"tab"`
+	Args  map[string]string `json:"args"`
+}
+
+// maxEventSize bounds one stdin line. bufio.Scanner stops at a line over its
+// limit, which the caller would read as EOF and exit on, so it sits far above
+// any real `args` event.
+const maxEventSize = 16 << 20
+
+// readEvents dispatches stdin events to `hooks` until stdin ends.
+func readEvents(hooks Hooks) {
+	scanner := bufio.NewScanner(os.Stdin)
+	scanner.Buffer(make([]byte, 64<<10), maxEventSize)
+	for scanner.Scan() {
+		var ev stdinEvent
+		if json.Unmarshal(scanner.Bytes(), &ev) != nil {
+			continue
+		}
+		switch ev.Event {
+		case "close":
+			if hooks.OnClose != nil {
+				hooks.OnClose(ev.Tab)
+			}
+		case "args":
+			if hooks.OnArgs != nil {
+				hooks.OnArgs(ev.Tab, ev.Args)
+			} else {
+				ArgsChanged(ev.Tab, ev.Args)
+			}
+		}
+	}
+}

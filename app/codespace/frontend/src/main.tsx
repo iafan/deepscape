@@ -26,7 +26,7 @@ async function main() {
 
   // Listen for file-change notifications from the plugin host.
   window.addEventListener("message", (e) => {
-    // The tab's args changed: reload on them (see argsMessage in main.go).
+    // The tab's args changed: reload on them (see pluginkit.ArgsChanged).
     if (e.data && e.data.type === "args") {
       location.replace("?" + e.data.query);
       return;

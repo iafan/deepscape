@@ -7,6 +7,8 @@ import (
 	"io/fs"
 	"net/http"
 	"strings"
+
+	"github.com/iafan/deepscape-pluginkit"
 )
 
 //go:embed web
@@ -28,17 +30,13 @@ type server struct {
 //	<uuid>/?<args>            the app's tab: the wallpaper with the preview controls
 //	<uuid>/save               POST: save the preview controls' picks as the tab's args
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	parts := strings.SplitN(strings.TrimPrefix(r.URL.Path, "/"), "/", 3)
-	if len(parts) < 2 || parts[0] != s.token || parts[1] == "" {
+	first, rest, ok := pluginkit.SplitPath(r, s.token)
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
-	rest := ""
-	if len(parts) > 2 {
-		rest = parts[2]
-	}
 
-	switch parts[1] {
+	switch first {
 	case "options":
 		s.handleOptions(w, r, rest)
 	case "pack":
@@ -46,27 +44,15 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "static":
 		s.handleStatic(w, r, rest)
 	default:
-		uuid := parts[1]
 		switch rest {
 		case "":
-			s.handleWallpaper(w, r, uuid)
+			s.handleWallpaper(w, r, first)
 		case "save":
-			s.handleSave(w, r, uuid)
+			s.handleSave(w, r, first)
 		default:
 			http.NotFound(w, r)
 		}
 	}
-}
-
-// queryArgs flattens a request's query into tab args (first value per key).
-func queryArgs(r *http.Request) map[string]string {
-	args := map[string]string{}
-	for key, vals := range r.URL.Query() {
-		if len(vals) > 0 {
-			args[key] = vals[0]
-		}
-	}
-	return args
 }
 
 // handleWallpaper serves the page that shows a session's wallpaper. `root` is
@@ -74,7 +60,7 @@ func queryArgs(r *http.Request) map[string]string {
 // page builds stays relative (the app may be reached through any base URL).
 func (s *server) handleWallpaper(w http.ResponseWriter, r *http.Request, uuid string) {
 	const root = "../"
-	args := queryArgs(r)
+	args := pluginkit.QueryArgs(r)
 	state := s.sessions.open(uuid, args)
 	config, _ := json.Marshal(map[string]any{"state": state, "root": root, "tab": uuid})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -87,7 +73,7 @@ func (s *server) handleWallpaper(w http.ResponseWriter, r *http.Request, uuid st
 var savableArgs = map[string]bool{"pack": true, "wallpaper": true, "auto": true, "time": true}
 
 // handleSave takes the preview controls' picks as a JSON object of args and
-// asks Deepscape to save them (see `sessionStore.save`).
+// asks Deepscape to save them over the tab's args (see `pluginkit.ArgsStore.Save`).
 func (s *server) handleSave(w http.ResponseWriter, r *http.Request, uuid string) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "POST only", http.StatusMethodNotAllowed)
@@ -104,7 +90,7 @@ func (s *server) handleSave(w http.ResponseWriter, r *http.Request, uuid string)
 			changes[k] = v
 		}
 	}
-	if !s.sessions.save(uuid, changes) {
+	if !s.sessions.tabs.Save(uuid, changes) {
 		http.NotFound(w, r)
 		return
 	}

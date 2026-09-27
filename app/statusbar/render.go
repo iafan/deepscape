@@ -55,7 +55,7 @@ body {
 <div id="bar">%s</div>
 <script>
 window.addEventListener('message', function(e) {
-  // The tab's args changed: reload on them (see argsMessage in main.go).
+  // The tab's args changed: reload on them (see pluginkit.ArgsChanged).
   if (e.data && e.data.type === 'args') { location.replace('?' + e.data.query); return; }
   if (e.data && e.data.type === 'fetch' && e.data.url) {
     fetch(e.data.url).then(function(r) { return r.text(); }).then(function(t) {

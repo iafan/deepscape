@@ -16,6 +16,8 @@ cd app/preview && go build -o dist/ds-preview .
 
 Plugin apps embed their frontend assets into the Go binary, so after any frontend change you must rebuild the Go binary — a `touch` alone is not sufficient. Deepscape detects the updated binary and reloads the app.
 
+The plugin protocol (launch flags, stdout/stdin events, the `/<token>/…` URL layout) lives once in `app/pluginkit/`, which each app pulls in through a `replace` in its `go.mod`. It also holds each app's per-tab state — `ArgsStore`, the open tabs' args, from which an app derives everything else — and `pluginkit/watch`, which watches the folders those tabs use. Put protocol plumbing there rather than in an app, and after changing it rebuild every app under `app/`.
+
 ## Release
 
 When I say "release" (or "publish"), run `scripts/release.sh` and publish the update —
