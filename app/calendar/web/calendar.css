@@ -6,6 +6,20 @@ body {
   background: var(--deepscape-bg, #fff); color: var(--deepscape-fg, #222);
 }
 
+/* As a toolbar wallpaper (set by calendar.js), the page has an even padding — plus
+   whatever part of it Deepscape hides under the window's content — and the calendar is
+   scaled to fit inside it (see `fit` in calendar.js), resting on the bottom edge. */
+.wallpaper body {
+  --page-padding: 20px;
+  box-sizing: border-box;
+  padding:
+    calc(var(--page-padding) + var(--deepscape-wallpaper-inset-top, 0px))
+    calc(var(--page-padding) + var(--deepscape-wallpaper-inset-right, 0px))
+    calc(var(--page-padding) + var(--deepscape-wallpaper-inset-bottom, 0px))
+    calc(var(--page-padding) + var(--deepscape-wallpaper-inset-left, 0px));
+  align-items: flex-end;
+}
+
 /* Sized from the viewport's shorter side, so the calendar fills a large tab
    and still fits a short strip. */
 .calendar {

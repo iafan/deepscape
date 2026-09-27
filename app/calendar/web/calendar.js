@@ -6,6 +6,11 @@
 // window whenever the tab's settings change. The page writes `query` into its
 // own URL, so a reload keeps the new settings.
 (() => {
+  // Running as a toolbar wallpaper (Deepscape's `wallpaperMode`), the calendar fills the
+  // padded page and sits at its bottom instead of its center (see calendar.css).
+  const wallpaperMode = !!(window.deepscape && window.deepscape.wallpaperMode);
+  if (wallpaperMode) document.documentElement.classList.add('wallpaper');
+
   let state = window.CALENDAR.state;
   const grid = document.getElementById('grid');
   const monthEl = document.getElementById('month'), yearEl = document.getElementById('year');
@@ -53,7 +58,24 @@
       cells.push(c);
     }
     grid.replaceChildren(...cells);
+    // A month takes five or six rows, which changes the calendar's shape.
+    if (wallpaperMode) fit();
   }
+
+  // As a wallpaper, scales the calendar to fill the padded page in its tighter direction —
+  // the strip may be any shape — by measuring it at a known font size. A page with no room
+  // (zero size while its view moves between windows) keeps the last size.
+  const calendarEl = document.querySelector('.calendar');
+  function fit() {
+    const body = document.body, style = getComputedStyle(body);
+    const width = body.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const height = body.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    if (!(width > 0 && height > 0)) return;
+    calendarEl.style.fontSize = '100px';
+    const size = calendarEl.getBoundingClientRect();
+    calendarEl.style.fontSize = `${100 * Math.min(width / size.width, height / size.height)}px`;
+  }
+  if (wallpaperMode) addEventListener('resize', fit);
 
   function cell(className, text, role) {
     const el = document.createElement('div');
