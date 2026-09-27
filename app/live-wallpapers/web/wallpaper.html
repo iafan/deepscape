@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Wallpaper</title>
+<link rel="stylesheet" href="{{.Root}}static/wallpaper.css">
+<link rel="stylesheet" href="{{.Root}}static/preview.css">
+</head>
+<body>
+
+<!-- The pack's own page, driven through its LiveWallpaper API. -->
+<iframe id="pack" title="Wallpaper"></iframe>
+<div id="error" hidden></div>
+
+{{template "preview.html" .}}
+
+<script>window.WALLPAPER = {{.Config}};</script>
+<script src="{{.Root}}static/wallpaper.js"></script>
+</body>
+</html>

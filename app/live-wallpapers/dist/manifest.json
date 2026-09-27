@@ -1,0 +1,10 @@
+{
+    "name": "live-wallpapers",
+    "command": "./ds-live-wallpapers",
+    "properties": [
+        { "key": "pack", "label": "Pack", "type": "enum", "help": "Wallpaper pack from ~/.deepscape/live-wallpapers" },
+        { "key": "wallpaper", "label": "Wallpaper", "type": "enum" },
+        { "key": "auto", "label": "Follow the clock", "type": "bool", "default": "true" },
+        { "key": "time", "label": "Time", "type": "time", "default": "12:00", "help": "The time of day shown when not following the clock" }
+    ]
+}

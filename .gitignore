@@ -12,4 +12,5 @@ Deepscape/BuildInfo.swift
 build/
 build-promote/
 /.claude/settings.local.json
+app/live-wallpapers/dist/ds-live-wallpapers
 app/calendar/dist/ds-calendar

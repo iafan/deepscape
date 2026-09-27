@@ -1,0 +1,32 @@
+<!-- Preview controls: try packs, wallpapers and times, and save them as the
+     tab's settings. Hidden until the mouse moves (see preview.js), so they
+     never cover the wallpaper on their own. Included by wallpaper.html, which links preview.css
+     in its <head> — a stylesheet linked from the body doesn't block the first
+     paint, so the panel would flash unstyled (visible) before hiding. Defines
+     window.previewControls before wallpaper.js runs. -->
+<div id="preview">
+  <span class="picker"><select id="pack-picker" tabindex="0" aria-label="Wallpaper pack"></select></span>
+  <span class="picker"><select id="wallpaper-picker" tabindex="0" aria-label="Wallpaper"></select></span>
+  <div class="preview-row">
+    <!-- 24-hour dial: midnight at the top, ticks at 12 AM, 6 AM, 12 PM and 6 PM. -->
+    <div id="dial" role="slider" tabindex="0" aria-label="Time of day" aria-valuemin="0" aria-valuemax="1439">
+      <span class="tick" style="--turn: 0turn"></span>
+      <span class="tick" style="--turn: 0.25turn"></span>
+      <span class="tick" style="--turn: 0.5turn"></span>
+      <span class="tick" style="--turn: 0.75turn"></span>
+      <span class="thumb"></span>
+    </div>
+    <div class="readout">
+      <span id="time"></span>
+      <!-- Explicit tabindex: WebKit leaves buttons out of the Tab order unless the
+           macOS "Press Tab to highlight each item" setting is on. -->
+      <button id="auto" tabindex="0" aria-pressed="true">Auto</button>
+    </div>
+  </div>
+  <div class="actions">
+    <button id="reset" tabindex="0" disabled>Reset</button>
+    <button id="save" tabindex="0" disabled>Save</button>
+  </div>
+</div>
+<script src="{{.Root}}static/time-dial.js"></script>
+<script src="{{.Root}}static/preview.js"></script>
