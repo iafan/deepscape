@@ -12,3 +12,4 @@ Deepscape/BuildInfo.swift
 build/
 build-promote/
 /.claude/settings.local.json
+app/calendar/dist/ds-calendar

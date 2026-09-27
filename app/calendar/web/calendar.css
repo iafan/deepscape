@@ -1,0 +1,40 @@
+/* Colors and fonts come from Deepscape's theme (deepscape://theme.css); the
+   fallbacks keep the page legible when opened outside Deepscape. */
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body {
+  display: flex; align-items: center; justify-content: center;
+  background: var(--deepscape-bg, #fff); color: var(--deepscape-fg, #222);
+}
+
+/* Sized from the viewport's shorter side, so the calendar fills a large tab
+   and still fits a short strip. */
+.calendar {
+  font-size: clamp(11px, 3.2vmin, 30px);
+  font-variant-numeric: tabular-nums;
+  user-select: none; -webkit-user-select: none;
+}
+
+.title {
+  margin: 0 0 0.9em; padding: 0 0.3em;
+  font-size: 1.6em; line-height: 1.2; text-align: left;
+}
+#year { color: var(--deepscape-text-secondary, #888); font-weight: normal; }
+
+.grid { display: grid; grid-template-columns: repeat(7, 2.4em); row-gap: 0.35em; }
+
+.weekday {
+  text-align: center; padding-bottom: 0.4em;
+  font-size: 0.72em; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--deepscape-text-secondary, #888);
+}
+
+.day {
+  justify-self: center; width: 2em; height: 2em; line-height: 2em;
+  text-align: center; border-radius: 50%;
+}
+.day.outside { color: var(--deepscape-text-secondary, #888); opacity: 0.45; }
+.day.weekend:not(.outside, .today) { color: var(--deepscape-text-secondary, #888); }
+.day.today {
+  background: var(--deepscape-selection-bg, #3478f6); color: var(--deepscape-selection-fg, #fff);
+  font-weight: 600; opacity: 1;
+}

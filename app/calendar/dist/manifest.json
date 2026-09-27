@@ -1,0 +1,7 @@
+{
+    "name": "calendar",
+    "command": "./ds-calendar",
+    "properties": [
+        { "key": "weekStart", "label": "Week starts on", "type": "enum", "options": [{ "value": "monday", "label": "Monday" }, { "value": "sunday", "label": "Sunday" }], "default": "monday" }
+    ]
+}

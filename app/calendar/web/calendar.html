@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendar</title>
+<link rel="stylesheet" href="deepscape://theme.css">
+<link rel="stylesheet" href="deepscape://default.css">
+<link rel="stylesheet" href="{{.Root}}static/calendar.css">
+</head>
+<body>
+
+<main class="calendar" aria-live="polite">
+  <h1 class="title"><span id="month"></span> <span id="year"></span></h1>
+  <div class="grid" id="grid" role="grid"></div>
+</main>
+
+<script>window.CALENDAR = {{.Config}};</script>
+<script src="{{.Root}}static/calendar.js"></script>
+</body>
+</html>
