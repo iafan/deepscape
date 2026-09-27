@@ -237,6 +237,18 @@ class DeepscapeWindow: NSWindow {
         super.noResponder(for: eventSelector)
     }
 
+    // Every first-responder change passes through here — a click, Tab traversal (including
+    // WebKit handing focus off a page's last element), a page or SwiftUI claiming focus — so
+    // the active pane can follow keyboard focus instead of only mouse clicks.
+    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        let changed = super.makeFirstResponder(responder)
+        if changed {
+            WindowController.allControllers.first(where: { $0.window === self })?
+                .firstResponderDidChange(to: firstResponder)
+        }
+        return changed
+    }
+
     override func performClose(_ sender: Any?) {
         guard let controller = WindowController.allControllers.first(where: { $0.window === self }),
               let tabID = controller.selectedTabID else { return }

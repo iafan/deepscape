@@ -180,7 +180,8 @@ For keyboard navigation, every pane behaves like an independent window. The lead
 arrow keys, cycling (`[` / `]`), and toggle-to-previous move across the grid of
 panes spanning all your windows as if each pane were its own window. While
 navigating, the active pane is outlined. Clicking anywhere in a pane also makes it
-active.
+active, and so does keyboard focus moving into it — for example, pressing Tab past
+the last item on a page when **Keep Tab inside the browser tab** is off.
 
 ## Hidden Toolbar Mode
 

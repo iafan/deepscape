@@ -268,7 +268,12 @@ Each phase compiles and ships. Recompile after every change (project rule).
     pane's selected tab, so find/zoom/⌘R work in split panes.
   - **Focus-follows-click:** a `.leftMouseDown` monitor sets `activeGroupID` to the
     pane under the click (pane `frameInWindow` and `event.locationInWindow` share the
-    window's base coordinates); clicking a pane's tab also activates it.
+    window's base coordinates); clicking a pane's tab also activates it. Both resolve the
+    pane through `WindowController.pane(at:)`.
+  - **Focus-follows-responder:** `DeepscapeWindow.makeFirstResponder` reports every
+    first-responder change to `WindowController.firstResponderDidChange`, which marks the
+    pane holding the new responder active (without refocusing it), so keyboard focus that
+    lands in another pane — Tab off a page's last element — moves the highlight too.
   - **Active-tab highlight scoped to the active pane:** `PaneView` passes
     `isWindowFocused && isActivePane` to `TabStripView`, so only the active pane
     shows the focused highlight — a split reads like several independent windows.
