@@ -232,6 +232,8 @@ Each submenu also has **Copy** and **Paste**, which move the same JSON through t
 
 Import and Paste accept either form: a window layout can be brought in as a tab (its content becomes the tab), and a tab layout can be brought in as a window. When the JSON is malformed or isn't a valid layout, nothing happens and the reason is written to the session log (`~/.deepscape/session.log`).
 
+Relative paths in an imported layout — file URLs, script paths, path arguments, the personalization image — resolve against the layout file’s folder, or your home folder for a pasted layout; absolute and `~` paths are kept, and macros expand as in configuration files. The layout keeps its own title and starting directory.
+
 You can also load a layout straight into a blank tab: on the start page (where you choose **Browser** or **Terminal**), press **⌘O** to pick a JSON file, or **⌘V** to paste one from the clipboard, and its layout replaces that tab's content in place.
 
 ### Show Tree

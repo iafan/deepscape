@@ -279,6 +279,29 @@ struct WindowConfig: Codable {
         let projectDir = initialDir.map { Self.resolvePath($0, configDir: configDir) }
             ?? (configDir as NSString).deletingLastPathComponent
         initialDir = projectDir
+        resolveContents(configDir: configDir, projectDir: projectDir, pathKeysForApp: pathKeysForApp)
+    }
+
+    /// Settles a layout opened from outside a project — a layout file, resolved against its
+    /// folder, or the clipboard, against the home folder — as `resolveForConfigFile` does, but
+    /// keeping the layout's own title and starting directory: a project config derives those
+    /// from its place in `.deepscape/`, which a layout file elsewhere doesn't have. Macros
+    /// expand against the layout's `initialDir`, else `baseDir`.
+    mutating func resolveForLayout(
+        baseDir: String,
+        pathKeysForApp: (_ appName: String, _ projectDir: String?) -> [String]
+    ) {
+        initialDir = initialDir.map { Self.resolvePath($0, configDir: baseDir) }
+        resolveContents(configDir: baseDir, projectDir: initialDir ?? baseDir, pathKeysForApp: pathKeysForApp)
+    }
+
+    /// Expands macros and resolves paths relative to `configDir` in every surface — tab URLs,
+    /// inject-script paths, path args — and in the personalization image.
+    private mutating func resolveContents(
+        configDir: String,
+        projectDir: String,
+        pathKeysForApp: (_ appName: String, _ projectDir: String?) -> [String]
+    ) {
         let resolve: (PaneConfig.SurfaceConfig) -> PaneConfig.SurfaceConfig = { surface in
             Self.resolveSurfaceConfig(surface, configDir: configDir, projectDir: projectDir,
                                       pathKeysForApp: pathKeysForApp)
