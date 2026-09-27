@@ -197,6 +197,8 @@ Deepscape's WebView intercepts this and redirects to the resolved HTTP URL, auto
 
 Any other `deepscape://` URL (not under `deepscape://app/`) serves bundled resources from the app's `resources/` directory. For example, `deepscape://theme-preview` serves `resources/theme-preview/index.html`.
 
+A page that links `deepscape://theme.css` with a `<link rel="stylesheet">` element, in any frame, stays current with the theme: when a theme color changes, Deepscape re-fetches the stylesheet in place, with no reload. Read colors through its CSS variables rather than copying them once in a script, so they follow the change.
+
 ## Hot Reload
 
 Deepscape watches managed plugin binaries for changes. When a binary is recompiled on disk, Deepscape automatically:

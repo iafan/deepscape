@@ -7,7 +7,7 @@
 //  it collects, paints, and activates in its own document — and this object orchestrates them:
 //
 //    - It's the `hintNav` message handler. Each frame posts `register` at load, so this learns
-//      the frame's `WKFrameInfo` (there's no API to enumerate frames); frames also post `scroll`.
+//      the frame's `WKFrameInfo` (kept in a `FrameRegistry`); frames also post `scroll`.
 //    - On `enter`, it fans `collect` out to every frame (main + registered subframes), sums the
 //      counts, generates one globally prefix-free label set, hands each frame its slice via
 //      `paint`, and reports the total so the leader layer knows whether to stay up.
@@ -26,7 +26,10 @@ import WebKit
 
 final class HintNavigationController: NSObject, WKScriptMessageHandler {
     /// The tab's web view. Weak — the coordinator owns both.
-    weak var webView: WKWebView?
+    var webView: WKWebView? {
+        get { registry.webView }
+        set { registry.webView = newValue }
+    }
 
     /// Called when a target is activated, so the leader layer can pop back to its base. Set by
     /// `LeaderKeyManager+HintNavigation` on each `enter`.
@@ -37,10 +40,9 @@ final class HintNavigationController: NSObject, WKScriptMessageHandler {
     /// `onActivate`. Only links carry a URL here — a non-link target still fires a normal click.
     var onOpenInNewTab: ((URL) -> Void)?
 
-    /// Registered subframes, learned from their `register` messages. The main frame is addressed
-    /// with `nil` (see `allFrames`), so it's never stored here. Cleared on main-frame navigation;
-    /// dead handles are pruned when a `collect` to them fails.
-    private var subframes: [WKFrameInfo] = []
+    /// The tab's frames, learned from their `register` messages. Cleared on main-frame
+    /// navigation; dead subframe handles are pruned when a `collect` to them fails.
+    private let registry = FrameRegistry(world: HintNavigation.world)
 
     /// True while hints are live (between a successful `enter` and an `exit`/activation).
     private var active = false
@@ -65,8 +67,7 @@ final class HintNavigationController: NSObject, WKScriptMessageHandler {
         guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
         switch type {
         case "register":
-            // Only subframes need a stored handle; the main frame is addressed with nil.
-            if !message.frameInfo.isMainFrame { subframes.append(message.frameInfo) }
+            registry.register(message.frameInfo)
         case "scroll":
             handleMotion()
         case "explain":
@@ -121,10 +122,10 @@ final class HintNavigationController: NSObject, WKScriptMessageHandler {
         }
     }
 
-    /// Drop all subframe handles — called on main-frame navigation, whose new document tree makes
+    /// Drop all frame handles — called on main-frame navigation, whose new document tree makes
     /// the old handles stale, and which also ends any in-flight hint session.
     func clearFrames() {
-        subframes.removeAll()
+        registry.clear()
         endSession()
     }
 
@@ -230,8 +231,9 @@ final class HintNavigationController: NSObject, WKScriptMessageHandler {
 
     // MARK: - Coordination
 
-    /// Frames to address, main frame first (nil), then the registered subframes.
-    private func allFrames() -> [WKFrameInfo?] { [nil] + subframes.map { $0 } }
+    /// Frames to address, main frame first (nil), then the registered subframes. The main frame
+    /// is always included: its script is injected there whenever hinting is on.
+    private func allFrames() -> [WKFrameInfo?] { [nil] + registry.subframes.map { $0 } }
 
     /// A scroll in any frame: hide every overlay at once, then re-collect and repaint once
     /// scrolling stills (the new viewport may show different elements, in any frame).
@@ -290,7 +292,7 @@ final class HintNavigationController: NSObject, WKScriptMessageHandler {
                 liveCounts.append(counts[i])
                 if i >= 1, let subframe = frames[i] { keptSubframes.append(subframe) }
             }
-            self.subframes = keptSubframes
+            self.registry.keepSubframes(keptSubframes)
             let total = liveCounts.reduce(0, +)
             if total <= 0 {
                 for frame in liveFrames { self.eval("window.__dsHints && window.__dsHints.exit()", in: frame) }
@@ -334,13 +336,7 @@ final class HintNavigationController: NSObject, WKScriptMessageHandler {
     // MARK: - Helpers
 
     private func eval(_ js: String, in frame: WKFrameInfo?, _ completion: ((Any?, Bool) -> Void)? = nil) {
-        guard let webView else { completion?(nil, false); return }
-        webView.evaluateJavaScript(js, in: frame, in: HintNavigation.world) { result in
-            switch result {
-            case .success(let value): completion?(value, true)
-            case .failure: completion?(nil, false)
-            }
-        }
+        registry.eval(js, in: frame, completion)
     }
 
     /// The badge style opts (`{bg,fg,font,fontSize}`) as a JS object literal, from the tab's

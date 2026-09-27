@@ -13,6 +13,7 @@ enum ResourceServer {
     static func invalidateTemplateCache() {
         templateCache.removeAll()
         sessionLog("ResourceServer: template cache invalidated")
+        ThemeStylesheet.settingsChanged()
     }
 
     /// Serve a bundled resource. `pathComponents` is the resource path relative to `resources/`,
@@ -85,6 +86,8 @@ enum ResourceServer {
             }
             data = fileData
         }
+
+        if pathComponents == ["theme.css"] { ThemeStylesheet.served(data) }
 
         let mimeType = mimeType(for: servedFileURL.pathExtension)
         sessionLog("ResourceServer: serving \(url) (\(mimeType))")

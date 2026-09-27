@@ -240,6 +240,7 @@ enum WebView {
             controller.addUserScript(HintNavigation.userScript)
         }
         controller.addUserScript(PrintPageSizeProbe.userScript)
+        controller.addUserScript(ThemeStylesheet.userScript)
         for script in DownloadManager.userScripts() {
             controller.addUserScript(script)
         }
@@ -317,8 +318,10 @@ enum WebView {
                 config.userContentController.removeScriptMessageHandler(forName: name)
                 config.userContentController.removeScriptMessageHandler(forName: name, contentWorld: .page)
             }
-            // Hint navigation's handler lives in its own isolated world, not `.page`.
+            // Hint navigation's and the theme stylesheet's handlers live in their own isolated
+            // worlds, not `.page`.
             config.userContentController.removeScriptMessageHandler(forName: HintNavigation.handlerName, contentWorld: HintNavigation.world)
+            config.userContentController.removeScriptMessageHandler(forName: ThemeStylesheet.handlerName, contentWorld: ThemeStylesheet.world)
         }
         // Browsing-session isolation: a non-default store (e.g. a privacy window's ephemeral
         // in-memory store) keeps this tab's cookies/storage/cache out of normal browsing. A
@@ -355,6 +358,9 @@ enum WebView {
         // world can't reach it. Frames post `register`/`scroll` here; native drives them back via
         // evaluateJavaScript(in: frame, in: world). See HintNavigationController.
         config.userContentController.add(coordinator.hintController, contentWorld: HintNavigation.world, name: HintNavigation.handlerName)
+        // Frames linking `deepscape://theme.css` register here, in the theme stylesheet's
+        // isolated world, so a theme color change reaches them live (see ThemeStylesheet).
+        config.userContentController.add(coordinator.themeStylesheetController, contentWorld: ThemeStylesheet.world, name: ThemeStylesheet.handlerName)
         config.userContentController.add(coordinator, contentWorld: .page, name: PrintPageSizeProbe.handlerName)
         addAllScripts(to: config.userContentController, injectScripts: injectScripts)
         // Caller-supplied scripts (e.g. a probe's document-visibility spoof) — added last so
@@ -416,6 +422,7 @@ enum WebView {
         coordinator.notificationBridge.coordinator = coordinator
         coordinator.linkHoverBridge.webView = webView
         coordinator.hintController.webView = webView
+        coordinator.themeStylesheetController.webView = webView
         coordinator.currentURL = url
         coordinator.currentInjectScripts = injectScripts
         return (container, webView, coordinator)
@@ -483,6 +490,9 @@ enum WebView {
         /// HintNavigationController). Its `hintNav` message handler and per-frame driving are set
         /// up in `createWebView`; `LeaderKeyManager+HintNavigation` drives it.
         let hintController = HintNavigationController()
+        /// Keeps this tab's frames that link `deepscape://theme.css` current with the theme's
+        /// colors (see ThemeStylesheet).
+        let themeStylesheetController = ThemeStylesheetController()
         /// The printing frame's `@page` size (CSS px, nil = no `@page`) and when it arrived, set by
         /// the `printPageSize` handler from the injected `window.print()` wrapper (see
         /// PrintPageSizeProbe) and consumed by the print SPI to size the paper. `awaitingPrintPageSize`
@@ -907,9 +917,10 @@ enum WebView {
             committedURL = webView.url
             // A committed document carries no hovered link yet; drop the previous page's.
             setStatus(nil, from: .linkHover)
-            // The new document tree makes the old subframe handles stale; drop them (and end any
+            // The new document tree makes the old frame handles stale; drop them (and end any
             // in-flight hint session).
             hintController.clearFrames()
+            themeStylesheetController.clearFrames()
             // Grow URL-bar history only for a user-initiated arrival (see explicitLoadPending);
             // the committed URL is where any server-redirect chain actually landed. Then reset
             // the intent flags so a later page-driven navigation isn't misread as explicit.
