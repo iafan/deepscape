@@ -68,17 +68,19 @@ struct AppPropertyFields: View {
         return args
     }
 
-    /// Loads the app's runtime properties. An empty dynamic enum takes its first choice, so
-    /// the dropdown names what the app would show for it (and stores it) rather than a blank.
-    /// That changes `values`, which re-runs this — so a field whose choices follow it (a
-    /// pack's wallpapers) fills next.
+    /// Loads the app's runtime properties. A dynamic enum whose value isn't among its choices
+    /// — empty, or stale after the field it follows changed (a wallpaper id from the previous
+    /// pack) — takes its first choice, the one an app falls back to showing. The dropdown then
+    /// names (and stores) what's rendered rather than a blank. That changes `values`, which
+    /// re-runs this — so a field whose choices follow it (a pack's wallpapers) fills next.
     private func refreshProperties() async {
         let loaded = await loadProperties(values) ?? []
         if Task.isCancelled { return }
         patches = loaded
         let resolved = AppProperty.resolve(properties, patches: loaded)
         for (declared, property) in zip(properties, resolved) where declared.hasDynamicOptions {
-            if (values[property.key] ?? "").isEmpty, let first = property.options?.first {
+            guard let options = property.options, let first = options.first else { continue }
+            if !options.contains(where: { $0.value == values[property.key] }) {
                 values[property.key] = first.value
                 return
             }
@@ -126,8 +128,8 @@ struct AppPropertyFields: View {
     }
 
     /// An enum's choices, plus a blank entry holding the current value when they don't
-    /// include it (an app's list yet to load, or a choice no longer installed). The dropdown
-    /// then shows it empty, and opening the dialog never silently changes the setting.
+    /// include it (an app's list yet to load, or a declared enum's value outside its options),
+    /// so the picker always has a tag for its selection.
     @ViewBuilder
     private func choices(_ property: AppProperty) -> some View {
         let options = property.options ?? []

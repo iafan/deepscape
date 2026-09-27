@@ -78,7 +78,7 @@ Some of what a dialog shows can only come from the running app — choices that 
 
 Each field an update sets — `label`, `placeholder`, `options` or `help` — replaces the declared one; an update for a key the manifest doesn't declare is ignored. The manifest stays the only declaration of what a property stores, so an update can't change its `type`, and it can't change its `default` or `required` either, which the dialog applies as it opens. The dialog shows the manifest's properties at once and lays the app's answer over them when it arrives.
 
-The dialog asks again whenever a field changes, so one field's choices can follow another's value, and whenever the app reports `properties-changed` on stdout (see [Stdout Events](#stdout-events)) — for instance when something it lists is installed or removed. An `enum` whose choices come from the app (it declares no `options`) and is empty takes the first choice.
+The dialog asks again whenever a field changes, so one field's choices can follow another's value, and whenever the app reports `properties-changed` on stdout (see [Stdout Events](#stdout-events)) — for instance when something it lists is installed or removed. An `enum` whose choices come from the app (it declares no `options`) and whose value isn't among them — empty, or left over from a choice the app no longer lists — takes the first choice, so the app should show its first choice for such a value too.
 
 ## Lifecycle Protocol
 
