@@ -114,6 +114,7 @@ enum KeyName {
         "leftBracket": 33, "rightBracket": 30, "backslash": 42,
         "return": 36, "tab": 48, "backspace": 51, "escape": 53,
         "left": 123, "right": 124, "down": 125, "up": 126,
+        "1": 18, "2": 19, "3": 20, "4": 21, "5": 23, "6": 22, "7": 26, "8": 28,
     ]
 
     private static let modifiers: [String: NSEvent.ModifierFlags] = [

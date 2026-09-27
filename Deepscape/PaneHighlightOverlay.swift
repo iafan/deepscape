@@ -72,13 +72,24 @@ struct PaneBorderView: View {
 }
 
 /// An optional decoration drawn inside a pane highlight, on top of the border. Each
-/// case is a distinct highlight "mode": today they preview the two split directions,
-/// but the set is open — a future mode can annotate a highlight with something else
-/// entirely (a drop target, a zoom hint, …) without touching the call sites, which
-/// only pass a mode along.
-enum PaneHighlightMode: String {
+/// case is a distinct highlight "mode" — the two split directions a menu item previews,
+/// or a centered label (the display number the window-resize gesture shows on every other
+/// display) — and the set is open: a new mode annotates a highlight without touching the
+/// call sites, which only pass a mode along.
+enum PaneHighlightMode {
     case splitHorizontal   // horizontal split → a vertical divider down the middle
     case splitVertical     // vertical split → a horizontal divider across the middle
+    case label(String)     // a short text centered in the frame
+
+    /// The split modes by name, as a menu item's `highlightMode` names them. A label carries
+    /// its text, so it has no name.
+    init?(rawValue: String) {
+        switch rawValue {
+        case "splitHorizontal": self = .splitHorizontal
+        case "splitVertical": self = .splitVertical
+        default: return nil
+        }
+    }
 
     /// The decoration this mode draws over the highlighted pane, in the same colors as
     /// the border it sits inside.
@@ -88,6 +99,11 @@ enum PaneHighlightMode: String {
             DividerBar(orientation: .vertical, outlineColor: outlineColor, accentColor: accentColor)
         case .splitVertical:
             DividerBar(orientation: .horizontal, outlineColor: outlineColor, accentColor: accentColor)
+        case .label(let text):
+            Text(text)
+                .font(.system(size: 44, weight: .bold, design: .rounded))
+                .foregroundStyle(accentColor)
+                .shadow(color: outlineColor, radius: 1)
         }
     }
 }

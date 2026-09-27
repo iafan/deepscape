@@ -50,6 +50,7 @@ Press **Esc** twice in quick succession (within 200ms) to enter sticky mode. The
 | 􀪗 ⇧↓← | Resize the active window to the bottom-left quarter |
 | 􀪗 ⇧↓→ | Resize the active window to the bottom-right quarter |
 | 􀪗 ⇧F | Expand the active window to fill the screen |
+| 􀪗 ⇧1…8 | Move the active window to another display, keeping its proportions |
 
 ### Window resizing
 
@@ -70,6 +71,15 @@ only previewed until you release Shift, and leaving leader mode mid-gesture canc
 
 **Press F** (with Shift still held) to frame the window across the **whole screen**. It
 previews and commits like the others — released Shift applies, leaving leader mode cancels.
+
+**Moving to another display.** With more than one display connected, holding Shift also
+shows each other display's number in a small frame at its center. **Press that number** to
+frame the window on that display, taking up the same share of it and in the same place — a
+window filling the left half of one display fills the left half of the other. The frame
+moves there and the badges update; keep pressing arrows, chords, or F to resize it on its
+new display. Like every resize, the window moves only when you release Shift, and leaving
+leader mode cancels. Displays are numbered from 1, starting with the one that shows the
+menu bar.
 
 ### Keyboard hint navigation
 

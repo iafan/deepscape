@@ -6,8 +6,10 @@
 //  arrow keys frame the focused window at a fraction of the screen — cycling 2/3 → 1/2 →
 //  1/3 on repeated presses, pinned to the edge the arrow points at, full-span on the cross
 //  axis. Entering the layer frames the window where it stands, so its starting size is
-//  visible before any arrow is pressed. Each press only draws the target frame (the same
-//  accent border navigation uses); the window is resized to it when shift is released.
+//  visible before any arrow is pressed, and badges every other display with its number: that
+//  digit reframes the window on that display at the same proportions, where the arrows keep
+//  working. Each press only draws the target frame (the same accent border navigation uses);
+//  the window is resized (and moved) to it when shift is released.
 //  Dropping leader mode while shift is still held cancels — the frame is discarded and the
 //  window left untouched.
 //
@@ -42,11 +44,27 @@ private final class WindowResizeController {
     /// The screen fractions cycled through on repeated presses of the same direction.
     private static let fractions: [CGFloat] = [2.0 / 3.0, 1.0 / 2.0, 1.0 / 3.0]
 
+    /// The panel level of the resize frame and the display badges — the navigation
+    /// highlight's level; all of them hide instantly on commit.
+    private static let overlayLevel = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 2)
+
+    /// How many displays a digit can target (keys 1–8) — the most any Mac drives at once.
+    /// Displays past it get no badge.
+    static let maxDisplays = 8
+
+    /// The side of the square badge centered on each other display.
+    private static let badgeSide: CGFloat = 96
+
     /// Its own overlay instance (not the navigation one), so the resize frame is fully
-    /// independent of the pane-navigation highlight. Same level; hides instantly on commit.
-    private let overlay = PaneHighlightOverlay(
-        level: NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 2),
-        fadeOutDuration: 0)
+    /// independent of the pane-navigation highlight.
+    private let overlay = PaneHighlightOverlay(level: overlayLevel, fadeOutDuration: 0)
+
+    /// One badge overlay per display, indexed like `NSScreen.screens`, grown on demand.
+    private var displayBadges: [PaneHighlightOverlay] = []
+
+    /// The display the gesture frames the window on: the window's own, until a digit picks
+    /// another (`moveToDisplay`). Nil means the window's own.
+    private var targetScreen: NSScreen?
 
     private var lastDirection: ResizeDirection?
     private var stepIndex = 0
@@ -55,10 +73,65 @@ private final class WindowResizeController {
     private var pending: (window: NSWindow, frame: CGRect)?
 
     /// Frame the window at its current size as the gesture begins, in the same style as a
-    /// staged target, so the size an arrow press would change from is on screen. Nothing is
-    /// staged: releasing shift without an arrow still commits nothing.
+    /// staged target, so the size an arrow press would change from is on screen, and badge
+    /// the other displays a digit can move it to. Nothing is staged: releasing shift without
+    /// a key press still commits nothing.
     func showCurrent(window: NSWindow) {
         overlay.show(screenFrame: window.frame, windowFrame: window.frame, filled: true)
+        showDisplayBadges(excluding: screen(for: window))
+    }
+
+    /// Handle a digit: reframe the window on display `number` (1-based, in `NSScreen.screens`
+    /// order) at the proportions it has on its current display — the staged frame if an
+    /// arrow already set one, else the window as it stands. Later arrows, chords and `F`
+    /// frame on that display. A no-op for a missing display or the one already targeted.
+    func moveToDisplay(_ number: Int, window: NSWindow) {
+        let screens = NSScreen.screens
+        guard screens.indices.contains(number - 1), let source = screen(for: window) else { return }
+        let target = screens[number - 1]
+        guard target.displayID != source.displayID else { return }
+
+        // Map the screen region the window stands for — its frame grown back by the inset
+        // `stage` takes off — so the edge gap stays the configured inset on the new display
+        // rather than scaling with it.
+        let inset = CGFloat(AppSettings.shared.windowInset.intValue)
+        let region = (pending?.frame ?? window.frame).insetBy(dx: -inset, dy: -inset)
+        let from = source.visibleFrame, to = target.visibleFrame
+        let sx = to.width / from.width, sy = to.height / from.height
+        var mapped = CGRect(x: to.minX + (region.minX - from.minX) * sx,
+                            y: to.minY + (region.minY - from.minY) * sy,
+                            width: region.width * sx, height: region.height * sy)
+        // A window hanging off its display would map off the new one too; keep it on screen.
+        mapped = mapped.intersection(to)
+        if mapped.isEmpty { mapped = to }
+
+        targetScreen = target
+        stage(mapped, window: window)
+        showDisplayBadges(excluding: target)
+        sessionLog("WindowResizeController: targeting display \(number) (\(target.localizedName))")
+    }
+
+    /// The display the gesture frames on — see `targetScreen`.
+    private func screen(for window: NSWindow) -> NSScreen? {
+        targetScreen ?? window.screen ?? NSScreen.main
+    }
+
+    /// Badge every display but `current` with its number — a small filled frame centered on
+    /// the display — so the digit that moves the window there is on screen. Only displays a
+    /// digit can reach (up to `maxDisplays`) are badged, and a lone display gets none.
+    private func showDisplayBadges(excluding current: NSScreen?) {
+        let screens = NSScreen.screens
+        while displayBadges.count < screens.count {
+            displayBadges.append(PaneHighlightOverlay(level: Self.overlayLevel, fadeOutDuration: 0))
+        }
+        for (index, badge) in displayBadges.enumerated() {
+            guard index < screens.count, index < Self.maxDisplays,
+                  screens[index].displayID != current?.displayID else { badge.hide(); continue }
+            let vf = screens[index].visibleFrame
+            let side = Self.badgeSide
+            let frame = CGRect(x: vf.midX - side / 2, y: vf.midY - side / 2, width: side, height: side)
+            badge.show(screenFrame: frame, windowFrame: frame, mode: .label("\(index + 1)"), filled: true)
+        }
     }
 
     /// Handle one arrow press: advance the cycle (or restart it when the direction changed),
@@ -71,7 +144,7 @@ private final class WindowResizeController {
             stepIndex = 0
         }
         let fraction = Self.fractions[stepIndex]
-        guard let vf = (window.screen ?? NSScreen.main)?.visibleFrame else { return }
+        guard let vf = screen(for: window)?.visibleFrame else { return }
 
         let region: CGRect
         switch direction {
@@ -96,7 +169,7 @@ private final class WindowResizeController {
     /// corner. A chord press restarts the edge cycle (`lastDirection` cleared) so a following
     /// edge press begins fresh at 2/3.
     func frameCorner(_ corner: ResizeCorner, window: NSWindow) {
-        guard let vf = (window.screen ?? NSScreen.main)?.visibleFrame else { return }
+        guard let vf = screen(for: window)?.visibleFrame else { return }
         let w = vf.width / 2, h = vf.height / 2
         let region: CGRect
         switch corner {
@@ -113,7 +186,7 @@ private final class WindowResizeController {
     /// Frame the window to fill the whole screen (still shrunk by the window inset, via
     /// `stage`). Restarts the edge cycle like `frameCorner`.
     func frameFull(window: NSWindow) {
-        guard let vf = (window.screen ?? NSScreen.main)?.visibleFrame else { return }
+        guard let vf = screen(for: window)?.visibleFrame else { return }
         lastDirection = nil
         stepIndex = 0
         stage(vf, window: window)
@@ -150,9 +223,12 @@ private final class WindowResizeController {
         reset()
     }
 
-    /// Drop the preview and the cycle state, so the next gesture starts fresh at 2/3.
+    /// Drop the preview, the badges and the cycle state, so the next gesture starts fresh at
+    /// 2/3 on the window's own display.
     private func reset() {
         overlay.hide()
+        for badge in displayBadges { badge.hide() }
+        targetScreen = nil
         pending = nil
         lastDirection = nil
         stepIndex = 0
@@ -175,6 +251,15 @@ extension LeaderKeyManager {
         registerResize("window.resize.right", .right)
         registerResize("window.resize.up", .up)
         registerResize("window.resize.down", .down)
+
+        // The digits move the frame to another display (badged by `showCurrent`), staging and
+        // committing through the same path as the edges.
+        for number in 1...WindowResizeController.maxDisplays {
+            registerCommand("window.resize.display\(number)") { [weak self] _ in
+                guard let window = self?.currentPaneTarget()?.window else { return }
+                resizer.moveToDisplay(number, window: window)
+            }
+        }
 
         // The layer's `enter`: frame the window as it stands the moment shift goes down.
         registerCommand("window.resize.showCurrent") { [weak self] _ in
