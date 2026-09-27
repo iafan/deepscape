@@ -10,6 +10,8 @@ Live wallpapers are scenes drawn as a function of the time of day: the light, sk
 
 Create a tab of kind `live-wallpapers`. Its **Edit…** dialog picks a **Pack** and a **Wallpaper**, and either **Follow the clock** or a fixed **Time**; the settings are saved with the tab and apply without reloading it, so a new time eases in. The tab also shows preview controls — pack and wallpaper pickers, a time dial and an **Auto** toggle — for trying packs, scenes and times live. They appear when the mouse moves over the tab and fade out after a few seconds without movement. What they show stays unsaved until **Save** keeps it as the tab’s settings (the same ones the Edit dialog changes); **Reset** returns to the saved settings.
 
+A live wallpaper can also fill the area behind a window's toolbars: in **Personalize…**, choose **Wallpaper** and the `live-wallpapers` app, then pick its pack, wallpaper and time the same way. There it shows no controls.
+
 A pack or wallpaper that is no longer installed falls back to the first available one.
 
 ## Installing packs

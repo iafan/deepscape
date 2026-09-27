@@ -99,8 +99,12 @@
 
   // Preview controls (preview.html); they drive the pack through this host
   // rather than the API directly. What they show is unsaved until Save; the
-  // session state (`state`) is what's saved.
-  const controls = window.previewControls({
+  // session state (`state`) is what's saved. Running as a toolbar wallpaper
+  // (Deepscape's `wallpaperMode`), the page is only a fill: the controls are
+  // left out, since mouse moves still reach it and would wake them.
+  const wallpaperMode = !!(window.deepscape && window.deepscape.wallpaperMode);
+  if (wallpaperMode) document.getElementById('preview').remove();
+  const controls = wallpaperMode ? { sync() {} } : window.previewControls({
     current,
     saved: () => settingsOf(state),
     packs: () => state.packs,
