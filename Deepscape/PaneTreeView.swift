@@ -315,6 +315,15 @@ struct PaneView: View, ThemeResolvingHost {
         }
     }
 
+    /// The bleed as insets: how far the fill reaches past the strip, under the content, on
+    /// each side.
+    private var bleedInsets: EdgeInsets {
+        let edge = gradientBleedEdge
+        func inset(_ side: Edge.Set) -> CGFloat { edge.contains(side) ? gradientBleed : 0 }
+        return EdgeInsets(top: inset(.top), leading: inset(.leading),
+                          bottom: inset(.bottom), trailing: inset(.trailing))
+    }
+
     /// Start (opaque) and end (transparent) of the gradient, mirrored per toolbar edge
     /// so it always runs toward the content: right → bottom-right to top-left;
     /// bottom → top-left to bottom-right; top/left → bottom-left to top-right.
@@ -342,7 +351,8 @@ struct PaneView: View, ThemeResolvingHost {
     /// bleeding past the strip so it also covers the split bar and the child pane's
     /// rounded corner. A solid color fills flatly; a gradient runs toward the content
     /// (a missing color reads as the theme background at full transparency, so a single
-    /// color fades into nothing); an image is cover-fit (stretched to fill, cropped).
+    /// color fades into nothing); an image is cover-fit (stretched to fill, cropped); a
+    /// wallpaper app's page fills the same area.
     /// Empty for nested panes and undefined personalization.
     @ViewBuilder private var personalizationBackground: some View {
         if hasPersonalization, let background = windowController.personalization?.background {
@@ -379,6 +389,14 @@ struct PaneView: View, ThemeResolvingHost {
                         .clipped()
                         .padding(gradientBleedEdge, -gradientBleed)
                 }
+            case .wallpaper(let wallpaper):
+                // Each top-level pane runs its own instance of the app (see
+                // `PluginWallpaperView`), sized to the strip plus the bleed like the fills above.
+                PluginWallpaperView(wallpaper: wallpaper, projectDir: projectDir,
+                                    appOverrides: store.appOverrides,
+                                    reloadToken: windowController.pluginReloadToken,
+                                    hiddenInsets: bleedInsets)
+                    .padding(gradientBleedEdge, -gradientBleed)
             }
         }
     }

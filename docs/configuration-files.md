@@ -382,7 +382,8 @@ optional parts:
 
 ### `background`
 
-Exactly one of `solid`, `gradient`, or `image`; the key that is present selects the kind.
+Exactly one of `solid`, `gradient`, `image`, or `wallpaper`; the key that is present selects
+the kind.
 
 **Solid** — a single flat color, given as `#RRGGBB` (opaque) or `#RRGGBBAA` (with alpha):
 
@@ -416,8 +417,22 @@ directory. Relative paths only resolve when the config is loaded from a file —
 project config that is the `.deepscape/` directory; for the restored session it is
 `~/.deepscape/`.
 
-When the fill resolves to nothing (a transparent solid, an empty gradient, or a missing
-image), no background is drawn.
+**Wallpaper** — a plugin app that can run as a wallpaper (its manifest declares
+`wallpaperMode`; see [Plugin Apps](plugin-apps.md#running-as-a-wallpaper)), filling the area
+like an image does. `app` names the app and `args` holds its settings, the same arguments its
+tabs take:
+
+```json
+"personalize": {
+    "background": { "wallpaper": { "app": "live-wallpapers", "args": { "auto": "true" } } }
+}
+```
+
+The wallpaper takes no clicks: the tab bar above it keeps them. Each top-level pane of the
+window runs its own copy of the app, all with the same settings.
+
+When the fill resolves to nothing (a transparent solid, an empty gradient, a missing image,
+or no wallpaper app), no background is drawn.
 
 ### `tabBar`
 
@@ -448,9 +463,10 @@ keeps the theme default, so a present key is an explicit override.
 ### Editing at runtime
 
 Edit personalization from the toolbar context menu (**Personalize…**), which offers a
-None / Solid / Gradient / Image picker for the background with a live preview, and a
-checkbox + color well for each tab bar color. An unchecked tab bar color falls back to the
-default and is not written; **None** clears the background.
+None / Solid / Gradient / Image / Wallpaper picker for the background with a live preview,
+and a checkbox + color well for each tab bar color. **Wallpaper** lists the installed apps
+that can run as a wallpaper, with the chosen app's settings below it. An unchecked tab bar
+color falls back to the default and is not written; **None** clears the background.
 
 ## Macro Expansion in URLs
 

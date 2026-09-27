@@ -3,10 +3,10 @@
 //  Deepscape
 //
 //  A per-window personalization of the chrome around top-level toolbars: a `background`
-//  fill drawn behind the strip (a solid color, a two-color gradient, or a cover-fit image,
-//  bleeding slightly toward the content) and per-color `tabBar` overrides for the top-level
-//  tab bar. Each part is optional; when everything resolves to nothing there is nothing to
-//  draw and nothing to serialize.
+//  fill drawn behind the strip (a solid color, a two-color gradient, a cover-fit image, or a
+//  plugin app running as a wallpaper, bleeding slightly toward the content) and per-color
+//  `tabBar` overrides for the top-level tab bar. Each part is optional; when everything
+//  resolves to nothing there is nothing to draw and nothing to serialize.
 //
 
 import SwiftUI
@@ -118,9 +118,37 @@ struct GradientColors: Codable, Equatable {
     }
 }
 
+/// A plugin app drawn as a toolbar fill, and the args it runs with. The app's manifest
+/// declares `wallpaperMode`; its page fills the strip like an image would, without taking
+/// input. Serialized as `{ "app": …, "args": { … } }`, with `args` omitted when empty.
+struct AppWallpaper: Codable, Equatable {
+    var app: String
+    var args: [String: String]
+
+    init(app: String, args: [String: String] = [:]) {
+        self.app = app
+        self.args = args
+    }
+
+    private enum CodingKeys: String, CodingKey { case app, args }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        app = try c.decode(String.self, forKey: .app)
+        args = try c.decodeIfPresent([String: String].self, forKey: .args) ?? [:]
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(app, forKey: .app)
+        if !args.isEmpty { try c.encode(args, forKey: .args) }
+    }
+}
+
 /// The fill drawn behind a window's top-level toolbars. One of a solid color, a two-color
-/// gradient, or an external image (cover-fit). Serialized as the `background` object of
-/// `personalize`, whose single present key selects the kind.
+/// gradient, an external image (cover-fit), or a plugin app running as a wallpaper.
+/// Serialized as the `background` object of `personalize`, whose single present key selects
+/// the kind.
 enum PersonalizationBackground: Equatable {
     /// A flat fill of one color (with alpha).
     case solid(RGBAColor)
@@ -129,8 +157,10 @@ enum PersonalizationBackground: Equatable {
     /// An external image, cover-fit (stretched to fill, cropped to fit). The path is
     /// absolute, or relative to the config file's directory (resolved on load).
     case image(String)
+    /// A plugin app rendered in the strip (see `AppWallpaper`).
+    case wallpaper(AppWallpaper)
 
-    /// Nothing to render: a transparent solid, an empty gradient, or a blank path.
+    /// Nothing to render: a transparent solid, an empty gradient, a blank path, or no app.
     var isEffectivelyEmpty: Bool {
         switch self {
         case .solid(let color):
@@ -139,6 +169,8 @@ enum PersonalizationBackground: Equatable {
             return gradient.isEffectivelyEmpty
         case .image(let path):
             return path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        case .wallpaper(let wallpaper):
+            return wallpaper.app.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
     }
 
@@ -146,14 +178,16 @@ enum PersonalizationBackground: Equatable {
     var normalized: PersonalizationBackground? { isEffectivelyEmpty ? nil : self }
 }
 
-// MARK: - Codable (as `{ "solid" | "gradient" | "image": … }`)
+// MARK: - Codable (as `{ "solid" | "gradient" | "image" | "wallpaper": … }`)
 
 extension PersonalizationBackground: Codable {
-    private enum CodingKeys: String, CodingKey { case solid, gradient, image }
+    private enum CodingKeys: String, CodingKey { case solid, gradient, image, wallpaper }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        if let path = try container.decodeIfPresent(String.self, forKey: .image) {
+        if let wallpaper = try container.decodeIfPresent(AppWallpaper.self, forKey: .wallpaper) {
+            self = .wallpaper(wallpaper)
+        } else if let path = try container.decodeIfPresent(String.self, forKey: .image) {
             self = .image(path)
         } else if let gradient = try container.decodeIfPresent(GradientColors.self, forKey: .gradient) {
             self = .gradient(gradient)
@@ -162,7 +196,7 @@ extension PersonalizationBackground: Codable {
         } else {
             throw DecodingError.dataCorrupted(.init(
                 codingPath: decoder.codingPath,
-                debugDescription: "Empty background object. Expected one of \"solid\", \"gradient\", \"image\"."))
+                debugDescription: "Empty background object. Expected one of \"solid\", \"gradient\", \"image\", \"wallpaper\"."))
         }
     }
 
@@ -172,6 +206,7 @@ extension PersonalizationBackground: Codable {
         case .solid(let color): try container.encode(color, forKey: .solid)
         case .gradient(let gradient): try container.encode(gradient, forKey: .gradient)
         case .image(let path): try container.encode(path, forKey: .image)
+        case .wallpaper(let wallpaper): try container.encode(wallpaper, forKey: .wallpaper)
         }
     }
 }

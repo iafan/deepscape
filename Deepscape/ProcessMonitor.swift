@@ -176,25 +176,20 @@ final class ProcessMonitorSampler: ProcessMonitorViewModel {
         }
 
         var map: [pid_t: [String]] = [:]
-        // Browser surfaces: the page title. Plugin coordinators are registered in
-        // `coordinators` too (alongside `pluginCoordinators`), so skip those here and let the
+        // Browser surfaces: the page title. A plugin tab's coordinator is registered in
+        // `coordinators` too (alongside its `appPages` entry), so skip those here and let the
         // plugin loop below label them — otherwise they'd be double-counted as their page title.
-        for (surfaceID, coordinator) in registry.coordinators where registry.pluginCoordinators[surfaceID] == nil {
+        for (surfaceID, coordinator) in registry.coordinators where registry.appPages[surfaceID] == nil {
             guard let pid = pid(of: coordinator) else { continue }
             map[pid, default: []].append(coordinator.currentAutoTitle ?? "Web Content")
         }
-        // Plugin/app surfaces: "{tab} (app: {type})".
-        for (surfaceID, coordinator) in registry.pluginCoordinators {
-            guard let pid = pid(of: coordinator) else { continue }
-            // The last entry of a location is the tab that shows the surface.
-            let tab = locations[surfaceID]?.last ?? coordinator.currentAutoTitle ?? "App"
-            let label: String
-            if case .plugin(let appType) = registry.cachedSurfaces[surfaceID]?.content {
-                label = "\(tab) (app: \(appType))"
-            } else {
-                label = tab
-            }
-            map[pid, default: []].append(label)
+        // Plugin app pages (tabs and toolbar wallpapers): "{tab} (app: {name})".
+        for (surfaceID, page) in registry.appPages {
+            guard let pid = pid(of: page.coordinator) else { continue }
+            // The last entry of a location is the tab that shows the surface; a wallpaper
+            // has none, so it goes by its page title.
+            let tab = locations[surfaceID]?.last ?? page.coordinator.currentAutoTitle ?? "App"
+            map[pid, default: []].append("\(tab) (app: \(page.app))")
         }
         return map
     }

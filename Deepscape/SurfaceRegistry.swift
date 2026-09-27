@@ -31,13 +31,11 @@ final class SurfaceRegistry {
     var coordinators: [UUID: WebView.Coordinator] = [:]
     /// Snapshot of the Surface each view was created/updated from.
     var cachedSurfaces: [UUID: Surface] = [:]
-    /// Plugin webview coordinators. A plugin's backing instance is shared app-wide, so
-    /// its coordinator must be reachable regardless of which window hosts the surface.
-    var pluginCoordinators: [UUID: WebView.Coordinator] = [:]
-    /// Plugin views whose launch task (`TabViewStore` view creation) hasn't navigated yet. The
-    /// task loads the page itself, from the surface's latest args, so `updateView` leaves these
-    /// alone — else a view created and updated in one pass (a duplicated tab) loads twice.
-    var pluginLaunchesPending: Set<UUID> = []
+    /// Open plugin app pages — plugin tabs and toolbar wallpapers — keyed by the surface id
+    /// that names each page's session. A plugin's backing instance is shared app-wide, so a
+    /// page must be reachable for its tab messages regardless of which window shows it. Each
+    /// `AppPage` registers itself while open.
+    var appPages: [UUID: AppPage] = [:]
     /// Live match-info state for an in-progress find, keyed by surface id.
     var searchStates: [UUID: SearchState] = [:]
 
@@ -141,8 +139,7 @@ final class SurfaceRegistry {
     // MARK: - Plugin messaging
 
     func postPluginMessage(surfaceID: UUID, json: String) {
-        guard let coordinator = pluginCoordinators[surfaceID],
-              let webView = coordinator.wkWebView else { return }
+        guard let webView = appPages[surfaceID]?.coordinator.wkWebView else { return }
         webView.evaluateJavaScript("window.postMessage(\(json),'*')")
     }
 
@@ -286,24 +283,13 @@ final class SurfaceRegistry {
                 // strand the display-sleep assertion or leave a stale tab icon (deinit is a
                 // backstop, but WebKit may park the process warm, delaying it).
                 coordinator.mediaObserver?.invalidate()
-                webView.stopLoading()
-                webView.loadHTMLString("", baseURL: nil)
-                webView.removeFromSuperview()
-                // Deterministically tear the page down (private `_close` SPI) so WebKit releases
-                // the web content process now, instead of parking it warm in its process cache.
-                // Guarded — a harmless no-op if the selector ever disappears.
-                let closeSelector = NSSelectorFromString("_close")
-                if webView.responds(to: closeSelector) {
-                    webView.perform(closeSelector)
-                }
+                WebView.destroy(webView)
                 coordinator.wkWebView = nil
             }
         }
         views.removeValue(forKey: surfaceID)
         coordinators.removeValue(forKey: surfaceID)
-        if pluginCoordinators.removeValue(forKey: surfaceID) != nil {
-            PluginManager.shared.closeTab(surfaceID: surfaceID)
-        }
+        appPages[surfaceID]?.close()
         cachedSurfaces.removeValue(forKey: surfaceID)
         searchStates.removeValue(forKey: surfaceID)
         // Deliberately does NOT clear the lifecycle entry: `suspendView` marks `.suspended`
@@ -444,7 +430,7 @@ final class SurfaceRegistry {
 
     /// The `WKWebView` backing a surface, whether it's a browser tab or a plugin.
     private func webView(for surfaceID: UUID) -> WKWebView? {
-        coordinators[surfaceID]?.wkWebView ?? pluginCoordinators[surfaceID]?.wkWebView
+        coordinators[surfaceID]?.wkWebView ?? appPages[surfaceID]?.coordinator.wkWebView
     }
 
     /// The hint-navigation coordinator of a browser surface, for the leader `n` command to drive

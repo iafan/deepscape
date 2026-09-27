@@ -114,7 +114,8 @@ extension WindowController {
         personalizationDialog.onChange = { [weak self] personalization in
             self?.personalization = personalization
         }
-        personalizationDialog.present(relativeTo: window, personalization: personalization)
+        personalizationDialog.present(relativeTo: window, personalization: personalization,
+                                      projectDir: initialDir, appOverrides: apps)
     }
 
     @objc func selectTab(_ sender: NSMenuItem) {

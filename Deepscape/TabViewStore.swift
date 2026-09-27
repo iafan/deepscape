@@ -229,8 +229,8 @@ class TabViewStore {
         // Plugin tabs are an exception: their URL includes a port and auth token
         // assigned at runtime by PluginManager, which change on every binary restart.
         // The Surface doesn't capture these, so two equal Surface values can map to
-        // different URLs. Let the .plugin case below resolve the current URL and
-        // reload only if the instance changed.
+        // different URLs. Let the .plugin case below have its page follow the app's
+        // current instance, which reloads only if the instance changed.
         if oldSurface == surface {
             switch surface.app {
             case .plugin: break
@@ -297,40 +297,16 @@ class TabViewStore {
                 if relaunch { focusView(for: key) }
             }
 
-        case .plugin(let name):
-            // Still launching: its task navigates with the args recorded below.
-            guard !reg.pluginLaunchesPending.contains(key) else { break }
-            guard let coordinator = reg.coordinators[key],
-                  let webView = coordinator.wkWebView,
-                  let baseURL = PluginManager.shared.resolveBaseURL(
-                      appName: name, projectDir: projectDir, appOverrides: appOverrides
-                  ) else { return }
-            let newURL = PluginManager.constructTabURL(base: baseURL, surfaceID: key, args: surface.args)
-            // The same app instance keeps its page: changed args are piped to the app (the stdin
-            // `args` event), which updates the page and has the page rewrite its own URL's query.
-            // So only the base is compared — the query is the page's, and may differ from
-            // `constructTabURL`'s spelling of the same args.
-            if let current = coordinator.currentURL, Self.withoutQuery(current) == Self.withoutQuery(newURL) {
-                if oldSurface.args != surface.args {
-                    sessionLog("TabViewStore: sending args to plugin \(tab.title): \(surface.args)")
-                    PluginManager.shared.sendArgs(surfaceID: key, appName: name, projectDir: projectDir, args: surface.args)
-                }
-                break
-            }
-            // A new instance (a restarted binary's port and token) or none loaded yet.
-            sessionLog("TabViewStore: updating plugin URL for \(tab.title): \(newURL.absoluteString)")
-            coordinator.currentURL = newURL
-            WebView.load(newURL, in: webView)
+        case .plugin:
+            // The page keeps itself current: new args go to the app, and a restarted binary's
+            // new instance reloads it (a plugin reload runs this for every tab). Both wait
+            // while the app launches, which loads with the latest args.
+            guard let page = reg.appPages[key] else { break }
+            page.setArgs(surface.args)
+            page.followInstance()
         }
 
         reg.cachedSurfaces[key] = surface
-    }
-
-    /// A URL with its query removed: what a plugin tab's URL is apart from its args.
-    private static func withoutQuery(_ url: URL) -> URL? {
-        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        components?.query = nil
-        return components?.url
     }
 
     /// The directory a terminal should start in. The user's explicit `initialDir`
@@ -809,41 +785,15 @@ class TabViewStore {
             return container
 
         case .plugin(let name):
-            // Create WebView with deepscape://app/… scheme handler for nestable apps
-            let schemeHandler = DeepscapeSchemeHandler()
-            schemeHandler.projectDir = projectDir
-            schemeHandler.appOverrides = appOverrides
-
-            let (container, _, coordinator) = WebView.createWebView(schemeHandler: schemeHandler)
-            reg.coordinators[surfaceID] = coordinator
-            reg.pluginCoordinators[surfaceID] = coordinator
-            attachMediaObserver(coordinator, surfaceID: surfaceID)
-
-            // Launch plugin asynchronously and navigate once ready, with the surface's args as
-            // of then: an edit during the launch lands in `cachedSurfaces` (see `updateView`).
-            reg.pluginLaunchesPending.insert(surfaceID)
-            Task {
-                defer { self.reg.pluginLaunchesPending.remove(surfaceID) }
-                do {
-                    let baseURL = try await PluginManager.shared.acquireInstance(
-                        appName: name,
-                        projectDir: self.projectDir,
-                        appOverrides: self.appOverrides
-                    )
-                    let args = self.reg.cachedSurfaces[surfaceID]?.args ?? surface.args
-                    let tabURL = PluginManager.constructTabURL(base: baseURL, surfaceID: surfaceID, args: args)
-                    if let webView = coordinator.wkWebView {
-                        coordinator.currentURL = tabURL
-                        WebView.load(tabURL, in: webView)
-                    }
-                    sessionLog("TabViewStore: plugin \(name) ready, navigated to \(tabURL)")
-                } catch {
-                    sessionLog("TabViewStore: plugin launch failed for \(name): \(error)")
-                    container.showError(message: error.localizedDescription, detail: title)
-                }
+            let page = AppPage(app: name, surfaceID: surfaceID, args: surface.args,
+                               projectDir: projectDir, appOverrides: appOverrides)
+            reg.coordinators[surfaceID] = page.coordinator
+            attachMediaObserver(page.coordinator, surfaceID: surfaceID)
+            page.onLaunchFailure = { [weak container = page.container] error in
+                container?.showError(message: error.localizedDescription, detail: title)
             }
-
-            return container
+            page.start()
+            return page.container
         }
     }
 }

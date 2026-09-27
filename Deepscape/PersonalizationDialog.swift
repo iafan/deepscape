@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 /// tabs preserves what was entered in the others during this editing session.
 final class PersonalizationModel: ObservableObject {
     enum Mode: String, CaseIterable, Identifiable {
-        case none, solid, gradient, image
+        case none, solid, gradient, image, wallpaper
         var id: String { rawValue }
         var label: String {
             switch self {
@@ -17,11 +17,18 @@ final class PersonalizationModel: ObservableObject {
             case .solid: return "Solid"
             case .gradient: return "Gradient"
             case .image: return "Image"
+            case .wallpaper: return "Wallpaper"
             }
         }
     }
 
-    @Published var mode: Mode = .none { didSet { emit() } }
+    @Published var mode: Mode = .none {
+        didSet {
+            if mode == .wallpaper && wallpaperApp == nil { wallpaperApp = wallpaperApps.first }
+            emit()
+            onLayoutChange?()
+        }
+    }
 
     // Solid
     @Published var solidColor = PersonalizationModel.defaultColor { didSet { emit() } }
@@ -34,6 +41,21 @@ final class PersonalizationModel: ObservableObject {
 
     // Image
     @Published var imagePath: String? { didSet { emit() } }
+
+    // Wallpaper: the app, and its field values per app (seeded from its properties'
+    // defaults), so switching apps and back keeps what was entered.
+    @Published var wallpaperApp: String? {
+        didSet {
+            if let app = wallpaperApp, wallpaperValues[app] == nil {
+                wallpaperValues[app] = AppPropertyFields.seed(wallpaperProperties(app), from: [:])
+            }
+            emit()
+            onLayoutChange?()
+        }
+    }
+    @Published var wallpaperValues: [String: [String: String]] = [:] { didSet { emit() } }
+    /// The apps that can run as a wallpaper, refreshed on each present.
+    @Published var wallpaperApps: [String] = []
 
     // Tab bar color overrides. Each is a toggle (serialized only when on) paired with the
     // color it applies when enabled.
@@ -48,6 +70,10 @@ final class PersonalizationModel: ObservableObject {
     @Published var tabActiveTextEnabled = false { didSet { emit() } }
     @Published var tabActiveTextColor = Color(.sRGB, white: 1, opacity: 1) { didSet { emit() } }
 
+    /// The height of the panel's (transparent) title bar, which the card pads below so its
+    /// content clears the traffic lights.
+    static let titlebarHeight = NSWindow.frameRect(forContentRect: .zero, styleMask: [.titled]).height
+
     // Theme colors, refreshed on each present so the card matches the current theme.
     @Published var bgColor: Color = .gray
     @Published var fgColor: Color = .white
@@ -55,6 +81,13 @@ final class PersonalizationModel: ObservableObject {
 
     var onChange: ((Personalization?) -> Void)?
     var onClose: (() -> Void)?
+    /// Called when the content's height may change (a mode or wallpaper app switch), so
+    /// the panel can refit it.
+    var onLayoutChange: (() -> Void)?
+    /// Provided by the hosting dialog, resolved against the window's apps: a wallpaper
+    /// app's editable properties, and the choices for its dynamic enums.
+    var wallpaperProperties: (String) -> [AppProperty] = { _ in [] }
+    var loadWallpaperOptions: (_ app: String, _ key: String, _ values: [String: String]) async -> [AppProperty.Option]? = { _, _, _ in nil }
     /// Provided by the hosting dialog: presents an image file chooser (as a sheet on the
     /// dialog, so the floating panel keeps focus) and calls back with the chosen absolute
     /// path. Not called if the user cancels.
@@ -93,6 +126,13 @@ final class PersonalizationModel: ObservableObject {
         case .image:
             guard let path = imagePath else { return nil }
             return PersonalizationBackground.image(path).normalized
+        case .wallpaper:
+            guard let app = wallpaperApp else { return nil }
+            let properties = wallpaperProperties(app)
+            let values = wallpaperValues[app] ?? [:]
+            // A blank required field still shows the rest of the settings live.
+            let args = AppPropertyFields.args(properties, from: values) ?? values.filter { !$0.value.isEmpty }
+            return PersonalizationBackground.wallpaper(AppWallpaper(app: app, args: args)).normalized
         }
     }
 
@@ -107,12 +147,16 @@ final class PersonalizationModel: ObservableObject {
         ).normalized
     }
 
-    /// Seed the editor from a personalization (its revert target) and the current theme.
-    func load(_ personalization: Personalization?, bg: Color, fg: Color) {
+    /// Seed the editor from a personalization (its revert target), the current theme, and
+    /// the apps that can run as a wallpaper.
+    func load(_ personalization: Personalization?, bg: Color, fg: Color, wallpaperApps: [String]) {
         isLoading = true
         initial = personalization?.normalized
         bgColor = bg
         fgColor = fg
+        self.wallpaperApps = wallpaperApps
+        wallpaperApp = nil
+        wallpaperValues = [:]
         apply(personalization)
         isLoading = false
     }
@@ -147,6 +191,11 @@ final class PersonalizationModel: ObservableObject {
         case .image(let path):
             mode = .image
             imagePath = path
+        case .wallpaper(let wallpaper):
+            wallpaperValues[wallpaper.app] = AppPropertyFields.seed(wallpaperProperties(wallpaper.app),
+                                                                    from: wallpaper.args)
+            wallpaperApp = wallpaper.app
+            mode = .wallpaper
         case nil:
             mode = .none
         }
@@ -205,9 +254,10 @@ struct PersonalizationView: View {
             .labelsHidden()
             .padding(.bottom, 20)
 
-            // Fixed height so the panel (sized once, at present time) fits every mode.
+            // A minimum height keeps the short modes from jumping the panel around; the
+            // Wallpaper mode's fields may need more, and the panel refits to them.
             modeContent
-                .frame(height: 150, alignment: .topLeading)
+                .frame(minHeight: 150, alignment: .topLeading)
                 .padding(.bottom, 20)
 
             Divider()
@@ -224,7 +274,11 @@ struct PersonalizationView: View {
             }
         }
         .padding(24)
+        .padding(.top, PersonalizationModel.titlebarHeight)
         .frame(width: 360)
+        // Pinned to the top: the panel's height is whole points, and a fraction of slack
+        // left centered would shift the card by a subpixel from one mode to the next.
+        .frame(maxHeight: .infinity, alignment: .top)
         .background(model.bgColor)
     }
 
@@ -270,6 +324,39 @@ struct PersonalizationView: View {
             }
         case .image:
             imageContent
+        case .wallpaper:
+            wallpaperContent
+        }
+    }
+
+    /// The app to run as the wallpaper, and its settings — the same fields its tabs'
+    /// Edit dialog shows. Edits apply live, like the other fills.
+    @ViewBuilder private var wallpaperContent: some View {
+        if model.wallpaperApps.isEmpty {
+            Text("No installed app can run as a wallpaper.")
+                .font(.system(size: 11))
+                .foregroundStyle(model.secondaryColor)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                EditFieldRow(label: "App:") {
+                    Picker("", selection: Binding(get: { model.wallpaperApp ?? "" },
+                                                  set: { model.wallpaperApp = $0 })) {
+                        ForEach(model.wallpaperApps, id: \.self) { Text($0).tag($0) }
+                    }
+                    .labelsHidden()
+                }
+                if let app = model.wallpaperApp {
+                    AppPropertyFields(
+                        properties: model.wallpaperProperties(app),
+                        values: Binding(get: { model.wallpaperValues[app] ?? [:] },
+                                        set: { model.wallpaperValues[app] = $0 }),
+                        loadOptions: { await model.loadWallpaperOptions(app, $0, $1) })
+                    // A fresh field set per app, so one app's loaded choices don't linger.
+                    .id(app)
+                }
+            }
+            .foregroundStyle(model.fgColor)
         }
     }
 
@@ -355,6 +442,8 @@ class PersonalizationDialog: NSPanel, NSWindowDelegate {
         delegate = self
 
         model.onClose = { [weak self] in self?.dismiss() }
+        // After SwiftUI has laid out the new content.
+        model.onLayoutChange = { [weak self] in DispatchQueue.main.async { self?.refit() } }
         // Present the image chooser as a sheet on this panel (not app-modally) so the
         // floating panel keeps focus and its tabs stay clickable afterward.
         model.presentImageChooser = { [weak self] completion in
@@ -368,11 +457,20 @@ class PersonalizationDialog: NSPanel, NSWindowDelegate {
                 if response == .OK, let url = panel.url { completion(url.path) }
             }
         }
-        contentView = NSHostingView(rootView: PersonalizationView(model: model))
+        // The card fills the window under the transparent title bar, clearing the traffic
+        // lights with its own padding. Without this, a shown panel's hosting view reserves the
+        // title bar's height as a safe-area inset, which pushes the card down and adds to
+        // `fittingSize` — so a `refit()` would grow the panel and leave the title bar area
+        // uncovered (mirrors `SheetPresenter.presentStandalone`).
+        let hostingView = NSHostingView(rootView: PersonalizationView(model: model))
+        hostingView.safeAreaRegions = []
+        contentView = hostingView
     }
 
-    /// Present the editor, seeded from (and reverting to) the current personalization.
-    func present(relativeTo parentWindow: NSWindow, personalization: Personalization?) {
+    /// Present the editor, seeded from (and reverting to) the current personalization. A
+    /// wallpaper app is resolved against the window's project directory and app overrides.
+    func present(relativeTo parentWindow: NSWindow, personalization: Personalization?,
+                 projectDir: String?, appOverrides: [String: AppOverride]?) {
         // Follow the app's light/dark theme setting (as the About window does); the
         // appearance governs control chrome, while the card paints the theme colors.
         appearance = AppSettings.shared.globalTheme.appearance
@@ -382,9 +480,15 @@ class PersonalizationDialog: NSPanel, NSWindowDelegate {
         NSColorPanel.shared.showsAlpha = true
 
         model.onChange = { [weak self] personalization in self?.onChange?(personalization) }
+        model.wallpaperProperties = { PluginManager.shared.properties(appName: $0, projectDir: projectDir) }
+        model.loadWallpaperOptions = { app, key, values in
+            await PluginManager.shared.fetchOptions(appName: app, key: key, args: values,
+                                                    projectDir: projectDir, appOverrides: appOverrides)
+        }
         model.load(personalization,
                    bg: AppSettings.shared.globalTheme.bg,
-                   fg: AppSettings.shared.globalTheme.fg)
+                   fg: AppSettings.shared.globalTheme.fg,
+                   wallpaperApps: PluginManager.shared.wallpaperApps(projectDir: projectDir))
 
         // Size to fit the SwiftUI content, then center over the parent window.
         contentView?.layoutSubtreeIfNeeded()
@@ -400,6 +504,15 @@ class PersonalizationDialog: NSPanel, NSWindowDelegate {
         // orderFront (not makeKey) so the parent window keeps its active appearance;
         // the panel grabs key focus only when a control needs it.
         orderFront(nil)
+    }
+
+    /// Resize to the content's height, keeping the top edge in place.
+    private func refit() {
+        guard isVisible, let contentView else { return }
+        contentView.layoutSubtreeIfNeeded()
+        let height = contentView.fittingSize.height.rounded(.up)
+        setFrame(NSRect(x: frame.minX, y: frame.maxY - height, width: frame.width, height: height),
+                 display: true)
     }
 
     override func cancelOperation(_ sender: Any?) { dismiss() }

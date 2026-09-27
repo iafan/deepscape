@@ -37,11 +37,12 @@ Per-project apps (under `<project>/.deepscape/apps/`) override global apps with 
 | `name`            | string        | App name (must match the directory name) |
 | `command`         | string        | Path to the executable, relative to the manifest directory |
 | `properties`      | Property[]    | User-editable arguments (see [Editable Properties](#editable-properties)). A `path`-typed property also marks its key for path resolution. |
+| `wallpaperMode`   | bool          | The app can run as a window's toolbar wallpaper (see [Running as a wallpaper](#running-as-a-wallpaper)). Defaults to false. |
 | `resolvePathsFor` | string[]      | **Legacy.** Arg keys whose values are file paths. Superseded by a `path`-typed property; used only when an app declares no `properties`. |
 
 ### Editable Properties
 
-Each entry in `properties` declares one argument a user can edit from a tab's **Edit…** dialog. The dialog renders a field per property, seeded from the tab's current `args` (or the property's `default`), and writes the edited values back to `args` — which reloads the tab against the new arguments.
+Each entry in `properties` declares one argument a user can edit from a tab's **Edit…** dialog. The dialog renders a field per property, seeded from the tab's current `args` (or the property's `default`), and writes the edited values back to `args`, which reach the app as the `args` stdin event (see [Applying new arguments](#applying-new-arguments)).
 
 ```json
 { "key": "file", "label": "File", "type": "path", "required": true, "placeholder": "README.md", "help": "File to render" }
@@ -126,6 +127,18 @@ window.addEventListener('message', e => {
 Here the app sends `{"type":"args","query":"key=value"}`, with `query` the new arguments encoded as a URL query. A page that reloads for the same tab reaches a session the app already holds, so the app should take the arguments from the reloaded page's URL.
 
 When stdin reaches EOF, Deepscape has exited (including via `kill -9`). The app should shut down immediately.
+
+## Running as a wallpaper
+
+An app whose manifest declares `wallpaperMode` can fill the area behind a window's toolbars, chosen under **Personalize… → Wallpaper** (saved as the window's `personalize.background.wallpaper`; see [Configuration Files](configuration-files.md#background)). The dialog shows the app's `properties`, just as a tab's **Edit…** dialog does, and applies changes live.
+
+A wallpaper runs like a tab. Each top-level pane of the window loads its own copy of the page, under a tab UUID of its own, and every copy gets the `args` event when the settings change and `close` when it goes away. The differences:
+
+- **It fills any size.** The toolbar strip may be long and thin, and while it moves between windows it can briefly measure zero wide or tall. The page must lay out for all of these without failing.
+- **It takes no clicks.** The tab bar above it receives them. Mouse moves may still reach the page.
+- **It knows it's a wallpaper.** `window.deepscape.wallpaperMode` is `true` before the page's scripts run, so the page can leave out anything interactive.
+- **Part of it is hidden.** The page reaches a little past the toolbar strip, under the window's content, so the fill has no seam. `window.deepscape.wallpaperInsets` (`{ top, right, bottom, left }`, in points) and the CSS variables `--deepscape-wallpaper-inset-top`, `-right`, `-bottom` and `-left` give how far on each side; they change if the toolbar moves to another edge. Pad by them to keep content in view.
+- **It can't save settings.** A stdout `args` event for a wallpaper is ignored; its settings change only in the Personalize dialog.
 
 ## URL Structure
 

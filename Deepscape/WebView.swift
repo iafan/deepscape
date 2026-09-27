@@ -269,6 +269,20 @@ enum WebView {
         }
     }
 
+    /// Tear a web view down for good: stop and blank its page, take it out of the view tree,
+    /// and close it (private `_close` SPI) so WebKit releases the web content process now,
+    /// instead of parking it warm in its process cache. The `_close` call is guarded — a
+    /// harmless no-op if the selector ever disappears.
+    static func destroy(_ webView: WKWebView) {
+        webView.stopLoading()
+        webView.loadHTMLString("", baseURL: nil)
+        webView.removeFromSuperview()
+        let closeSelector = NSSelectorFromString("_close")
+        if webView.responds(to: closeSelector) {
+            webView.perform(closeSelector)
+        }
+    }
+
     /// Create a WKWebView with optional URL and inject scripts, hosted in a WebViewContainer.
     /// Returns the container, the webview, and the coordinator that manages navigation/downloads.
     /// Pass a `schemeHandler` to register the `deepscape://` URL scheme (e.g. `deepscape://app/<name>/…`, `deepscape://resources/…`).

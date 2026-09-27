@@ -18,6 +18,9 @@ class PluginManager {
         var resolvePathsFor: [String]?
         /// User-editable arguments surfaced in the tab Edit dialog.
         var properties: [AppProperty]?
+        /// Whether the app can run as a window's toolbar wallpaper (Personalize → Wallpaper):
+        /// its page fills any strip size, including none, and needs no input.
+        var wallpaperMode: Bool?
     }
 
     struct AppRegistration {
@@ -26,6 +29,7 @@ class PluginManager {
         var appDir: String
         var resolvePathsFor: [String] = []
         var properties: [AppProperty] = []
+        var wallpaperMode = false
     }
 
     enum PluginError: Error, LocalizedError {
@@ -233,6 +237,20 @@ class PluginManager {
         }
     }
 
+    /// The apps that can run as a toolbar wallpaper (their manifest's `wallpaperMode`), for
+    /// the Personalize dialog: global and project-local apps, each name resolved as
+    /// `resolveApp` resolves it (a project app shadows a global one), sorted by name.
+    func wallpaperApps(projectDir: String?) -> [String] {
+        var dirs = [AppEnvironment.supportDir.appendingPathComponent("apps").path]
+        if let projectDir {
+            dirs.append(((projectDir as NSString).appendingPathComponent(".deepscape") as NSString)
+                .appendingPathComponent("apps"))
+        }
+        let names = Set(dirs.flatMap { (try? FileManager.default.contentsOfDirectory(atPath: $0)) ?? [] })
+            .filter { !$0.hasPrefix(".") }
+        return names.filter { resolveApp(name: $0, projectDir: projectDir)?.wallpaperMode == true }.sorted()
+    }
+
     // MARK: - App Registry
 
     private func cacheKey(appName: String, projectDir: String?) -> String {
@@ -270,7 +288,8 @@ class PluginManager {
         }
         return AppRegistration(name: appName, commandPath: commandPath, appDir: appDir,
                                resolvePathsFor: manifest.resolvePathsFor ?? [],
-                               properties: manifest.properties ?? [])
+                               properties: manifest.properties ?? [],
+                               wallpaperMode: manifest.wallpaperMode ?? false)
     }
 
     // MARK: - Process Management
@@ -528,7 +547,12 @@ class PluginManager {
                 if case .plugin(let name) = tab.surface?.app, name == appName { return true }
                 return false
             }
-            if hasPluginTab {
+            // A toolbar wallpaper is an instance of the app too (see `PluginWallpaperView`).
+            var hasWallpaper = false
+            if case .wallpaper(let wallpaper)? = controller.personalization?.background {
+                hasWallpaper = wallpaper.app == appName
+            }
+            if hasPluginTab || hasWallpaper {
                 sessionLog("PluginManager: notifying window \(controller.windowID) of \(appName) restart")
                 controller.pluginReloadToken = UUID()
             }

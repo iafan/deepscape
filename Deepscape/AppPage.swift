@@ -1,0 +1,105 @@
+//
+//  AppPage.swift
+//  Deepscape
+//
+//  One loaded page of a plugin app — a tab's content, or a toolbar wallpaper: its web view,
+//  the surface id that names its session with the app, and the args it shows. It owns the
+//  page's life against the app's running instance: launching the app and loading the page,
+//  piping changed args to the app (the stdin `args` event; the page rewrites its own URL),
+//  following the app to a restarted instance, and ending the session. Hosts add only what's
+//  theirs — `TabViewStore` a tab's error card and media tracking, `PluginWallpaperView`
+//  click-through and its page script. Registered in `SurfaceRegistry.appPages` while open,
+//  so tab messages reach it.
+//
+
+import WebKit
+
+final class AppPage {
+    let app: String
+    let surfaceID: UUID
+    let container: WebViewContainer
+    let coordinator: WebView.Coordinator
+    private(set) var args: [String: String]
+    /// Called when the app can't be launched.
+    var onLaunchFailure: ((Error) -> Void)?
+
+    private let projectDir: String?
+    private let appOverrides: [String: AppOverride]?
+    /// The instance the page is loaded from; nil while the app launches (or failed to).
+    private var baseURL: URL?
+    private var launchTask: Task<Void, Never>?
+
+    init(app: String, surfaceID: UUID, args: [String: String], projectDir: String?,
+         appOverrides: [String: AppOverride]?, extraUserScripts: [WKUserScript] = []) {
+        self.app = app
+        self.surfaceID = surfaceID
+        self.args = args
+        self.projectDir = projectDir
+        self.appOverrides = appOverrides
+        // The scheme handler serves `deepscape://app/…` for apps nested in the page.
+        let schemeHandler = DeepscapeSchemeHandler()
+        schemeHandler.projectDir = projectDir
+        schemeHandler.appOverrides = appOverrides
+        (container, _, coordinator) = WebView.createWebView(schemeHandler: schemeHandler,
+                                                            extraUserScripts: extraUserScripts)
+        SurfaceRegistry.shared.appPages[surfaceID] = self
+    }
+
+    /// Launches the app (or reuses its running instance) and loads the page, with the args as
+    /// of then — so a change made while the app starts isn't lost.
+    func start() {
+        launchTask = Task { [weak self, app, projectDir, appOverrides] in
+            do {
+                let base = try await PluginManager.shared.acquireInstance(
+                    appName: app, projectDir: projectDir, appOverrides: appOverrides)
+                guard let self, !Task.isCancelled else { return }
+                self.load(from: base)
+            } catch {
+                sessionLog("AppPage: \(app) failed to launch: \(error)")
+                self?.onLaunchFailure?(error)
+            }
+        }
+    }
+
+    /// Shows new args: the app gets them as the stdin `args` event and updates the page in
+    /// place. While the app launches there's no page yet, and the launch loads with them.
+    func setArgs(_ newArgs: [String: String]) {
+        guard newArgs != args else { return }
+        args = newArgs
+        guard baseURL != nil else { return }
+        sessionLog("AppPage: sending args to \(app) \(surfaceID.uuidString.prefix(4)): \(args)")
+        PluginManager.shared.sendArgs(surfaceID: surfaceID, appName: app, projectDir: projectDir, args: args)
+    }
+
+    /// Follows the app to its current instance: a restarted binary has a new port and token,
+    /// so the page reloads from it. A cheap check, fine to call on every update; nothing
+    /// happens while the app launches, or while it isn't ready (a restart notice comes then).
+    func followInstance() {
+        guard let loaded = baseURL,
+              let current = PluginManager.shared.resolveBaseURL(
+                  appName: app, projectDir: projectDir, appOverrides: appOverrides),
+              current != loaded else { return }
+        load(from: current)
+    }
+
+    /// Ends the session — no more tab messages, and the app drops it (and may go idle) — and
+    /// tears the web view down.
+    func close() {
+        launchTask?.cancel()
+        SurfaceRegistry.shared.appPages.removeValue(forKey: surfaceID)
+        PluginManager.shared.closeTab(surfaceID: surfaceID)
+        if let webView = coordinator.wkWebView {
+            WebView.destroy(webView)
+            coordinator.wkWebView = nil
+        }
+    }
+
+    private func load(from base: URL) {
+        guard let webView = coordinator.wkWebView else { return }
+        baseURL = base
+        let url = PluginManager.constructTabURL(base: base, surfaceID: surfaceID, args: args)
+        sessionLog("AppPage: loading \(app) \(surfaceID.uuidString.prefix(4))")
+        coordinator.currentURL = url
+        WebView.load(url, in: webView)
+    }
+}
