@@ -3,14 +3,9 @@ xcuserdata/
 test/
 /ghostty/
 Deepscape/Frameworks/
-app/preview/dist/ds-preview
-app/notes/dist/ds-notes
-app/statusbar/dist/ds-statusbar
-app/codespace/dist/ds-codespace
+app/*/dist/ds-*
 *.profraw
 Deepscape/BuildInfo.swift
 build/
 build-promote/
 /.claude/settings.local.json
-app/live-wallpapers/dist/ds-live-wallpapers
-app/calendar/dist/ds-calendar
