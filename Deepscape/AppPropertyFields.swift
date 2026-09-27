@@ -2,8 +2,9 @@
 //  AppPropertyFields.swift
 //  Deepscape
 //
-//  The fields for a plugin app's declared `properties`, as the Edit dialog shows them: a
-//  plugin tab's own args, and a surface background's (see `TabEditSheet`). A dumb view
+//  The fields for a plugin app's declared `properties`: a plugin tab's own args in its Edit
+//  dialog (`TabEditSheet`), and a toolbar wallpaper's in the Personalize dialog
+//  (`PersonalizationView`). A dumb view
 //  over a values dictionary; the host injects `loadOptions` to ask the app for a dynamic
 //  enum's choices, keeping this buildable in the DeepscapePreview target.
 //
@@ -52,11 +53,19 @@ struct AppPropertyFields: View {
         return args
     }
 
+    /// Loads each dynamic enum's choices. An empty field takes the first choice, so the
+    /// dropdown names what the app would show for it (and stores it) rather than a blank.
+    /// That changes `values`, which re-runs this — so a field whose choices follow it (a
+    /// pack's wallpapers) loads, and fills, next.
     private func refreshOptions() async {
         for property in properties where property.hasDynamicOptions {
             let options = await loadOptions(property.key, values) ?? []
             if Task.isCancelled { return }
             dynamicOptions[property.key] = options
+            if (values[property.key] ?? "").isEmpty, let first = options.first {
+                values[property.key] = first.value
+                return
+            }
         }
     }
 
@@ -106,19 +115,19 @@ struct AppPropertyFields: View {
         }
     }
 
-    /// A dynamic enum's choices: "Default" (empty — the app picks), the app's list, and the
-    /// current value when the app no longer offers it, so opening the dialog never silently
-    /// changes a setting.
+    /// A dynamic enum's choices: the app's list, plus a blank entry holding the current
+    /// value when the app doesn't offer it (yet to load, or no longer installed). The
+    /// dropdown then shows it empty, and opening the dialog never silently changes the
+    /// setting.
     @ViewBuilder
     private func dynamicChoices(_ property: AppProperty) -> some View {
         let options = dynamicOptions[property.key] ?? []
         let current = values[property.key] ?? ""
-        Text("Default").tag("")
         ForEach(options, id: \.value) { option in
             Text(option.label).tag(option.value)
         }
-        if !current.isEmpty, !options.contains(where: { $0.value == current }) {
-            Text("\(current) (unavailable)").tag(current)
+        if !options.contains(where: { $0.value == current }) {
+            Text("").tag(current)
         }
     }
 

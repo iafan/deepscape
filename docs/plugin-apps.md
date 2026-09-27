@@ -60,7 +60,7 @@ Each entry in `properties` declares one argument a user can edit from a tab's **
 
 A `time` property holds a time of day as `HH:MM`; the dialog shows it as a time picker.
 
-An `enum` without `options` is **dynamic**: the dialog asks the running app for its choices with `GET <base>/options/<key>?<args>`, where `<base>` is the app's root (`http://127.0.0.1:<port>/<token>`) and `<args>` are the dialog's current values. The app answers with a JSON array of `{ "value": …, "label": … }`. The dialog asks again whenever another field changes, so one field's choices can depend on another's value. A **Default** choice (an empty value, leaving the pick to the app) is always offered.
+An `enum` without `options` is **dynamic**: the dialog asks the running app for its choices with `GET <base>/options/<key>?<args>`, where `<base>` is the app's root (`http://127.0.0.1:<port>/<token>`) and `<args>` are the dialog's current values. The app answers with a JSON array of `{ "value": …, "label": … }`. The dialog asks again whenever another field changes, so one field's choices can depend on another's value. An empty field takes the first choice; a value the app doesn't list shows as a blank choice and is kept unless another is picked.
 
 A `path` property is the single declaration that its arg is a filesystem path: Deepscape resolves non-absolute config values relative to the config directory (as the legacy `resolvePathsFor` did), and expands a leading `~` in values typed into the Edit dialog. An app with no `properties` still edits the title only, and may keep `resolvePathsFor` for path resolution.
 
