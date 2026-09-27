@@ -16,7 +16,7 @@
 //
 //  A tab is only ever suspended automatically while it is off screen, past a grace window,
 //  and not using the microphone, camera, or audio. See
-//  docs/internal/webview-memory-based-eviction.md.
+//  docs/internal/tab-suspension.md.
 //
 
 import AppKit

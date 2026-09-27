@@ -5,7 +5,7 @@
 //  Why a web-backed tab's web view (and web content process) was torn down and the tab left
 //  on its open card. Carried on `Tab.suspension`; the open card shows `note` so a tab the app
 //  suspended on its own explains itself instead of looking crashed. See
-//  docs/internal/webview-memory-based-eviction.md.
+//  docs/internal/tab-suspension.md.
 //
 
 import Foundation
