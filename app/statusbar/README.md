@@ -46,7 +46,7 @@ Empty space — fixed width or flexible.
 
 ### `project`
 
-Displays the full project path with a folder icon. Path comes from the `DS_PATH` environment variable.
+Displays the project path with a folder icon, writing a path inside the home folder with a leading `~`. The path is the tab's `path` arg (**Project folder** in its Edit dialog).
 
 | Param   | Default  | Description |
 |---------|----------|-------------|
@@ -62,7 +62,7 @@ Shows the current git branch name (or short hash if detached) with a branch icon
 
 ### `git-stats`
 
-Shows uncommitted file count, insertions, and deletions. Displays a checkmark when the working tree is clean. Cached for 500ms.
+Shows uncommitted file count, insertions, and deletions. Displays a checkmark when the working tree is clean, and "No git repository" when the folder isn't a git work tree (or doesn't exist). Cached for 500ms.
 
 | Param       | Default   | Description              |
 |-------------|-----------|--------------------------|

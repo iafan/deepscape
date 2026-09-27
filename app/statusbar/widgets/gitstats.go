@@ -44,6 +44,13 @@ func (w *gitStatsWidget) Render(ctx RenderContext) string {
 }
 
 func (w *gitStatsWidget) render(ctx RenderContext) string {
+	// Status first: it fails when the folder isn't a git work tree (or doesn't exist), which
+	// must not read as a clean one. Muted like the project widget's path.
+	status, err := RunGit(ctx.ProjectDir, "status", "--porcelain", "-uall")
+	if err != nil {
+		return `<div class="w" style="color:var(--deepscape-text-secondary);padding:0 8px;white-space:nowrap">No git repository</div>`
+	}
+
 	var totalFiles, totalIns, totalDel int
 
 	if out, err := RunGit(ctx.ProjectDir, "diff", "--shortstat"); err == nil {
@@ -61,11 +68,9 @@ func (w *gitStatsWidget) render(ctx RenderContext) string {
 	}
 
 	var untracked int
-	if out, err := RunGit(ctx.ProjectDir, "status", "--porcelain", "-uall"); err == nil {
-		for _, line := range strings.Split(out, "\n") {
-			if strings.HasPrefix(line, "?? ") {
-				untracked++
-			}
+	for _, line := range strings.Split(status, "\n") {
+		if strings.HasPrefix(line, "?? ") {
+			untracked++
 		}
 	}
 
