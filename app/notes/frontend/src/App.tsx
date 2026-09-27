@@ -17,7 +17,7 @@ function App() {
     const md = editor.getMarkdown()
     if (md === lastSavedRef.current) return
     lastSavedRef.current = md
-    fetch('save', {
+    return fetch('save', {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain' },
       body: md,
@@ -52,6 +52,19 @@ function App() {
         editor.commands.focus('start')
       })
   }, [editor])
+
+  // The tab's args changed (see argsMessage in main.go): save unsaved edits to the
+  // file being left, then reload on the new args.
+  useEffect(() => {
+    if (!editor) return
+    const onMessage = async (e: MessageEvent) => {
+      if (e.data?.type !== 'args') return
+      await save(editor)
+      location.replace('?' + e.data.query)
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [editor, save])
 
   // Set up initial auto-save timer
   useEffect(() => {

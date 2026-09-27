@@ -34,6 +34,10 @@ final class SurfaceRegistry {
     /// Plugin webview coordinators. A plugin's backing instance is shared app-wide, so
     /// its coordinator must be reachable regardless of which window hosts the surface.
     var pluginCoordinators: [UUID: WebView.Coordinator] = [:]
+    /// Plugin views whose launch task (`TabViewStore` view creation) hasn't navigated yet. The
+    /// task loads the page itself, from the surface's latest args, so `updateView` leaves these
+    /// alone — else a view created and updated in one pass (a duplicated tab) loads twice.
+    var pluginLaunchesPending: Set<UUID> = []
     /// Live match-info state for an in-progress find, keyed by surface id.
     var searchStates: [UUID: SearchState] = [:]
 
@@ -140,6 +144,16 @@ final class SurfaceRegistry {
         guard let coordinator = pluginCoordinators[surfaceID],
               let webView = coordinator.wkWebView else { return }
         webView.evaluateJavaScript("window.postMessage(\(json),'*')")
+    }
+
+    /// Save args a plugin app sent for one of its surfaces (its stdout `args` event) on the
+    /// tab in whichever window currently hosts it. Dropped if no window references it.
+    func savePluginArgs(surfaceID: UUID, appName: String, args: [String: String]) {
+        guard let host = hostController(forSurface: surfaceID) else {
+            sessionLog("SurfaceRegistry: args from \(appName) for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
+            return
+        }
+        host.applyPluginArgs(args, app: appName, forSurface: surfaceID)
     }
 
     // MARK: - Routing

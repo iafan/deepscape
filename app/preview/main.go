@@ -9,6 +9,7 @@ import (
 	"html"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -184,6 +185,17 @@ func emitTabMessage(tab string, message map[string]string) {
 	fmt.Println(string(b))
 }
 
+// argsMessage tells a tab's page that the tab's args changed. The page reloads
+// itself on the new query (`location.replace`): its content is built from the
+// args at load, and Deepscape leaves the page's URL to the page.
+func argsMessage(args map[string]string) map[string]string {
+	q := url.Values{}
+	for k, v := range args {
+		q.Set(k, v)
+	}
+	return map[string]string{"type": "args", "query": q.Encode()}
+}
+
 func emitStatus(status string) {
 	emitJSON(map[string]string{"status": status})
 }
@@ -230,6 +242,8 @@ pre {
 <pre id="content">%s</pre>
 <script>
 window.addEventListener('message', function(e) {
+  // The tab's args changed: reload on them (see argsMessage in main.go).
+  if (e.data && e.data.type === 'args') { location.replace('?' + e.data.query); return; }
   if (e.data && e.data.type === 'fetch' && e.data.url) {
     fetch(e.data.url).then(r => r.text()).then(t => {
       document.getElementById("content").innerHTML = t;
@@ -269,6 +283,8 @@ iframe {
   var loading = false;
 
   window.addEventListener('message', function(e) {
+    // The tab's args changed: reload on them (see argsMessage in main.go).
+    if (e.data && e.data.type === 'args') { location.replace('?' + e.data.query); return; }
     if (!(e.data && e.data.type === 'fetch' && e.data.url)) return;
     if (loading) return;
     loading = true;
@@ -522,12 +538,19 @@ func main() {
 		scanner := bufio.NewScanner(os.Stdin)
 		for scanner.Scan() {
 			var ev struct {
-				Event string `json:"event"`
-				Tab   string `json:"tab"`
+				Event string            `json:"event"`
+				Tab   string            `json:"tab"`
+				Args  map[string]string `json:"args"`
 			}
-			if json.Unmarshal(scanner.Bytes(), &ev) == nil && ev.Event == "close" {
+			if json.Unmarshal(scanner.Bytes(), &ev) != nil {
+				continue
+			}
+			switch ev.Event {
+			case "close":
 				srv.removeSession(ev.Tab)
 				emitInfo(fmt.Sprintf("closed session %s", ev.Tab))
+			case "args":
+				emitTabMessage(ev.Tab, argsMessage(ev.Args))
 			}
 		}
 		// EOF — Deepscape exited

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -67,7 +68,22 @@ func (s *server) getOrCreateSession(uuid string, args map[string]string) *sessio
 
 	projectDir := args["path"]
 
+	widgetCfg := args["widgets"]
+	font := args["font"]
+	if font == "" {
+		font = `"SF Compact Display", sans-serif`
+	}
+	fontSize := args["fontSize"]
+	if fontSize == "" {
+		fontSize = "15"
+	}
+
+	// A known session takes the page's args too: the page reloads on its tab's new
+	// args (see argsMessage), so they can differ from the ones it started with.
 	if sess, ok := s.sessions[uuid]; ok {
+		sess.widgets = widgets.ParseWidgetConfig(widgetCfg)
+		sess.font = font
+		sess.fontSize = fontSize
 		if sess.ctx.ProjectDir != projectDir {
 			sess.ctx.ProjectDir = projectDir
 			if sess.watcher != nil {
@@ -77,16 +93,6 @@ func (s *server) getOrCreateSession(uuid string, args map[string]string) *sessio
 			s.setupWatcher(uuid, sess)
 		}
 		return sess
-	}
-
-	widgetCfg := args["widgets"]
-	font := args["font"]
-	if font == "" {
-		font = `"SF Compact Display", sans-serif`
-	}
-	fontSize := args["fontSize"]
-	if fontSize == "" {
-		fontSize = "15"
 	}
 
 	sess := &session{
@@ -132,6 +138,17 @@ func emitTabMessage(tab string, message map[string]string) {
 	defer stdoutMu.Unlock()
 	b, _ := json.Marshal(map[string]any{"tab": tab, "message": message})
 	fmt.Println(string(b))
+}
+
+// argsMessage tells a tab's page that the tab's args changed. The page reloads
+// itself on the new query (`location.replace`): its content is built from the
+// args at load, and Deepscape leaves the page's URL to the page.
+func argsMessage(args map[string]string) map[string]string {
+	q := url.Values{}
+	for k, v := range args {
+		q.Set(k, v)
+	}
+	return map[string]string{"type": "args", "query": q.Encode()}
 }
 
 func emitStatus(status string) {
@@ -235,11 +252,18 @@ func main() {
 		scanner := bufio.NewScanner(os.Stdin)
 		for scanner.Scan() {
 			var ev struct {
-				Event string `json:"event"`
-				Tab   string `json:"tab"`
+				Event string            `json:"event"`
+				Tab   string            `json:"tab"`
+				Args  map[string]string `json:"args"`
 			}
-			if json.Unmarshal(scanner.Bytes(), &ev) == nil && ev.Event == "close" {
+			if json.Unmarshal(scanner.Bytes(), &ev) != nil {
+				continue
+			}
+			switch ev.Event {
+			case "close":
 				srv.removeSession(ev.Tab)
+			case "args":
+				emitTabMessage(ev.Tab, argsMessage(ev.Args))
 			}
 		}
 		httpSrv.Shutdown(context.Background())

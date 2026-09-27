@@ -51,12 +51,16 @@ Each entry in `properties` declares one argument a user can edit from a tab's **
 |---------------|----------|-------------|
 | `key`         | string   | The `args` key this property reads and writes. |
 | `label`       | string   | Field label; defaults to `key`. |
-| `type`        | string   | `string` (default), `path`, `bool`, `number`, or `enum`. |
+| `type`        | string   | `string` (default), `path`, `bool`, `number`, `enum`, or `time`. |
 | `default`     | string   | Seed value when the tab has no value for `key` yet. |
 | `placeholder` | string   | Placeholder shown while the field is empty. |
-| `options`     | string[] | Allowed values for an `enum` field. |
+| `options`     | object[] | Choices for an `enum` field, each `{ "value": …, "label": … }`: the stored value and the text shown for it. Omit them to have the app supply the choices (see below). |
 | `required`    | bool     | When true, the dialog blocks OK while the field is blank. |
 | `help`        | string   | One-line hint shown beneath the field. |
+
+A `time` property holds a time of day as `HH:MM`; the dialog shows it as a time picker.
+
+An `enum` without `options` is **dynamic**: the dialog asks the running app for its choices with `GET <base>/options/<key>?<args>`, where `<base>` is the app's root (`http://127.0.0.1:<port>/<token>`) and `<args>` are the dialog's current values. The app answers with a JSON array of `{ "value": …, "label": … }`. The dialog asks again whenever another field changes, so one field's choices can depend on another's value. A **Default** choice (an empty value, leaving the pick to the app) is always offered.
 
 A `path` property is the single declaration that its arg is a filesystem path: Deepscape resolves non-absolute config values relative to the config directory (as the legacy `resolvePathsFor` did), and expands a leading `~` in values typed into the Edit dialog. An app with no `properties` still edits the title only, and may keep `resolvePathsFor` for path resolution.
 
@@ -80,11 +84,14 @@ The app should handle `SIGTERM` gracefully.
 {"status":"error","message":"failed to start: port 9100 in use"}
 {"status":"error","tab":"ABC-123","message":"file not found: /path/to/file.md"}
 {"message":{"type":"fetch","url":"raw"},"tab":"ABC-123"}
+{"args":{"key":"value"},"tab":"ABC-123"}
 ```
 
 Errors are app-wide by default. The app may include a `tab` field to report a tab-specific error.
 
 Tab messages (`message` + `tab`) push data to a specific tab's WebView. Deepscape forwards the `message` payload via `window.postMessage()`. The web app listens for `message` events and acts on the payload. This replaces per-tab SSE connections, avoiding WebKit's per-origin connection limit.
+
+Saved args (`args` + `tab`) replace a tab's arguments, as if they were edited in its **Edit…** dialog — typically settings the user picked in the app's own page. `args` is the complete new set, and the tab keeps them across launches. Only a tab running the sending app is changed. The tab then updates as after any edit: the app receives the `args` stdin event, which confirms the save.
 
 ### Stdin Events
 
@@ -97,6 +104,26 @@ Deepscape writes newline-delimited JSON events to the app's stdin:
 | Event   | Description |
 |---------|-------------|
 | `close` | A tab was closed. The `tab` field contains the tab UUID. The app should clean up the corresponding session. |
+| `args`  | A tab's arguments changed — edited in its **Edit…** dialog or a config file, or saved by the app (see Stdout Events). `args` holds the complete new set. Every app must handle it: see [Applying new arguments](#applying-new-arguments). |
+
+```json
+{"event":"args","tab":"abc-123","args":{"key":"value"}}
+```
+
+### Applying new arguments
+
+When a tab's arguments change, Deepscape doesn't reload the tab or touch its URL; it only sends the app the `args` event. The app applies the new arguments to its session and tells the page with a tab message, and the page brings its own URL up to date, so a later reload (⌘R, or WebKit restarting the page) loads the new arguments rather than the old ones:
+
+- **Update in place** — the page applies the new state, then rewrites its query with `history.replaceState(history.state, '', '?' + query)`. Suited to a page that has something to keep, such as an animation or unsaved work.
+- **Reload** — the page calls `location.replace('?' + query)`, reloading on the new arguments without adding a history entry. The simplest correct handler, for a page built from its arguments at load:
+
+```js
+window.addEventListener('message', e => {
+  if (e.data && e.data.type === 'args') location.replace('?' + e.data.query);
+});
+```
+
+Here the app sends `{"type":"args","query":"key=value"}`, with `query` the new arguments encoded as a URL query. A page that reloads for the same tab reaches a session the app already holds, so the app should take the arguments from the reloaded page's URL.
 
 When stdin reaches EOF, Deepscape has exited (including via `kill -9`). The app should shut down immediately.
 

@@ -230,7 +230,7 @@ class TabViewStore {
         // assigned at runtime by PluginManager, which change on every binary restart.
         // The Surface doesn't capture these, so two equal Surface values can map to
         // different URLs. Let the .plugin case below resolve the current URL and
-        // reload only if it actually differs.
+        // reload only if the instance changed.
         if oldSurface == surface {
             switch surface.app {
             case .plugin: break
@@ -298,20 +298,39 @@ class TabViewStore {
             }
 
         case .plugin(let name):
+            // Still launching: its task navigates with the args recorded below.
+            guard !reg.pluginLaunchesPending.contains(key) else { break }
             guard let coordinator = reg.coordinators[key],
                   let webView = coordinator.wkWebView,
                   let baseURL = PluginManager.shared.resolveBaseURL(
                       appName: name, projectDir: projectDir, appOverrides: appOverrides
                   ) else { return }
             let newURL = PluginManager.constructTabURL(base: baseURL, surfaceID: key, args: surface.args)
-            if coordinator.currentURL != newURL {
-                sessionLog("TabViewStore: updating plugin URL for \(tab.title): \(newURL.absoluteString)")
-                coordinator.currentURL = newURL
-                WebView.load(newURL, in: webView)
+            // The same app instance keeps its page: changed args are piped to the app (the stdin
+            // `args` event), which updates the page and has the page rewrite its own URL's query.
+            // So only the base is compared — the query is the page's, and may differ from
+            // `constructTabURL`'s spelling of the same args.
+            if let current = coordinator.currentURL, Self.withoutQuery(current) == Self.withoutQuery(newURL) {
+                if oldSurface.args != surface.args {
+                    sessionLog("TabViewStore: sending args to plugin \(tab.title): \(surface.args)")
+                    PluginManager.shared.sendArgs(surfaceID: key, appName: name, projectDir: projectDir, args: surface.args)
+                }
+                break
             }
+            // A new instance (a restarted binary's port and token) or none loaded yet.
+            sessionLog("TabViewStore: updating plugin URL for \(tab.title): \(newURL.absoluteString)")
+            coordinator.currentURL = newURL
+            WebView.load(newURL, in: webView)
         }
 
         reg.cachedSurfaces[key] = surface
+    }
+
+    /// A URL with its query removed: what a plugin tab's URL is apart from its args.
+    private static func withoutQuery(_ url: URL) -> URL? {
+        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        components?.query = nil
+        return components?.url
     }
 
     /// The directory a terminal should start in. The user's explicit `initialDir`
@@ -800,15 +819,18 @@ class TabViewStore {
             reg.pluginCoordinators[surfaceID] = coordinator
             attachMediaObserver(coordinator, surfaceID: surfaceID)
 
-            // Launch plugin asynchronously and navigate once ready
-            let args = surface.args
+            // Launch plugin asynchronously and navigate once ready, with the surface's args as
+            // of then: an edit during the launch lands in `cachedSurfaces` (see `updateView`).
+            reg.pluginLaunchesPending.insert(surfaceID)
             Task {
+                defer { self.reg.pluginLaunchesPending.remove(surfaceID) }
                 do {
                     let baseURL = try await PluginManager.shared.acquireInstance(
                         appName: name,
                         projectDir: self.projectDir,
                         appOverrides: self.appOverrides
                     )
+                    let args = self.reg.cachedSurfaces[surfaceID]?.args ?? surface.args
                     let tabURL = PluginManager.constructTabURL(base: baseURL, surfaceID: surfaceID, args: args)
                     if let webView = coordinator.wkWebView {
                         coordinator.currentURL = tabURL

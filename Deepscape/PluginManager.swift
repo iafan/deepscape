@@ -212,6 +212,27 @@ class PluginManager {
         resolveApp(name: appName, projectDir: projectDir)?.properties ?? []
     }
 
+    /// The choices for a dynamic `enum` property (`AppProperty.hasDynamicOptions`), asked of
+    /// the app at `<base>/options/<key>?<args>` — the args being the dialog's current values,
+    /// so a choice list can follow another field. Launches the app if needed; nil when it
+    /// can't be reached or doesn't answer with a list.
+    func fetchOptions(appName: String, key: String, args: [String: String], projectDir: String?,
+                      appOverrides: [String: AppOverride]?) async -> [AppProperty.Option]? {
+        do {
+            let base = try await acquireInstance(appName: appName, projectDir: projectDir,
+                                                 appOverrides: appOverrides)
+            var components = URLComponents(url: base.appendingPathComponent("options/\(key)"),
+                                           resolvingAgainstBaseURL: false)
+            components?.queryItems = args.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
+            guard let url = components?.url else { return nil }
+            let (data, _) = try await URLSession.shared.data(from: url)
+            return try JSONDecoder().decode([AppProperty.Option].self, from: data)
+        } catch {
+            sessionLog("PluginManager: options for \(appName).\(key) failed: \(error)")
+            return nil
+        }
+    }
+
     // MARK: - App Registry
 
     private func cacheKey(appName: String, projectDir: String?) -> String {
@@ -328,6 +349,16 @@ class PluginManager {
             if let payload = try? JSONSerialization.data(withJSONObject: message),
                let jsonStr = String(data: payload, encoding: .utf8) {
                 SurfaceRegistry.shared.postPluginMessage(surfaceID: surfaceUUID, json: jsonStr)
+            }
+            return
+        }
+
+        // Args the app asks to save for one of its surfaces (e.g. settings picked in the page).
+        // Carries the sending app's name so it can only write its own tabs' args.
+        if let args = json["args"] as? [String: String], let tab = json["tab"] as? String,
+           let surfaceUUID = UUID(uuidString: tab) {
+            if let appName = instances[key]?.registration.name {
+                SurfaceRegistry.shared.savePluginArgs(surfaceID: surfaceUUID, appName: appName, args: args)
             }
             return
         }
@@ -518,7 +549,15 @@ class PluginManager {
         }
     }
 
-    private func writeStdin(_ message: [String: String], key: String) {
+    /// Send a tab's changed args to its app (the stdin `args` event). Every app handles it: the
+    /// tab isn't reloaded, so the app updates the open page, which rewrites its own URL.
+    func sendArgs(surfaceID: UUID, appName: String, projectDir: String?, args: [String: String]) {
+        guard let key = resolvedKeys[cacheKey(appName: appName, projectDir: projectDir)],
+              instances[key] != nil else { return }
+        writeStdin(["event": "args", "tab": surfaceID.uuidString.lowercased(), "args": args], key: key)
+    }
+
+    private func writeStdin(_ message: [String: Any], key: String) {
         guard let instance = instances[key],
               let pipe = instance.process.standardInput as? Pipe else { return }
         if let data = try? JSONSerialization.data(withJSONObject: message),

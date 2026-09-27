@@ -186,6 +186,22 @@ extension WindowController {
         }
     }
 
+    /// Save args a plugin app asked to keep for its surface's tab, just as the Edit dialog's
+    /// submit does — so the app gets them echoed back as the stdin `args` event, confirming
+    /// the save. Ignored unless the tab runs that app, so one app can't rewrite another's tab.
+    func applyPluginArgs(_ args: [String: String], app: String, forSurface surfaceID: UUID) {
+        for group in rootPane.allGroups {
+            guard let i = group.tabs.firstIndex(where: { $0.surfaceID == surfaceID }) else { continue }
+            guard case .plugin(let name) = group.tabs[i].surface?.app, name == app else {
+                sessionLog("WindowController: args from \(app) ignored — surface \(surfaceID.uuidString.prefix(4)) isn't its tab")
+                return
+            }
+            sessionLog("WindowController: save plugin tab [\(group.tabs[i].title)] args=\(args)")
+            group.tabs[i].updateSurface { $0.args = args }
+            return
+        }
+    }
+
     /// Auto-reveal a browser tab's URL bar when its live page has navigated away from the
     /// tab's initial (seed) URL — e.g. a login/redirect landed somewhere other than the
     /// configured URL — so the user can see and correct where they are. One-directional:
@@ -321,7 +337,7 @@ extension WindowController {
                   case let properties = PluginManager.shared.properties(appName: name, projectDir: initialDir),
                   !properties.isEmpty {
             // A plugin tab with declared properties edits Title + one field per property,
-            // reading and writing the surface's args. Writing new args reloads the tab (see
+            // reading and writing the surface's args. New args are piped to the running app (see
             // TabViewStore.updateView). A plugin without properties falls through to titleOnly.
             let onPluginSubmit: (String, Bool, [String: String]) -> Void = { [weak group] newTitle, autoTitle, args in
                 guard let group,
@@ -331,11 +347,19 @@ extension WindowController {
                 group.tabs[i].autoTitle = autoTitle
                 group.tabs[i].updateSurface { $0.args = args }
             }
+            // Dynamic enum choices come from the running app (see `AppPropertyFields`).
+            let projectDir = initialDir
+            let appOverrides = tabViewStore?.appOverrides
+            let loadOptions: (String, String, [String: String]) async -> [AppProperty.Option]? = { app, key, values in
+                await PluginManager.shared.fetchOptions(appName: app, key: key, args: values,
+                                                        projectDir: projectDir, appOverrides: appOverrides)
+            }
             SheetPresenter.present(on: window) { dismiss in
                 TabEditSheet(
-                    mode: .plugin(properties: properties, values: tab.surface?.args ?? [:]),
+                    mode: .plugin(app: name, properties: properties, values: tab.surface?.args ?? [:]),
                     title: tab.title, autoTitle: tab.autoTitle,
                     currentTitle: PaneBuilder.defaultTitle(forKind: .plugin(name)),
+                    loadOptions: loadOptions,
                     onPluginSubmit: onPluginSubmit,
                     dismiss: dismiss
                 )

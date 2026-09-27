@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -130,6 +131,17 @@ func emitTabMessage(tab string, message map[string]string) {
 	fmt.Println(string(b))
 }
 
+// argsMessage tells a tab's page that the tab's args changed. The page reloads
+// itself on the new query (`location.replace`): its content is built from the
+// args at load, and Deepscape leaves the page's URL to the page.
+func argsMessage(args map[string]string) map[string]string {
+	q := url.Values{}
+	for k, v := range args {
+		q.Set(k, v)
+	}
+	return map[string]string{"type": "args", "query": q.Encode()}
+}
+
 func emitStatus(status string) {
 	emitJSON(map[string]string{"status": status})
 }
@@ -243,11 +255,18 @@ func main() {
 		scanner := bufio.NewScanner(os.Stdin)
 		for scanner.Scan() {
 			var ev struct {
-				Event string `json:"event"`
-				Tab   string `json:"tab"`
+				Event string            `json:"event"`
+				Tab   string            `json:"tab"`
+				Args  map[string]string `json:"args"`
 			}
-			if json.Unmarshal(scanner.Bytes(), &ev) == nil && ev.Event == "close" {
+			if json.Unmarshal(scanner.Bytes(), &ev) != nil {
+				continue
+			}
+			switch ev.Event {
+			case "close":
 				srv.removeSession(ev.Tab)
+			case "args":
+				emitTabMessage(ev.Tab, argsMessage(ev.Args))
 			}
 		}
 		httpSrv.Shutdown(context.Background())

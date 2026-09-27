@@ -63,6 +63,7 @@
 			membershipExceptions = (
 				AboutWindow.swift,
 				AppProperty.swift,
+				AppPropertyFields.swift,
 				Assets.xcassets,
 				BuildDescriptor.swift,
 				BuildInfo.swift,
