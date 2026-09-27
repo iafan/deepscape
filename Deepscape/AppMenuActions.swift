@@ -137,10 +137,6 @@ final class AppMenuActions: NSObject, NSMenuItemValidation, NSMenuDelegate {
 
     @objc func showLayoutTree(_ sender: Any?) { LayoutTreeWindowController.shared.show() }
 
-    // MARK: - Window menu
-
-    @objc func toggleWindowZoom(_ sender: Any?) { keyController()?.toggleZoom() }
-
     // MARK: - Help menu
 
     @objc func previewTheme(_ sender: Any?) {
@@ -173,7 +169,6 @@ final class AppMenuActions: NSObject, NSMenuItemValidation, NSMenuDelegate {
         #selector(windowLayoutCopy(_:)), #selector(windowLayoutPaste(_:)),
         #selector(tabLayoutExport(_:)), #selector(tabLayoutImport(_:)),
         #selector(tabLayoutCopy(_:)), #selector(tabLayoutPaste(_:)),
-        #selector(toggleWindowZoom(_:)),
     ]
 
     private static let needsSelectedTab: Set<Selector> = [

@@ -25,8 +25,6 @@ class AppSettings {
     let topEdgeGlow = Setting(key: "topEdgeGlow")
     let leaderKeyModifier = Setting(key: "leaderKeyModifier")
     let zoomSize = Setting(key: "zoomSize")
-    let zoomAnimate = Setting(key: "zoomAnimate")
-    let zoomLightbox = Setting(key: "zoomLightbox")
     let highlightWhenNavigating = Setting(key: "highlightWhenNavigating")
     let showNavigationCursor = Setting(key: "showNavigationCursor")
     let visualizeDragAreas = Setting(key: "visualizeDragAreas")

@@ -377,7 +377,7 @@
     ]
   },
   {
-    "name": "Window Zoom (􀪗 Enter)",
+    "name": "Detached Window (􀪗 Enter)",
     "settings": [
       {
         "key": "zoomSize",
@@ -388,20 +388,6 @@
         "unit": "%",
         "minValue": 60,
         "maxValue": 100
-      },
-      {
-        "key": "zoomAnimate",
-        "name": "Animate",
-        "description": "Smoothly animate the window resize.",
-        "control": "toggle",
-        "default": true
-      },
-      {
-        "key": "zoomLightbox",
-        "name": "Lightbox",
-        "description": "Dim other windows with a semi-transparent overlay.",
-        "control": "toggle",
-        "default": true
       }
     ]
   },

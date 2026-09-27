@@ -40,29 +40,7 @@ this file already combines them as `case .browser, .plugin:`.
 **Fix:** Combine into `case .browser, .plugin:` and use `tab.app` in the debug message to
 distinguish, consistent with the rest of the file.
 
-## 4. WindowController: `toggleZoom` duplicates animate/non-animate block
-
-**File:** `WindowController.swift`, lines 511–549
-
-Both the "unzoom" branch (lines 518–525) and the "zoom" branch (lines 540–547) contain
-identical animate-vs-non-animate logic. The only difference is the target frame variable
-(`savedFrame` vs `expandedFrame`).
-
-**Fix:** Compute `targetFrame` and the debug message in each branch, then do the animate/non-animate
-dispatch once at the end of the function:
-
-```swift
-if animate {
-    NSAnimationContext.runAnimationGroup { ctx in
-        ctx.duration = 0.25
-        window.animator().setFrame(targetFrame, display: true)
-    }
-} else {
-    window.setFrame(targetFrame, display: true)
-}
-```
-
-## 5. WindowController: toolbar-hidden logic duplicated in `toggleToolbar` and `apply`
+## 4. WindowController: toolbar-hidden logic duplicated in `toggleToolbar` and `apply`
 
 **File:** `WindowController.swift`, lines 156–162 and 574–580
 
@@ -83,7 +61,7 @@ The only difference is optional chaining (`window?.` in `apply` vs `window.` in 
 **Fix:** Extract a `applyToolbarHiddenState()` method that contains the if/else and call it
 from both sites.
 
-## 6. WindowController: traffic lights toggle loop appears 3 times
+## 5. WindowController: traffic lights toggle loop appears 3 times
 
 **File:** `WindowController.swift`, lines 169–171, 193–195, and 586–588
 
@@ -101,7 +79,7 @@ private func setTrafficLightsHidden(_ hidden: Bool) {
 }
 ```
 
-## 7. WindowController: `applyTabsDiff` Phase 1 and Phase 2 construct Tab identically
+## 6. WindowController: `applyTabsDiff` Phase 1 and Phase 2 construct Tab identically
 
 **File:** `WindowController.swift`, lines 397–410 and 415–428
 
@@ -121,12 +99,12 @@ let makeTab = { (id: UUID, i: Int, key: String) -> Tab in
 Phase 1 becomes `result[i] = makeTab(oldTab.id, i, key)` and Phase 2 becomes
 `result[i] = makeTab(oldTabs[i].id, i, newKeys[i])`.
 
-## 8. DeepscapeApp: same `guard let controller` duplicated 8 times
+## 7. DeepscapeApp: same `guard let controller` duplicated 8 times
 
 **File:** `DeepscapeApp.swift`, lines 146–196
 
 Every menu command handler (Zoom In, Zoom Out, Actual Size, Find, Find Next, Find Previous,
-Use Selection for Find, Toggle Window Zoom) repeats the same guard:
+Use Selection for Find) repeats the same guard:
 
 ```swift
 guard let controller = WindowController.allControllers.first(where: { $0.window === NSApp.keyWindow }) else { return }
@@ -146,7 +124,7 @@ private func withKeyWindowController(_ body: (WindowController) -> Void) {
 Each button body becomes a one-liner, e.g.:
 `withKeyWindowController { $0.zoomCommand = ZoomCommand(kind: .zoomIn) }`
 
-## 9. PluginManager: ~15 lines of identical instance-spawn logic in two functions
+## 8. PluginManager: ~15 lines of identical instance-spawn logic in two functions
 
 **File:** `PluginManager.swift`, lines 122–152 (`acquireInstance`) and 438–465 (`restartInstance`)
 
@@ -159,7 +137,7 @@ call `waitForReady`, call `startWatchingBinary`. The only post-spawn difference 
 that encapsulates the shared sequence. Both callers invoke it; `restartInstance` adds the
 notification call afterward.
 
-## 10. PluginManager: override-lookup pattern duplicated in two public methods
+## 9. PluginManager: override-lookup pattern duplicated in two public methods
 
 **File:** `PluginManager.swift`, lines 89–92 and 163–165
 
@@ -174,7 +152,7 @@ if let override = appOverrides?[appName], let url = URL(string: override.url) {
 **Fix:** Extract a `overrideURL(appName:appOverrides:) -> URL?` helper. Minor deduplication
 but centralizes override resolution so future changes (validation, logging) happen in one place.
 
-## 11. ConfigSyncManager: `loadConfig` + `applyDefaultWindowFrame` duplicated in two branches
+## 10. ConfigSyncManager: `loadConfig` + `applyDefaultWindowFrame` duplicated in two branches
 
 **File:** `ConfigSyncManager.swift`, lines 191–207
 
@@ -201,7 +179,7 @@ if isNew || isChanged {
 }
 ```
 
-## 12. TabBar: two near-identical Capsule branches
+## 11. TabBar: two near-identical Capsule branches
 
 **File:** `TabBar.swift`, lines 91–101
 
@@ -216,12 +194,12 @@ The highlight-color and fallback branches build a `Capsule()` with the same
 **Fix:** Use a single `Capsule()` with a `Group` or `@ViewBuilder` that conditionally applies
 the fill style, sharing the common modifiers.
 
-## 13. TerminalApp: config-loading sequence duplicated in `init` and `reloadConfig`
+## 12. TerminalApp: config-loading sequence duplicated in `init` and `reloadConfig`
 
 **Resolved:** `TerminalApp.makeConfig(variant:)` builds every config — the base config in
 `init` and `reloadConfig`, and the per-variant theme configs.
 
-## 14. TerminalApp: `Unmanaged<TerminalContainer>` unwrap repeated 5 times in `action_cb`
+## 13. TerminalApp: `Unmanaged<TerminalContainer>` unwrap repeated 5 times in `action_cb`
 
 **File:** `TerminalApp.swift`, lines 66, 79, 86, 95, 104
 
@@ -237,7 +215,7 @@ once, then switches on the action tag. Data extraction (e.g., `String(cString:)`
 happen on the callback thread stays outside the async block; the container unwrap + callback
 invocation is unified inside it.
 
-## 15. TerminalApp: `SEARCH_TOTAL` and `SEARCH_SELECTED` cases are near-identical
+## 14. TerminalApp: `SEARCH_TOTAL` and `SEARCH_SELECTED` cases are near-identical
 
 **File:** `TerminalApp.swift`, lines 91–107
 
@@ -247,10 +225,10 @@ Both cases read a field from the action union, convert it to `Int?` with the sam
 - Field: `search_total.total` vs `search_selected.selected`
 - Callback: `onSearchTotal` vs `onSearchSelected`
 
-**Fix:** Minor — would be naturally resolved by item 14 (single async block). Otherwise,
+**Fix:** Minor — would be naturally resolved by item 13 (single async block). Otherwise,
 these could share a local helper, but the benefit is marginal.
 
-## 16. WindowManager: `createBrowserWindow` and `createTerminalWindow` are identical patterns
+## 15. WindowManager: `createBrowserWindow` and `createTerminalWindow` are identical patterns
 
 **File:** `WindowManager.swift`, lines 90–100
 
@@ -266,7 +244,7 @@ private func createAndActivate(tab: WindowConfig.Tab) {
 }
 ```
 
-## 17. WindowConfig: `parseURL` has an unreachable force-unwrap fallback
+## 16. WindowConfig: `parseURL` has an unreachable force-unwrap fallback
 
 **File:** `WindowConfig.swift`, lines 145–153
 

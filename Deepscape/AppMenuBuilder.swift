@@ -225,7 +225,6 @@ enum AppMenuBuilder {
         let menu = NSMenu(title: "Window")
         responderItem("Minimize", #selector(NSWindow.performMiniaturize(_:)), key: "m", in: menu)
         responderItem("Zoom", #selector(NSWindow.performZoom(_:)), in: menu)
-        item("Toggle Window Zoom (􀪗 Enter)", #selector(AppMenuActions.toggleWindowZoom(_:)), in: menu)
         menu.addItem(.separator())
         responderItem("Bring All to Front", #selector(NSApplication.arrangeInFront(_:)), in: menu)
         // Lets AppKit append and manage the live window list below the standard items.

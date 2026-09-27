@@ -13,7 +13,7 @@ final class WindowPlacementTracker {
     private(set) weak var window: NSWindow?
     /// Most preferred first.
     private(set) var placements: [WindowPlacement] = []
-    /// Whether the window's current frame is a passing state (zoomed, full screen) that
+    /// Whether the window's current frame is a passing state (full screen) that
     /// mustn't be remembered as a placement or overridden by one.
     var isTransient: () -> Bool = { false }
     /// Called whenever `placements` changes (marks the session dirty).

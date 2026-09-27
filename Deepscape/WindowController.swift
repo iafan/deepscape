@@ -340,9 +340,6 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// The path the cached image was loaded from, to avoid redundant disk reads.
     private var personalizationImagePath: String?
     var apps: [String: AppOverride]?
-    var isZoomed = false
-    private var preZoomFrame: NSRect?
-    private var lightboxWindow: NSWindow?
     /// The window's title (see `WindowConfig.title`); nil shows the app name.
     var title: String? {
         didSet { updateWindowTitle() }
@@ -494,7 +491,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         isWindowFocused = window.isKeyWindow
         isFullScreen = window.styleMask.contains(.fullScreen)
         let tracker = WindowPlacementTracker(window: window) { SessionManager.shared.markDirty() }
-        tracker.isTransient = { [weak self] in self?.isZoomed == true || self?.isFullScreen == true }
+        tracker.isTransient = { [weak self] in self?.isFullScreen == true }
         placementTracker = tracker
         configureWindowChrome()
         // The buttons may not be laid out yet on the first pass; recompute now and once the
@@ -534,7 +531,6 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             forName: NSWindow.willCloseNotification, object: window, queue: .main
         ) { [weak self] _ in
             guard let self else { return }
-            self.hideLightbox()
             // Return any detached content this window holds to its placeholder(s) before the
             // tabs are cleared, so closing the detached window brings the content back (skipped
             // during app termination so the session persists both windows for restore).
@@ -820,102 +816,9 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         }
     }
 
-    private func showLightbox() {
-        guard let window, let screen = window.screen ?? NSScreen.main else { return }
-        let overlay = NSWindow(
-            contentRect: screen.frame,
-            styleMask: .borderless,
-            backing: .buffered,
-            defer: false
-        )
-        overlay.backgroundColor = .clear
-        overlay.isOpaque = false
-        overlay.hasShadow = false
-        overlay.level = .normal
-        overlay.ignoresMouseEvents = false
-        overlay.collectionBehavior = [.canJoinAllSpaces, .transient]
-
-        let clickView = LightboxView { [weak self] in
-            self?.toggleZoom()
-        }
-        overlay.contentView = clickView
-
-        overlay.alphaValue = 0
-        overlay.orderFront(nil)
-        lightboxWindow = overlay
-
-        // Ensure expanded window stays above the lightbox
-        window.level = .floating
-
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.5
-            overlay.animator().alphaValue = 1
-        }
-        sessionLog("WindowController: lightbox shown")
-    }
-
-    private func hideLightbox() {
-        guard let overlay = lightboxWindow else { return }
-        lightboxWindow = nil
-        window?.level = alwaysOnTop ? .floating : .normal
-        NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = 0.25
-            overlay.animator().alphaValue = 0
-        }, completionHandler: {
-            overlay.orderOut(nil)
-        })
-        sessionLog("WindowController: lightbox hidden")
-    }
-
-    func toggleZoom() {
-        guard let window else { return }
-        let animate = AppSettings.shared.zoomAnimate.boolValue
-        if isZoomed, let savedFrame = preZoomFrame {
-            isZoomed = false
-            preZoomFrame = nil
-            hideLightbox()
-            if animate {
-                NSAnimationContext.runAnimationGroup { ctx in
-                    ctx.duration = 0.25
-                    window.animator().setFrame(savedFrame, display: true)
-                }
-            } else {
-                window.setFrame(savedFrame, display: true)
-            }
-            sessionLog("WindowController: unzoomed to \(NSStringFromRect(savedFrame))")
-        } else {
-            let visibleFrame = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? window.frame
-            let pct = CGFloat(AppSettings.shared.zoomSize.intValue) / 100.0
-            let w = visibleFrame.width * pct
-            let h = visibleFrame.height * pct
-            let x = visibleFrame.origin.x + (visibleFrame.width - w) / 2
-            let y = visibleFrame.origin.y + (visibleFrame.height - h) / 2
-            let expandedFrame = NSRect(x: x, y: y, width: w, height: h)
-            preZoomFrame = window.frame
-            isZoomed = true
-            if AppSettings.shared.zoomLightbox.boolValue {
-                showLightbox()
-            }
-            if animate {
-                NSAnimationContext.runAnimationGroup { ctx in
-                    ctx.duration = 0.25
-                    window.animator().setFrame(expandedFrame, display: true)
-                }
-            } else {
-                window.setFrame(expandedFrame, display: true)
-            }
-            sessionLog("WindowController: zoomed to \(NSStringFromRect(expandedFrame))")
-        }
-    }
-
     /// Configure the window from `config`. Placements only update what the window remembers;
     /// the caller places it (a new window must wait for SwiftUI's first layout pass).
     func apply(_ config: WindowConfig) {
-        if isZoomed {
-            isZoomed = false
-            preZoomFrame = nil
-            hideLightbox()
-        }
         apps = config.apps
         focusable = config.focusable ?? true
         personalization = config.personalization?.normalized
@@ -940,25 +843,5 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         for observer in focusObservers {
             NotificationCenter.default.removeObserver(observer)
         }
-    }
-}
-
-// MARK: - LightboxView
-
-private class LightboxView: NSView {
-    var onClick: (() -> Void)?
-
-    convenience init(onClick: @escaping () -> Void) {
-        self.init(frame: .zero)
-        self.onClick = onClick
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        NSColor.black.withAlphaComponent(0.7).setFill()
-        dirtyRect.fill()
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        onClick?()
     }
 }

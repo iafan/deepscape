@@ -454,7 +454,7 @@ extension WindowController {
                            styleOverride: source.styleOverride, detachLinkID: link, pane: source.pane)
         // Open the detached window first (referencing the live surfaces) before swapping the
         // source pane, so the surfaces are never unreferenced in between. Centered at the
-        // configured zoom size, matching the "focused mode" this replaces.
+        // configured detached-window size (see `focusWindowFrame`).
         _ = WindowManager.shared.createWindow(liveTab: detached, frame: focusWindowFrame(), profile: profile)
 
         // Replace the source tab's content in place with the placeholder — same tab id,
@@ -604,8 +604,9 @@ extension WindowController {
         }
     }
 
-    /// A centered frame sized at the configured zoom percentage of the active screen — the
-    /// "focused" placement for a detached window (reuses the window-zoom size setting).
+    /// A centered frame sized at the configured percentage of the active screen (`zoomSize`,
+    /// shown as Settings → Detached Window → Size) — the "focused" placement for a detached
+    /// window.
     private func focusWindowFrame() -> NSRect? {
         guard let visible = window?.screen?.visibleFrame ?? NSScreen.main?.visibleFrame else { return nil }
         let pct = CGFloat(AppSettings.shared.zoomSize.intValue) / 100.0
