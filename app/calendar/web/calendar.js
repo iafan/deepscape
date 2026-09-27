@@ -64,7 +64,7 @@
 
   // As a wallpaper, scales the calendar to fill the padded page in its tighter direction —
   // the strip may be any shape — by measuring it at a known font size. A page with no room
-  // (zero size while its view moves between windows) keeps the last size.
+  // (zero size before its first layout, say) keeps the last size.
   const calendarEl = document.querySelector('.calendar');
   function fit() {
     const body = document.body, style = getComputedStyle(body);

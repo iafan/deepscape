@@ -22,7 +22,7 @@ Packs live in `~/.deepscape/live-wallpapers/`. Each pack is either a `.zip` file
 
 A pack holds an `index.html`, a `manifest.json`, and any resources `index.html` refers to by relative path. `index.html` is a complete page on its own: opened directly in a browser, it shows the pack's first wallpaper following the clock.
 
-The page must cope with any window size, including none at all: while a tab moves between windows its view can briefly measure zero wide or tall. A pack that derives its layout from the window's proportions should keep its previous layout until a real size arrives, rather than dividing by zero.
+The page must cope with any window size, including none at all: its view can measure zero wide or tall, for instance before it is first laid out. A pack that derives its layout from the window's proportions should keep its previous layout until a real size arrives, rather than dividing by zero.
 
 `manifest.json` names the pack and lists its wallpapers:
 

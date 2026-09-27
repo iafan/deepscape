@@ -64,10 +64,7 @@ struct TabContentContainerView: NSViewRepresentable {
         }
 
         if container.subviews.first !== child {
-            container.subviews.forEach { $0.removeFromSuperview() }
-            container.addSubview(child)
-            child.frame = container.bounds
-            child.autoresizingMask = [.width, .height]
+            container.host(child)
             // Reset so focus logic re-triggers (e.g. app type changed from .new to .terminal)
             container.currentTabID = nil
             // Re-assert ownership after the transaction settles. A move (esp. group→group in
@@ -166,10 +163,32 @@ class TabContentContainer: NSView {
         guard isLegitimateHost(for: tab) else { return }
         let surface = store.view(for: tab, projectDir: projectDir)
         guard surface.superview !== self else { return }
-        surface.removeFromSuperview()
-        addSubview(surface)
+        host(surface)
+    }
+
+    /// Makes `surface` this container's only child, filling it. While the container has no
+    /// size yet — a pane SwiftUI just created, before its first layout — the surface keeps its
+    /// current size and is fitted once the container gets one: shrinking a live page to 0×0
+    /// would have it lay out for nothing, then again at the real size (a detached tab's page
+    /// went old → 0×0 → old).
+    func host(_ surface: NSView) {
+        subviews.filter { $0 !== surface }.forEach { $0.removeFromSuperview() }
+        if surface.superview !== self {
+            surface.removeFromSuperview()
+            addSubview(surface)
+        }
+        fitSurface()
+    }
+
+    private func fitSurface() {
+        guard !bounds.isEmpty, let surface = subviews.first, surface.frame != bounds else { return }
         surface.frame = bounds
-        surface.autoresizingMask = [.width, .height]
+    }
+
+    /// Sizes the surface on every resize, in place of autoresizing — which, from a surface
+    /// kept at its size in a 0×0 container, would stretch it by the container's whole growth.
+    override func resizeSubviews(withOldSize oldSize: NSSize) {
+        fitSurface()
     }
 
     override var intrinsicContentSize: NSSize {
@@ -188,6 +207,6 @@ class TabContentContainer: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     override func layout() {
-        subviews.first?.frame = bounds
+        fitSurface()
     }
 }
