@@ -1,0 +1,76 @@
+/* Colors and fonts come from Deepscape's theme (deepscape://theme.css, default.css); the
+   fallbacks keep the pages legible when opened outside Deepscape. */
+:root {
+  --muted: var(--deepscape-text-secondary, #888);
+  --rule: color-mix(in srgb, var(--deepscape-fg, #222) 12%, transparent);
+  --accent: var(--deepscape-link, #ff6600);
+}
+body {
+  margin: 0;
+  background: var(--deepscape-bg, #fff); color: var(--deepscape-fg, #222);
+}
+a { color: inherit; text-decoration: none; }
+a:hover { text-decoration: underline; }
+button {
+  font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer;
+}
+.status { margin: 1em 16px; color: var(--muted); }
+.status[hidden] { display: none; }
+.meta { font-size: 0.82em; color: var(--muted); }
+/* Content being replaced — the list on a feed switch, the discussion on another story —
+   while its replacement loads. */
+.stories, .discussion #app { transition: opacity 0.15s; }
+.stale { opacity: 0.5; }
+.domain { color: var(--muted); font-size: 0.82em; }
+
+/* ── List ─────────────────────────────────────────────────── */
+
+.bar {
+  position: sticky; top: 0; z-index: 1;
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 16px;
+  background: var(--deepscape-bg, #fff);
+  border-bottom: 1px solid var(--rule);
+}
+.bar h1 { margin: 0; font-size: 1.05em; white-space: nowrap; }
+.feeds { display: flex; gap: 2px; flex: 1; overflow: hidden; }
+.feed, .refresh, .more {
+  padding: 2px 8px; border-radius: 6px; color: var(--muted); font-size: 0.9em;
+}
+.feed:hover, .refresh:hover, .more:hover { color: var(--deepscape-fg, #222); background: var(--rule); }
+.feed.active { color: var(--deepscape-fg, #222); background: var(--rule); }
+
+.stories { list-style: none; margin: 0; padding: 4px 0; }
+.story {
+  display: flex; gap: 8px; padding: 6px 16px 6px 10px; cursor: pointer;
+  border-left: 3px solid transparent;
+}
+.story:hover { background: color-mix(in srgb, var(--deepscape-fg, #222) 4%, transparent); }
+.story.selected { background: var(--rule); }
+.story.current { border-left-color: var(--accent); }
+.rank { min-width: 2.2em; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.body { min-width: 0; }
+.headline .title { font-weight: 500; }
+.headline .domain { margin-left: 6px; }
+.more { display: block; margin: 4px auto 16px; }
+
+/* ── Discussion ───────────────────────────────────────────── */
+
+.discussion #app { padding: 12px 20px 40px; max-width: 60em; }
+.story-header h1 { margin: 0 0 4px; font-size: 1.3em; line-height: 1.3; }
+.story-header .meta { margin-bottom: 12px; }
+.text { overflow-wrap: anywhere; }
+.text p { margin: 0.5em 0 0; }
+.text a { color: var(--accent); }
+.text pre { white-space: pre-wrap; font-size: 0.9em; }
+.story-text { padding-bottom: 12px; border-bottom: 1px solid var(--rule); }
+
+.thread, .replies { list-style: none; margin: 0; padding: 0; }
+.replies { margin-left: 6px; padding-left: 14px; border-left: 1px solid var(--rule); }
+.comment { margin-top: 14px; }
+.comment .toggle { color: var(--muted); font-family: var(--deepscape-font-mono, monospace); font-size: 0.95em; }
+.comment .author { color: var(--deepscape-fg, #222); font-weight: 500; }
+.comment .text { margin-top: 2px; }
+.hidden-count { display: none; }
+.comment.collapsed > .text, .comment.collapsed > .replies { display: none; }
+.comment.collapsed > .meta .hidden-count { display: inline; }

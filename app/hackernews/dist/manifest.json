@@ -1,0 +1,8 @@
+{
+    "name": "hackernews",
+    "command": "./ds-hackernews",
+    "properties": [
+        { "key": "feed", "label": "Feed", "type": "enum", "options": [{ "value": "top", "label": "Top" }, { "value": "new", "label": "New" }, { "value": "best", "label": "Best" }, { "value": "ask", "label": "Ask" }, { "value": "show", "label": "Show" }], "default": "top" },
+        { "key": "layout", "label": "Layout", "type": "enum", "options": [{ "value": "stacked", "label": "Discussion above article" }, { "value": "columns", "label": "Three columns" }], "default": "stacked", "help": "Where a story's discussion and article open, beside the list" }
+    ]
+}
