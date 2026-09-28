@@ -65,16 +65,13 @@ button {
 .row.selected .meta, .row.selected .domain {
   color: color-mix(in srgb, var(--deepscape-selection-fg, #fff) 70%, transparent);
 }
-/* The open story's bar, in the selection color — it marks the story still showing in the
-   other panes after the selection moves on. */
-.story.current { border-left-color: var(--deepscape-selection-bg, #3478f6); }
 /* A story's comment count, as a bubble. Its size follows --busy (0…1, how many comments,
    set by rescale in list.js) — the column is as wide as the largest bubble, so the titles line
    up. Its color is the text color (--ink); once its last activity is known (.known, set by
    paint), its opacity runs from 100% (--cool 0: a comment within the last minute) to 30%
    (--cool 1: quiet for 12 hours), and until then it's a neutral tint. The count is in the
    background color (--paper), as if cut out of the bubble. A selected row swaps in the
-   selection's colors. */
+   selection's colors; the open story's bubble is solid in them (.story.current). */
 .bubble {
   --busy: 0;
   --cool: 1;
@@ -92,7 +89,6 @@ button {
   color: color-mix(in srgb, var(--ink) 60%, transparent);
   font-size: calc(0.6rem + var(--busy) * 0.33rem); font-weight: 600;
   font-variant-numeric: tabular-nums; line-height: 1;
-  transition: background-color 0.3s, color 0.3s;
 }
 .bubble.known {
   background: color-mix(in srgb, var(--ink) calc(100% - var(--cool) * 70%), transparent);
@@ -101,6 +97,16 @@ button {
 .row.selected .bubble {
   --ink: var(--deepscape-selection-fg, #fff);
   --paper: var(--deepscape-selection-bg, #3478f6);
+}
+/* The open story's bar and bubble — they mark the story showing in the other panes. The bar
+   is in the selection color, or in the selection's text color while the row is selected, so
+   it stays visible against the selection. The bubble is solid in the selection colors once
+   the selection moves on. */
+.story.current { border-left-color: var(--deepscape-selection-bg, #3478f6); }
+.story.current.selected { border-left-color: var(--deepscape-selection-fg, #fff); }
+.story.current:not(.selected) .bubble {
+  background: var(--deepscape-selection-bg, #3478f6);
+  color: var(--deepscape-selection-fg, #fff);
 }
 .body { min-width: 0; }
 .headline .title { font-weight: 500; }
