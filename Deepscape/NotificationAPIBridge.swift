@@ -36,8 +36,8 @@ struct WebNotificationMeta {
 
 final class NotificationAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
     weak var webView: WKWebView?
-    /// The owning coordinator, so an emitted notification reaches the browser surface's
-    /// `onWebNotification` closure (wired in `TabViewStore.wireBrowserCoordinator`).
+    /// The owning coordinator, so an emitted notification reaches the tab surface's
+    /// `onWebNotification` closure (wired in `TabViewStore.wireWebSurface`).
     weak var coordinator: WebView.Coordinator?
 
     static let userScript = WKUserScript(

@@ -635,11 +635,11 @@ enum WebView {
         /// the URL bar's reload go through `reload()`, so both get this gate.
         var onRetryStarted: (() -> Void)?
 
-        /// Open `url` in a new tab instead of the current web view. Installed for
-        /// browser surfaces (see `TabViewStore.createView`); when set, it handles
-        /// `window.open`/`target="_blank"` and middle-/command-clicks on links. Left
-        /// nil for surfaces that should keep loading such links in place (e.g. plugins).
-        /// `background` opens the tab without selecting it (middle-/command-clicks).
+        /// Open `url` in a new tab instead of the current web view. Installed for tab surfaces
+        /// (`TabViewStore.wireWebSurface`); when set, it handles `target="_blank"` and
+        /// middle-/command-clicks on links. Nil on the redirect probe, which keeps loading such
+        /// links in place. `background` opens the tab without selecting it
+        /// (middle-/command-clicks).
         var onOpenNewTab: ((_ url: URL, _ background: Bool) -> Void)?
 
         /// Installed on a throwaway probe surface (see `SilentRedirectProber`): when a
@@ -657,8 +657,8 @@ enum WebView {
 
         /// Open `url` in a new *window* — the explicit "Open Link in New Window" context-menu
         /// action. `sourceFrame` is the originating window's frame (screen coords), so the new
-        /// window can match its size. Installed for browser surfaces; left nil for plugins
-        /// (which keep loading in place). See `contextMenuCanOpenWindow`.
+        /// window can match its size. Installed for tab surfaces; nil on the redirect probe,
+        /// which keeps loading in place. See `contextMenuCanOpenWindow`.
         var onOpenLinkInNewWindow: ((_ url: URL, _ sourceFrame: NSRect?) -> Void)?
 
         /// True while a link context menu offering "Open Link in New Window" is open, set by
@@ -667,41 +667,40 @@ enum WebView {
         /// One-shot: consumed by `createWebViewWith` and cleared when the menu closes.
         var contextMenuCanOpenWindow = false
 
-        /// Handle a real `window.open()` / `target="_blank"` popup (browser surfaces only).
+        /// Handle a real `window.open()` / `target="_blank"` popup (tab surfaces).
         /// The host builds a live web view from the child `configuration` WebKit supplies —
         /// reusing that configuration is what keeps `window.opener` wired, which GIS/OAuth
         /// popups need to relay their result back — hosts it in a new tab (no size) or a new
         /// window (explicit size in `windowFeatures`), and returns it so WebKit drives the
-        /// navigation. Returning nil makes WebKit ignore the open. Left nil for plugins.
+        /// navigation. Returning nil makes WebKit ignore the open. Nil on the redirect probe.
         var onOpenPopup: ((_ configuration: WKWebViewConfiguration, _ windowFeatures: WKWindowFeatures) -> WKWebView?)?
 
-        /// Fired when the page calls `window.close()` (browser surfaces only), so the host
+        /// Fired when the page calls `window.close()` (tab surfaces), so the host
         /// can close the owning tab/window — e.g. an OAuth popup dismissing itself.
         var onClose: (() -> Void)?
 
-        /// Fired (browser surfaces only) when a page's `new Notification(...)` clears the
-        /// per-origin consent gate, so the host emits it into the notification pipeline
-        /// (tab highlight + system banner). `meta` carries the JS notification id (for click
-        /// routing) plus the icon/tag/silent options macOS supports. Wired in
-        /// `TabViewStore.wireBrowserCoordinator`.
+        /// Fired (tab surfaces) when a page's `new Notification(...)` clears the per-origin
+        /// consent gate, so the host emits it into the notification pipeline (tab highlight +
+        /// system banner). `meta` carries the JS notification id (for click routing) plus the
+        /// icon/tag/silent options macOS supports. Wired in `TabViewStore.wireWebSurface`.
         var onWebNotification: ((_ title: String, _ body: String, _ meta: WebNotificationMeta) -> Void)?
 
-        /// Fired (browser surfaces only) when the page raises a JS dialog (alert / confirm /
-        /// prompt). Lets the host highlight the owning tab when it isn't the one in view — a
-        /// dialog on a background tab or a backgrounded window is otherwise invisible until you
-        /// switch to it. Unlike `onWebNotification` this rings the tab only (no system banner);
-        /// wired in `TabViewStore.wireBrowserCoordinator`.
+        /// Fired (tab surfaces) when the page raises a JS dialog (alert / confirm / prompt).
+        /// Lets the host highlight the owning tab when it isn't the one in view — a dialog on
+        /// a background tab or a backgrounded window is otherwise invisible until you switch
+        /// to it. Unlike `onWebNotification` this rings the tab only (no system banner); wired
+        /// in `TabViewStore.wireWebSurface`.
         var onJavaScriptDialogPresented: (() -> Void)?
 
-        /// Fired (browser surfaces only) when a JS dialog is dismissed, so the host can return
-        /// keyboard focus to the owning surface in place (without raising its window). That
-        /// re-focus is what makes its tab the active one and clears the pending-dialog highlight.
-        /// Wired in `TabViewStore.wireBrowserCoordinator`.
+        /// Fired (tab surfaces) when a JS dialog is dismissed, so the host can return keyboard
+        /// focus to the owning surface in place (without raising its window). That re-focus is
+        /// what makes its tab the active one and clears the pending-dialog highlight. Wired in
+        /// `TabViewStore.wireWebSurface`.
         var onJavaScriptDialogDismissed: (() -> Void)?
 
-        /// Fired (browser surfaces only) whenever the page title or URL changes, with an
-        /// auto-title suitable for the tab: the page title, or the URL sans scheme when the
-        /// page has no title. The host applies it only to tabs whose title is auto-managed.
+        /// Fired (tab surfaces) whenever the page title or URL changes, with an auto-title
+        /// suitable for the tab: see `currentAutoTitle`. The host applies it only to tabs
+        /// whose title is auto-managed.
         var onAutoTitle: ((_ title: String) -> Void)?
         /// Fired (browser surfaces only) whenever the live page URL changes, with the web
         /// view's current URL. The host uses it to auto-reveal the URL bar once the page has
@@ -817,7 +816,7 @@ enum WebView {
         }
 
         /// Start relaying page title/URL changes through `onAutoTitle`. Called once, after
-        /// `wkWebView` is set, for browser surfaces only.
+        /// `wkWebView` is set, for every tab surface (`TabViewStore.wireWebSurface`).
         func observeAutoTitle() {
             guard let webView = wkWebView else { return }
             titleObservation = webView.observe(\.title, options: [.new]) { [weak self] _, _ in
@@ -1073,6 +1072,20 @@ enum WebView {
                     return
                 }
             }
+            // An app's page stays the app, like a deepscape:// page above: a link the user
+            // clicks to another site opens in a new tab rather than replacing the app's UI. Only
+            // clicks — the app's own navigations (a reload onto a restarted instance's new port)
+            // proceed — and only in the main frame, so the page may embed other sites.
+            if isAppPage, navigationAction.navigationType == .linkActivated,
+               navigationAction.targetFrame?.isMainFrame == true,
+               let current = webView.url, let url = navigationAction.request.url,
+               ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+               !Coordinator.isSameOrigin(url, current), let onOpenNewTab {
+                sessionLog("WebView: link from an app page → new tab \(Coordinator.redactedURL(url))")
+                onOpenNewTab(url, /*background:*/ modifierNewTab)
+                decisionHandler(.cancel, preferences)
+                return
+            }
             // A link to a scheme WebKit can't load (zoommtg://, slack://, mailto:, …) is meant
             // for another app. WebKit would otherwise silently swallow it, so cancel the
             // navigation and ask the user whether to hand it off to the system.
@@ -1102,8 +1115,8 @@ enum WebView {
             // tab lands where a normal new tab would. Three ways a click asks for a new tab:
             // target="_blank" (nil `targetFrame`), middle-click, or command-click. Programmatic
             // `window.open()` (navigationType `.other`) is left to `createWebViewWith`, which
-            // preserves `window.opener` for auth flows. Only for browser surfaces (nil handler
-            // on plugins); a probe surface has no handler either, so it keeps loading in place.
+            // preserves `window.opener` for auth flows. A probe surface has no handler, so it
+            // keeps loading in place.
             if let onOpenNewTab,
                navigationAction.navigationType == .linkActivated,
                navigationAction.targetFrame == nil || modifierNewTab,
@@ -1239,7 +1252,7 @@ enum WebView {
                 sessionLog("WebView: window.open → \(Coordinator.redactedURL(navigationAction.request.url)) features=\(windowFeatures.width.map { "\($0)" } ?? "-")x\(windowFeatures.height.map { "\($0)" } ?? "-")")
                 return onOpenPopup(configuration, windowFeatures)
             }
-            // Plugin surfaces have no popup handler — load in place instead.
+            // An unwired surface (the redirect probe) has no popup handler — load in place.
             if let url = navigationAction.request.url {
                 webView.load(URLRequest(url: url))
             }
@@ -1269,6 +1282,17 @@ enum WebView {
         // MARK: - Navigation Errors
 
         // MARK: - Internal URL Detection
+
+        /// Whether two URLs share an origin: scheme, host and port (a default port counts as
+        /// its scheme's).
+        static func isSameOrigin(_ a: URL, _ b: URL) -> Bool {
+            func port(_ url: URL) -> Int? {
+                url.port ?? ["http": 80, "https": 443][url.scheme?.lowercased() ?? ""]
+            }
+            return a.scheme?.lowercased() == b.scheme?.lowercased()
+                && a.host?.lowercased() == b.host?.lowercased()
+                && port(a) == port(b)
+        }
 
         /// Schemes WebKit can load itself (web content) or that the app handles internally.
         /// Anything else — zoommtg://, slack://, msteams://, mailto:, tel:, … — is a link

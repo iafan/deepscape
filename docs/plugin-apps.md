@@ -215,6 +215,10 @@ Hot reload only applies to managed instances. External overrides (via `apps`) ar
 
 A tab whose title is automatic — not set in its config or its **Edit…** dialog — shows the page's title (`document.title`) once it has one, and follows it as it changes, as a browser tab does. Until then, and for a page without a title, it shows the app's name.
 
+## Links and pop-ups
+
+An app's page behaves like a page in a browser tab. A link it opens with `target="_blank"`, a middle- or ⌘-click, and the link context menu's **Open Link in New Window** open a new tab or window, and so does a `window.open()` pop-up. `window.close()` closes the tab, web notifications and JavaScript dialogs reach the tab, and printing opens the PDF in a new window. A plain link to another site opens in a new tab too, so the page stays the app's. The page's own navigations — to its other URLs, or a reload — stay in place.
+
 ## Driving other panes
 
 An app's page can load pages — including sites it can't embed in an `<iframe>` — and other app views into panes of their own, with `<a target="name">` links and `window.open(url, "name", features)`. The first open under a name creates the pane (as a tab, a split beside the app, or a window), and later opens reuse it; the name is saved, so it survives relaunches and moving the pane. A `deepscape://app/<name>/?<args>` URL opens an app view. See [Named Targets](webapi/named-targets.md).

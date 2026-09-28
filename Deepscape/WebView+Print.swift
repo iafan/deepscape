@@ -143,7 +143,7 @@ extension WebView.Coordinator {
 
         sessionLog("WebView: exporting print PDF → \(pdfURL.path)")
         // Open the saved PDF in a new Deepscape browser window (WKWebView renders PDFs natively)
-        // once the async operation finishes. onOpenLinkInNewWindow is wired for browser surfaces;
+        // once the async operation finishes. onOpenLinkInNewWindow is wired for tab surfaces;
         // fall back to the system handler for an unwired surface so the PoC still surfaces the file.
         // runModal runs the operation on a background thread, so `didRun` fires off-main — hop back
         // to the main thread before touching AppKit (creating the window off-main throws).

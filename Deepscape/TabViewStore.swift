@@ -592,16 +592,32 @@ class TabViewStore {
         }
     }
 
-    /// Wire a browser surface's coordinator callbacks and register it. Every routing hop
-    /// goes through `SurfaceRegistry` keyed by `surfaceID`, so it reaches whichever window
-    /// currently hosts the surface (it may have moved), mirroring notification delivery.
-    /// `injectScripts` are inherited by any popup this surface opens.
+    /// Wire a browser surface's coordinator: everything a page in a tab gets
+    /// (`wireWebSurface`), plus what only a browser does — recording visits in the URL history
+    /// and revealing its URL bar once it leaves its initial URL. `injectScripts` are inherited
+    /// by any popup this surface opens.
     func wireBrowserCoordinator(_ coordinator: WebView.Coordinator, surfaceID: UUID,
                                 injectScripts: [URL], profile: Profile) {
-        // A privacy (ephemeral) profile must leave no trace on disk: skip every write to the
-        // persistent URL history — both new visits and title updates. Captured once here from
-        // the surface's own profile, so it's correct wherever the tab is later moved.
-        let recordHistory = !profile.isEphemeral
+        coordinator.onLiveURLChanged = { url in
+            SurfaceRegistry.shared.deliverLiveURL(surfaceID: surfaceID, url: url)
+        }
+        // A privacy (ephemeral) profile must leave no trace on disk, so it records no history.
+        wireWebSurface(coordinator, surfaceID: surfaceID, injectScripts: injectScripts,
+                       profile: profile, recordsHistory: !profile.isEphemeral)
+    }
+
+    /// Wire what every web page in a tab gets, browser and plugin app alike, and register its
+    /// coordinator: its links and popups open new tabs and windows, `window.close()` closes the
+    /// tab, its notifications and dialogs reach the tab, an auto-titled tab follows its title,
+    /// its media activity is published (`SurfaceMediaStateStore`, torn down in
+    /// `SurfaceRegistry.removeView`), `MemoryGuard` handles its web content process dying, and
+    /// its named-target opens are routed. Every hop goes through `SurfaceRegistry` keyed by
+    /// `surfaceID`, so it reaches whichever window currently hosts the surface (it may have
+    /// moved). `recordsHistory` also records the pages the user visits, and their titles, in
+    /// the URL history; it's decided here from the surface's profile, so it holds wherever the
+    /// tab moves.
+    private func wireWebSurface(_ coordinator: WebView.Coordinator, surfaceID: UUID,
+                                injectScripts: [URL], profile: Profile, recordsHistory: Bool) {
         coordinator.onOpenNewTab = { url, background in
             SurfaceRegistry.shared.openNewTab(fromSurface: surfaceID, url: url, background: background)
         }
@@ -616,7 +632,7 @@ class TabViewStore {
             SurfaceRegistry.shared.closePopup(surfaceID: surfaceID)
         }
         // "Open Link in New Window" (context menu): open a normal browser window on the link,
-        // inheriting this window's browsing session so a privacy tab's new window stays private.
+        // in this surface's profile, so a privacy tab's new window stays private.
         coordinator.onOpenLinkInNewWindow = { url, sourceFrame in
             WindowManager.shared.createBrowserWindow(url: url, title: url.host ?? "Browser",
                                                      profile: profile, matchingFrame: sourceFrame)
@@ -639,47 +655,38 @@ class TabViewStore {
         coordinator.onJavaScriptDialogDismissed = {
             SurfaceRegistry.shared.focusDialogOwner(surfaceID: surfaceID)
         }
-        // Relay page title/URL changes so an auto-titled browser tab re-labels itself, and keep
-        // the stored history title fresh: a real page title updates the entry recorded for its
-        // URL (a no-op if that URL was never explicitly visited, so a redirect/auto-open page's
-        // title can't create an entry). The auto-title fallback is a URL string, so read the web
+        // Relay page title changes so an auto-titled tab re-labels itself, and keep the stored
+        // history title fresh: a real page title updates the entry recorded for its URL (a
+        // no-op if that URL was never explicitly visited, so a redirect/auto-open page's title
+        // can't create an entry). The auto-title fallback is a URL string, so read the web
         // view's actual title rather than the relayed value.
         coordinator.onAutoTitle = { [weak coordinator] title in
             SurfaceRegistry.shared.deliverAutoTitle(surfaceID: surfaceID, title: title)
-            if recordHistory,
+            if recordsHistory,
                let url = coordinator?.wkWebView?.url,
                let pageTitle = coordinator?.wkWebView?.title, !pageTitle.isEmpty {
                 URLHistoryStore.shared.updateTitle(url: url, title: pageTitle)
             }
         }
-        coordinator.onLiveURLChanged = { url in
-            SurfaceRegistry.shared.deliverLiveURL(surfaceID: surfaceID, url: url)
-        }
         // Grow the URL bar's history — but only for pages the user navigated to explicitly (an
         // address-bar / Home / suggestion load, a link click or form submit), never a page-driven
         // redirect or an auto-opened / restored tab. Fired at commit with the URL landed on.
-        coordinator.onExplicitNavigation = { [weak coordinator] url in
-            guard recordHistory else { return }
-            URLHistoryStore.shared.recordVisit(url: url, title: coordinator?.wkWebView?.title)
+        if recordsHistory {
+            coordinator.onExplicitNavigation = { [weak coordinator] url in
+                URLHistoryStore.shared.recordVisit(url: url, title: coordinator?.wkWebView?.title)
+            }
         }
-        coordinator.observeAutoTitle()
-        reg.coordinators[surfaceID] = coordinator
-        wireWebSurface(coordinator, surfaceID: surfaceID)
-    }
-
-    /// Hooks every web-backed tab surface needs, browser and plugin/app alike: publishing its
-    /// mic/camera/audio activity into `SurfaceMediaStateStore` (torn down in
-    /// `SurfaceRegistry.removeView`), letting `MemoryGuard` handle its web content process
-    /// dying, and routing its named-target opens.
-    private func wireWebSurface(_ coordinator: WebView.Coordinator, surfaceID: UUID) {
-        guard let webView = coordinator.wkWebView else { return }
         coordinator.namedTargetBridge.onOpen = { url, name, features in
             SurfaceRegistry.shared.openInTarget(fromSurface: surfaceID, url: url, name: name, features: features)
         }
-        coordinator.mediaObserver = SurfaceMediaObserver(webView: webView, surfaceID: surfaceID)
         coordinator.onWebContentProcessTerminated = {
             MemoryGuard.shared.webContentProcessTerminated(surfaceID: surfaceID)
         }
+        if let webView = coordinator.wkWebView {
+            coordinator.mediaObserver = SurfaceMediaObserver(webView: webView, surfaceID: surfaceID)
+        }
+        coordinator.observeAutoTitle()
+        reg.coordinators[surfaceID] = coordinator
     }
 
     /// Build a live web view for a `window.open()` popup from the child `configuration`
@@ -814,13 +821,10 @@ class TabViewStore {
         case .plugin(let name):
             let page = AppPage(app: name, surfaceID: surfaceID, args: surface.args,
                                projectDir: projectDir, appOverrides: appOverrides)
-            reg.coordinators[surfaceID] = page.coordinator
-            wireWebSurface(page.coordinator, surfaceID: surfaceID)
-            // An auto-titled app tab follows its page's title, as a browser tab does.
-            page.coordinator.onAutoTitle = { title in
-                SurfaceRegistry.shared.deliverAutoTitle(surfaceID: surfaceID, title: title)
-            }
-            page.coordinator.observeAutoTitle()
+            // An app's page records no history: its pages are the app's own, not sites visited.
+            wireWebSurface(page.coordinator, surfaceID: surfaceID, injectScripts: [],
+                           profile: ProfileManager.shared.profile(for: surface.profileKind),
+                           recordsHistory: false)
             page.onLaunchFailure = { [weak container = page.container] error in
                 container?.showError(message: error.localizedDescription, detail: title)
             }
