@@ -54,101 +54,6 @@ enum WebView {
         forMainFrameOnly: false
     )
 
-    private static let injectCSSScript: WKUserScript = {
-        let css = try! String(contentsOf: Bundle.main.url(forResource: "inject", withExtension: "css")!, encoding: .utf8)
-        let escaped = css.replacingOccurrences(of: "\\", with: "\\\\")
-                         .replacingOccurrences(of: "`", with: "\\`")
-                         .replacingOccurrences(of: "$", with: "\\$")
-        return WKUserScript(
-            source: """
-                (function() {
-                    const style = document.createElement('style');
-                    style.textContent = `\(escaped)`;
-                    (document.head || document.documentElement).appendChild(style);
-                })();
-                """,
-            injectionTime: .atDocumentStart,
-            forMainFrameOnly: false
-        )
-    }()
-
-    private static let findHelperScript = WKUserScript(
-        source: """
-            (function() {
-                if (window.deepscapeFindProvider) return;
-
-                let ranges = [];
-                let index = -1;
-                const hlAll = new Highlight();
-                const hlActive = new Highlight();
-                CSS.highlights.set('ds-find', hlAll);
-                CSS.highlights.set('ds-find-active', hlActive);
-
-                function collectRanges(query) {
-                    ranges = [];
-                    index = -1;
-                    hlAll.clear();
-                    hlActive.clear();
-                    if (!query) return;
-                    const lower = query.toLowerCase();
-                    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-                    while (walker.nextNode()) {
-                        const node = walker.currentNode;
-                        const text = node.textContent.toLowerCase();
-                        let start = 0;
-                        while (true) {
-                            const pos = text.indexOf(lower, start);
-                            if (pos === -1) break;
-                            const range = new Range();
-                            range.setStart(node, pos);
-                            range.setEnd(node, pos + query.length);
-                            ranges.push(range);
-                            hlAll.add(range);
-                            start = pos + 1;
-                        }
-                    }
-                }
-
-                function activateIndex(i) {
-                    hlActive.clear();
-                    if (ranges.length === 0) return { total: 0, selected: 0 };
-                    index = ((i % ranges.length) + ranges.length) % ranges.length;
-                    hlActive.add(ranges[index]);
-                    const el = ranges[index].startContainer.parentElement;
-                    if (el) el.scrollIntoView({ block: 'center', behavior: 'instant' });
-                    return { total: ranges.length, selected: index };
-                }
-
-                window.deepscapeFindProvider = {
-                    find: function(query) {
-                        collectRanges(query);
-                        if (ranges.length === 0) return { total: 0, selected: 0 };
-                        return activateIndex(0);
-                    },
-                    findNext: function() {
-                        return activateIndex(index + 1);
-                    },
-                    findPrev: function() {
-                        return activateIndex(index - 1);
-                    },
-                    clear: function() {
-                        if (index >= 0 && index < ranges.length) {
-                            const sel = window.getSelection();
-                            sel.removeAllRanges();
-                            sel.addRange(ranges[index].cloneRange());
-                        }
-                        ranges = [];
-                        index = -1;
-                        hlAll.clear();
-                        hlActive.clear();
-                    },
-                };
-            })();
-            """,
-        injectionTime: .atDocumentEnd,
-        forMainFrameOnly: true
-    )
-
     /// Defines `window.deepscapeDragShield` with `install()` / `remove()`. The host installs
     /// the shield for the duration of a window drag (see `WindowDragView`) and removes it after.
     /// The shield is a fixed, full-viewport, top-most div that captures and swallows every
@@ -221,8 +126,7 @@ enum WebView {
         if sendConsoleMessagesToHost {
             controller.addUserScript(consoleLoggerScript)
         }
-        controller.addUserScript(injectCSSScript)
-        controller.addUserScript(findHelperScript)
+        controller.addUserScript(PageFind.userScript)
         controller.addUserScript(dragShieldScript)
         controller.addUserScript(DeepscapeBridge.userScript)
         controller.addUserScript(FileSystemAPIBridge.userScript)

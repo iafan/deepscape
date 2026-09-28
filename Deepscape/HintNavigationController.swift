@@ -253,7 +253,7 @@ final class HintNavigationController: NSObject, WKScriptMessageHandler {
     /// and paint. Prunes subframes whose `collect` fails (navigated away). `completion` gets the
     /// total, or 0 when nothing is hintable anywhere (overlays are cleared in that case).
     private func recompute(_ completion: ((Int) -> Void)?) {
-        let opts = overlayOptsJSON()
+        let opts = badgeStyleJSON()
         let frames = allFrames()
         var counts = [Int](repeating: 0, count: frames.count)
         var ids = [String?](repeating: nil, count: frames.count)
@@ -339,31 +339,22 @@ final class HintNavigationController: NSObject, WKScriptMessageHandler {
         registry.eval(js, in: frame, completion)
     }
 
-    /// The badge style opts (`{bg,fg,font,fontSize}`) as a JS object literal, from the tab's
-    /// find-match colors at the web view's resolved scheme (`TabContentContainerView` keeps
-    /// `webView.appearance` in sync with the content theme), the regular UI font, and a size
-    /// 0.75× the body size. JSON-encoded so the font stack's quotes can't break the embedding.
-    private func overlayOptsJSON() -> String {
-        let dark = webView?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        let suffix = dark ? "dark" : "light"
+    /// The hint badges' style, `{bg,fg,font,fontSize}`, as a JS object literal: the find-match
+    /// colors (`MatchColors`), the regular UI font, and a size 0.75× the body size.
+    /// JSON-encoded so the font stack's quotes can't break the embedding.
+    private func badgeStyleJSON() -> String {
+        let colors = MatchColors(for: webView)
         let store = SettingsStore.shared
         let baseSize = store.integer(forKey: "typography.fontSizeRegular")
-        let opts: [String: Any] = [
-            "bg": cssHex(store.string(forKey: "colors.matchBg.\(suffix)")),
-            "fg": cssHex(store.string(forKey: "colors.matchFg.\(suffix)")),
+        let style: [String: Any] = [
+            "bg": colors.bg,
+            "fg": colors.fg,
             "font": store.string(forKey: "typography.fontRegular"),
             "fontSize": max(1, Int((Double(baseSize) * 0.75).rounded())),
         ]
-        guard let data = try? JSONSerialization.data(withJSONObject: opts),
+        guard let data = try? JSONSerialization.data(withJSONObject: style),
               let json = String(data: data, encoding: .utf8) else { return "{}" }
         return json
-    }
-
-    /// Reduce a stored color to a bare `#`+hex CSS literal, dropping anything else so the value
-    /// can't break out of the JS it's embedded in. Falls back to a visible color if non-hex.
-    private func cssHex(_ raw: String) -> String {
-        let hex = raw.filter { $0.isHexDigit }
-        return hex.count >= 3 ? "#" + hex : "#888888"
     }
 
     private static func jsonArray(_ values: [String]) -> String {

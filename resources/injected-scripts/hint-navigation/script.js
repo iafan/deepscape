@@ -21,11 +21,9 @@
   // it would double-count every target.
   var FRAME_ID = Math.random().toString(36).slice(2) + "-" + Date.now().toString(36);
 
-  // Badge style, supplied by native (via `collect`) from the tab's resolved theme: find-match
-  // bg/fg, the regular UI font, and a size 0.75× the body size. Fallbacks only apply if a
-  // call ever arrives without them.
-  var theme = { bg: "#fde047", fg: "#000000",
-                font: "ui-monospace,SFMono-Regular,Menlo,monospace", fontSize: 11 };
+  // Badge style, `{bg, fg, font, fontSize}`, supplied by native with every `collect` from the
+  // tab's resolved theme (`HintNavigationController.badgeStyleJSON`).
+  var theme = null;
 
   var HINT_NUDGE = 3;     // px a badge is offset up-left of its target's corner
   var HINT_INSET = 1;     // min px between a badge and the viewport's top/left edge
@@ -266,12 +264,7 @@
     // native can dedup frame handles that resolve to the same document (see FRAME_ID).
     collect: function (opts) {
       try {
-        if (opts) {
-          if (opts.bg) theme.bg = opts.bg;
-          if (opts.fg) theme.fg = opts.fg;
-          if (opts.font) theme.font = opts.font;
-          if (opts.fontSize) theme.fontSize = opts.fontSize;
-        }
+        theme = opts;
         targets = collectTargets();
         //#if DEBUG_EXPLAIN
         post({ type: "explain", url: location.href, targets: lastExplain });

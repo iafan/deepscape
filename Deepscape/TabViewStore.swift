@@ -34,7 +34,7 @@ struct TabNotificationOptions {
 /// See docs/internal/surface-registry-plan.md.
 class TabViewStore {
     /// The shared heap. All storage lives here so surfaces outlive any one window.
-    private let reg = SurfaceRegistry.shared
+    let reg = SurfaceRegistry.shared
 
     /// Window-level state, kept in sync by ContentView.
     var projectDir: String?
@@ -414,183 +414,11 @@ class TabViewStore {
         }
     }
 
-    // MARK: - Find / Search
+    // MARK: - Find / Search (TabViewStore+Find.swift)
 
     /// Called whenever match info changes for a surface. Set by ContentView, which maps
     /// the surface id back to the owning tab for the (tab-keyed) find bar.
     var onSearchMatchInfo: ((_ surfaceID: UUID, _ matchInfo: String?) -> Void)?
-
-    func startSearch(for tab: Tab) {
-        guard case .surface(let surface) = tab.pane else { return }
-        let tabID = surface.id  // the store keys everything by surface id
-        reg.searchStates[tabID] = SurfaceRegistry.SearchState()
-
-        if surface.app == .terminal {
-            guard let container = reg.views[tabID] as? TerminalContainer else { return }
-            container.sendBindingAction("start_search")
-            container.onSearchTotal = { [weak self] total in
-                guard let self else { return }
-                reg.searchStates[tabID]?.total = total
-                self.emitMatchInfo(for: tabID)
-            }
-            container.onSearchSelected = { [weak self] selected in
-                guard let self else { return }
-                reg.searchStates[tabID]?.selected = selected
-                self.emitMatchInfo(for: tabID)
-            }
-        }
-    }
-
-    func updateSearchQuery(for tab: Tab, query: String) {
-        guard case .surface(let surface) = tab.pane else { return }
-        let tabID = surface.id  // the store keys everything by surface id
-        reg.searchStates[tabID] = SurfaceRegistry.SearchState()
-
-        guard !query.isEmpty else {
-            emitMatchInfo(for: tabID)
-            return
-        }
-
-        switch surface.app {
-        case .new, .detachedPlaceholder:
-            break
-        case .browser, .plugin:
-            guard let coordinator = reg.coordinators[tabID],
-                  let webView = coordinator.wkWebView else { return }
-            let escaped = query
-                .replacingOccurrences(of: "\\", with: "\\\\")
-                .replacingOccurrences(of: "'", with: "\\'")
-                .replacingOccurrences(of: "\n", with: "\\n")
-            webView.evaluateJavaScript("window.deepscapeFindProvider.find('\(escaped)')") { [weak self] result, _ in
-                guard let self else { return }
-                let dict = result as? [String: Any]
-                let total = dict?["total"] as? Int ?? 0
-                let selected = dict?["selected"] as? Int
-                reg.searchStates[tabID] = SurfaceRegistry.SearchState(total: total, selected: total > 0 ? selected : nil)
-                self.emitMatchInfo(for: tabID)
-            }
-        case .terminal:
-            guard let container = reg.views[tabID] as? TerminalContainer else { return }
-            container.sendBindingAction("search:\(query)")
-        }
-    }
-
-    func findNext(for tab: Tab, query: String) {
-        guard case .surface(let surface) = tab.pane, !query.isEmpty else { return }
-        let tabID = surface.id  // the store keys everything by surface id
-        switch surface.app {
-        case .new, .detachedPlaceholder:
-            break
-        case .browser, .plugin:
-            guard let coordinator = reg.coordinators[tabID],
-                  let webView = coordinator.wkWebView else { return }
-            webView.evaluateJavaScript("window.deepscapeFindProvider.findNext()") { [weak self] result, _ in
-                guard let self else { return }
-                let dict = result as? [String: Any]
-                let total = dict?["total"] as? Int ?? 0
-                let selected = dict?["selected"] as? Int
-                reg.searchStates[tabID] = SurfaceRegistry.SearchState(total: total, selected: total > 0 ? selected : nil)
-                self.emitMatchInfo(for: tabID)
-            }
-        case .terminal:
-            guard let container = reg.views[tabID] as? TerminalContainer else { return }
-            container.sendBindingAction("navigate_search:next")
-        }
-    }
-
-    func findPrevious(for tab: Tab, query: String) {
-        guard case .surface(let surface) = tab.pane, !query.isEmpty else { return }
-        let tabID = surface.id  // the store keys everything by surface id
-        switch surface.app {
-        case .new, .detachedPlaceholder:
-            break
-        case .browser, .plugin:
-            guard let coordinator = reg.coordinators[tabID],
-                  let webView = coordinator.wkWebView else { return }
-            webView.evaluateJavaScript("window.deepscapeFindProvider.findPrev()") { [weak self] result, _ in
-                guard let self else { return }
-                let dict = result as? [String: Any]
-                let total = dict?["total"] as? Int ?? 0
-                let selected = dict?["selected"] as? Int
-                reg.searchStates[tabID] = SurfaceRegistry.SearchState(total: total, selected: total > 0 ? selected : nil)
-                self.emitMatchInfo(for: tabID)
-            }
-        case .terminal:
-            guard let container = reg.views[tabID] as? TerminalContainer else { return }
-            container.sendBindingAction("navigate_search:previous")
-        }
-    }
-
-    func endSearch(for tab: Tab) {
-        guard case .surface(let surface) = tab.pane else { return }
-        let tabID = surface.id  // the store keys everything by surface id
-        reg.searchStates.removeValue(forKey: tabID)
-
-        switch surface.app {
-        case .new, .detachedPlaceholder:
-            break
-        case .browser, .plugin:
-            guard let coordinator = reg.coordinators[tabID],
-                  let webView = coordinator.wkWebView else { return }
-            webView.evaluateJavaScript("window.deepscapeFindProvider.clear()")
-        case .terminal:
-            guard let container = reg.views[tabID] as? TerminalContainer else { return }
-            container.sendBindingAction("end_search")
-            container.onSearchTotal = nil
-            container.onSearchSelected = nil
-        }
-    }
-
-    func useSelectionForFind(for tab: Tab, completion: @escaping (String?) -> Void) {
-        guard case .surface(let surface) = tab.pane else {
-            completion(nil)
-            return
-        }
-        switch surface.app {
-        case .new, .detachedPlaceholder:
-            completion(nil)
-        case .browser, .plugin:
-            guard let coordinator = reg.coordinators[surface.id],
-                  let webView = coordinator.wkWebView else {
-                completion(nil)
-                return
-            }
-            webView.evaluateJavaScript("window.getSelection().toString()") { result, _ in
-                completion(result as? String)
-            }
-        case .terminal:
-            guard let container = reg.views[surface.id] as? TerminalContainer else {
-                completion(nil)
-                return
-            }
-            let previousCallback = container.onSearchStart
-            container.onSearchStart = { needle in
-                container.onSearchStart = previousCallback
-                completion(needle.isEmpty ? nil : needle)
-            }
-            container.sendBindingAction("search_selection")
-        }
-    }
-
-    private func emitMatchInfo(for surfaceID: UUID) {
-        guard let state = reg.searchStates[surfaceID] else {
-            onSearchMatchInfo?(surfaceID, nil)
-            return
-        }
-        guard let total = state.total else {
-            onSearchMatchInfo?(surfaceID, nil)
-            return
-        }
-        if total == 0 {
-            onSearchMatchInfo?(surfaceID, "Not found")
-        } else if let selected = state.selected {
-            let isTerminal = reg.cachedSurfaces[surfaceID]?.app == .terminal
-            let display = isTerminal ? total - selected : selected + 1
-            onSearchMatchInfo?(surfaceID, "\(display) of \(total)")
-        } else {
-            onSearchMatchInfo?(surfaceID, "\(total) found")
-        }
-    }
 
     /// Wire a browser surface's coordinator: everything a page in a tab gets
     /// (`wireWebSurface`), plus what only a browser does — recording visits in the URL history

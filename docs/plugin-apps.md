@@ -225,9 +225,9 @@ An app's page can load pages — including sites it can't embed in an `<iframe>`
 
 ## Custom Find
 
-Deepscape injects a default text-search implementation into every WebView using the CSS Highlights API. Plugin apps with structured data can provide their own Find implementation for domain-specific search.
+Find (Cmd+F) searches a page's visible text and highlights every match in the search match colors from Settings, the current one in the active match color. Plugin apps with structured data can provide their own Find implementation for domain-specific search.
 
-Define `window.deepscapeFindProvider` before the page finishes loading (e.g. in a module that runs at import time):
+Define `window.deepscapeFindProvider` on the app's page (e.g. in a module that runs at import time):
 
 ```typescript
 window.deepscapeFindProvider = {
@@ -247,7 +247,7 @@ window.deepscapeFindProvider = {
 
 The `selected` value is 0-based. Deepscape's Find bar, keyboard shortcuts (Cmd+G / Cmd+Shift+G), and match count display all work unchanged — they call the provider methods and read the returned values.
 
-When `window.deepscapeFindProvider` is defined, Deepscape skips injecting its default CSS Highlights-based search. Pages without the provider get the default behavior automatically.
+Deepscape looks for the provider each time the Find bar searches or steps, so it can be defined at any point before the user searches. Pages without it get the built-in text search. The provider applies only to plugin app pages; a website in a browser tab always gets the built-in search.
 
 ## Configuration
 

@@ -89,7 +89,12 @@ final class FindCoordinator {
     /// binding rather than by observing the selected tab's query: that value also
     /// changes on a tab switch, which would re-run the search (and re-highlight
     /// matches) in a tab whose find bar was dismissed.
+    ///
+    /// A write that leaves the query as it is changes nothing: Return in the field writes its
+    /// text back through the binding alongside `onSubmit`, and restarting the search there would
+    /// undo the step to the next match.
     func setQuery(_ query: String, for tab: Tab) {
+        guard states[tab.id]?.query != query else { return }
         states[tab.id]?.query = query
         store?.updateSearchQuery(for: tab, query: query)
     }

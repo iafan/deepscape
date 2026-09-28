@@ -99,6 +99,9 @@ final class SurfaceRegistry {
     struct SearchState {
         var total: Int?
         var selected: Int?
+        /// The search stopped at `total` matches; there are more (see the find script's
+        /// `MAX_MATCHES`).
+        var capped = false
     }
 
     /// How long an unreferenced surface stays live before the sweep destroys it. Wide
