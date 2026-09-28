@@ -133,9 +133,10 @@
     }
   }
 
-  // Color a story's bubble by how long it's been quiet: red under a minute, blue at 12 hours
-  // and beyond (--cool in hn.css). On a log scale, so the last hour — where activity matters
-  // most — spans most of the range: 10 minutes is about a third of the way, an hour past half.
+  // Fade a story's bubble by how long it's been quiet: solid under a minute, faintest at 12
+  // hours and beyond (--cool in hn.css). On a log scale, so the last hour — where activity
+  // matters most — spans most of the range: 10 minutes is about a third of the way, an hour
+  // past half.
   const HOT_SECONDS = 60, COLD_SECONDS = 12 * 3600;
   function paint(id) {
     const bubble = list.querySelector(`.story[data-id="${id}"] .bubble`);
