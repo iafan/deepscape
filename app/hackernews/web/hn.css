@@ -1,5 +1,7 @@
 /* Colors and fonts come from Deepscape's theme (deepscape://theme.css, default.css); the
-   fallbacks keep the pages legible when opened outside Deepscape. */
+   fallbacks keep the pages legible when opened outside Deepscape. 1rem is the theme's base
+   font size, so spacing and sizes in rem follow it. */
+html { font-size: var(--deepscape-font-size-regular, 16px); }
 :root {
   --muted: var(--deepscape-text-secondary, #888);
   --rule: color-mix(in srgb, var(--deepscape-fg, #222) 12%, transparent);
@@ -14,7 +16,7 @@ a:hover { text-decoration: underline; }
 button {
   font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer;
 }
-.status { margin: 1em 16px; color: var(--muted); }
+.status { margin: 1em 1rem; color: var(--muted); }
 .status[hidden] { display: none; }
 .meta { font-size: 0.82em; color: var(--muted); }
 /* Content being replaced — the list on a feed switch, the discussion on another story —
@@ -27,50 +29,98 @@ button {
 
 .bar {
   position: sticky; top: 0; z-index: 1;
-  display: flex; align-items: center; gap: 12px;
-  padding: 10px 16px;
+  display: flex; align-items: center; gap: 0.8rem;
+  padding: 0.65rem 1rem;
   background: var(--deepscape-bg, #fff);
   border-bottom: 1px solid var(--rule);
 }
-.bar h1 { margin: 0; font-size: 1.05em; white-space: nowrap; }
-.feeds { display: flex; gap: 2px; flex: 1; overflow: hidden; }
-.feed, .refresh, .more {
-  padding: 2px 8px; border-radius: 6px; color: var(--muted); font-size: 0.9em;
+.feeds { display: flex; gap: 0.125rem; flex: 1; overflow: hidden; }
+.feed, .refresh {
+  padding: 0.125rem 0.5rem; border-radius: 0.4rem; color: var(--muted); font-size: 0.9em;
 }
-.feed:hover, .refresh:hover, .more:hover { color: var(--deepscape-fg, #222); background: var(--rule); }
+.feed:hover, .refresh:hover { color: var(--deepscape-fg, #222); background: var(--rule); }
 .feed.active { color: var(--deepscape-fg, #222); background: var(--rule); }
 
-.stories { list-style: none; margin: 0; padding: 4px 0; }
-.story {
-  display: flex; gap: 8px; padding: 6px 16px 6px 10px; cursor: pointer;
+.stories { list-style: none; margin: 0; padding: 0.25rem 0; }
+/* A row of the list: a story, or More after them. */
+.row {
+  display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 1rem 0.4rem 0.65rem;
+  cursor: default;
   border-left: 3px solid transparent;
+  user-select: none; -webkit-user-select: none;
 }
-.story:hover { background: color-mix(in srgb, var(--deepscape-fg, #222) 4%, transparent); }
-.story.selected { background: var(--rule); }
-.story.current { border-left-color: var(--accent); }
-.rank { min-width: 2.2em; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.row:hover { background: color-mix(in srgb, var(--deepscape-fg, #222) 4%, transparent); }
+/* As tall as a story's two lines — its headline and, at 0.82em, its meta line. */
+.more-row {
+  justify-content: center;
+  min-height: calc(1.82em * var(--deepscape-paragraph-line-height, 1.65));
+  color: var(--muted);
+}
+/* The selected row takes the theme's selection colors, as a native list does; its muted text
+   stays muted, as the selection's text color toned down. */
+.row.selected {
+  background: var(--deepscape-selection-bg, #3478f6);
+  color: var(--deepscape-selection-fg, #fff);
+}
+.row.selected .meta, .row.selected .domain {
+  color: color-mix(in srgb, var(--deepscape-selection-fg, #fff) 70%, transparent);
+}
+/* The open story's bar, in the selection color — it marks the story still showing in the
+   other panes after the selection moves on. */
+.story.current { border-left-color: var(--deepscape-selection-bg, #3478f6); }
+/* A story's comment count, as a bubble. Its size follows --busy (0…1, how many comments,
+   set by rescale in list.js) — the column is as wide as the largest bubble, so the titles line
+   up. Once its last activity is known (.known, set by paint), its color runs from bright red
+   (--cool 0: a comment within the last minute) to blue (--cool 1: quiet for 12 hours), the
+   theme's terminal colors, with the count in the page's background color, as if cut out of
+   the bubble; until then it's neutral. */
+.bubble {
+  --busy: 0;
+  --cool: 1;
+  --min-size: 1.05rem;
+  --max-size: 3.2rem;
+  --size: calc(var(--min-size) + var(--busy) * (var(--max-size) - var(--min-size)));
+  flex: none;
+  width: var(--size); height: var(--size);
+  margin: 0 calc((var(--max-size) - var(--size)) / 2);
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: var(--rule);
+  color: var(--muted);
+  font-size: calc(0.6rem + var(--busy) * 0.33rem); font-weight: 600;
+  font-variant-numeric: tabular-nums; line-height: 1;
+  transition: background-color 0.3s, color 0.3s;
+}
+.bubble.known {
+  background: color-mix(in oklch,
+    var(--deepscape-terminal-ansi-4, #3465a4) calc(var(--cool) * 100%),
+    var(--deepscape-terminal-ansi-9, #ef2929));
+  color: var(--deepscape-bg, #fff);
+}
 .body { min-width: 0; }
 .headline .title { font-weight: 500; }
-.headline .domain { margin-left: 6px; }
-.more { display: block; margin: 4px auto 16px; }
+.headline .domain { margin-left: 0.4rem; }
 
 /* ── Discussion ───────────────────────────────────────────── */
 
-.discussion #app { padding: 12px 20px 40px; max-width: 60em; }
-.story-header h1 { margin: 0 0 4px; font-size: 1.3em; line-height: 1.3; }
-.story-header .meta { margin-bottom: 12px; }
+.discussion #app { padding: 0.8rem 1.3rem 2.6rem; max-width: 60em; }
+.story-header h1 { margin: 0 0 0.25rem; font-size: 1.3em; line-height: 1.3; }
+.story-header .meta { margin-bottom: 0.8rem; }
 .text { overflow-wrap: anywhere; }
 .text p { margin: 0.5em 0 0; }
 .text a { color: var(--accent); }
 .text pre { white-space: pre-wrap; font-size: 0.9em; }
-.story-text { padding-bottom: 12px; border-bottom: 1px solid var(--rule); }
+.story-text { padding-bottom: 0.8rem; border-bottom: 1px solid var(--rule); }
+.story-url a { color: var(--accent); overflow-wrap: anywhere; font-size: 0.9em; }
 
 .thread, .replies { list-style: none; margin: 0; padding: 0; }
-.replies { margin-left: 6px; padding-left: 14px; border-left: 1px solid var(--rule); }
-.comment { margin-top: 14px; }
+.replies { margin-left: 0.4rem; padding-left: 0.9rem; border-left: 1px solid var(--rule); }
+.comment { margin-top: 0.9rem; padding: 0.5rem 0; }
+/* Threads — the top-level comments — sit further apart than replies within one. */
+.thread > .comment { margin-top: 1.8rem; }
 .comment .toggle { color: var(--muted); font-family: var(--deepscape-font-mono, monospace); font-size: 0.95em; }
-.comment .author { color: var(--deepscape-fg, #222); font-weight: 500; }
-.comment .text { margin-top: 2px; }
+.comment .author { font-weight: 500; }
+.comment .text { margin-top: 0.25rem; }
 .hidden-count { display: none; }
 .comment.collapsed > .text, .comment.collapsed > .replies { display: none; }
 .comment.collapsed > .meta .hidden-count { display: inline; }

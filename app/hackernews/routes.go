@@ -61,6 +61,7 @@ func resolve(args map[string]string) pageConfig {
 //	static/<file>                the pages' own scripts and styles
 //	api/stories?feed=&page=      one page of a feed, as JSON
 //	api/discussion?id=           a story and its comment tree, as JSON
+//	api/last-comment?id=         when a story last got a comment, as JSON
 //	<uuid>/?<args>               the app's tab
 //	<uuid>/save?<args>           saves args over the tab's own (the list's feed switcher)
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -76,6 +77,8 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.handleStories(w, r)
 	case first == "api" && rest == "discussion":
 		s.handleDiscussion(w, r)
+	case first == "api" && rest == "last-comment":
+		s.handleLastComment(w, r)
 	case rest == "":
 		s.handlePage(w, r, first)
 	case rest == "save":
@@ -143,6 +146,21 @@ func (s *server) handleDiscussion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, tree)
+}
+
+// handleLastComment answers `{"last": <unix seconds>}`, 0 when the story has no comments.
+func (s *server) handleLastComment(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.URL.Query().Get("id"))
+	if err != nil {
+		http.Error(w, "bad id", http.StatusBadRequest)
+		return
+	}
+	last, err := s.hn.lastComment(r.Context(), id)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	writeJSON(w, map[string]int64{"last": last})
 }
 
 func (s *server) handleStatic(w http.ResponseWriter, r *http.Request, file string) {

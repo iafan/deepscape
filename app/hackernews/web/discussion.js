@@ -72,15 +72,21 @@
       hn.timeAgo(story.created_at_i),
       hn.plural(count, 'comment'),
     ].filter(Boolean).join(' · ');
-    app.replaceChildren(
+    // The story's own text (Ask HN, Show HN); a link-only story shows the address it links to.
+    const body = story.text
+      ? el('div', { class: 'story-text text' }, sanitize(story.text))
+      : story.url && el('div', { class: 'story-text story-url' }, el('a', { href: story.url }, story.url));
+    // Filtered: replaceChildren inserts a null or false argument as the text "null"/"false".
+    app.replaceChildren(...[
       el('header', { class: 'story-header' },
         el('h1', {}, el('a', { class: 'title', href: articleURL }, story.title || '')),
         el('div', { class: 'meta' },
           story.url && el('span', { class: 'domain' }, hn.domain(story.url)),
           story.url && ' · ', meta, ' · ',
           el('a', { href: hn.itemURL(story.id) }, 'on Hacker News'))),
-      story.text ? el('div', { class: 'story-text text' }, sanitize(story.text)) : null,
-      el('ol', { class: 'thread' }, ...(story.children || []).map(comment).filter(Boolean)));
+      body,
+      el('ol', { class: 'thread' }, ...(story.children || []).map(comment).filter(Boolean)),
+    ].filter(Boolean));
   }
 
   // Every link opens into the article pane; a modified click keeps its ordinary meaning.

@@ -68,12 +68,15 @@ type client struct {
 	lists map[string]cached[[]int]
 	items map[int]cached[*story]
 	trees map[int]cached[json.RawMessage]
+	// lasts holds each story's latest comment time (unix seconds; 0 for none).
+	lasts map[int]cached[int64]
 }
 
 const (
 	listTTL = time.Minute
 	itemTTL = 5 * time.Minute
 	treeTTL = time.Minute
+	lastTTL = time.Minute
 )
 
 func newClient() *client {
@@ -82,6 +85,7 @@ func newClient() *client {
 		lists: map[string]cached[[]int]{},
 		items: map[int]cached[*story]{},
 		trees: map[int]cached[json.RawMessage]{},
+		lasts: map[int]cached[int64]{},
 	}
 }
 
@@ -146,6 +150,37 @@ func (c *client) discussion(ctx context.Context, id int) (json.RawMessage, error
 	c.trees[id] = cached[json.RawMessage]{raw, time.Now().Add(treeTTL)}
 	c.mu.Unlock()
 	return raw, nil
+}
+
+// lastComment returns when story `id` last got a comment, at any depth (unix seconds), or 0
+// when it has none. Neither Firebase nor Algolia's story record carries it — Algolia's
+// `updated_at` is its own refresh time — so it's the story's newest comment, from Algolia's
+// by-date search.
+func (c *client) lastComment(ctx context.Context, id int) (int64, error) {
+	c.mu.Lock()
+	if hit, ok := c.lasts[id]; ok && time.Now().Before(hit.expires) {
+		c.mu.Unlock()
+		return hit.value, nil
+	}
+	c.mu.Unlock()
+
+	var res struct {
+		Hits []struct {
+			CreatedAt int64 `json:"created_at_i"`
+		} `json:"hits"`
+	}
+	url := fmt.Sprintf("%ssearch_by_date?tags=comment,story_%d&hitsPerPage=1&attributesToRetrieve=created_at_i", algoliaBase, id)
+	if err := c.fetch(ctx, url, &res); err != nil {
+		return 0, err
+	}
+	var last int64
+	if len(res.Hits) > 0 {
+		last = res.Hits[0].CreatedAt
+	}
+	c.mu.Lock()
+	c.lasts[id] = cached[int64]{last, time.Now().Add(lastTTL)}
+	c.mu.Unlock()
+	return last, nil
 }
 
 func (c *client) list(ctx context.Context, list string) ([]int, error) {

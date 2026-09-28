@@ -23,8 +23,9 @@ The pages (`web/`) are embedded into the binary, so rebuild after changing them.
 
 - `<uuid>/?<args>` serves the page for the tab's view. A click in the list calls `window.open` twice: `deepscape://app/hackernews/?view=discussion&item=<id>` into the target `discussion`, then the article URL into `article`, placed with `x-deepscape-of=discussion`. A story without a URL (Ask HN) opens only its discussion. Links in a discussion open into `article` too.
 - The backend fetches feeds from the official API (`hacker-news.firebaseio.com`) and each discussion's whole comment tree from Algolia's mirror (`hn.algolia.com`), caching both briefly. Comment HTML is rebuilt from an allow-list of HN's own formatting before it's shown.
+- Each row's bubble shows the story's comment count. Its size follows the count on a square-root scale against the busiest story in the list; its color, once `api/last-comment` answers, runs from bright red (a comment within the last minute) to blue (quiet for 12 hours), on a log scale of time — the theme's terminal colors 9 and 4, with the count in the page's background color. The time comes from the story's newest comment on Algolia (one small request per story, so each bubble colors as its answer arrives), or its posting when it has none.
 - Pages are built from their args. The list takes another feed, and a discussion pane another story, in place — the content on screen dims until the new one replaces it — and writes the new args into its own URL; any other change of args reloads the page. Sessions are keyed by surface UUID and rebuilt from the page URL on every load, so the app keeps no per-tab state of its own; it reports `idle` once the last tab closes.
 
 ## Keys (list)
 
-`j`/`k` or ↓/↑ select a story, Enter or `o` opens it, `r` reloads the feed.
+`j`/`k` or ↓/↑ select a story, Enter or `o` opens it, `r` reloads the feed. The last row, More, is selected and opened the same way, and loads the next page.
