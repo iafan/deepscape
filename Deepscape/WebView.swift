@@ -357,6 +357,7 @@ enum WebView {
             coordinator?.setStatus(LinkHoverBridge.statusText(for: href), from: .linkHover)
         }
         config.userContentController.add(coordinator.linkHoverBridge, contentWorld: .page, name: LinkHoverBridge.handlerName)
+        coordinator.isAppPage = appPage
         coordinator.namedTargetBridge.trustsAppPage = appPage
         config.userContentController.add(coordinator.namedTargetBridge, contentWorld: .page, name: NamedTargetBridge.handlerName)
         // Hint navigation (all frames): the handler lives in the isolated hint world so the page
@@ -492,6 +493,8 @@ enum WebView {
         /// Set at creation from the resolved configuration; read when handling HTTP auth so
         /// credentials aren't written to the shared persistent store.
         var usesEphemeralStore = false
+        /// Whether this is a plugin app's page (see `createWebView(appPage:)`). Set at creation.
+        var isAppPage = false
         let downloadManager = DownloadManager()
         let bridge = DeepscapeBridge()
         let fileSystemBridge = FileSystemAPIBridge()
@@ -853,12 +856,14 @@ enum WebView {
         /// already loaded (so no KVO change would otherwise fire).
         func emitAutoTitle() { fireAutoTitle() }
 
-        /// The auto-title the page currently yields: its title, or the URL sans scheme.
-        /// nil when there is no web view / URL yet.
+        /// The auto-title the page currently yields: its title, or the URL sans scheme. An app
+        /// page yields only a real title — its URL is the app's loopback address, which means
+        /// nothing to the user — so an untitled one keeps the app's name. nil when there is no
+        /// web view / title yet.
         var currentAutoTitle: String? {
             guard let webView = wkWebView else { return nil }
             if let pageTitle = webView.title, !pageTitle.isEmpty { return pageTitle }
-            if let url = webView.url { return Coordinator.titleSansScheme(url) }
+            if !isAppPage, let url = webView.url { return Coordinator.titleSansScheme(url) }
             return nil
         }
 

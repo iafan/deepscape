@@ -46,7 +46,8 @@ extension WindowController {
     }
 
     /// Insert `newGroup` beside `group` along `orientation` — after it, or before it when
-    /// `leading`. Shared by `splitGroup` and named-target panes (`createTarget`).
+    /// `leading`. Shared by `splitGroup` and named-target panes that join a split inside a
+    /// tab (`createTarget`).
     func insertGroup(_ newGroup: TabGroup, beside group: TabGroup, orientation: PaneOrientation,
                      leading: Bool = false) {
         if case .splitChild(let parent, let index)? = locateGroup(group), parent.orientation == orientation {
@@ -66,43 +67,54 @@ extension WindowController {
     }
 
     /// Split a *tab's content* (not the pane): subdivide the tab identified by `tabID`
-    /// into a nested pane tree that lives inside that one tab. The tab's current surface
-    /// moves (live, no reload) into the first sub-pane; a blank pane is added beside it
-    /// and focused. Only meaningful for a surface tab; a subdivided tab is split further
-    /// via its sub-panes' own pane menus.
+    /// into a nested pane tree that lives inside that one tab, with a blank pane beside its
+    /// surface, focused. See `splitTab(id:in:orientation:adding:leading:)`.
     func splitTab(id tabID: UUID, in group: TabGroup, orientation: PaneOrientation) {
+        // The new pane is the Browser/Terminal chooser.
+        let blank = Tab(title: "New Tab", surface: Surface(content: .new))
+        guard let newGroup = splitTab(id: tabID, in: group, orientation: orientation, adding: blank) else { return }
+        activeGroupID = newGroup.id
+    }
+
+    /// Subdivide the tab identified by `tabID` into a split inside that one tab: its current
+    /// surface moves (live, no reload) into one sub-pane, and `newTab` fills a pane beside it
+    /// — after it, or before it when `leading`. Returns the new pane's group; nil unless the
+    /// tab is a single surface (a subdivided tab is split further via its sub-panes). Shared
+    /// by the tab menu's split (a blank pane) and named-target panes (`createTarget`).
+    @discardableResult
+    func splitTab(id tabID: UUID, in group: TabGroup, orientation: PaneOrientation,
+                  adding newTab: Tab, leading: Bool = false) -> TabGroup? {
         guard let index = group.tabs.firstIndex(where: { $0.id == tabID }),
-              case .surface(let surface) = group.tabs[index].pane else { return }
+              case .surface(let surface) = group.tabs[index].pane else { return nil }
         let tab = group.tabs[index]
 
         // Child panes start in the default chrome state (top tab bar, default size,
         // visible) rather than inheriting the parent tab's toolbar settings.
-        // Child A adopts the tab's current surface, moved live so nothing reloads: the
-        // surface value (and its stable id) moves into the leaf tab, and the store keys
+        // The content pane adopts the tab's current surface, moved live so nothing reloads:
+        // the surface value (and its stable id) moves into the leaf tab, and the store keys
         // the live view by that surface id, so no view transfer is needed. It also carries
         // the tab's title (and its auto/user-chosen state) — the content's label belongs on
         // the leaf that now holds it.
         let leafTab = Tab(title: tab.title, autoTitle: tab.autoTitle, surface: surface)
-        let childA = TabGroup(tabs: [leafTab])
-        // Child B is a fresh blank pane (Browser/Terminal chooser).
-        let childB = TabGroup(tabs: [Tab(title: "New Tab", surface: Surface(content: .new))])
+        let contentGroup = TabGroup(tabs: [leafTab])
+        let newGroup = TabGroup(tabs: [newTab])
 
         group.tabs[index].pane = .split(SplitNode(
             orientation: orientation,
-            children: [.group(childA), .group(childB)],
+            children: leading ? [.group(newGroup), .group(contentGroup)] : [.group(contentGroup), .group(newGroup)],
             ratios: nil
         ))
         // The outer tab is now a container, not the surface it used to be. Its label moved
-        // to the leaf (child A), so reset it to the default container title rather than
-        // leaving the old surface title duplicated on both the container and its leaf.
+        // to the leaf, so reset it to the default container title rather than leaving the
+        // old surface title duplicated on both the container and its leaf.
         group.tabs[index].title = PaneBuilder.defaultContainerTitle
         group.tabs[index].autoTitle = true
 
-        activeGroupID = childB.id
         observeGroups()
         rootPaneToken = UUID()
         appliedRoot = nil
         sessionLog("WindowController: split tab \(tab.title) \(orientation)")
+        return newGroup
     }
 
     /// The single-tab group that `wrapGroup`'s "Wrap in Group" inserts around a container

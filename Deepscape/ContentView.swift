@@ -57,7 +57,10 @@ struct ContentView: View, ThemeResolvingHost {
                     tabViewStore.updateView(for: tab, projectDir: windowController.initialDir)
                 }
             }
-            .onChange(of: windowController.tabs) { _, _ in syncStore() }
+            // Every pane's tabs, not just the active pane's: a tab changed while its pane is in
+            // the background — new args from a named-target open, or saved by its app — must
+            // reach its live view now, not when the pane is next clicked.
+            .onChange(of: windowController.allTabs) { _, _ in syncStore() }
             .onChange(of: windowController.rootPaneToken) { _, _ in syncStore() }
             .onChange(of: windowController.findCommand) { _, command in
                 guard let command, let tab = selectedTab else { return }

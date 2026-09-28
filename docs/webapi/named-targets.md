@@ -53,7 +53,7 @@ a comma-separated list:
 | Feature | Meaning |
 |---------|---------|
 | `x-deepscape-tab` | A new tab beside the opener. The default. |
-| `x-deepscape-split=right`, `=left`, `=above`, `=below` | A new pane split beside the opener. |
+| `x-deepscape-split=right`, `=left`, `=above`, `=below` | A new pane beside the opener, splitting the opener's tab. |
 | `x-deepscape-window` | A new window. |
 | `x-deepscape-of=name` | Place the new pane beside the pane named `name` instead of the opener. |
 | `x-deepscape-focus` | Give the pane keyboard focus and make its window the active one, whether the pane is new or not. |
@@ -63,10 +63,15 @@ window.open(url, "detail", "x-deepscape-split=right");
 window.open(url, "source", "x-deepscape-split=below,x-deepscape-of=detail");
 ```
 
+A split divides the opener's tab, not the pane that holds it: the tab's content goes to one
+side and the new pane to the other, both inside that tab, and the tab's neighbors in its tab
+bar stay as they are. When the opener already is one of the panes of a split tab, the new
+pane joins that split beside it, so a page can lay out several panes in a row within one tab.
+
 `x-deepscape-of` names a pane the same way the target does, among the opener's names. The
-new pane goes where that pane is: a split beside it, or a new tab in its tab bar — in its
-window, even when that isn't the opener's. When no pane has that name, the new pane goes
-beside the opener instead. `x-deepscape-window` ignores it.
+new pane goes where that pane is: split beside it the same way, or a new tab in its tab
+bar — in its window, even when that isn't the opener's. When no pane has that name, the new
+pane goes beside the opener instead. `x-deepscape-window` ignores it.
 
 A plain `<a target="name">` link creates its pane as a tab. To place it, keep the link — so
 it still shows its address on hover and opens a new tab on ⌘-click — and open it from a

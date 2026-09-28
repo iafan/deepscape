@@ -816,6 +816,11 @@ class TabViewStore {
                                projectDir: projectDir, appOverrides: appOverrides)
             reg.coordinators[surfaceID] = page.coordinator
             wireWebSurface(page.coordinator, surfaceID: surfaceID)
+            // An auto-titled app tab follows its page's title, as a browser tab does.
+            page.coordinator.onAutoTitle = { title in
+                SurfaceRegistry.shared.deliverAutoTitle(surfaceID: surfaceID, title: title)
+            }
+            page.coordinator.observeAutoTitle()
             page.onLaunchFailure = { [weak container = page.container] error in
                 container?.showError(message: error.localizedDescription, detail: title)
             }

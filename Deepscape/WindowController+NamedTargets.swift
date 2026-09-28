@@ -86,9 +86,27 @@ extension WindowController {
             group.selectedTabID = tab.id
             if features.focus { revealGroup(group, selectTab: tab.id) }
         case .split(let edge):
-            let newGroup = TabGroup(tabs: [tab], toolbarHidden: group.toolbarHidden,
-                                    toolbarStyle: group.toolbarStyle)
-            insertGroup(newGroup, beside: group, orientation: edge.orientation, leading: edge.leading)
+            // The anchor's tab is split, not the pane holding it: the new pane and the anchor
+            // share that tab, leaving the tab's siblings and the window's panes as they are.
+            // An anchor that already is a pane of a split tab (the only tab in its group) gets
+            // a sibling pane in that split instead, rather than a tab bar nested inside it.
+            let newGroup: TabGroup?
+            if group.tabs.count == 1, rootPane.revealPath(to: group)?.isEmpty == false {
+                let sibling = TabGroup(tabs: [tab])
+                insertGroup(sibling, beside: group, orientation: edge.orientation, leading: edge.leading)
+                newGroup = sibling
+            } else if let anchor {
+                newGroup = splitTab(id: group.tabs[anchor.index].id, in: group,
+                                    orientation: edge.orientation, adding: tab, leading: edge.leading)
+            } else {
+                newGroup = nil
+            }
+            guard let newGroup else {
+                // The anchor is gone (or no longer a single surface): a tab keeps the pane.
+                group.tabs.append(tab)
+                group.selectedTabID = tab.id
+                return
+            }
             if features.focus { revealGroup(newGroup, selectTab: tab.id) }
         case .window:
             _ = WindowManager.shared.createWindow(liveTab: tab,

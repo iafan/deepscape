@@ -211,6 +211,10 @@ This happens transparently — no manual window close/reopen needed. Binary chan
 
 Hot reload only applies to managed instances. External overrides (via `apps`) are not watched.
 
+## Tab title
+
+A tab whose title is automatic — not set in its config or its **Edit…** dialog — shows the page's title (`document.title`) once it has one, and follows it as it changes, as a browser tab does. Until then, and for a page without a title, it shows the app's name.
+
 ## Driving other panes
 
 An app's page can load pages — including sites it can't embed in an `<iframe>` — and other app views into panes of their own, with `<a target="name">` links and `window.open(url, "name", features)`. The first open under a name creates the pane (as a tab, a split beside the app, or a window), and later opens reuse it; the name is saved, so it survives relaunches and moving the pane. A `deepscape://app/<name>/?<args>` URL opens an app view. See [Named Targets](webapi/named-targets.md).

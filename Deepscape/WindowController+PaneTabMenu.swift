@@ -179,6 +179,22 @@ extension WindowController {
         group.tabs[i].title = title
     }
 
+    /// The Edit dialog's title placeholder, shown while the title is automatic: what the tab
+    /// shows then — its live page's title (see `WebView.Coordinator.currentAutoTitle`), else
+    /// the kind's default name, or "Group" for a container tab (`Tab.displayTitle`'s fallback).
+    private func autoTitlePlaceholder(for tab: Tab) -> String {
+        if let live = tabViewStore?.coordinator(for: tab.surfaceID)?.currentAutoTitle, !live.isEmpty {
+            return live
+        }
+        return tab.surface.map { PaneBuilder.defaultTitle(forKind: $0.app) } ?? PaneBuilder.defaultContainerTitle
+    }
+
+    /// Relabel a tab just made automatic in the Edit dialog from its live page right away: the
+    /// page is already loaded, so no title change will fire. No-op for a surface without a page.
+    private func pullAutoTitle(forSurface surfaceID: UUID?) {
+        tabViewStore?.coordinator(for: surfaceID)?.emitAutoTitle()
+    }
+
     /// Save args a plugin app asked to keep for its surface's tab, just as the Edit dialog's
     /// submit does — so the app gets them echoed back as the stdin `args` event, confirming
     /// the save. Ignored unless the tab runs that app, so one app can't rewrite another's tab.
@@ -269,11 +285,6 @@ extension WindowController {
             let initialURL = tab.surface?.browser?.initialUrl
             let coordinator = tabViewStore?.coordinator(for: tab.surfaceID)
             let liveURL = coordinator?.displayURL
-            // The live page title when loaded, else the kind's default label as the
-            // placeholder — mirroring the terminal, so an auto-titled browser tab that
-            // hasn't loaded yet still shows "Browser" (what `Tab.displayTitle` renders).
-            let liveTitle = coordinator?.currentAutoTitle ?? ""
-            let browserPlaceholder = liveTitle.isEmpty ? PaneBuilder.defaultTitle(forKind: .browser) : liveTitle
             let onBrowserSubmit: (URL?, String, Bool, Bool) -> Void = { [weak self, weak group] url, title, autoTitle, autoOpen in
                 guard let group,
                       let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
@@ -292,11 +303,7 @@ extension WindowController {
                         if url != nil { $0.browser?.currentUrl = nil }
                     }
                 }
-                // The tab is now auto-managed but the page is already loaded, so no KVO
-                // change will fire — pull the current page title in immediately.
-                if autoTitle {
-                    self?.tabViewStore?.coordinator(for: surfaceID)?.emitAutoTitle()
-                }
+                if autoTitle { self?.pullAutoTitle(forSurface: surfaceID) }
             }
             SheetPresenter.present(on: window) { dismiss in
                 TabEditSheet(
@@ -304,7 +311,7 @@ extension WindowController {
                                    currentURL: liveURL?.absoluteString ?? "",
                                    autoOpen: tab.surface?.browser?.autoOpen ?? false),
                     title: tab.title, autoTitle: tab.autoTitle,
-                    currentTitle: browserPlaceholder,
+                    currentTitle: autoTitlePlaceholder(for: tab),
                     resolveURL: { InputResolver.resolve($0).map { ($0.url, $0.defaultTitle) } },
                     onBrowserSubmit: onBrowserSubmit,
                     dismiss: dismiss
@@ -345,13 +352,14 @@ extension WindowController {
             // A plugin tab with declared properties edits Title + one field per property,
             // reading and writing the surface's args. New args are piped to the running app (see
             // TabViewStore.updateView). A plugin without properties falls through to titleOnly.
-            let onPluginSubmit: (String, Bool, [String: String]) -> Void = { [weak group] newTitle, autoTitle, args in
+            let onPluginSubmit: (String, Bool, [String: String]) -> Void = { [weak self, weak group] newTitle, autoTitle, args in
                 guard let group,
                       let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
                 sessionLog("WindowController: edit plugin tab [\(newTitle)] args=\(args)")
                 group.tabs[i].title = newTitle
                 group.tabs[i].autoTitle = autoTitle
                 group.tabs[i].updateSurface { $0.args = args }
+                if autoTitle { self?.pullAutoTitle(forSurface: group.tabs[i].surfaceID) }
             }
             // Runtime properties come from the running app (see `AppPropertyFields`).
             let projectDir = initialDir
@@ -364,27 +372,24 @@ extension WindowController {
                 TabEditSheet(
                     mode: .plugin(app: name, properties: properties, values: tab.surface?.args ?? [:]),
                     title: tab.title, autoTitle: tab.autoTitle,
-                    currentTitle: PaneBuilder.defaultTitle(forKind: .plugin(name)),
+                    currentTitle: autoTitlePlaceholder(for: tab),
                     loadProperties: loadProperties,
                     onPluginSubmit: onPluginSubmit,
                     dismiss: dismiss
                 )
             }
         } else {
-            let onTitleSubmit: (String, Bool) -> Void = { [weak group] newTitle, autoTitle in
+            let onTitleSubmit: (String, Bool) -> Void = { [weak self, weak group] newTitle, autoTitle in
                 guard let group,
                       let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
                 group.tabs[i].title = newTitle
                 group.tabs[i].autoTitle = autoTitle
+                if autoTitle { self?.pullAutoTitle(forSurface: group.tabs[i].surfaceID) }
             }
-            // The field's placeholder (shown while auto-titled): the surface kind's default
-            // name, or "Group" for a container (split/group) tab — the same label an empty
-            // title resolves to via `Tab.displayTitle`.
-            let placeholderTitle = tab.surface.map { PaneBuilder.defaultTitle(forKind: $0.app) } ?? PaneBuilder.defaultContainerTitle
             SheetPresenter.present(on: window) { dismiss in
                 TabEditSheet(
                     mode: .titleOnly, title: tab.title, autoTitle: tab.autoTitle,
-                    currentTitle: placeholderTitle,
+                    currentTitle: autoTitlePlaceholder(for: tab),
                     onTitleSubmit: onTitleSubmit,
                     dismiss: dismiss
                 )
