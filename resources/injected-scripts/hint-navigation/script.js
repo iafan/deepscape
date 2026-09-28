@@ -27,6 +27,8 @@
   var theme = { bg: "#fde047", fg: "#000000",
                 font: "ui-monospace,SFMono-Regular,Menlo,monospace", fontSize: 11 };
 
+  var HINT_NUDGE = 3;     // px a badge is offset up-left of its target's corner
+  var HINT_INSET = 1;     // min px between a badge and the viewport's top/left edge
   var targets = [];       // elements from the last collect(), awaiting labels
   var hints = [];         // { el, label, tag }
   var host = null;        // shadow-DOM overlay host
@@ -146,7 +148,7 @@
   function css() {
     return ".ds-hint{position:fixed;padding:1px 4px;font:bold " + theme.fontSize + "px/1.2 " + theme.font + ";" +
       "color:" + theme.fg + ";background:" + theme.bg + ";border-radius:3px;" +
-      "box-shadow:0 1px 3px rgba(0,0,0,.4);white-space:nowrap;transform:translate(-3px,-3px);}" +
+      "box-shadow:0 1px 3px rgba(0,0,0,.4);white-space:nowrap;}" +
       ".ds-done{opacity:.4;}";
   }
 
@@ -180,8 +182,11 @@
       var r = h.el.getBoundingClientRect();
       var tag = document.createElement("div");
       tag.className = "ds-hint";
-      tag.style.left = Math.max(0, r.left) + "px";
-      tag.style.top = Math.max(0, r.top) + "px";
+      // The badge sits a few px up-left of its target so it overlaps the corner; the clamp
+      // applies after that nudge, so a target flush with the viewport edge keeps its badge whole
+      // and clear of the edge.
+      tag.style.left = Math.max(HINT_INSET, r.left - HINT_NUDGE) + "px";
+      tag.style.top = Math.max(HINT_INSET, r.top - HINT_NUDGE) + "px";
       renderLabel(tag, h.label, 0);
       root.appendChild(tag);
       h.tag = tag;
