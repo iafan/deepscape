@@ -177,15 +177,15 @@ enum PaneNode: Identifiable, Equatable {
     }
 }
 
-/// A split container with mutable (ephemeral) size ratios.
+/// A split container with mutable size ratios.
 final class SplitNode: ObservableObject, Identifiable {
     let id = UUID()
     let orientation: PaneOrientation
     /// Child panes. Mutable so interactive split/close can restructure the tree in
     /// place (preserving other panes' surfaces). @Published so the split view relays out.
     @Published var children: [PaneNode]
-    /// Size fraction per child, summing to 1. Mutated by divider drags in memory
-    /// only — never persisted (see plan decision #3).
+    /// Size fraction per child, summing to 1. Divider drags mutate it live; it's saved with
+    /// the layout (session, export) as the split's `ratios`.
     @Published var ratios: [Double]
 
     init(orientation: PaneOrientation, children: [PaneNode], ratios: [Double]?) {
@@ -194,18 +194,21 @@ final class SplitNode: ObservableObject, Identifiable {
         self.ratios = SplitNode.normalize(ratios, count: children.count)
     }
 
-    /// Insert a child beside the one at `index` — after it, or before it when `leading` —
-    /// splitting that slot's ratio between the two.
+    /// Insert a child beside the one at `index` — after it, or before it when `leading`. The
+    /// new child takes 1/N of the split (N counting it) and the others shrink in proportion,
+    /// so equal panes stay equal and dragged sizes keep their relative shares. The inverse of
+    /// `removeChild`, so adding, removing and re-adding a pane lands on the same ratios.
     func insertChild(_ child: PaneNode, beside index: Int, leading: Bool = false) {
-        let half = ratios.indices.contains(index) ? ratios[index] / 2 : 1.0 / Double(children.count + 1)
-        let slot = leading ? index : index + 1
+        let slot = min(leading ? index : index + 1, children.count)
+        let share = 1.0 / Double(children.count + 1)
         children.insert(child, at: slot)
-        if ratios.indices.contains(index) { ratios[index] = half }
-        ratios.insert(half, at: min(slot, ratios.count))
-        ratios = SplitNode.normalize(ratios, count: children.count)
+        // Ratios out of step with the children reset to equal shares rather than misalign.
+        ratios = SplitNode.normalize(ratios, count: children.count - 1).map { $0 * (1 - share) }
+        ratios.insert(share, at: slot)
     }
 
-    /// Remove the child at `index`, giving its space back to the remaining panes.
+    /// Remove the child at `index`, giving its space back to the remaining panes in proportion
+    /// to their shares — the inverse of `insertChild`.
     func removeChild(at index: Int) {
         guard children.indices.contains(index) else { return }
         children.remove(at: index)

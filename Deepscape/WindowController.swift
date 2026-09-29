@@ -698,7 +698,8 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
 
     /// Build, reconcile, or tear down the node tree from the config's `scene`. Rebuilds
     /// only when the structure actually changed, so unrelated edits (e.g. window frame)
-    /// don't destroy live surfaces. Divider ratios are ephemeral and not reconciled.
+    /// don't destroy live surfaces. Divider ratios aren't reconciled: a config edit to
+    /// `ratios` alone leaves the live splits' sizes as they are.
     private func applyScene(_ config: WindowConfig) {
         let scene = config.sceneNode
         let defaults = buildDefaults

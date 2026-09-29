@@ -59,7 +59,7 @@ struct PaneTreeView: View {
 }
 
 /// Lays child panes out along one axis, sized by `node.ratios`, with draggable
-/// dividers that adjust the ratios in memory only (never persisted).
+/// dividers that adjust the ratios.
 struct RatioSplitView<Child: View>: View {
     @ObservedObject var node: SplitNode
     /// Theme for the dividers between panes, so they match the subtree's scheme.
@@ -125,7 +125,12 @@ struct RatioSplitView<Child: View>: View {
                 updated[index + 1] -= delta
                 node.ratios = updated
             },
-            onEnded: { dragStartRatios = nil }
+            onEnded: {
+                dragStartRatios = nil
+                // The session watches groups, not splits (`observeGroups`), so without
+                // this a resize alone would be lost to a crash before quit.
+                SessionManager.shared.markDirty()
+            }
         )
         // A split divider that runs under the window's top drag band carves a hole in it, so
         // hover + the resize drag reach the divider there instead of dragging the window (the
