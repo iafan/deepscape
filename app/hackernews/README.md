@@ -29,4 +29,4 @@ The pages (`web/`) are embedded into the binary, so rebuild after changing them.
 
 ## Keys (list)
 
-`j`/`k` or ↓/↑ select a story, Enter or `o` opens it, `r` reloads the feed. The last row, More, is selected and opened the same way, and loads the next page.
+`j`/`k` or ↓/↑ select a story, Enter or `o` opens it, `r`, or clicking the current feed, reloads it. The last row, More, is selected and opened the same way, and loads the next page.

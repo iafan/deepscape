@@ -1,6 +1,7 @@
 // The story list: one feed, a page at a time. Clicking a story's row (or Enter on the
 // selected one) opens its discussion and its article into the panes beside the list (see
-// hn.openDiscussion / hn.openArticle); j/k or the arrow keys move the selection, r reloads.
+// hn.openDiscussion / hn.openArticle); j/k or the arrow keys move the selection; r, or a click
+// on the current feed's button, reloads.
 // The last row, More, loads the next page the same way.
 (() => {
   const { cfg, el } = hn;
@@ -8,10 +9,9 @@
 
   const feeds = [['top', 'Top'], ['new', 'New'], ['best', 'Best'], ['ask', 'Ask'], ['show', 'Show']];
   const nav = el('nav', { class: 'feeds' }, ...feeds.map(([value, label]) =>
-    el('button', { class: value === cfg.feed ? 'feed active' : 'feed', 'data-feed': value }, label)));
-  const refresh = el('button', { class: 'refresh', title: 'Reload (R)' }, 'Reload');
+    el('button', { class: 'feed', 'data-feed': value }, label)));
   const list = el('ol', { class: 'stories' });
-  const bar = el('header', { class: 'bar' }, nav, refresh);
+  const bar = el('header', { class: 'bar' }, nav);
   app.append(bar, list);
 
   // The row after the stories that loads the next page, while there is one. A row like the
@@ -75,9 +75,15 @@
 
   const reload = () => loadPage(1);
 
+  // The current feed's button reloads it, so it says so.
   function markFeed(feed) {
-    for (const button of nav.children) button.classList.toggle('active', button.dataset.feed === feed);
+    for (const button of nav.children) {
+      const active = button.dataset.feed === feed;
+      button.classList.toggle('active', active);
+      button.title = active ? 'Reload (R)' : '';
+    }
   }
+  markFeed(cfg.feed);
 
   // A row is one control, like a list in a native app: no links inside it, so the whole row
   // takes the click and the pointer, and nothing in it can be dragged or selected on its own.
@@ -179,7 +185,11 @@
 
   nav.addEventListener('click', async e => {
     const button = e.target.closest('.feed');
-    if (!button || button.dataset.feed === cfg.feed) return;
+    if (!button) return;
+    if (button.dataset.feed === cfg.feed) {
+      reload();
+      return;
+    }
     // Shown as picked at once; the feed loads once Deepscape confirms the save (hn.onArgs
     // below). Saved on the tab, so the feed survives a relaunch.
     markFeed(button.dataset.feed);
@@ -205,8 +215,6 @@
     }
     return true;
   };
-
-  refresh.addEventListener('click', reload);
 
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;

@@ -35,10 +35,10 @@ button {
   border-bottom: 1px solid var(--rule);
 }
 .feeds { display: flex; gap: 0.125rem; flex: 1; overflow: hidden; }
-.feed, .refresh {
+.feed {
   padding: 0.125rem 0.5rem; border-radius: 0.4rem; color: var(--muted); font-size: 0.9em;
 }
-.feed:hover, .refresh:hover { color: var(--deepscape-fg, #222); background: var(--rule); }
+.feed:hover { color: var(--deepscape-fg, #222); background: var(--rule); }
 .feed.active { color: var(--deepscape-fg, #222); background: var(--rule); }
 
 .stories { list-style: none; margin: 0; padding: 0.25rem 0; }
