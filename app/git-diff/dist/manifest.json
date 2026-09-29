@@ -1,0 +1,13 @@
+{
+    "name": "git-diff",
+    "command": "./ds-git-diff",
+    "properties": [
+        {
+            "key": "path",
+            "label": "Repository folder",
+            "type": "path",
+            "required": true,
+            "help": "The git repository whose changes the list shows"
+        }
+    ]
+}

@@ -1,0 +1,152 @@
+/* Colors and fonts come from Deepscape's theme (deepscape://theme.css, default.css); the
+   fallbacks keep the pages legible when opened outside Deepscape. 1rem is the theme's base
+   font size, so spacing and sizes in rem follow it. */
+html { font-size: var(--deepscape-font-size-regular, 16px); }
+:root {
+  --muted: var(--deepscape-text-secondary, #888);
+  --rule: color-mix(in srgb, var(--deepscape-fg, #222) 12%, transparent);
+  --add: var(--deepscape-terminal-green, #2da44e);
+  --del: var(--deepscape-terminal-red, #cf222e);
+}
+body {
+  margin: 0;
+  background: var(--deepscape-bg, #fff); color: var(--deepscape-fg, #222);
+}
+button {
+  font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer;
+}
+.status { margin: 1em 1rem; color: var(--muted); }
+.status[hidden] { display: none; }
+.meta { font-size: 0.82em; color: var(--muted); }
+/* Content being replaced — the list for another repository, the diff for another file —
+   while its replacement loads. */
+.files, .lines { transition: opacity 0.15s; }
+.stale { opacity: 0.5; }
+.add { color: var(--add); }
+.del { color: var(--del); }
+
+.bar {
+  position: sticky; top: 0; z-index: 1;
+  display: flex; align-items: baseline; gap: 0.8rem;
+  padding: 0.65rem 1rem;
+  background: var(--deepscape-bg, #fff);
+  border-bottom: 1px solid var(--rule);
+}
+.where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.repo, .path { font-weight: 600; }
+.branch, .from { margin-left: 0.5rem; color: var(--muted); font-size: 0.9em; }
+/* The totals are the pane's reload button. The negative margins cancel the padding, so the
+   hover background grows around them without adding height to the bar or moving them off the
+   bar's right edge. */
+.totals {
+  display: flex; gap: 0.5rem; font-size: 0.9em; font-variant-numeric: tabular-nums; white-space: nowrap;
+  padding: 0.125rem 0.5rem; margin: -0.125rem -0.5rem;
+  border-radius: 0.4rem;
+  user-select: none; -webkit-user-select: none;
+}
+.totals:hover { background: var(--rule); }
+.totals:empty { display: none; }
+.totals .count { color: var(--muted); }
+
+/* ── List ─────────────────────────────────────────────────── */
+
+.files { list-style: none; margin: 0; padding: 0.25rem 0; }
+.row {
+  display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 1rem 0.3rem 0.65rem;
+  cursor: default;
+  border-left: 3px solid transparent;
+  user-select: none; -webkit-user-select: none;
+}
+.row:hover { background: color-mix(in srgb, var(--deepscape-fg, #222) 4%, transparent); }
+/* The selected row takes the theme's selection colors, as a native list does; its muted text
+   stays muted, as the selection's text color toned down. */
+.row.selected {
+  background: var(--deepscape-selection-bg, #3478f6);
+  color: var(--deepscape-selection-fg, #fff);
+}
+.row.selected .meta, .row.selected .dir {
+  color: color-mix(in srgb, var(--deepscape-selection-fg, #fff) 70%, transparent);
+}
+/* The file showing in the diff pane keeps a bar at its row's left edge, in the selection
+   color, or in the selection's text color while the row is selected, so it stays visible. */
+.row.current { border-left-color: var(--deepscape-selection-bg, #3478f6); }
+.row.current.selected { border-left-color: var(--deepscape-selection-fg, #fff); }
+
+.body { min-width: 0; }
+.headline { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.headline .name { font-weight: 500; }
+.headline .dir { margin-left: 0.4rem; color: var(--muted); font-size: 0.82em; }
+.row.deleted .name { text-decoration: line-through; text-decoration-color: var(--muted); }
+
+/* A file's added and deleted line counts, as a bubble holding them on two lines (a zero count
+   is left out). Its size follows --busy (0…1, how many lines changed, set by rescale in
+   list.js) — the column is as wide as the largest bubble, so the names line up. Its color runs
+   in OKLCH from red to green by --share, the fraction of its lines that are additions, so a
+   file mostly added reads green and one mostly deleted red, passing through the warm hues
+   between rather than a muddy gray. The counts are in the background color, as if cut out of
+   the bubble. A binary file, with no lines to count, is a neutral tint. On a selected row
+   every bubble, binary too, is solid in the selection colors, inverted against the row. */
+.bubble {
+  --busy: 0;
+  --share: 0.5;
+  --min-size: 1.65rem;
+  --max-size: 2.8rem;
+  --size: calc(var(--min-size) + var(--busy) * (var(--max-size) - var(--min-size)));
+  flex: none;
+  width: var(--size); height: var(--size);
+  margin: 0 calc((var(--max-size) - var(--size)) / 2);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border-radius: 50%;
+  background: color-mix(in oklch, var(--add) calc(var(--share) * 100%), var(--del));
+  color: var(--deepscape-bg, #fff);
+  font-size: calc(0.55rem + var(--busy) * 0.15rem); font-weight: 600;
+  font-variant-numeric: tabular-nums; line-height: 1.05;
+}
+.bubble .add, .bubble .del { color: inherit; }
+.bubble.binary {
+  background: color-mix(in srgb, var(--deepscape-fg, #222) 12%, transparent);
+  color: color-mix(in srgb, var(--deepscape-fg, #222) 60%, transparent);
+}
+.row.selected .bubble {
+  background: var(--deepscape-selection-fg, #fff);
+  color: var(--deepscape-selection-bg, #3478f6);
+}
+
+/* ── Diff ─────────────────────────────────────────────────── */
+
+/* The diff is set like the terminal: its font, size, weight and line height. */
+.lines {
+  padding: 0.25rem 0 2rem;
+  font-family: var(--deepscape-font-mono, ui-monospace, monospace);
+  font-size: var(--deepscape-terminal-font-size, 13px);
+  font-weight: var(--deepscape-terminal-font-weight, normal);
+  line-height: var(--deepscape-terminal-line-height, 1.35);
+  tab-size: 4;
+}
+/* A row per line: old and new line numbers, the sign, and the text, which wraps within its
+   own column so the gutters stay aligned in a narrow pane. */
+.line {
+  display: grid; grid-template-columns: auto auto 2ch 1fr;
+}
+.line .num {
+  min-width: 4ch; padding: 0 0.6ch 0 1ch;
+  text-align: right; color: var(--muted); opacity: 0.7;
+  user-select: none; -webkit-user-select: none;
+}
+.line .sign { text-align: center; user-select: none; -webkit-user-select: none; }
+.line .text { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 1ch; }
+.line.add { background: color-mix(in srgb, var(--add) 16%, transparent); }
+.line.del { background: color-mix(in srgb, var(--del) 16%, transparent); }
+.line.add .num { background: color-mix(in srgb, var(--add) 12%, transparent); opacity: 1; }
+.line.del .num { background: color-mix(in srgb, var(--del) 12%, transparent); opacity: 1; }
+.line.add .sign { color: var(--add); }
+.line.del .sign { color: var(--del); }
+/* Hunk headers and git's notes ("No newline at end of file") span the row. */
+.line.hunk, .line.note { display: block; padding: 0 1ch; color: var(--muted); }
+.line.hunk {
+  margin-top: 0.6em; padding-top: 0.15em; padding-bottom: 0.15em;
+  background: color-mix(in srgb, var(--deepscape-terminal-blue, #0969da) 10%, transparent);
+  color: var(--deepscape-terminal-blue, #0969da);
+}
+.line.hunk:first-child { margin-top: 0; }
+.line.note { font-style: italic; }
