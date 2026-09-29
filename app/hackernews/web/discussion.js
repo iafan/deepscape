@@ -13,7 +13,35 @@
     const doc = new DOMParser().parseFromString(html || '', 'text/html');
     const out = document.createDocumentFragment();
     copyChildren(doc.body, out);
+    markQuotes(out);
     return out;
+  }
+
+  // HN has no quote markup: a quote is a paragraph its writer began with ">". HN leaves the
+  // first paragraph bare, before any <p>, so it's wrapped in one to be matched like the rest.
+  function markQuotes(frag) {
+    const first = document.createElement('p');
+    while (frag.firstChild && !['P', 'PRE'].includes(frag.firstChild.nodeName)) {
+      first.append(frag.firstChild);
+    }
+    if (first.hasChildNodes()) frag.prepend(first);
+    for (const p of frag.children) {
+      if (p.tagName === 'P' && p.textContent.trimStart().startsWith('>')) {
+        stripQuoteMarker(p);
+        p.classList.add('quote');
+      }
+    }
+  }
+
+  // The quote's bar stands in for the ">", so the marker and the space after it are dropped.
+  // It can sit inside formatting (<i>&gt; …</i>), hence the walk to the first text.
+  function stripQuoteMarker(p) {
+    const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+    for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+      if (!t.data.trim()) continue;
+      t.data = t.data.replace(/^\s*>\s*/, '');
+      return;
+    }
   }
 
   function copyChildren(from, to) {

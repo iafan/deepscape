@@ -119,6 +119,14 @@ button {
 .story-header .meta { margin-bottom: 0.8rem; }
 .text { overflow-wrap: anywhere; }
 .text p { margin: 0.5em 0 0; }
+.text p:first-child { margin-top: 0; }
+/* The bar's third compounds with the paragraph's 0.6 opacity: 20% of the text color. */
+.text p.quote {
+  opacity: 0.6;
+  margin-left: 2px;
+  padding-left: 0.7em;
+  border-left: 3px solid color-mix(in srgb, currentColor 33.33%, transparent);
+}
 .text a { color: var(--accent); }
 .text pre { white-space: pre-wrap; font-size: 0.9em; }
 .story-text { padding-bottom: 0.8rem; border-bottom: 1px solid var(--rule); }
