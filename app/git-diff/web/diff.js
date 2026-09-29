@@ -44,9 +44,11 @@
     from.textContent = data.from ? `from ${data.from}` : '';
 
     const { lines, added, deleted, binary } = parse(data.diff);
-    totals.replaceChildren(
-      el('span', { class: 'add' }, gd.plus(added)),
-      el('span', { class: 'del' }, gd.minus(deleted)));
+    // A zero count is left out, as in the list's bubbles.
+    totals.replaceChildren(...[
+      added > 0 && el('span', { class: 'add' }, gd.plus(added)),
+      deleted > 0 && el('span', { class: 'del' }, gd.minus(deleted)),
+    ].filter(Boolean));
     const fragment = document.createDocumentFragment();
     for (const line of lines) fragment.append(renderLine(line));
     body.replaceChildren(fragment);
