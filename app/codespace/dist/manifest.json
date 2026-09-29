@@ -2,6 +2,12 @@
     "name": "codespace",
     "command": "./ds-codespace",
     "properties": [
-        { "key": "file", "label": "Graph file", "type": "path", "required": true, "help": "The JSON graph data to show" }
+        {
+            "key": "file",
+            "label": "Graph file",
+            "type": "path",
+            "required": true,
+            "help": "The JSON graph data to show"
+        }
     ]
 }

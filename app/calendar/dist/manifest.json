@@ -3,6 +3,15 @@
     "command": "./ds-calendar",
     "wallpaperMode": true,
     "properties": [
-        { "key": "weekStart", "label": "Week starts on", "type": "enum", "options": [{ "value": "monday", "label": "Monday" }, { "value": "sunday", "label": "Sunday" }], "default": "monday" }
+        {
+            "key": "weekStart",
+            "label": "Week starts on",
+            "type": "enum",
+            "options": [
+                { "value": "monday", "label": "Monday" },
+                { "value": "sunday", "label": "Sunday" }
+            ],
+            "default": "monday"
+        }
     ]
 }

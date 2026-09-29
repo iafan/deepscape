@@ -2,6 +2,13 @@
     "name": "notes",
     "command": "./ds-notes",
     "properties": [
-        { "key": "file", "label": "File", "type": "path", "required": true, "placeholder": "notes.md", "help": "Markdown file to edit" }
+        {
+            "key": "file",
+            "label": "File",
+            "type": "path",
+            "required": true,
+            "placeholder": "notes.md",
+            "help": "Markdown file to edit"
+        }
     ]
 }
