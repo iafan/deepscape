@@ -22,6 +22,9 @@ button {
    while its replacement loads. */
 .files, .lines { transition: opacity 0.15s; }
 .stale { opacity: 0.5; }
+/* An empty list or diff takes no room, so its padding doesn't push the status down: the
+   status sits under the bar at the same height in both panes. */
+.files:empty, .lines:empty { display: none; }
 .add { color: var(--add); }
 .del { color: var(--del); }
 
