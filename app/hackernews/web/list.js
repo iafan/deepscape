@@ -87,17 +87,12 @@
     const meta = [hn.plural(s.score, 'point'), `by ${s.by}`, hn.timeAgo(s.time)].join(' · ');
     return el('li', { class: s.id === current ? 'row story current' : 'row story',
                       'data-id': s.id, role: 'button' },
-      el('span', { class: 'bubble', title: hn.plural(s.comments, 'comment') }, compact(s.comments)),
+      el('span', { class: 'bubble', title: hn.plural(s.comments, 'comment') }, hn.compact(s.comments)),
       el('div', { class: 'body' },
         el('div', { class: 'headline' },
           el('span', { class: 'title' }, s.title),
           s.url && el('span', { class: 'domain' }, hn.domain(s.url))),
         el('div', { class: 'meta' }, meta)));
-  }
-
-  // The comment count, short enough for its bubble: 1234 → 1.2k.
-  function compact(n) {
-    return n < 1000 ? String(n) : `${(n / 1000).toFixed(n < 10000 ? 1 : 0).replace(/\.0$/, '')}k`;
   }
 
   // Map each story's comment count onto 0…1 against the busiest story in the list, which sizes
@@ -133,18 +128,12 @@
     }
   }
 
-  // Fade a story's bubble by how long it's been quiet: solid under a minute, faintest at 12
-  // hours and beyond (--cool in hn.css). On a log scale, so the last hour — where activity
-  // matters most — spans most of the range: 10 minutes is about a third of the way, an hour
-  // past half.
-  const HOT_SECONDS = 60, COLD_SECONDS = 12 * 3600;
+  // Fade a story's bubble by how long it's been quiet (hn.coolness).
   function paint(id) {
     const bubble = list.querySelector(`.story[data-id="${id}"] .bubble`);
     const last = lastActive.get(id);
     if (!bubble || last == null) return;
-    const quiet = Math.max(HOT_SECONDS, Date.now() / 1000 - last);
-    const cool = Math.min(1, Math.log(quiet / HOT_SECONDS) / Math.log(COLD_SECONDS / HOT_SECONDS));
-    bubble.style.setProperty('--cool', cool.toFixed(3));
+    bubble.style.setProperty('--cool', hn.coolness(last).toFixed(3));
     bubble.classList.add('known');
     const s = stories.find(story => story.id === id);
     bubble.title = s && s.comments

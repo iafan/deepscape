@@ -73,13 +73,28 @@ window.hn = (() => {
     return node;
   }
 
+  // A comment count short enough for a bubble: 1234 → 1.2k.
+  function compact(n) {
+    return n < 1000 ? String(n) : `${(n / 1000).toFixed(n < 10000 ? 1 : 0).replace(/\.0$/, '')}k`;
+  }
+
+  // How quiet a bubble's thread has been since `last` (unix seconds), as its --cool (hn.css):
+  // 0 under a minute, 1 at 12 hours and beyond. On a log scale, so the last hour — where
+  // activity matters most — spans most of the range: 10 minutes is about a third of the way,
+  // an hour past half.
+  const HOT_SECONDS = 60, COLD_SECONDS = 12 * 3600;
+  function coolness(last) {
+    const quiet = Math.max(HOT_SECONDS, Date.now() / 1000 - last);
+    return Math.min(1, Math.log(quiet / HOT_SECONDS) / Math.log(COLD_SECONDS / HOT_SECONDS));
+  }
+
   const statusEl = document.getElementById('status');
   function status(text) {
     statusEl.textContent = text || '';
     statusEl.hidden = !text;
   }
 
-  const api = { cfg, openDiscussion, openArticle, isModified, itemURL, domain, timeAgo, plural, el, status,
-    onArgs: null };
+  const api = { cfg, openDiscussion, openArticle, isModified, itemURL, domain, timeAgo, plural,
+    compact, coolness, el, status, onArgs: null };
   return api;
 })();

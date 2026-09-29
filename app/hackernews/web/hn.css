@@ -138,6 +138,19 @@ button {
 /* Threads — the top-level comments — sit further apart than replies within one. */
 .thread > .comment { margin-top: 1.8rem; }
 .comment .toggle { color: var(--muted); font-family: var(--deepscape-font-mono, monospace); font-size: 0.95em; }
+/* A comment's bubble (bubble in discussion.js) takes the story bubble's colors at a smaller
+   scale. Under 10 comments --busy grows a bare dot from a bullet; a .counted bubble holds its
+   count, --busy growing it from just fitting two digits. Each sits centered in a slot as wide
+   as the largest, so the toggles line up. */
+.comment .bubble {
+  --min-size: 0.35rem;
+  --max-size: 0.75rem;
+  --slot: 1.6rem;
+  display: inline-grid; vertical-align: middle;
+  margin: 0 calc((var(--slot) - var(--size)) / 2 + 0.3rem) 0 calc((var(--slot) - var(--size)) / 2);
+  font-size: calc(0.55rem + var(--busy) * 0.12rem);
+}
+.comment .bubble.counted { --min-size: 1.15rem; --max-size: 1.6rem; }
 .comment .author { font-weight: 500; }
 .comment .text { margin-top: 0.25rem; }
 .hidden-count { display: none; }

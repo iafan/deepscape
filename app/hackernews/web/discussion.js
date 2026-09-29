@@ -64,18 +64,50 @@
     }
   }
 
-  // Comments in a subtree, the collapsed thread's count.
+  // Comments under an item.
   function countComments(item) {
     return (item.children || []).reduce((n, child) => n + 1 + countComments(child), 0);
   }
 
-  function comment(c) {
-    const replies = (c.children || []).map(comment).filter(Boolean);
+  // A comment's thread: the comment and every reply under it. Its bubble and its collapsed
+  // count both show this, so they agree.
+  function threadSize(c) {
+    return countComments(c) + 1;
+  }
+
+  // When anyone last posted in a subtree (unix seconds): its newest comment, the item's own
+  // included.
+  function latestActivity(item) {
+    return (item.children || []).reduce((t, child) => Math.max(t, latestActivity(child)),
+      item.created_at_i || 0);
+  }
+
+  // A comment's bubble, like a story's in the list: its thread's size (threadSize), faded by
+  // how long the thread has been quiet (hn.coolness). Under 10 comments it's a bare dot, from
+  // a bullet for a lone comment to its largest at 9; from 10 it holds the count, sized against
+  // the busiest thread in the discussion (--busy in hn.css).
+  const COUNTED = 10;
+  function bubble(c, busiest) {
+    const n = threadSize(c);
+    const last = latestActivity(c);
+    const counted = n >= COUNTED;
+    const busy = !counted ? (n - 1) / (COUNTED - 2)
+      : busiest > COUNTED ? Math.sqrt((n - COUNTED) / (busiest - COUNTED)) : 0;
+    const title = `${hn.plural(n, 'comment')} · latest ${hn.timeAgo(last)}`;
+    const node = el('span', { class: counted ? 'bubble known counted' : 'bubble known', title },
+      counted && hn.compact(n));
+    node.style.setProperty('--busy', busy.toFixed(3));
+    node.style.setProperty('--cool', hn.coolness(last).toFixed(3));
+    return node;
+  }
+
+  function comment(c, busiest) {
+    const replies = (c.children || []).map(child => comment(child, busiest)).filter(Boolean);
     if (!c.author && !c.text && !replies.length) return null;   // deleted, nothing under it
-    const hidden = countComments(c) + 1;
+    const hidden = threadSize(c);
     const toggle = el('button', { class: 'toggle', 'aria-expanded': 'true', title: 'Collapse thread' }, '[–]');
     const node = el('li', { class: 'comment' },
-      el('div', { class: 'meta' }, toggle, ' ',
+      el('div', { class: 'meta' }, bubble(c, busiest), toggle, ' ',
         el('span', { class: 'author' }, c.author || '[deleted]'), ' · ',
         el('span', { class: 'age' }, hn.timeAgo(c.created_at_i)),
         el('span', { class: 'hidden-count' }, ` · ${hn.plural(hidden, 'comment')} hidden`)),
@@ -93,6 +125,8 @@
   function render(story) {
     document.title = story.title || 'Discussion';
     const count = countComments(story);
+    // A thread holds every reply under it, so the busiest is a top-level one.
+    const busiest = Math.max(0, ...(story.children || []).map(threadSize));
     const articleURL = story.url || hn.itemURL(story.id);
     const meta = [
       story.points != null && hn.plural(story.points, 'point'),
@@ -113,7 +147,7 @@
           story.url && ' · ', meta, ' · ',
           el('a', { href: hn.itemURL(story.id) }, 'on Hacker News'))),
       body,
-      el('ol', { class: 'thread' }, ...(story.children || []).map(comment).filter(Boolean)),
+      el('ol', { class: 'thread' }, ...(story.children || []).map(c => comment(c, busiest)).filter(Boolean)),
     ].filter(Boolean));
   }
 
