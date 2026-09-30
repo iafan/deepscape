@@ -293,6 +293,10 @@ final class SurfaceRegistry {
                 // strand the display-sleep assertion or leave a stale tab icon (deinit is a
                 // backstop, but WebKit may park the process warm, delaying it).
                 coordinator.mediaObserver?.invalidate()
+                // Unhook the URL bar first: `destroy` blanks the page, and a bar still bound to
+                // this coordinator would otherwise pick up its `about:blank` as the tab's address.
+                coordinator.onDisplayURLChanged = nil
+                coordinator.addressBar = nil
                 WebView.destroy(webView)
                 coordinator.wkWebView = nil
             }

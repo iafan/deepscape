@@ -180,6 +180,7 @@ class TabViewStore {
             return
         }
         let parent = oldContainer.superview
+        let addressBar = reg.coordinators[surface.id]?.addressBar
         tearDownWebView(surface, container: oldContainer)
         let newView = view(for: tab, projectDir: projectDir)  // rebuilds via createView, restoring state
         if let parent {
@@ -187,6 +188,9 @@ class TabViewStore {
             newView.autoresizingMask = [.width, .height]
             parent.addSubview(newView)
         }
+        // A shown URL bar is bound to the torn-down coordinator, and nothing it watches changes
+        // (same surface, same stored URL) to make it re-attach — so rebind it to the new web view.
+        addressBar?.attach(store: self, surfaceID: surface.id)
         sessionLog("TabViewStore: recycled \(surface.app) tab \(tab.title)")
     }
 
@@ -601,8 +605,10 @@ class TabViewStore {
             return NSView()
 
         case .browser:
-            // Prefer the restored live location; fall back to the user's seed.
-            guard let url = surface.browserURL else {
+            // A recycle's stashed session state restores the page on its own, so it also rebuilds
+            // a tab with no stored URL — a popup, whose location WebKit drove.
+            let restoreState = reg.restoreStates.removeValue(forKey: surfaceID)
+            guard surface.browserURL != nil || restoreState != nil else {
                 sessionLog("TabViewStore: browser tab has no URL")
                 return NSView()
             }
@@ -612,10 +618,10 @@ class TabViewStore {
             // The tab's own profile decides the browser data store — so a private tab stays
             // isolated wherever it lives, independent of the host window.
             let profile = ProfileManager.shared.profile(for: surface.profileKind)
-            return makeBrowserView(surfaceID: surfaceID, url: url,
+            return makeBrowserView(surfaceID: surfaceID, url: surface.browserURL,
                                    injectScripts: surface.browser?.injectScripts ?? [],
                                    profile: profile, userInitiated: userInitiated,
-                                   restoreState: reg.restoreStates.removeValue(forKey: surfaceID)).container
+                                   restoreState: restoreState).container
 
         case .terminal:
             let container = TerminalContainer(frame: .zero)
