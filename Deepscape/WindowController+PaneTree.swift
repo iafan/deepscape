@@ -85,30 +85,23 @@ extension WindowController {
     func splitTab(id tabID: UUID, in group: TabGroup, orientation: PaneOrientation,
                   adding newTab: Tab, leading: Bool = false) -> TabGroup? {
         guard let index = group.tabs.firstIndex(where: { $0.id == tabID }),
-              case .surface(let surface) = group.tabs[index].pane else { return nil }
+              case .surface = group.tabs[index].pane else { return nil }
         let tab = group.tabs[index]
 
         // Child panes start in the default chrome state (top tab bar, default size,
         // visible) rather than inheriting the parent tab's toolbar settings.
         // The content pane adopts the tab's current surface, moved live so nothing reloads:
         // the surface value (and its stable id) moves into the leaf tab, and the store keys
-        // the live view by that surface id, so no view transfer is needed. It also carries
-        // the tab's title (and its auto/user-chosen state) — the content's label belongs on
-        // the leaf that now holds it.
-        let leafTab = Tab(title: tab.title, autoTitle: tab.autoTitle, surface: surface)
-        let contentGroup = TabGroup(tabs: [leafTab])
+        // the live view by that surface id, so no view transfer is needed. The leaf takes
+        // the surface's own state with it (its label, URL bar, suspension); the outer tab
+        // becomes the container.
+        let contentGroup = TabGroup(tabs: [Tab(carryingSurfaceOf: tab)])
         let newGroup = TabGroup(tabs: [newTab])
-
-        group.tabs[index].pane = .split(SplitNode(
+        group.tabs[index].becomeContainer(of: .split(SplitNode(
             orientation: orientation,
             children: leading ? [.group(newGroup), .group(contentGroup)] : [.group(contentGroup), .group(newGroup)],
             ratios: nil
-        ))
-        // The outer tab is now a container, not the surface it used to be. Its label moved
-        // to the leaf, so reset it to the default container title rather than leaving the
-        // old surface title duplicated on both the container and its leaf.
-        group.tabs[index].title = PaneBuilder.defaultContainerTitle
-        group.tabs[index].autoTitle = true
+        )))
 
         observeGroups()
         rootPaneToken = UUID()
@@ -132,20 +125,14 @@ extension WindowController {
     /// `wrapGroup`; both wrap their target in a new single-tab "Group".
     func wrapTab(id tabID: UUID, in group: TabGroup) {
         guard let index = group.tabs.firstIndex(where: { $0.id == tabID }),
-              case .surface(let surface) = group.tabs[index].pane else { return }
+              case .surface = group.tabs[index].pane else { return }
         let tab = group.tabs[index]
 
-        // The inner leaf holds the surface, so it takes the surface's title (and its
-        // auto/user-chosen flag) — the label follows the content. Mirrors `splitTab`,
-        // where child A adopts the surface and its title.
-        let leafTab = Tab(title: tab.title, autoTitle: tab.autoTitle, surface: surface)
-        let inner = TabGroup(tabs: [leafTab])
-        group.tabs[index].pane = .group(inner)
-        // The outer tab holds a group, so it wears the default container title. Skipping
-        // this leaves the surface's own label (e.g. an auto-derived browser page title) on
-        // a group that no longer shows that surface directly.
-        group.tabs[index].title = PaneBuilder.defaultContainerTitle
-        group.tabs[index].autoTitle = true
+        // The inner leaf holds the surface, so it takes the surface's own state with it
+        // (its label, URL bar, suspension) and the outer tab becomes the container holding
+        // the group. Mirrors `splitTab`, where child A adopts the surface.
+        let inner = TabGroup(tabs: [Tab(carryingSurfaceOf: tab)])
+        group.tabs[index].becomeContainer(of: .group(inner))
 
         activeGroupID = inner.id
         observeGroups()
@@ -400,10 +387,10 @@ extension WindowController {
         if let (group, tabIndex) = findTabOwning(splitID: split.id, in: rootPane) {
             if case .group(let g) = survivor, g.tabs.count == 1,
                case .surface = g.tabs[0].pane {
-                let leaf = g.tabs[0]
                 // The surface (with its stable id) moves back onto the owning tab via its
-                // pane; the store keys the live view by surface id, so no transfer needed.
-                group.tabs[tabIndex].pane = leaf.pane
+                // pane, with its own state; the store keys the live view by surface id, so no
+                // transfer needed.
+                group.tabs[tabIndex].adoptSurface(of: g.tabs[0])
             } else {
                 group.tabs[tabIndex].pane = survivor
             }

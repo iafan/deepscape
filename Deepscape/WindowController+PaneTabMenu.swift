@@ -265,17 +265,17 @@ extension WindowController {
     }
 
     /// Carry out a pick on the blank tab owning `surfaceID` (its chooser, `NewTabHostView`).
-    /// A kind leaves the title empty and auto-managed: it shows the kind's default label via
-    /// `Tab.displayTitle`, and a browser tab re-labels itself from its page as it navigates
-    /// (see `applyAutoTitle`) instead of staying stuck on "Browser". Choosing Browser commits
-    /// the tab to the window's default profile, so a browser tab born in a privacy window is
-    /// private (and stays private if moved).
+    /// An auto-managed title ("New Tab") is cleared: the tab then shows the kind's default
+    /// label via `Tab.displayTitle`, and a browser tab re-labels itself from its page as it
+    /// navigates (see `applyAutoTitle`) instead of staying stuck on "Browser". A title the
+    /// user gave the blank tab is kept. Choosing Browser commits the tab to the window's
+    /// default profile, so a browser tab born in a privacy window is private (and stays
+    /// private if moved).
     func chooseNewTab(_ choice: NewTabChoice, forSurface surfaceID: UUID) {
         guard let (group, index) = tabLocation(forSurface: surfaceID) else { return }
         switch choice {
         case .browser, .terminal:
-            group.tabs[index].title = ""
-            group.tabs[index].autoTitle = true
+            if group.tabs[index].autoTitle { group.tabs[index].title = "" }
             let profileKind = profile.kind
             group.tabs[index].updateSurface {
                 if choice == .browser { $0.profileKind = profileKind }

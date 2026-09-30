@@ -81,6 +81,40 @@ struct Tab: Identifiable, Hashable {
                   pane: .surface(Surface(from: config)))
     }
 
+    /// A tab carrying `other`'s surface as it moves down into a sub-pane (`splitTab`,
+    /// `wrapTab`): the surface itself and the state that describes it — its label (and whether
+    /// that's auto-managed), the URL bar toggle, and why it's suspended. What belongs to the
+    /// tab's slot in the layout stays with `other`: its style override (which the sub-pane
+    /// inherits from it anyway), config key and detach link. See `becomeContainer(of:)` for
+    /// the tab left behind and `adoptSurface(of:)` for the way back up.
+    init(carryingSurfaceOf other: Tab) {
+        self.init(title: other.title, autoTitle: other.autoTitle, showURLBar: other.showURLBar,
+                  pane: other.pane)
+        suspension = other.suspension
+    }
+
+    /// Turn this tab into a container holding `pane` (a split or group) once its surface has
+    /// moved down to a leaf (`init(carryingSurfaceOf:)`). The label moved with the surface,
+    /// so it wears the default container title; the surface's state describes nothing here,
+    /// so it's dropped.
+    mutating func becomeContainer(of pane: PaneNode) {
+        self.pane = pane
+        title = PaneBuilder.defaultContainerTitle
+        autoTitle = true
+        showURLBar = false
+        suspension = nil
+    }
+
+    /// Take back `leaf`'s surface and the state that describes it, as an in-tab split or
+    /// group collapses to that one leaf — the inverse of `init(carryingSurfaceOf:)`.
+    mutating func adoptSurface(of leaf: Tab) {
+        pane = leaf.pane
+        title = leaf.title
+        autoTitle = leaf.autoTitle
+        showURLBar = leaf.showURLBar
+        suspension = leaf.suspension
+    }
+
     /// A fresh, empty "New Tab" — the default tab a window/pane falls back to so a
     /// group is never left without tabs (new window, closed last tab, empty config).
     static func newTab() -> Tab {
