@@ -34,12 +34,13 @@ class WindowDragView: NSView {
     private var proximity: CGFloat = 0
     private var trackingArea: NSTrackingArea?
 
-    /// The window frame captured the moment we expanded to full screen, so a
-    /// second double-click can restore it. We track this ourselves rather than
-    /// using NSWindow.zoom(_:) because AppKit's zoom bookkeeping is corrupted by
-    /// macOS's own edge/toolbar double-click resizing — it can silently record a
-    /// full-screen frame as the "restore" frame, leaving nothing to collapse to.
-    private var preExpandFrame: NSRect?
+    /// Where the window sat before it last expanded to fill its display, so a second
+    /// double-click (or a drag, see `collapseForDrag`) can restore it. We track this ourselves rather than using NSWindow.zoom(_:)
+    /// because AppKit's zoom bookkeeping is corrupted by macOS's own edge/toolbar double-click
+    /// resizing — it can silently record a full-screen frame as the "restore" frame, leaving
+    /// nothing to collapse to. Kept as a placement (percentages of the display) so it restores
+    /// the same relative geometry after a resolution change.
+    private var preExpandPlacement: WindowPlacement?
 
     // Return false so AppKit does not auto-move the window on mouse-down and
     // instead delivers mouseDown to us — otherwise we could never detect the
@@ -198,6 +199,7 @@ class WindowDragView: NSView {
             finish()
         }
 
+        collapseForDrag(window)
         window.performDrag(with: event)
     }
 
@@ -255,19 +257,45 @@ class WindowDragView: NSView {
     }
 
     private func toggleExpansion() {
-        guard let window else { return }
-        if let saved = preExpandFrame {
-            // Collapse back to the frame captured before we expanded.
-            preExpandFrame = nil
-            window.setFrame(saved, display: true, animate: true)
+        guard let window, let screen = window.screen ?? NSScreen.main else { return }
+        // Expanded is a geometry, not a flag: the window is expanded exactly while it sits at
+        // `WindowPlacement.filling` on its current display, so once it's moved or resized the
+        // double-click expands it where it is rather than restoring a frame from before.
+        // Comparing percentages keeps an expanded window expanded across a resolution change.
+        if WindowPlacement(frame: window.frame, on: screen).isFilling {
+            window.setFrame(takeRestoreFrame(on: screen), display: true, animate: true)
         } else {
-            // Save the current frame explicitly, then expand. Capturing it only
-            // here (not on arbitrary geometry changes) keeps the restore target
-            // correct even if the window was resized between clicks.
-            let target = (window.screen ?? NSScreen.main)?.visibleFrame ?? window.frame
-            preExpandFrame = window.frame
-            window.setFrame(target, display: true, animate: true)
+            preExpandPlacement = WindowPlacement(frame: window.frame, on: screen)
+            window.setFrame(WindowPlacement.filling.frame(on: screen), display: true, animate: true)
         }
+    }
+
+    /// Dragging an expanded window ends the expansion, the way macOS releases a filled or
+    /// tiled window: as the drag begins the window returns to its pre-expand size, keeping the
+    /// grabbed point under the pointer — horizontally in proportion to the width, vertically at
+    /// the same distance below the top edge (the grab is always within the top band). Done here
+    /// rather than left to macOS, which otherwise snaps the window to its pre-fill size only on
+    /// drop, wherever the pointer happens to sit.
+    private func collapseForDrag(_ window: NSWindow) {
+        guard let screen = window.screen,
+              WindowPlacement(frame: window.frame, on: screen).isFilling else { return }
+        let old = window.frame
+        let size = takeRestoreFrame(on: screen).size
+        let pointer = NSEvent.mouseLocation
+        let fractionX = (pointer.x - old.minX) / old.width
+        let fromTop = old.maxY - pointer.y
+        window.setFrame(NSRect(x: pointer.x - fractionX * size.width,
+                               y: pointer.y + fromTop - size.height,
+                               width: size.width, height: size.height),
+                        display: true)
+    }
+
+    /// The frame an expanded window collapses to on `screen`, consuming the remembered
+    /// placement. A window that arrived expanded (a restored session) has none, so it takes the
+    /// default window geometry from settings.
+    private func takeRestoreFrame(on screen: NSScreen) -> NSRect {
+        defer { preExpandPlacement = nil }
+        return (preExpandPlacement ?? WindowPlacement()).frame(on: screen)
     }
 
     override func rightMouseDown(with event: NSEvent) {

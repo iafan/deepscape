@@ -183,13 +183,14 @@ private final class WindowResizeController {
         stage(region, window: window)
     }
 
-    /// Frame the window to fill the whole screen (still shrunk by the window inset, via
-    /// `stage`). Restarts the edge cycle like `frameCorner`.
+    /// Frame the window to fill the whole screen — the same expanded frame a double-click on
+    /// the top strip gives (`WindowPlacement.filling`). Restarts the edge cycle like
+    /// `frameCorner`.
     func frameFull(window: NSWindow) {
-        guard let vf = screen(for: window)?.visibleFrame else { return }
+        guard let screen = screen(for: window) else { return }
         lastDirection = nil
         stepIndex = 0
-        stage(vf, window: window)
+        stage(frame: WindowPlacement.filling.frame(on: screen), window: window)
     }
 
     /// Inset a screen region by the window inset and stage it as the pending resize, drawing
@@ -199,8 +200,11 @@ private final class WindowResizeController {
         // `WindowPlacement.frame(on:)` places any window — so the resized window keeps
         // the same edge gap, and the preview frame shows exactly where it will land.
         let inset = CGFloat(AppSettings.shared.windowInset.intValue)
-        let frame = region.insetBy(dx: inset, dy: inset)
+        stage(frame: region.insetBy(dx: inset, dy: inset), window: window)
+    }
 
+    /// Stage a window frame (already inset) as the pending resize, drawing the preview.
+    private func stage(frame: CGRect, window: NSWindow) {
         pending = (window, frame)
         // paneFrame == windowFrame → the border rounds all four corners (a whole-window frame);
         // filled → the translucent accent interior of a detach preview, since this frame is

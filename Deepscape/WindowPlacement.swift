@@ -52,6 +52,16 @@ extension WindowPlacement {
         return NSRect(x: originX, y: originY, width: w, height: h).insetBy(dx: inset, dy: inset)
     }
 
+    /// The window's expanded state: filling its display's visible frame. Kept as percentages,
+    /// like every placement, so a window re-placed after a resolution change still matches it.
+    static let filling = WindowPlacement(x: .percent(0), y: .percent(0),
+                                         width: .percent(100), height: .percent(100))
+
+    /// Whether this placement puts the window at `filling`'s geometry, whatever its display.
+    var isFilling: Bool {
+        (x, y, width, height) == (Self.filling.x, Self.filling.y, Self.filling.width, Self.filling.height)
+    }
+
     /// The placement that reproduces `frame` on `screen` — the inverse of `frame(on:)`.
     init(frame: NSRect, on screen: NSScreen) {
         let vf = screen.visibleFrame

@@ -192,6 +192,7 @@ the Settings search box) waits until you switch to its pane, and the field is fo
 When the toolbar is hidden, the web content fills the entire window. You can still:
 
 - **Drag the window** by grabbing it near the top edge — the strip highlights along its top edge on hover.
+- **Expand the window** to fill its display by double-clicking near the top edge; double-click again to return it to its previous size. Dragging an expanded window also returns it to its previous size as soon as you pull it away, and the window keeps it wherever you drop it — double-click there to fill that display instead.
 - **Access the context menu** by right-clicking near the top edge of the window.
 
 ## Keeping the Screen Awake
