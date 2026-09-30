@@ -116,7 +116,6 @@ extension ThemeResolvingHost {
     var toolbarTheme: ThemeContext {
         AppSettings.shared.toolbarTheme(forSelectedTab: themeSelectedTab, inherited: themeInheritedScheme)
     }
-    var contentColorScheme: ColorScheme { contentTheme.scheme }
     var toolbarColorScheme: ColorScheme { toolbarTheme.scheme }
 }
 

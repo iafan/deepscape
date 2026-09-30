@@ -27,9 +27,9 @@ final class SurfaceRegistry {
 
     // MARK: - Storage (all keyed by surface id)
 
-    /// Each surface's registered view: its `SurfaceHostView` (a `WebHostView` or
-    /// `TerminalHostView`), or a blank view for a surface with nothing to host (a new tab's
-    /// chooser).
+    /// Each surface's registered view: its `SurfaceHostView` (a `WebHostView`,
+    /// `TerminalHostView` or `NewTabHostView`), or a blank view for a detached tab's
+    /// placeholder, which the pane draws itself.
     var views: [UUID: NSView] = [:]
     var coordinators: [UUID: WebView.Coordinator] = [:]
     /// Snapshot of the Surface each view was created/updated from.

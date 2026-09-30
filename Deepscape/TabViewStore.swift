@@ -621,7 +621,17 @@ class TabViewStore {
     private func createView(for tab: Tab, surface: Surface, projectDir: String?) -> NSView {
         let surfaceID = surface.id
         switch surface.app {
-        case .new, .detachedPlaceholder:
+        case .new:
+            // A blank tab shows its Browser / Terminal chooser; a pick goes through its window.
+            let host = NewTabHostView()
+            let isPrivacy = SurfaceRegistry.shared.hostController(forSurface: surfaceID)?.isPrivacy ?? false
+            host.showChooser(privacyMode: isPrivacy) { choice in
+                SurfaceRegistry.shared.hostController(forSurface: surfaceID)?
+                    .chooseNewTab(choice, forSurface: surfaceID)
+            }
+            return host
+
+        case .detachedPlaceholder:
             return NSView()
 
         case .browser, .plugin:

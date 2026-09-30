@@ -571,16 +571,13 @@ struct PaneView: View, ThemeResolvingHost {
                                         theme: contentTheme
                                     )
                                 }
-                                ZStack {
-                                    TabContentContainerView(
-                                        store: store,
-                                        selectedTab: tab,
-                                        projectDir: projectDir,
-                                        style: contentTheme.styleName,
-                                        isActive: isActivePane && windowController.isWindowFocused
-                                    )
-                                    paneStartOverlays
-                                }
+                                TabContentContainerView(
+                                    store: store,
+                                    selectedTab: tab,
+                                    projectDir: projectDir,
+                                    style: contentTheme.styleName,
+                                    isActive: isActivePane && windowController.isWindowFocused
+                                )
                             }
                             // Distinct identity per surface, so the URL bar's per-tab state
                             // (the address being edited, its suggestions) starts fresh on each tab.
@@ -593,7 +590,6 @@ struct PaneView: View, ThemeResolvingHost {
                                 style: contentTheme.styleName,
                                 isActive: isActivePane && windowController.isWindowFocused
                             )
-                            paneStartOverlays
                         }
                     }
                     .modifier(RoundedPaneClip(
@@ -706,29 +702,6 @@ struct PaneView: View, ThemeResolvingHost {
         // used to require the strip to sit behind is now drawn separately, as a band behind
         // the whole pane (see the `personalizationBackground` layer in `body`).
         .zIndex(1)
-    }
-
-    /// Start-pane chooser for blank (`.new`) tabs. Browser tabs with no URL show a focused
-    /// URL bar instead of a chooser (see the browser branch above).
-    @ViewBuilder private var paneStartOverlays: some View {
-        if let tab = group.selectedTab, tab.surface?.app == .new {
-            StartPane(
-                bgColor: contentTheme.bg,
-                fgColor: contentTheme.fg,
-                isActive: isActivePane && windowController.isWindowFocused,
-                privacyMode: windowController.isPrivacy,
-                colorScheme: contentColorScheme,
-                // Leave the title empty and auto-managed: it shows the kind's default label
-                // via `Tab.displayTitle`, and a browser tab re-labels itself from its page as
-                // it navigates (see `applyAutoTitle`) instead of staying stuck on "Browser".
-                // Choosing Browser commits the blank tab to the window's default profile, so a
-                // browser tab born in a privacy window is private (and stays private if moved).
-                onBrowser: { setSelected { $0.title = ""; $0.autoTitle = true; $0.updateSurface { $0.profileKind = windowController.profile.kind; $0.app = .browser } } },
-                onTerminal: { setSelected { $0.title = ""; $0.autoTitle = true; $0.updateSurface { $0.app = .terminal } } },
-                onLoadLayout: { windowController.loadLayoutIntoTab(in: group) },
-                onPasteLayout: { windowController.pasteLayoutIntoTab(in: group) }
-            )
-        }
     }
 
     private func setSelected(_ mutate: (inout Tab) -> Void) {

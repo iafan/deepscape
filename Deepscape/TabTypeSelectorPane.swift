@@ -1,11 +1,9 @@
 import SwiftUI
 
+/// The blank tab's Browser / Terminal chooser. It only draws and takes clicks: its host
+/// (`NewTabHostView`) holds the tab's keyboard focus and handles its `b` / `t` keys.
 struct TabTypeSelectorPane: View {
     var fgColor: Color
-    /// Whether this chooser's pane is the window's active pane. Drives keyboard focus
-    /// so `b`/`t` work after the pane is (re)activated by a click, not only on first
-    /// appearance.
-    var isActive: Bool = true
     /// Whether the window this chooser belongs to is a privacy (incognito) window. Shows a
     /// marker above the selection buttons; tabs created here share the privacy session.
     var privacyMode: Bool = false
@@ -14,10 +12,6 @@ struct TabTypeSelectorPane: View {
     var colorScheme: ColorScheme = .dark
     var onBrowser: () -> Void
     var onTerminal: () -> Void
-    var onLoadLayout: () -> Void = {}
-    var onPasteLayout: () -> Void = {}
-
-    @FocusState private var isFocused: Bool
 
     var body: some View {
         VStack(spacing: 52) {
@@ -42,26 +36,6 @@ struct TabTypeSelectorPane: View {
                         .font(.system(size: 36, weight: .light))
                 }
             }
-        }
-        .focusable()
-        .focusEffectDisabled()
-        .focused($isFocused)
-        .onKeyPress("b") { onBrowser(); return .handled }
-        .onKeyPress("t") { onTerminal(); return .handled }
-        // Cmd+O loads a saved layout into this blank tab; Cmd+V pastes one.
-        .onKeyPress(phases: .down) { press in
-            guard press.modifiers.contains(.command) else { return .ignored }
-            switch press.key {
-            case KeyEquivalent("o"): onLoadLayout(); return .handled
-            case KeyEquivalent("v"): onPasteLayout(); return .handled
-            default: return .ignored
-            }
-        }
-        .background(FocusGrabber(isFocused: $isFocused, isEnabled: isActive))
-        // Re-grab focus when this pane becomes active (e.g. clicked after another pane
-        // had keyboard focus). FocusGrabber alone only fires on first attach.
-        .onChange(of: isActive) { _, active in
-            if active { isFocused = true }
         }
     }
 

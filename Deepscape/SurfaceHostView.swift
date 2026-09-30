@@ -3,15 +3,16 @@
 //  Deepscape
 //
 //  The registered view of a surface for its whole life: it holds the surface's live content
-//  and, while that content isn't running, a launch card (`LaunchCard`) on top. Subclasses own
-//  the content's lifecycle (`TerminalHostView` starts and tears down a Ghostty terminal); this
-//  base owns the card and the one rule for where keyboard focus goes inside the surface — the
-//  card while it shows, otherwise the content.
+//  and, while none is running, a card on top — a launch card (`LaunchCard`), or a blank tab's
+//  chooser (`NewTabHostView`). Subclasses own the content's lifecycle (`TerminalHostView`
+//  starts and tears down a Ghostty terminal); this base owns the card, its keys, and the one
+//  rule for where keyboard focus goes inside the surface — the card while it shows, otherwise
+//  the content.
 //
 //  The card is hosted here, in AppKit, rather than drawn by the pane in SwiftUI: its focus
 //  then sits inside the surface's own view, where `WindowController` can tell which pane it
 //  belongs to (SwiftUI focus lands on the window-wide root hosting view, which names no pane),
-//  and Enter is handled by the view that holds that focus.
+//  and the card's keys are handled by the view that holds that focus.
 //
 
 import AppKit
@@ -25,6 +26,7 @@ class SurfaceHostView: NSView {
     /// Builds the card for the current theme; `activate` runs the card's action.
     private var makeCard: ((_ theme: ThemeContext, _ activate: @escaping () -> Void) -> AnyView)?
     private var onActivateCard: (() -> Void)?
+    private var onCardKey: ((NSEvent) -> Bool)?
 
     /// Where keyboard focus goes while no card shows. Overridden by subclasses whose content
     /// takes focus through a descendant (a page's web view) rather than the content itself.
@@ -72,11 +74,13 @@ class SurfaceHostView: NSView {
     // MARK: Card
 
     /// Show the card built by `make`, or rebuild it if one already shows (its content or action
-    /// changed). `onActivate` runs on a click, a double-click, or Enter.
-    func showCard(onActivate: @escaping () -> Void,
+    /// changed). `onActivate` runs on Enter and is what `make` wires to the card's clicks;
+    /// `onKey` gets the card's other keys first, returning whether it handled one.
+    func showCard(onActivate: (() -> Void)?, onKey: ((NSEvent) -> Bool)? = nil,
                   _ make: @escaping (_ theme: ThemeContext, _ activate: @escaping () -> Void) -> AnyView) {
         makeCard = make
         onActivateCard = onActivate
+        onCardKey = onKey
         if let card {
             card.rootView = renderCard()
             return
@@ -97,6 +101,7 @@ class SurfaceHostView: NSView {
         self.card = nil
         makeCard = nil
         onActivateCard = nil
+        onCardKey = nil
         if hadFocus { focusContent() }
     }
 
@@ -135,12 +140,21 @@ class SurfaceHostView: NSView {
     }
 
     override func keyDown(with event: NSEvent) {
+        if card != nil, onCardKey?(event) == true { return }
         // Return or keypad Enter activates the card, matching its Enter badge.
         let isEnter = event.keyCode == 36 || event.keyCode == 76
-        if card != nil, isEnter, event.modifierFlags.isDisjoint(with: [.command, .control, .option]) {
-            onActivateCard?()
+        if card != nil, isEnter, let onActivateCard,
+           event.modifierFlags.isDisjoint(with: [.command, .control, .option]) {
+            onActivateCard()
             return
         }
         super.keyDown(with: event)
+    }
+
+    // Command-key shortcuts arrive here, before the main menu, rather than in `keyDown` — and
+    // are offered to every view in the window, so only the host holding focus answers.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if card != nil, window?.firstResponder === self, onCardKey?(event) == true { return true }
+        return super.performKeyEquivalent(with: event)
     }
 }

@@ -119,7 +119,7 @@ extension WindowController {
     }
 
     /// Open a JSON layout file and load it into `group`'s selected tab, replacing that
-    /// tab's content in place. Used from the blank start pane (press "L"). Accepts a bare
+    /// tab's content in place. Used from the blank start pane (Cmd+O). Accepts a bare
     /// tab/pane layout or a full window layout (whose scene becomes the tab's content).
     func loadLayoutIntoTab(in group: TabGroup) {
         presentOpenPanel { [weak self] data, baseDir in
