@@ -20,8 +20,8 @@ struct TabNotificationOptions {
 }
 
 /// Per-window facade over the app-level `SurfaceRegistry`. Lazily creates persistent
-/// tab views (WKWebView / terminal surfaces) so they survive tab switches without being
-/// destroyed and recreated, and carries the per-window context — project directory, app
+/// tab views — a `SurfaceHostView` per surface, holding its page or terminal — so they
+/// survive tab switches without being destroyed and recreated, and carries the per-window context — project directory, app
 /// overrides, and notification routing — that surface creation and search need. One
 /// instance per window, held as @State in ContentView; all instances share the one
 /// `SurfaceRegistry.shared` heap, so a surface's live view is reachable from any window.
@@ -73,27 +73,19 @@ class TabViewStore {
         guard case .surface(let surface) = tab.pane else { return NSView() }
         let key = surface.id
         // A closed surface must not be resurrected by a stale render of a pane being torn
-        // down. Return a throwaway blank view without creating/caching a real surface.
-        // Closed (don't flash during teardown) or suspended (torn down deliberately — a stale
-        // reassert / transitional render must not rebuild it behind the open card): blank.
-        if reg.isClosedOrSuspended(key) { return NSView() }
-        if let cached = reg.cachedSurfaces[key] {
-            // App type changed — destroy the stale view so we recreate below.
-            if cached.app != surface.app {
-                sessionLog("TabViewStore: app changed for \(tab.title) from \(cached.app) to \(surface.app), recreating view")
-                reg.removeView(for: key)
-            }
-            // Browser gained a URL (address typed into a fresh tab's URL bar) — replace the bare NSView with a WKWebView.
-            else if surface.app == .browser, cached.browserURL == nil, surface.browserURL != nil {
-                sessionLog("TabViewStore: browser tab \(tab.title) gained URL, recreating view")
-                reg.removeView(for: key)
-            }
+        // down (don't flash it during teardown). Return a throwaway blank view without
+        // creating/caching a real surface.
+        if reg.isClosed(key) { return NSView() }
+        // App type changed — destroy the stale view so we recreate below.
+        if let cached = reg.cachedSurfaces[key], cached.app != surface.app {
+            sessionLog("TabViewStore: app changed for \(tab.displayTitle) from \(cached.app) to \(surface.app), recreating view")
+            reg.removeView(for: key)
         }
         if let existing = reg.views[key] { return existing }
-        let view = createView(surfaceID: key, title: tab.title, surface: surface, projectDir: projectDir)
+        let view = createView(for: tab, surface: surface, projectDir: projectDir)
         reg.views[key] = view
         reg.cachedSurfaces[key] = surface
-        sessionLog("TabViewStore: view(for:) CREATE \(key.uuidString.prefix(4)) [\(tab.title)] app=\(surface.app) \(type(of: view)) — registry total \(reg.views.count)")
+        sessionLog("TabViewStore: view(for:) CREATE \(key.uuidString.prefix(4)) [\(tab.displayTitle)] app=\(surface.app) \(type(of: view)) — registry total \(reg.views.count)")
         return view
     }
 
@@ -108,24 +100,20 @@ class TabViewStore {
         reg.terminal(for: surfaceID)
     }
 
-    /// Whether a browser surface's web view has already been created (its coordinator
-    /// exists). Used to seed the "open card" gate so a tab that was already opened — or
-    /// auto-opens — shows the live web view rather than the card.
+    /// Whether a browser surface's web view is live (its coordinator exists) — so a copy of the
+    /// tab, or the tab itself once its auto-open is turned off, is marked opened
+    /// (`Surface.Browser.startOpened`) rather than dropping back to its open card.
     func hasBrowserView(for surfaceID: UUID?) -> Bool {
         guard let surfaceID else { return false }
         return reg.coordinators[surfaceID] != nil
     }
 
-    /// Give a surface keyboard focus: a page's WKWebView, or a terminal tab's content (its
-    /// run card or its terminal — `TerminalHostView.focusContent` decides).
+    /// Give a surface keyboard focus — its launch card or its content; its host view decides
+    /// (`SurfaceHostView.focusContent`).
     func focusView(for surfaceID: UUID?) {
         guard let surfaceID, let view = reg.views[surfaceID] else { return }
         DispatchQueue.main.async {
-            if let host = view as? TerminalHostView {
-                host.focusContent()
-            } else if let webView = view.subviews.first(where: { $0 is WKWebView }) {
-                view.window?.makeFirstResponder(webView)
-            }
+            (view as? SurfaceHostView)?.focusContent()
         }
     }
 
@@ -156,82 +144,117 @@ class TabViewStore {
     }
 
     /// Recycle a web-backed tab (browser or app): tear its `WKWebView` (and web content
-    /// process) down and rebuild a fresh one in place. Unlike reload, this returns the old
-    /// process's resident memory to the OS. A browser tab gets its scroll/form/history back via
-    /// `interactionState`; an app tab reloads from its args (see `tearDownWebView`). Falls back
+    /// process) down and build a fresh page in the same host. Unlike reload, this returns the
+    /// old process's resident memory to the OS. A browser tab gets its scroll/form/history back
+    /// via `interactionState`; an app tab reloads from its args (see `tearDownPage`). Falls back
     /// to a plain reload for a tab that isn't a live web view or is capturing media (recycling
     /// would drop a call).
     func recycleView(for tab: Tab, projectDir: String?) {
-        guard let (surface, oldContainer) = liveWebSurface(tab) else {
+        guard let (surface, host) = liveWebSurface(tab) else {
             reloadView(for: tab, projectDir: projectDir)
             return
         }
         if SurfaceMediaStateStore.shared.state(for: surface.id).isCapturing {
-            sessionLog("TabViewStore: recycle skipped for \(tab.title) — media capture active; reloading instead")
+            sessionLog("TabViewStore: recycle skipped for \(tab.displayTitle) — media capture active; reloading instead")
             reloadView(for: tab, projectDir: projectDir)
             return
         }
-        let parent = oldContainer.superview
         let addressBar = reg.coordinators[surface.id]?.addressBar
-        tearDownWebView(surface, container: oldContainer)
-        let newView = view(for: tab, projectDir: projectDir)  // rebuilds via createView, restoring state
-        if let parent {
-            newView.frame = parent.bounds
-            newView.autoresizingMask = [.width, .height]
-            parent.addSubview(newView)
-        }
+        tearDownPage(surface, in: host)
+        host.setContent(makeWebPage(for: tab, surface: surface, projectDir: projectDir))
         // A shown URL bar is bound to the torn-down coordinator, and nothing it watches changes
         // (same surface, same stored URL) to make it re-attach — so rebind it to the new web view.
         addressBar?.attach(store: self, surfaceID: surface.id)
-        sessionLog("TabViewStore: recycled \(surface.app) tab \(tab.title)")
+        sessionLog("TabViewStore: recycled \(surface.app) tab \(tab.displayTitle)")
     }
 
     /// Suspend a web-backed tab (browser or app): tear its `WKWebView` (and web content process)
-    /// down to reclaim memory, stashing a browser tab's session state so a later wake restores
-    /// it. Unlike recycle it does NOT rebuild — the tab drops back to the "Enter to open" card
-    /// until woken. Returns false (nothing suspended) for a tab that isn't a live web view or is
-    /// capturing media. The caller records why on `Tab.suspension`.
+    /// down to reclaim memory, stashing a browser tab's session state so opening it again
+    /// restores it. Unlike recycle it does NOT rebuild — the host shows the "Enter to open" card
+    /// until the tab is opened. Returns false (nothing suspended) for a tab that isn't a live web
+    /// view or is capturing media. The caller records why on `Tab.suspension`, which captions
+    /// the card on the next sync.
     @discardableResult
     func suspendView(for tab: Tab, projectDir: String?) -> Bool {
-        guard let (surface, oldContainer) = liveWebSurface(tab) else { return false }
+        guard let (surface, host) = liveWebSurface(tab) else { return false }
         if SurfaceMediaStateStore.shared.state(for: surface.id).isCapturing {
-            sessionLog("TabViewStore: suspend skipped for \(tab.title) — media capture active")
+            sessionLog("TabViewStore: suspend skipped for \(tab.displayTitle) — media capture active")
             return false
         }
-        // Mark suspended *before* teardown so any reassert racing the teardown sees it and
-        // returns a blank view instead of rebuilding the process.
         reg.markSuspended(surface.id)
-        tearDownWebView(surface, container: oldContainer)
-        sessionLog("TabViewStore: suspended \(surface.app) tab \(tab.title) — freed web content process")
+        tearDownPage(surface, in: host)
+        showOpenCard(on: host, for: tab)
+        sessionLog("TabViewStore: suspended \(surface.app) tab \(tab.displayTitle) — freed web content process")
         return true
     }
 
-    /// The surface and live view of a web-backed tab (browser or app) whose web view exists —
-    /// the precondition for recycle and suspend. nil for any other tab.
-    private func liveWebSurface(_ tab: Tab) -> (Surface, NSView)? {
+    /// The surface and host of a web-backed tab (browser or app) whose web view exists — the
+    /// precondition for recycle and suspend. nil for any other tab.
+    private func liveWebSurface(_ tab: Tab) -> (Surface, WebHostView)? {
         guard case .surface(let surface) = tab.pane, surface.app.isWebBacked,
               reg.coordinators[surface.id]?.wkWebView != nil,
-              let container = reg.views[surface.id] else { return nil }
-        return (surface, container)
+              let host = reg.views[surface.id] as? WebHostView else { return nil }
+        return (surface, host)
     }
 
-    /// The teardown half shared by recycle and suspend. A browser tab's session state is stashed
-    /// for `createView` to restore. An app tab's isn't: its URLs embed the plugin instance's port
-    /// and token, which a restarted binary changes, so it rebuilds from its current args instead
-    /// (`removeView` ends its session with the app; the rebuilt page starts a new one).
-    private func tearDownWebView(_ surface: Surface, container: NSView) {
+    /// The teardown half shared by recycle and suspend: the page goes, its host stays. A
+    /// browser tab's session state is stashed for `makeWebPage` to restore. An app tab's isn't:
+    /// its URLs embed the plugin instance's port and token, which a restarted binary changes, so
+    /// it rebuilds from its current args instead (`tearDownPage` ends its session with the app;
+    /// the rebuilt page starts a new one).
+    private func tearDownPage(_ surface: Surface, in host: WebHostView) {
         if surface.app == .browser, let state = reg.coordinators[surface.id]?.wkWebView?.interactionState {
             reg.restoreStates[surface.id] = state
         }
-        container.removeFromSuperview()
-        reg.removeView(for: surface.id)   // frees the web content process
+        host.setContent(nil)
+        reg.tearDownPage(for: surface.id)   // frees the web content process
     }
 
-    /// Wake a suspended surface so `view(for:)` rebuilds its web view (restoring the stashed
-    /// session state) on the next render. Called from the open card.
-    func wake(surfaceID: UUID?) {
-        guard let surfaceID else { return }
-        reg.wake(surfaceID)
+    /// Bring a web-backed tab's host in line with the tab: its open card while the tab awaits
+    /// opening (`Tab.awaitsOpen`), otherwise its page — built now if the host has none (a tab
+    /// just opened or woken, or a fresh tab that just got its first URL). Run when the host is
+    /// created and on every sync of the tab (`updateView`), so opening is just a model change
+    /// (`WindowController.openWaitingTab`).
+    private func syncWebHost(_ host: WebHostView, for tab: Tab, surface: Surface, projectDir: String?) {
+        if tab.awaitsOpen {
+            // A live page stays up: `awaitsOpen` only describes a tab that has none (a live
+            // tab whose auto-open is turned off is marked opened — see `Tab.awaitsOpen`).
+            guard host.content == nil else { return }
+            showOpenCard(on: host, for: tab)
+        } else {
+            var built = false
+            if host.content == nil, let page = makeWebPage(for: tab, surface: surface, projectDir: projectDir) {
+                reg.wake(surface.id)
+                host.setContent(page)
+                built = true
+            }
+            host.hideCard()
+            // A page built for the tab shown in its window's active pane takes focus, as a
+            // surface newly shown there does (`TabContentContainerView`) — so a fresh tab's first
+            // address, typed into its URL bar, lands on the page. (A card that held focus has
+            // already handed it over in `hideCard`.)
+            if built, SurfaceRegistry.shared.hostController(forSurface: surface.id)?
+                .activeGroup.selectedTab?.surfaceID == surface.id {
+                focusView(for: surface.id)
+            }
+        }
+    }
+
+    /// Show (or refresh) the tab's open card on `host`: the URL it would load — or, for an app
+    /// tab, its title — captioned with why it's suspended, if it is. Opening it goes through
+    /// the tab's window (`WindowController.openWaitingTab`).
+    private func showOpenCard(on host: WebHostView, for tab: Tab) {
+        guard let surfaceID = tab.surfaceID else { return }
+        let text: String
+        if let url = tab.surface?.browserURL {
+            // Inline `data:` URIs have no meaningful address to show.
+            text = url.scheme == "data" ? "Inline content" : url.absoluteString
+        } else {
+            text = tab.displayTitle
+        }
+        host.showOpenCard(text: text, note: tab.suspension?.note) {
+            SurfaceRegistry.shared.hostController(forSurface: surfaceID)?.openWaitingTab(surfaceID)
+        }
     }
 
     /// Update an existing cached view in-place when its config changes.
@@ -241,6 +264,11 @@ class TabViewStore {
               reg.views[surface.id] != nil,
               let oldSurface = reg.cachedSurfaces[surface.id] else { return }
         let key = surface.id
+        // Before the no-change check: opening or suspending a tab changes the tab, not its
+        // surface.
+        if let host = reg.views[key] as? WebHostView {
+            syncWebHost(host, for: tab, surface: surface, projectDir: projectDir)
+        }
 
         // Nothing changed — skip.
         // Plugin tabs are an exception: their URL includes a port and auth token
@@ -534,7 +562,7 @@ class TabViewStore {
         // snapshotted into currentUrl at save time (see LayoutIO.liveURL).
         let surface = Surface(id: newID, content: .browser(.init(injectScripts: injectScripts)),
                               profileKind: profileKind)
-        reg.views[newID] = container
+        reg.views[newID] = WebHostView(page: container)
         reg.cachedSurfaces[newID] = surface
 
         let tab = Tab(title: "New Tab", surface: surface)
@@ -590,29 +618,17 @@ class TabViewStore {
         return (container, webView, coordinator)
     }
 
-    private func createView(surfaceID: UUID, title: String, surface: Surface, projectDir: String?) -> NSView {
+    private func createView(for tab: Tab, surface: Surface, projectDir: String?) -> NSView {
+        let surfaceID = surface.id
         switch surface.app {
         case .new, .detachedPlaceholder:
             return NSView()
 
-        case .browser:
-            // A recycle's stashed session state restores the page on its own, so it also rebuilds
-            // a tab with no stored URL — a popup, whose location WebKit drove.
-            let restoreState = reg.restoreStates.removeValue(forKey: surfaceID)
-            guard surface.browserURL != nil || restoreState != nil else {
-                sessionLog("TabViewStore: browser tab has no URL")
-                return NSView()
-            }
-            // Record this first load in history only when the user typed it into a fresh tab —
-            // never a config seed or a restored session (both are auto-opens).
-            let userInitiated = userInitiatedInitialLoads.remove(surfaceID) != nil
-            // The tab's own profile decides the browser data store — so a private tab stays
-            // isolated wherever it lives, independent of the host window.
-            let profile = ProfileManager.shared.profile(for: surface.profileKind)
-            return makeBrowserView(surfaceID: surfaceID, url: surface.browserURL,
-                                   injectScripts: surface.browser?.injectScripts ?? [],
-                                   profile: profile, userInitiated: userInitiated,
-                                   restoreState: restoreState).container
+        case .browser, .plugin:
+            // The host holds the page or, while the tab awaits opening, its open card.
+            let host = WebHostView()
+            syncWebHost(host, for: tab, surface: surface, projectDir: projectDir)
+            return host
 
         case .terminal:
             let host = TerminalHostView()
@@ -627,6 +643,30 @@ class TabViewStore {
                 SurfaceRegistry.shared.deliverNotification(surfaceID: surfaceID, title: notifTitle, body: body, transient: true)
             }
             return host
+        }
+    }
+
+    /// Build the page of a web-backed tab (browser or app) — its `WebViewContainer` — for its
+    /// `WebHostView`. nil for a browser tab with nothing to load yet (a fresh tab, whose URL
+    /// bar is where the first address is typed).
+    private func makeWebPage(for tab: Tab, surface: Surface, projectDir: String?) -> NSView? {
+        let surfaceID = surface.id
+        switch surface.app {
+        case .browser:
+            // A recycle's or suspend's stashed session state restores the page on its own, so
+            // it also rebuilds a tab with no stored URL — a popup, whose location WebKit drove.
+            guard surface.browserURL != nil || reg.restoreStates[surfaceID] != nil else { return nil }
+            let restoreState = reg.restoreStates.removeValue(forKey: surfaceID)
+            // Record this first load in history only when the user typed it into a fresh tab —
+            // never a config seed or a restored session (both are auto-opens).
+            let userInitiated = userInitiatedInitialLoads.remove(surfaceID) != nil
+            // The tab's own profile decides the browser data store — so a private tab stays
+            // isolated wherever it lives, independent of the host window.
+            let profile = ProfileManager.shared.profile(for: surface.profileKind)
+            return makeBrowserView(surfaceID: surfaceID, url: surface.browserURL,
+                                   injectScripts: surface.browser?.injectScripts ?? [],
+                                   profile: profile, userInitiated: userInitiated,
+                                   restoreState: restoreState).container
 
         case .plugin(let name):
             let page = AppPage(app: name, surfaceID: surfaceID, args: surface.args,
@@ -636,10 +676,13 @@ class TabViewStore {
                            profile: ProfileManager.shared.profile(for: surface.profileKind),
                            recordsHistory: false)
             page.onLaunchFailure = { [weak container = page.container] error in
-                container?.showError(message: error.localizedDescription, detail: title)
+                container?.showError(message: error.localizedDescription, detail: tab.displayTitle)
             }
             page.start()
             return page.container
+
+        case .new, .detachedPlaceholder, .terminal:
+            return nil
         }
     }
 }

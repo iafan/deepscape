@@ -36,7 +36,7 @@ struct Tab: Identifiable, Hashable {
     var showURLBar: Bool
     /// Why this web-backed (browser or app) tab is suspended, or nil while it's live: its web
     /// view (and web content process) have been torn down to reclaim memory, and the "Enter to
-    /// open" card is shown in its place until the user wakes it. Ephemeral UI state (not
+    /// open" card is shown in its place until the user opens it. Ephemeral UI state (not
     /// serialized), like `showURLBar`.
     var suspension: TabSuspension?
     /// Shared token linking a detached tab to the placeholder left in its old spot
@@ -98,6 +98,17 @@ struct Tab: Identifiable, Hashable {
     var displayTitle: String {
         if !title.isEmpty { return title }
         return surface.map { PaneBuilder.defaultTitle(forKind: $0.app) } ?? PaneBuilder.defaultContainerTitle
+    }
+
+    /// Whether the tab shows its "Enter to open" card instead of its page: it's suspended, or
+    /// it's a browser tab with a seed URL and auto-open off that hasn't been opened this
+    /// session (`startOpened`). The one rule behind both the card (`TabViewStore.syncWebHost`)
+    /// and the pane hiding the URL bar while it shows — so a tab whose page is live must never
+    /// match it, which is why turning auto-open off on a live tab also marks it opened.
+    var awaitsOpen: Bool {
+        if suspension != nil { return true }
+        guard let browser = surface?.browser else { return false }
+        return browser.initialUrl != nil && !browser.autoOpen && !browser.startOpened
     }
 
     /// The surface this tab shows, or nil when the tab is subdivided (`.split`).

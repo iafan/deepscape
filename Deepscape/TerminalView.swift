@@ -146,7 +146,7 @@ final class TerminalContainer: NSView {
 
     // Only a live terminal is a candidate for keyboard focus from a click or the key-view
     // loop, so neither hands the empty view of a pending manual command focus meant for its
-    // run card. `makeFirstResponder` doesn't consult this — `TerminalHostView.focusContent`
+    // run card. `makeFirstResponder` doesn't consult this — `SurfaceHostView.focusContent`
     // is what routes explicit focus to the card instead.
     override var acceptsFirstResponder: Bool { surface != nil }
     override var isFlipped: Bool { true }

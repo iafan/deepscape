@@ -8,11 +8,15 @@ content processes itself, hidden tabs first, before the kernel has to.
 
 ## Building blocks
 
+- A web tab's registered view is its `WebHostView`, which lives as long as the tab and holds
+  either the page (the `WebViewContainer`) or the open card. Suspend and recycle tear the page
+  down inside it; the host itself is never replaced.
 - **Recycle** (`TabViewStore.recycleView`, ⌘⌃R) tears a tab's web view and process down and
-  rebuilds it in place. Unlike Reload, it returns the process's memory.
+  builds a new page in the same host. Unlike Reload, it returns the process's memory.
 - **Suspend** (`TabViewStore.suspendView`, Control-alternate of Close Tab) tears it down and
-  leaves the tab on its open card, `SurfaceLifecycle.suspended` (rendered blank, never reaped),
-  until the card is opened (`wake`).
+  leaves the host showing the open card, `SurfaceLifecycle.suspended` (never reaped), until the
+  card is opened (`WindowController.openWaitingTab`, which clears `Tab.suspension`; the page is
+  rebuilt on the next sync, in `TabViewStore.syncWebHost`).
 - Both work on browser and app tabs and refuse one that is capturing camera or microphone (recycle
   falls back to a reload).
 - A browser tab's `interactionState` (scroll, form fields, back/forward list) is stashed in

@@ -486,7 +486,7 @@ struct PaneView: View, ThemeResolvingHost {
         // group. Switching between tabs of the SAME kind reuses the branch's view (and thus
         // its @State), because the structural identity is unchanged. So any per-surface,
         // *latching* @State a branch holds — a value that stays semantically wrong if carried
-        // onto a different surface (e.g. BrowserPane's `didOpen`)
+        // onto a different surface (e.g. a flag seeded from the surface at init)
         // — MUST pin the branch's identity with `.id(tab.surfaceID)`, or a stale value/callback
         // from the previous tab leaks onto the new one. Transient state that self-corrects on
         // the next event/layout (divider drags, hover, measured sizes) doesn't need this, and
@@ -525,26 +525,13 @@ struct PaneView: View, ThemeResolvingHost {
                                 fgColor: contentTheme.fg
                             )
                         } else if tab.surface?.app == .browser {
-                            // Browser tabs route through BrowserPane, which shows either the
-                            // web view or a "click to open" card for a URL-bearing tab whose
-                            // auto-open is off. The URL bar sits above the web view when
-                            // toggled on, or whenever the tab has no URL yet — a fresh tab
-                            // shows the (focused) address field in place of a chooser.
-                            BrowserPane(
-                                store: store,
-                                surfaceID: tab.surfaceID,
-                                initialUrl: tab.surface?.browser?.initialUrl,
-                                browserURL: tab.surface?.browserURL,
-                                autoOpen: tab.surface?.browser?.autoOpen ?? false,
-                                startOpened: tab.surface?.browser?.startOpened ?? false,
-                                suspension: tab.suspension,
-                                onWake: { wakeSelected(tab) },
-                                bgColor: contentTheme.bg,
-                                fgColor: contentTheme.fg,
-                                urlFont: ThemeFont.regular(),
-                                isActive: isActivePane && windowController.isWindowFocused
-                            ) {
-                                VStack(spacing: 0) {
+                            // The URL bar sits above the web view when toggled on, or whenever
+                            // the tab has no URL yet — a fresh tab shows the (focused) address
+                            // field in place of a chooser. It gives way, with the ad-block
+                            // notice, to the tab's "Enter to open" card, which the surface's
+                            // host view shows in place of the page (`Tab.awaitsOpen`).
+                            VStack(spacing: 0) {
+                                if !tab.awaitsOpen {
                                     if tab.showURLBar || tab.surface?.browserURL == nil {
                                         BrowserURLBar(
                                             store: store,
@@ -583,41 +570,20 @@ struct PaneView: View, ThemeResolvingHost {
                                         surfaceID: tab.surfaceID,
                                         theme: contentTheme
                                     )
-                                    ZStack {
-                                        TabContentContainerView(
-                                            store: store,
-                                            selectedTab: tab,
-                                            projectDir: projectDir,
-                                            style: contentTheme.styleName,
-                                            isActive: isActivePane && windowController.isWindowFocused
-                                        )
-                                        paneStartOverlays
-                                    }
+                                }
+                                ZStack {
+                                    TabContentContainerView(
+                                        store: store,
+                                        selectedTab: tab,
+                                        projectDir: projectDir,
+                                        style: contentTheme.styleName,
+                                        isActive: isActivePane && windowController.isWindowFocused
+                                    )
+                                    paneStartOverlays
                                 }
                             }
-                            // Distinct identity per surface so BrowserPane's `didOpen`
-                            // @State doesn't carry over when this single selected-tab slot
-                            // switches from one browser tab to another (which would let an
-                            // opened tab's state auto-open the next one).
-                            .id(tab.surfaceID)
-                        } else if let suspension = tab.suspension {
-                            // A suspended app tab: its web view is torn down (the store renders
-                            // it blank), so stand in the open card until it's woken — the app
-                            // counterpart of BrowserPane's suspended card.
-                            OpenCard(
-                                text: tab.displayTitle,
-                                note: suspension.note,
-                                font: ThemeFont.regular(),
-                                bgColor: contentTheme.bg,
-                                fgColor: contentTheme.fg,
-                                isActive: isActivePane && windowController.isWindowFocused,
-                                onOpen: {
-                                    wakeSelected(tab)
-                                    // Focus the page once SwiftUI has rebuilt it (a no-op until
-                                    // the view exists), as BrowserPane's open does.
-                                    DispatchQueue.main.async { store.focusView(for: tab.surfaceID) }
-                                }
-                            )
+                            // Distinct identity per surface, so the URL bar's per-tab state
+                            // (the address being edited, its suggestions) starts fresh on each tab.
                             .id(tab.surfaceID)
                         } else {
                             TabContentContainerView(
@@ -763,14 +729,6 @@ struct PaneView: View, ThemeResolvingHost {
                 onPasteLayout: { windowController.pasteLayoutIntoTab(in: group) }
             )
         }
-    }
-
-    /// Wake the selected (suspended) tab: clear its registry suspension so the next render
-    /// rebuilds its web view, and its model gate so the card gives way.
-    private func wakeSelected(_ tab: Tab) {
-        store.wake(surfaceID: tab.surfaceID)
-        setSelected { $0.suspension = nil }
-        sessionLog("PaneView: woke suspended tab \(tab.title)")
     }
 
     private func setSelected(_ mutate: (inout Tab) -> Void) {

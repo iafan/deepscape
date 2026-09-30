@@ -35,7 +35,6 @@ extension WindowController {
         if group.tabs[index].suspension != nil {
             // The page stashed at suspension would restore over the one being opened.
             SurfaceRegistry.shared.restoreStates.removeValue(forKey: surfaceID)
-            tabViewStore?.wake(surfaceID: surfaceID)
             group.tabs[index].suspension = nil
         }
         switch (surface.content, content) {

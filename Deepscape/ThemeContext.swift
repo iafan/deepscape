@@ -25,11 +25,18 @@ extension ColorScheme {
     var nsAppearance: NSAppearance? { NSAppearance(named: self == .light ? .aqua : .darkAqua) }
 }
 
+extension NSAppearance {
+    /// The light/dark scheme this appearance renders in — the inverse of
+    /// `ColorScheme.nsAppearance`, for AppKit views that draw SwiftUI in their own style.
+    var colorScheme: ColorScheme { bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light }
+}
+
 extension NSView {
     /// Pins a hosted surface to `scheme`: this view (for AppKit/SwiftUI chrome inside it, such
-    /// as an error overlay) and its direct `WKWebView` child, whose appearance drives the page's
-    /// `prefers-color-scheme`. A web view otherwise keeps the style it was created with. Setting
-    /// only on a change avoids a redundant restyle on every SwiftUI update.
+    /// as an error overlay or a launch card) and its direct `WKWebView` child, whose appearance
+    /// drives the page's `prefers-color-scheme` — reached through a `SurfaceHostView` to the
+    /// page it holds. A web view otherwise keeps the style it was created with. Setting only on
+    /// a change avoids a redundant restyle on every SwiftUI update.
     func applyColorScheme(_ scheme: ColorScheme) {
         let desired = scheme.nsAppearance
         if appearance?.name != desired?.name { appearance = desired }
@@ -37,6 +44,7 @@ extension NSView {
            webView.appearance?.name != desired?.name {
             webView.appearance = desired
         }
+        (self as? SurfaceHostView)?.content?.applyColorScheme(scheme)
     }
 }
 

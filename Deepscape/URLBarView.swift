@@ -55,6 +55,8 @@ struct URLBarView: View {
     /// Tab (`true`) or Shift-Tab (`false`) in the address field. Returns whether it was
     /// consumed; when not, the key falls through to the window's key-view loop.
     var onTab: (_ forward: Bool) -> Bool = { _ in false }
+    /// The address field took keyboard focus.
+    var onFocus: () -> Void = {}
 
     /// The text being edited. Kept in sync with `urlString` while the field is unfocused,
     /// so live navigation updates the address, but never clobbered mid-edit.
@@ -235,7 +237,7 @@ struct URLBarView: View {
                 // that already holds a URL just selects it, without a redundant self-match
                 // dropdown. Losing focus always dismisses.
                 .onChange(of: isFocused) { _, focused in
-                    if !focused { dismissSuggestions() }
+                    if focused { onFocus() } else { dismissSuggestions() }
                 }
                 .onChange(of: focusRequest) { _, _ in isFocused = true }
                 // Keyboard-drive the popup: arrows move the highlight. Esc reverts the field to
@@ -476,6 +478,14 @@ struct BrowserURLBar: View {
                 // With no page yet (a fresh tab), the field is the whole cycle: Tab stays put.
                 nav.enterPage(forward: forward)
                 return true
+            },
+            // The field is SwiftUI chrome outside the tab's surface, so the window can't tell
+            // which pane its focus belongs to — report it, so Tab arriving here from another
+            // pane makes this pane active (see `WindowController.followFocus(intoSurface:)`).
+            onFocus: {
+                guard let surfaceID else { return }
+                SurfaceRegistry.shared.hostController(forSurface: surfaceID)?
+                    .followFocus(intoSurface: surfaceID)
             }
         )
         .onAppear { nav.attach(store: store, surfaceID: surfaceID) }

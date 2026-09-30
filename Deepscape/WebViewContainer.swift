@@ -213,7 +213,7 @@ class WebViewContainer: NSView {
     // MARK: - Error Overlay
 
     private var colorScheme: ColorScheme {
-        effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light
+        effectiveAppearance.colorScheme
     }
 
     /// The web view is hidden whenever a full-cover overlay is showing.

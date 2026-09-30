@@ -253,6 +253,17 @@ extension WindowController {
         return suspendTab(at: index, in: group, reason: reason)
     }
 
+    /// Open the tab owning `surfaceID` from its "Enter to open" card — a browser tab with
+    /// auto-open off, or a suspended tab — by clearing what holds it back (`Tab.awaitsOpen`).
+    /// The page is built on the resulting sync (`TabViewStore.syncWebHost`), restoring a
+    /// suspended browser tab's stashed session state.
+    func openWaitingTab(_ surfaceID: UUID) {
+        guard let (group, index) = tabLocation(forSurface: surfaceID) else { return }
+        sessionLog("WindowController: opening waiting tab \(group.tabs[index].displayTitle)")
+        group.tabs[index].suspension = nil
+        group.tabs[index].updateSurface { $0.browser?.startOpened = true }
+    }
+
     /// Recycle the tab owning `surfaceID` in place (the memory-limit banner's Recycle action),
     /// without selecting it — mirrors `suspendSurfaceTab`.
     func recycleSurfaceTab(_ surfaceID: UUID) {
@@ -292,7 +303,12 @@ extension WindowController {
                 sessionLog("WindowController: edit browser tab [\(title)] autoTitle=\(autoTitle) autoOpen=\(autoOpen)")
                 group.tabs[i].title = title
                 group.tabs[i].autoTitle = autoTitle
-                group.tabs[i].updateSurface { $0.browser?.autoOpen = autoOpen }
+                // Turning auto-open off leaves a live page open (see `Tab.awaitsOpen`).
+                let live = self?.tabViewStore?.hasBrowserView(for: surfaceID) == true
+                group.tabs[i].updateSurface {
+                    $0.browser?.autoOpen = autoOpen
+                    if live { $0.browser?.startOpened = true }
+                }
                 // Re-seed only when the initial URL actually changed, so editing just the
                 // title doesn't reload. Setting a new seed also clears the saved live
                 // location so the tab resets to it (TabViewStore.updateView reloads to the

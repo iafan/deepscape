@@ -168,13 +168,21 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         // Deferred: a responder change can happen inside a SwiftUI update pass, where
         // publishing `activeGroupID` is unsafe. Dropped if focus has moved on meanwhile.
         DispatchQueue.main.async { [weak self, weak view] in
-            guard let self, let view, window.firstResponder === view else { return }
-            let resolved = SurfaceRegistry.shared.surfaceID(containing: view)
-                .flatMap { self.tabLocation(forSurface: $0)?.group }
-            guard let group = resolved, group.id != self.activeGroupID else { return }
-            sessionLog("WindowController: focus moved into pane \(group.selectedTab?.title ?? "?") — activating it")
-            self.activeGroupID = group.id
+            guard let self, let view, window.firstResponder === view,
+                  let surfaceID = SurfaceRegistry.shared.surfaceID(containing: view) else { return }
+            self.followFocus(intoSurface: surfaceID)
         }
+    }
+
+    /// Make the pane holding `surfaceID` active because keyboard focus moved into it — onto the
+    /// surface itself (`firstResponderDidChange`) or onto chrome that reports its surface (the
+    /// URL bar, whose focus the window can't place). Only marks the pane; no-op if it's already
+    /// active or this window doesn't own the surface.
+    func followFocus(intoSurface surfaceID: UUID) {
+        guard let group = tabLocation(forSurface: surfaceID)?.group,
+              group.id != activeGroupID else { return }
+        sessionLog("WindowController: focus moved into pane \(group.selectedTab?.displayTitle ?? "?") — activating it")
+        activeGroupID = group.id
     }
 
     /// Make the active pane's selected surface the window's first responder, so keyboard

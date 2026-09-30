@@ -27,6 +27,9 @@ final class SurfaceRegistry {
 
     // MARK: - Storage (all keyed by surface id)
 
+    /// Each surface's registered view: its `SurfaceHostView` (a `WebHostView` or
+    /// `TerminalHostView`), or a blank view for a surface with nothing to host (a new tab's
+    /// chooser).
     var views: [UUID: NSView] = [:]
     var coordinators: [UUID: WebView.Coordinator] = [:]
     /// Snapshot of the Surface each view was created/updated from.
@@ -54,10 +57,9 @@ final class SurfaceRegistry {
     enum SurfaceLifecycle {
         /// Live and referenced by a tab — the default, never stored.
         case open
-        /// Suspended (`TabViewStore.suspendView`, by the user or `MemoryGuard`): the web view
-        /// was torn down to free memory and the tab shows its open card. Rendered blank so a
-        /// stale render can't rebuild it; indefinite — no grace-window reap — until the user
-        /// wakes it or it closes.
+        /// Suspended (`TabViewStore.suspendView`, by the user or `MemoryGuard`): the page was
+        /// torn down to free memory and the surface's host shows its open card; indefinite — no
+        /// grace-window reap — until the tab is opened again or closes.
         case suspended
         /// Closed by the user (`closeView`): rendered blank so a pane rendering one last time
         /// during teardown doesn't flash it; media suspended; reaped once `reapAt` passes —
@@ -80,7 +82,6 @@ final class SurfaceRegistry {
 
     /// Whether the surface was deliberately torn down — closed by the user or suspended — as
     /// opposed to open or orphaned (an orphan may still be re-homed and rendered live).
-    /// `TabViewStore.view(for:)` renders such a surface blank rather than rebuilding it.
     func isClosedOrSuspended(_ id: UUID) -> Bool {
         switch lifecycle(for: id) {
         case .closed, .suspended: return true
@@ -88,10 +89,17 @@ final class SurfaceRegistry {
         }
     }
 
-    /// Enter the suspended state (the web view has already been torn down).
+    /// Whether the surface was closed by the user. `TabViewStore.view(for:)` renders it blank
+    /// rather than rebuilding it, so a pane rendering once more during teardown can't revive it.
+    func isClosed(_ id: UUID) -> Bool {
+        if case .closed = lifecycle(for: id) { return true }
+        return false
+    }
+
+    /// Enter the suspended state (the page has already been torn down).
     func markSuspended(_ id: UUID) { lifecycles[id] = .suspended }
 
-    /// Leave the suspended state so the next render rebuilds the view. No-op if not suspended.
+    /// Leave the suspended state as the tab's page is rebuilt. No-op if not suspended.
     func wake(_ id: UUID) {
         if case .suspended = lifecycle(for: id) { lifecycles.removeValue(forKey: id) }
     }
@@ -304,30 +312,34 @@ final class SurfaceRegistry {
     func removeView(for surfaceID: UUID) {
         if let view = views[surfaceID] {
             sessionLog("SurfaceRegistry: removeView \(surfaceID.uuidString.prefix(4)) \(type(of: view))")
-            if let terminal = terminal(for: surfaceID) {
-                terminal.destroySurface()
-            } else if let coordinator = coordinators[surfaceID],
-                      let webView = coordinator.wkWebView {
-                // Drop this surface's media state (mic/camera/audio), so a closed call tab can't
-                // strand the display-sleep assertion or leave a stale tab icon (deinit is a
-                // backstop, but WebKit may park the process warm, delaying it).
-                coordinator.mediaObserver?.invalidate()
-                // Unhook the URL bar first: `destroy` blanks the page, and a bar still bound to
-                // this coordinator would otherwise pick up its `about:blank` as the tab's address.
-                coordinator.onDisplayURLChanged = nil
-                coordinator.addressBar = nil
-                WebView.destroy(webView)
-                coordinator.wkWebView = nil
-            }
+            terminal(for: surfaceID)?.destroySurface()
         }
+        tearDownPage(for: surfaceID)
         views.removeValue(forKey: surfaceID)
+        cachedSurfaces.removeValue(forKey: surfaceID)
+        // Deliberately does NOT clear the lifecycle entry: the sweep and wake clear it
+        // explicitly when a surface is truly gone or revived.
+    }
+
+    /// Destroy a web surface's page — its web view (and web content process), coordinator, app
+    /// session and find state — while its registered host view stays, so the page can be
+    /// rebuilt in place (recycle, wake). Part of `removeView` too. No-op without a page.
+    func tearDownPage(for surfaceID: UUID) {
+        if let coordinator = coordinators[surfaceID], let webView = coordinator.wkWebView {
+            // Drop this surface's media state (mic/camera/audio), so a closed call tab can't
+            // strand the display-sleep assertion or leave a stale tab icon (deinit is a
+            // backstop, but WebKit may park the process warm, delaying it).
+            coordinator.mediaObserver?.invalidate()
+            // Unhook the URL bar first: `destroy` blanks the page, and a bar still bound to
+            // this coordinator would otherwise pick up its `about:blank` as the tab's address.
+            coordinator.onDisplayURLChanged = nil
+            coordinator.addressBar = nil
+            WebView.destroy(webView)
+            coordinator.wkWebView = nil
+        }
         coordinators.removeValue(forKey: surfaceID)
         appPages[surfaceID]?.close()
-        cachedSurfaces.removeValue(forKey: surfaceID)
         searchStates.removeValue(forKey: surfaceID)
-        // Deliberately does NOT clear the lifecycle entry: `suspendView` marks `.suspended`
-        // and then calls this to free the process, and that state must survive. The sweep and
-        // wake clear the entry explicitly when a surface is truly gone or revived.
     }
 
     /// Close a surface for good (a tab/pane closed by the user). Ordinarily it is NOT destroyed
