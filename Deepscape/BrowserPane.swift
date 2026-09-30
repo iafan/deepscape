@@ -2,7 +2,7 @@
 //  BrowserPane.swift
 //  Deepscape
 //
-//  Gate around a browser tab's content that mirrors how TerminalPane defers a manual
+//  Gate around a browser tab's content that mirrors how TerminalHostView defers a manual
 //  command. When the surface has a URL but `autoOpen` is off, the web view isn't created
 //  yet — instead a "click to open" card shows the URL with an "Enter" badge, and the real
 //  content (URL bar + WKWebView) is only inserted into the view tree once the user opens
@@ -40,8 +40,7 @@ struct BrowserPane<Content: View>: View {
 
     /// Whether the web view content should be shown. Seeded true when there's nothing to
     /// defer (auto-open, or no seed so nothing to gate) or the web view already exists (an
-    /// opened tab re-rendered after a tab switch, mirroring TerminalPane's seeding from the
-    /// live container). Flipped by the card on open.
+    /// opened tab re-rendered after a tab switch). Flipped by the card on open.
     @State private var didOpen: Bool
 
     init(store: TabViewStore, surfaceID: UUID?, initialUrl: URL?, browserURL: URL?,

@@ -183,7 +183,9 @@ arrow keys, cycling (`[` / `]`), and toggle-to-previous move across the grid of
 panes spanning all your windows as if each pane were its own window. While
 navigating, the active pane is outlined. Clicking anywhere in a pane also makes it
 active, and so does keyboard focus moving into it — for example, pressing Tab past
-the last item on a page when **Keep Tab inside the browser tab** is off.
+the last item on a page when **Keep Tab inside the browser tab** is off. A page in a
+background pane can't take focus on its own: one that focuses a field as it loads (like
+the Settings search box) waits until you switch to its pane, and the field is focused then.
 
 ## Hidden Toolbar Mode
 

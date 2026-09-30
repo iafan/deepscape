@@ -105,8 +105,7 @@ class TabViewStore {
     /// The live terminal view for a surface, if it currently hosts one. Lets layout
     /// serialization read the shell's current working directory.
     func terminalContainer(for surfaceID: UUID?) -> TerminalContainer? {
-        guard let surfaceID else { return nil }
-        return reg.views[surfaceID] as? TerminalContainer
+        reg.terminal(for: surfaceID)
     }
 
     /// Whether a browser surface's web view has already been created (its coordinator
@@ -117,20 +116,13 @@ class TabViewStore {
         return reg.coordinators[surfaceID] != nil
     }
 
-    /// Start a manual terminal's command on demand (from the run card). No-op if the
-    /// surface isn't a terminal or is already running.
-    func startTerminal(for surfaceID: UUID?) {
-        guard let surfaceID, let container = reg.views[surfaceID] as? TerminalContainer,
-              !container.hasSurface else { return }
-        container.start()
-    }
-
-    /// Make the appropriate responder (WKWebView or TerminalContainer) first responder.
+    /// Give a surface keyboard focus: a page's WKWebView, or a terminal tab's content (its
+    /// run card or its terminal — `TerminalHostView.focusContent` decides).
     func focusView(for surfaceID: UUID?) {
         guard let surfaceID, let view = reg.views[surfaceID] else { return }
         DispatchQueue.main.async {
-            if let terminal = view as? TerminalContainer {
-                view.window?.makeFirstResponder(terminal)
+            if let host = view as? TerminalHostView {
+                host.focusContent()
             } else if let webView = view.subviews.first(where: { $0 is WKWebView }) {
                 view.window?.makeFirstResponder(webView)
             }
@@ -150,7 +142,7 @@ class TabViewStore {
             sessionLog("TabViewStore: \(fromOrigin ? "reloaded-from-origin" : "reloaded") browser tab \(tab.title)")
 
         case .terminal:
-            guard let container = reg.views[surface.id] as? TerminalContainer else { return }
+            guard let container = reg.terminal(for: surface.id) else { return }
             TerminalApp.shared.reloadConfig()
             container.reloadSurface()
             sessionLog("TabViewStore: reloaded terminal tab \(tab.title)")
@@ -293,30 +285,17 @@ class TabViewStore {
             // restarted). An initial-directory change affects only new sessions, so it
             // re-arms the spec when the terminal is still idle (a manual command's run
             // card, not yet started) and otherwise leaves a running shell untouched.
-            if let container = reg.views[key] as? TerminalContainer {
+            if let host = reg.views[key] as? TerminalHostView {
                 let relaunch = oldSurface.terminal?.command != surface.terminal?.command
                     || oldSurface.terminal?.autorun != surface.terminal?.autorun
                 let rearmIdle = oldSurface.terminal?.initialDir != surface.terminal?.initialDir
-                    && !container.hasSurface
+                    && !host.terminal.hasSurface
                 guard relaunch || rearmIdle else { break }
                 sessionLog("TabViewStore: relaunching terminal surface for \(tab.title)")
-                container.destroySurface()
-                // Re-arm exit handling for the new command/autorun (manual ⇒ no restart).
-                let manual = surface.terminal?.command != nil && !(surface.terminal?.autorun ?? false)
-                container.onSurfaceClosed = { [weak container] in
-                    guard let container else { return }
-                    container.destroySurface()
-                    if !manual { container.start() }
-                }
-                // launch() runs it now for interactive/autorun, or stays idle for a manual
-                // command (TerminalPane shows its card and starts it on click).
-                container.launch(TerminalLaunchSpec(
-                    workingDirectory: Self.resolveWorkingDirectory(surface, projectDir: projectDir),
-                    command: surface.terminal?.command,
-                    autorun: surface.terminal?.autorun ?? false,
-                    envVars: Self.terminalEnvVars(projectDir: projectDir),
-                    sendSequence: surface.terminal?.sendSequence
-                ))
+                host.terminal.destroySurface()
+                // Runs now for an interactive shell / autorun command, or waits behind the
+                // run card for a manual one.
+                host.launch(Self.terminalLaunchSpec(surface, projectDir: projectDir))
                 // Only steal focus for a real relaunch; re-arming an idle run card
                 // shouldn't pull focus to the card.
                 if relaunch { focusView(for: key) }
@@ -332,6 +311,18 @@ class TabViewStore {
         }
 
         reg.cachedSurfaces[key] = surface
+    }
+
+    /// Everything a terminal tab starts with — shared by creating its view and relaunching
+    /// it after a command/auto-run edit, so both start it the same way.
+    private static func terminalLaunchSpec(_ surface: Surface, projectDir: String?) -> TerminalLaunchSpec {
+        TerminalLaunchSpec(
+            workingDirectory: resolveWorkingDirectory(surface, projectDir: projectDir),
+            command: surface.terminal?.command,
+            autorun: surface.terminal?.autorun ?? false,
+            envVars: terminalEnvVars(projectDir: projectDir),
+            sendSequence: surface.terminal?.sendSequence
+        )
     }
 
     /// The directory a terminal should start in. The user's explicit `initialDir`
@@ -383,7 +374,7 @@ class TabViewStore {
                   let webView = coordinator.wkWebView else { return }
             webView.pageZoom = min(webView.pageZoom + 0.1, 5.0)
         case .terminal:
-            guard let container = reg.views[surface.id] as? TerminalContainer else { return }
+            guard let container = reg.terminal(for: surface.id) else { return }
             container.sendBindingAction("increase_font_size:1")
         }
     }
@@ -398,7 +389,7 @@ class TabViewStore {
                   let webView = coordinator.wkWebView else { return }
             webView.pageZoom = max(webView.pageZoom - 0.1, 0.3)
         case .terminal:
-            guard let container = reg.views[surface.id] as? TerminalContainer else { return }
+            guard let container = reg.terminal(for: surface.id) else { return }
             container.sendBindingAction("decrease_font_size:1")
         }
     }
@@ -413,7 +404,7 @@ class TabViewStore {
                   let webView = coordinator.wkWebView else { return }
             webView.pageZoom = 1.0
         case .terminal:
-            guard let container = reg.views[surface.id] as? TerminalContainer else { return }
+            guard let container = reg.terminal(for: surface.id) else { return }
             container.sendBindingAction("reset_font_size")
         }
     }
@@ -624,33 +615,18 @@ class TabViewStore {
                                    restoreState: restoreState).container
 
         case .terminal:
-            let container = TerminalContainer(frame: .zero)
-            let spec = TerminalLaunchSpec(
-                workingDirectory: Self.resolveWorkingDirectory(surface, projectDir: projectDir),
-                command: surface.terminal?.command,
-                autorun: surface.terminal?.autorun ?? false,
-                envVars: Self.terminalEnvVars(projectDir: projectDir),
-                sendSequence: surface.terminal?.sendSequence
-            )
-            // On process exit: an interactive shell / autorun command restarts; a manual
-            // command just tears down (destroySurface fires onRunningChanged(false), so
-            // TerminalPane shows its "click to run" card again).
-            let manual = surface.terminal?.command != nil && !(surface.terminal?.autorun ?? false)
-            container.onSurfaceClosed = { [weak container] in
-                guard let container else { return }
-                container.destroySurface()
-                if !manual { container.start() }
-            }
+            let host = TerminalHostView()
+            let spec = Self.terminalLaunchSpec(surface, projectDir: projectDir)
             DispatchQueue.main.async {
-                container.launch(spec)
+                host.launch(spec)
             }
             // Route through the registry, which resolves the surface's *current* host
             // window at fire time — so a moved/attached surface notifies whichever window
             // now shows it, not the one that created it.
-            container.onNotification = { notifTitle, body in
+            host.terminal.onNotification = { notifTitle, body in
                 SurfaceRegistry.shared.deliverNotification(surfaceID: surfaceID, title: notifTitle, body: body, transient: true)
             }
-            return container
+            return host
 
         case .plugin(let name):
             let page = AppPage(app: name, surfaceID: surfaceID, args: surface.args,

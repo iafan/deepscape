@@ -209,7 +209,7 @@ final class ProcessMonitorSampler: ProcessMonitorViewModel {
                                           parents: [pid_t: pid_t]) -> [pid_t: String] {
         var map: [pid_t: String] = [:]
         for (surfaceID, location) in locations {
-            guard let container = SurfaceRegistry.shared.views[surfaceID] as? TerminalContainer,
+            guard let container = SurfaceRegistry.shared.terminal(for: surfaceID),
                   let foreground = container.foregroundPID,
                   let root = paneRoot(of: foreground, parents: parents) else { continue }
             map[root] = location.joined(separator: " → ")

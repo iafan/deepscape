@@ -164,6 +164,25 @@ final class SurfaceRegistry {
 
     // MARK: - Routing
 
+    /// The Ghostty terminal of a terminal surface — the one place that knows it sits inside
+    /// the registered `TerminalHostView`. nil for any other kind of surface.
+    func terminal(for surfaceID: UUID?) -> TerminalContainer? {
+        guard let surfaceID else { return nil }
+        return (views[surfaceID] as? TerminalHostView)?.terminal
+    }
+
+    /// The surface whose registered view is `view` or one of its ancestors — the surface that
+    /// owns a first responder deep inside it (a page's `WKWebView`, a terminal). nil for a view
+    /// outside every surface, such as the window's root SwiftUI hosting view.
+    func surfaceID(containing view: NSView) -> UUID? {
+        var node: NSView? = view
+        while let candidate = node {
+            if let id = views.first(where: { $0.value === candidate })?.key { return id }
+            node = candidate.superview
+        }
+        return nil
+    }
+
     /// The window whose tab tree currently contains `surfaceID` — which may differ from the one
     /// that created it, since surfaces move between windows. nil when no window references it.
     func hostController(forSurface surfaceID: UUID) -> WindowController? {
@@ -285,8 +304,8 @@ final class SurfaceRegistry {
     func removeView(for surfaceID: UUID) {
         if let view = views[surfaceID] {
             sessionLog("SurfaceRegistry: removeView \(surfaceID.uuidString.prefix(4)) \(type(of: view))")
-            if let container = view as? TerminalContainer {
-                container.destroySurface()
+            if let terminal = terminal(for: surfaceID) {
+                terminal.destroySurface()
             } else if let coordinator = coordinators[surfaceID],
                       let webView = coordinator.wkWebView {
                 // Drop this surface's media state (mic/camera/audio), so a closed call tab can't

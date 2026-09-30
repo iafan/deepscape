@@ -49,8 +49,8 @@ struct TabContentContainerView: NSViewRepresentable {
         child.applyColorScheme(style == "light" ? .light : .dark)
         // The terminal ignores NSAppearance — its colors come from a per-surface Ghostty
         // config, so push the matching variant down explicitly.
-        if let terminal = child as? TerminalContainer {
-            terminal.applyTheme(style)
+        if let host = child as? TerminalHostView {
+            host.applyTheme(style)
         }
 
         if container.subviews.first !== child {

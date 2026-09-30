@@ -2,11 +2,10 @@
 //  TerminalView.swift
 //  Deepscape
 //
-//  NSViewRepresentable wrapping a GhosttyKit terminal surface.
+//  The NSView that hosts a GhosttyKit terminal surface.
 //
 
 import Cocoa
-import SwiftUI
 import GhosttyKit
 
 // MARK: - NSView Container
@@ -29,9 +28,8 @@ final class TerminalContainer: NSView {
     var surface: ghostty_surface_t?
     var onSurfaceClosed: (() -> Void)?
     var onNotification: ((_ title: String, _ body: String) -> Void)?
-    /// Fired when the live surface appears (true) or is torn down (false). Lets the SwiftUI
-    /// wrapper (`TerminalPane`) mirror the run state and show its "click to run" card when
-    /// a manual command hasn't started yet.
+    /// Fired when the live surface appears (true) or is torn down (false). Lets
+    /// `TerminalHostView` show its "click to run" card while a manual command hasn't started.
     var onRunningChanged: ((Bool) -> Void)?
 
     /// Whether a live terminal surface currently exists.
@@ -146,10 +144,10 @@ final class TerminalContainer: NSView {
     }
     private var windowFocusObservers: [NSObjectProtocol] = []
 
-    // Only a live terminal accepts keyboard focus. While a manual command is pending (no
-    // surface yet), the empty container must not be a first-responder candidate — otherwise
-    // it grabs focus on window/session activation and steals it from the SwiftUI run card
-    // (TerminalPane), which then can't run on Enter until a tab switch re-grabs focus.
+    // Only a live terminal is a candidate for keyboard focus from a click or the key-view
+    // loop, so neither hands the empty view of a pending manual command focus meant for its
+    // run card. `makeFirstResponder` doesn't consult this — `TerminalHostView.focusContent`
+    // is what routes explicit focus to the card instead.
     override var acceptsFirstResponder: Bool { surface != nil }
     override var isFlipped: Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
@@ -180,8 +178,8 @@ final class TerminalContainer: NSView {
 
     /// Prepare this terminal with `spec`. Starts the surface immediately for an interactive
     /// shell or an autorun command; for a manual command (`command` set, `autorun` false) it
-    /// stays idle — the SwiftUI `TerminalPane` shows a "click to run" card and calls `start()`
-    /// when the user clicks.
+    /// stays idle — `TerminalHostView` shows a "click to run" card and calls `start()` when
+    /// the user runs it.
     func launch(_ spec: TerminalLaunchSpec) {
         launchSpec = spec
         if spec.command == nil || spec.autorun {
@@ -277,10 +275,6 @@ final class TerminalContainer: NSView {
         // Set up mouse tracking
         updateTrackingAreas()
 
-        // Initialize focus to match first-responder reality. A newly created surface
-        // defaults to focused, so a background pane (e.g. the second terminal of a
-        // restored split) would show a blinking cursor even though it isn't the first
-        // responder. The active pane, which is (or becomes) first responder, stays lit.
         // Initialize focus to match first-responder reality. A newly created surface
         // defaults to focused, so a background pane (e.g. the second terminal of a
         // restored split) would show a blinking cursor even though it isn't the first
@@ -679,29 +673,5 @@ final class TerminalContainer: NSView {
         if raw & UInt(NX_DEVICERALTKEYMASK) != 0   { mods |= GHOSTTY_MODS_ALT_RIGHT.rawValue }
         if raw & UInt(NX_DEVICERCMDKEYMASK) != 0   { mods |= GHOSTTY_MODS_SUPER_RIGHT.rawValue }
         return ghostty_input_mods_e(rawValue: mods)
-    }
-}
-
-// MARK: - SwiftUI Wrapper
-
-struct TerminalView: NSViewRepresentable {
-    var workingDirectory: String?
-    var command: String?
-
-    func makeNSView(context: Context) -> TerminalContainer {
-        let container = TerminalContainer(frame: .zero)
-        // Defer surface creation to after the view has been added to the window
-        DispatchQueue.main.async {
-            container.createSurface(workingDirectory: workingDirectory, command: command)
-        }
-        return container
-    }
-
-    func updateNSView(_ nsView: TerminalContainer, context: Context) {
-        // MVP: terminal is recreated on tab switch via dismantleNSView/makeNSView
-    }
-
-    static func dismantleNSView(_ nsView: TerminalContainer, coordinator: ()) {
-        nsView.destroySurface()
     }
 }

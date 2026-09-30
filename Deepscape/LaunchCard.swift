@@ -14,23 +14,50 @@
 import SwiftUI
 
 /// A centered, themed card overlaying a pane. The whole card is one click target that
-/// calls `onActivate`; it also takes keyboard focus so pressing Enter activates it, and
-/// re-grabs focus when the pane becomes active or a background web view steals it.
+/// calls `onActivate`, and double-clicking anywhere on it does too. Enter activates it as
+/// well, handled according to `focus`.
 struct LaunchCard<Label: View>: View {
     var bgColor: Color
-    /// Whether this card's pane is the window's active pane — drives focus so Enter works
-    /// after the pane is (re)activated by a click, not only on first appearance.
-    var isActive: Bool
+    var focus: LaunchCardFocus
     var onActivate: () -> Void
     @ViewBuilder var label: () -> Label
-
-    @FocusState private var isFocused: Bool
 
     var body: some View {
         PlaceholderPanel(bgColor: bgColor) {
             label()
                 .contentShape(Rectangle())
                 .onTapGesture { onActivate() }
+                .modifier(LaunchCardSelfFocus(focus: focus, onActivate: onActivate))
+        }
+        // Double-clicking anywhere on the pane (not just the command / URL line) activates
+        // it, matching pressing Enter — the empty area around the label is a valid target.
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) { onActivate() }
+    }
+}
+
+/// Who gives a launch card keyboard focus, so Enter activates it.
+enum LaunchCardFocus {
+    /// The card takes SwiftUI focus itself while its pane is active (the associated value),
+    /// and handles Enter.
+    case whileActive(Bool)
+    /// An AppKit view hosting the card owns focus and Enter (`TerminalHostView`); the card
+    /// only draws and takes clicks.
+    case host
+}
+
+/// A launch card's own focus handling for `LaunchCardFocus.whileActive`: it takes focus so
+/// pressing Enter activates it — on appearing in the active pane, and again whenever its
+/// pane becomes active.
+private struct LaunchCardSelfFocus: ViewModifier {
+    var focus: LaunchCardFocus
+    var onActivate: () -> Void
+
+    @FocusState private var isFocused: Bool
+
+    func body(content: Content) -> some View {
+        if case .whileActive(let isActive) = focus {
+            content
                 .focusable()
                 .focusEffectDisabled()
                 .focused($isFocused)
@@ -40,23 +67,35 @@ struct LaunchCard<Label: View>: View {
                 .onChange(of: isActive) { _, active in
                     if active { isFocused = true }
                 }
-                .onChange(of: isFocused) { _, focused in
-                    // A background pane's WKWebView can grab first responder shortly after a
-                    // session restore (when its page finishes loading), stealing focus from
-                    // this card even though our pane is the active one. Reclaim it while the
-                    // pane stays active, so Enter still activates. The webview only
-                    // auto-focuses once, so this settles rather than ping-pongs.
-                    if !focused && isActive {
-                        DispatchQueue.main.async {
-                            if isActive { isFocused = true }
-                        }
-                    }
-                }
+        } else {
+            content
         }
-        // Double-clicking anywhere on the pane (not just the command / URL line) activates
-        // it, matching pressing Enter — the empty area around the label is a valid target.
-        .contentShape(Rectangle())
-        .onTapGesture(count: 2) { onActivate() }
+    }
+}
+
+/// The "click to run" card for a manual terminal command: a monospaced `$ <command>` line
+/// (using the theme's terminal typography) with an "Enter" accelerator badge to its right,
+/// styled like the B/T badges on the new-tab chooser. The whole line is one click target.
+/// Hosted by `TerminalHostView`, which owns its focus and Enter.
+struct RunCard: View {
+    var command: String
+    var bgColor: Color
+    var fgColor: Color
+    var onRun: () -> Void
+
+    var body: some View {
+        LaunchCard(bgColor: bgColor, focus: .host, onActivate: onRun) {
+            HStack(spacing: 14) {
+                Text("$ \(command)")
+                    .font(ThemeFont.terminal())
+                    .foregroundStyle(fgColor)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                EnterBadge(fgColor: fgColor)
+            }
+            .padding(.horizontal, 40)
+            .padding(.vertical, 8)
+        }
     }
 }
 
@@ -73,7 +112,7 @@ struct OpenCard: View {
     var onOpen: () -> Void
 
     var body: some View {
-        LaunchCard(bgColor: bgColor, isActive: isActive, onActivate: onOpen) {
+        LaunchCard(bgColor: bgColor, focus: .whileActive(isActive), onActivate: onOpen) {
             VStack(spacing: 6) {
                 HStack(spacing: 14) {
                     Text(text)
@@ -113,4 +152,9 @@ struct EnterBadge: View {
                     .fill(fgColor.opacity(0.06))
             )
     }
+}
+
+#Preview("Run card") {
+    RunCard(command: "npm run dev", bgColor: Color(white: 0.1), fgColor: .white, onRun: {})
+        .preferredColorScheme(.dark)
 }

@@ -16,7 +16,7 @@ extension TabViewStore {
         reg.searchStates[tabID] = SurfaceRegistry.SearchState()
 
         if surface.app == .terminal {
-            guard let container = reg.views[tabID] as? TerminalContainer else { return }
+            guard let container = reg.terminal(for: tabID) else { return }
             container.sendBindingAction("start_search")
             container.onSearchTotal = { [weak self] total in
                 guard let self else { return }
@@ -47,7 +47,7 @@ extension TabViewStore {
         case .browser, .plugin:
             webFind(surface, "find", query: query)
         case .terminal:
-            guard let container = reg.views[tabID] as? TerminalContainer else { return }
+            guard let container = reg.terminal(for: tabID) else { return }
             container.sendBindingAction("search:\(query)")
         }
     }
@@ -61,7 +61,7 @@ extension TabViewStore {
         case .browser, .plugin:
             webFind(surface, "findNext")
         case .terminal:
-            guard let container = reg.views[tabID] as? TerminalContainer else { return }
+            guard let container = reg.terminal(for: tabID) else { return }
             container.sendBindingAction("navigate_search:next")
         }
     }
@@ -75,7 +75,7 @@ extension TabViewStore {
         case .browser, .plugin:
             webFind(surface, "findPrev")
         case .terminal:
-            guard let container = reg.views[tabID] as? TerminalContainer else { return }
+            guard let container = reg.terminal(for: tabID) else { return }
             container.sendBindingAction("navigate_search:previous")
         }
     }
@@ -96,7 +96,7 @@ extension TabViewStore {
                 webView.evaluateJavaScript("window.deepscapeFindProvider?.clear()")
             }
         case .terminal:
-            guard let container = reg.views[tabID] as? TerminalContainer else { return }
+            guard let container = reg.terminal(for: tabID) else { return }
             container.sendBindingAction("end_search")
             container.onSearchTotal = nil
             container.onSearchSelected = nil
@@ -121,7 +121,7 @@ extension TabViewStore {
                 completion(result as? String)
             }
         case .terminal:
-            guard let container = reg.views[surface.id] as? TerminalContainer else {
+            guard let container = reg.terminal(for: surface.id) else {
                 completion(nil)
                 return
             }

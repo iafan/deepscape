@@ -239,12 +239,18 @@ class DeepscapeWindow: NSWindow {
 
     // Every first-responder change passes through here — a click, Tab traversal (including
     // WebKit handing focus off a page's last element), a page or SwiftUI claiming focus — so
-    // the active pane can follow keyboard focus instead of only mouse clicks.
+    // this is where a surface outside the active pane is kept from taking focus
+    // (`WindowController.admitsFirstResponder`), and where the active pane follows keyboard
+    // focus instead of only mouse clicks.
     override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        let controller = WindowController.allControllers.first(where: { $0.window === self })
+        if let view = responder as? NSView, let controller, !controller.admitsFirstResponder(view) {
+            sessionLog("DeepscapeWindow: refused first responder for \(type(of: view)) — its pane isn't active")
+            return false
+        }
         let changed = super.makeFirstResponder(responder)
         if changed {
-            WindowController.allControllers.first(where: { $0.window === self })?
-                .firstResponderDidChange(to: firstResponder)
+            controller?.firstResponderDidChange(to: firstResponder)
         }
         return changed
     }
