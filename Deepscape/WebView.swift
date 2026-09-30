@@ -243,6 +243,10 @@ enum WebView {
         coordinator.usesEphemeralStore = !config.websiteDataStore.isPersistent
         config.preferences.isElementFullscreenEnabled = true
         config.preferences.setValue(true, forKey: "developerExtrasEnabled")
+        // WebKit navigates back on Backspace when no editable element has focus (legacy Safari
+        // behavior, on by default for WKWebView), so a stray Backspace after clicking page
+        // background would silently leave the page.
+        config.preferences.setValue(false, forKey: "backspaceKeyNavigationEnabled")
         BrowserSettingsSync.applyPreferences(to: config.preferences)
         // Expose getDisplayMedia (screen sharing). WKWebView hides screen capture behind an
         // off-by-default WebKit feature flag, so pages like Google Meet feature-detect it as
