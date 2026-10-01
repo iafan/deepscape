@@ -1384,7 +1384,7 @@
         "name": "Weight",
         "description": "Font weight for code blocks.",
         "control": "picker",
-        "default": "200",
+        "default": "400",
         "options": [
           {
             "label": "100 — Thin",
