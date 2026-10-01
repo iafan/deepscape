@@ -33,3 +33,4 @@ minimum-contrast = 1.1
 shell-integration-features = ssh-terminfo,ssh-env
 clipboard-read = {{terminal.clipboardRead}}
 clipboard-paste-protection = {{terminal.pasteProtection}}
+macos-option-as-alt = {{ghostty.optionAsAlt}}

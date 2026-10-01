@@ -57,7 +57,7 @@ enum GhosttyConfigSync {
             return false
         }
 
-        let derived = fontValues()
+        let derived = fontValues().merging(keyboardValues()) { _, new in new }
         var next: [String: String] = [:]
         for variant in variants {
             next[variant] = ResourceServer.renderTemplate(template, variant: variant, derived: derived)
@@ -70,6 +70,16 @@ enum GhosttyConfigSync {
         sessionLog("GhosttyConfigSync: rendered config changed (base variant \(nextBase))")
         NotificationCenter.default.post(name: didChange, object: nil)
         return true
+    }
+
+    // MARK: - Keyboard
+
+    /// Template values derived from the keyboard settings:
+    /// - `ghostty.optionAsAlt`: `terminal.optionAsAlt`, with "auto" as an empty value — an empty
+    ///   `macos-option-as-alt` stays unset, which lets Ghostty pick by keyboard layout.
+    private static func keyboardValues() -> [String: Any] {
+        let optionAsAlt = SettingsStore.shared.string(forKey: "terminal.optionAsAlt")
+        return ["ghostty.optionAsAlt": optionAsAlt == "auto" ? "" : optionAsAlt]
     }
 
     // MARK: - Font

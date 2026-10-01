@@ -298,6 +298,36 @@
         "unit": "pt"
       },
       {
+        "key": "terminal.optionAsAlt",
+        "name": "Option key as Alt",
+        "description": "Which Option keys act as Alt in a terminal, for shortcuts such as word jumps in shells and Meta bindings in editors. An Option key that acts as Alt doesn't type special characters (such as ø or ∂).",
+        "control": "picker",
+        "default": "auto",
+        "options": [
+          {
+            "label": "Auto",
+            "value": "auto",
+            "notice": "<b>Auto</b> mode means both Option keys act as Alt on the U.S. and U.S. International keyboard layouts, and type special characters on every other layout."
+          },
+          {
+            "label": "Both",
+            "value": "true"
+          },
+          {
+            "label": "Left",
+            "value": "left"
+          },
+          {
+            "label": "Right",
+            "value": "right"
+          },
+          {
+            "label": "Off",
+            "value": "false"
+          }
+        ]
+      },
+      {
         "key": "terminal.clipboardRead",
         "name": "Programs reading the clipboard",
         "description": "Whether a program running in a terminal may read your clipboard (via the OSC 52 or Kitty clipboard escape sequences). A program over SSH can read it too, so the default asks each time.",
