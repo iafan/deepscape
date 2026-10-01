@@ -226,11 +226,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
+    /// This build's own `ds` binary, shipped inside the app bundle.
+    static var bundledCLI: URL {
+        Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/ds")
+    }
+
     func installCLI() {
         let fm = FileManager.default
         let binDir = fm.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin")
         let link = binDir.appendingPathComponent("ds")
-        let target = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/ds")
+        let target = Self.bundledCLI
 
         try? fm.createDirectory(at: binDir, withIntermediateDirectories: true)
 

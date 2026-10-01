@@ -371,6 +371,14 @@ class TabViewStore {
         var vars: [(key: String, value: String)] = [
             (key: "TERM_HOST", value: "Deepscape"),
         ]
+        // A program that opens a web link through BROWSER (gh, git web--browse, Python's
+        // webbrowser, …) gets this build's own `ds`, which opens it as a tab here — rather than
+        // the system's default browser, which may be another Deepscape build. A BROWSER Deepscape
+        // was launched with is the user's choice and is kept; their shell startup can override
+        // this one too.
+        if ProcessInfo.processInfo.environment["BROWSER"] == nil {
+            vars.append((key: "BROWSER", value: AppDelegate.bundledCLI.path))
+        }
         // Ghostty sets TERM=xterm-ghostty; make that entry resolvable by pointing the
         // shell's terminfo search at our bundled copy first, then the system defaults
         // (trailing colon). Without this the child can't find xterm-ghostty and cursor

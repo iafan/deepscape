@@ -127,6 +127,11 @@ links open directly, the same way. Any other target — an email address, a loca
 file, or a link meant for another app — shows its full address and asks for confirmation
 first, the same way a browser tab does.
 
+Command-line tools that open web pages themselves through the `BROWSER` environment variable
+(`gh`, `git web--browse`, Python's `webbrowser`, …) open them as Deepscape tabs too — see
+[Command Line Interface](command-line-interface.md#opening-web-links). A program that ignores
+`BROWSER` opens links in your default browser.
+
 ### Clipboard Prompts
 
 A terminal asks before two kinds of clipboard access, showing what's at stake:
@@ -202,6 +207,7 @@ Deepscape automatically sets the following environment variables in every embedd
 | `DS_FOLDER_ID`  | Stable 8-character identifier derived from the project folder path |
 | `DS_PORT_BASE`  | Base port number assigned to the project (starts at 5180, increments by 10 per folder) |
 | `DS_PATH`       | Full path to the project folder |
+| `BROWSER`       | This Deepscape build's `ds`, so tools open web links as Deepscape tabs (see [Opening web links](command-line-interface.md#opening-web-links)); not set if Deepscape was launched with a `BROWSER` of its own |
 
 These are the same values available as macros in browser tab URLs (see [Macro Expansion in URLs](configuration-files.md#macro-expansion-in-urls)). They let each shell session know which Deepscape project it belongs to and what port range it can use — useful when multiple projects are open simultaneously and need unique server ports or hostnames.
 

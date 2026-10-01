@@ -16,6 +16,15 @@ guard let commandName else {
     exit(0)
 }
 
+// A bare web link (`ds https://…`) opens as a browser tab, which is what lets terminals set
+// BROWSER to this binary: a program asking for a browser runs `$BROWSER <url>`. The scheme
+// check mirrors the app's `LinkRouter.isWebScheme`, which the CLI target doesn't compile.
+if let url = URL(string: commandName), let scheme = url.scheme?.lowercased(),
+   scheme == "http" || scheme == "https" {
+    try openURL(url)
+    exit(0)
+}
+
 guard let command = commands.first(where: {
     $0.name == commandName || $0.aliases.contains(commandName)
 }) else {

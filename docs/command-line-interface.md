@@ -13,3 +13,21 @@ export PATH="$HOME/.local/bin:$PATH"
 ```
 
 Run `ds help` to see all available commands and `ds help <command>` for detailed usage.
+
+Each Deepscape build ships its own `ds`, and a `ds` always talks to the build it came from — so
+a debug build and a stable copy running side by side each answer their own `ds` commands. The
+`~/.local/bin/ds` symlink points at whichever build launched last.
+
+## Opening web links
+
+`ds <url>` opens an http(s) link as a new browser tab in the front Deepscape window:
+
+```sh
+ds https://example.com
+```
+
+Deepscape's terminals set `BROWSER` to their build's `ds`, so command-line tools that open web
+pages through `BROWSER` — `gh`, `git web--browse`, Python's `webbrowser`, and others — open them
+as Deepscape tabs instead of in your default browser. A `BROWSER` you set yourself (in your shell
+startup, or in the environment Deepscape was launched with) takes precedence.
+
