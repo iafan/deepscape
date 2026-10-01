@@ -133,6 +133,32 @@ A terminal asks before two kinds of clipboard access, showing what's at stake:
   **Settings → Terminal → Programs reading the clipboard** chooses whether that asks
   each time (the default), is always allowed, or is always denied.
 
+### Shell Integration
+
+Terminals running **zsh, bash, fish, elvish or nushell** load a small integration script
+into the shell automatically — nothing to add to your shell config. It lets the terminal
+know what the shell is doing, which several features depend on:
+
+- **Working directory** — a restored terminal reopens in the directory its shell was last
+  in.
+- **Cursor shape** — the bar at the prompt in **Settings → Terminal → Cursor shape → Auto**.
+- **SSH** — connecting to a host that doesn't know Deepscape's terminal type still gets
+  working keys and colors.
+- **Command-finished notifications** — see below.
+
+A terminal running another shell, or a `command` that isn't a shell, works normally but
+without these.
+
+### Command-Finished Notifications
+
+When a shell command runs for a while and then finishes, Deepscape sends a notification
+saying whether it succeeded, how long it took, and the directory it ran in — so you can
+switch away from a long build and find out when it's done. A command finishing in the tab
+you're looking at follows the Notifications settings, like any other notification.
+
+Turn it off, or change how long a command must run first (10 s, 1 min — the default — or
+10 min), in **Settings → Terminal**. It needs shell integration (see above).
+
 ### Customizing Appearance
 
 Terminal appearance — colors, font, cursor style, etc. — is driven by Deepscape's settings, rendered into Ghostty configuration in memory. See [Configuration Files](configuration-files.md#terminal-configuration) for details.

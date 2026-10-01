@@ -473,6 +473,35 @@
         "description": "Ask before pasting text that could run commands as soon as it lands: text with line breaks (when the program hasn't turned on bracketed paste) or control characters.",
         "control": "toggle",
         "default": true
+      },
+      {
+        "key": "terminal.notifyOnCommandFinish",
+        "name": "Notify when a command finishes",
+        "description": "Send a notification when a long-running shell command finishes, saying whether it succeeded. Works in shells with shell integration (zsh, bash, fish, elvish and nushell). Commands in the tab you're looking at follow the Notifications settings.",
+        "control": "toggle",
+        "default": true
+      },
+      {
+        "key": "terminal.notifyOnCommandFinishAfter",
+        "name": "Only for commands running at least",
+        "description": "How long a command must run before its finish is worth a notification. Default: 1 min.",
+        "control": "picker",
+        "default": "60",
+        "dependsOn": "terminal.notifyOnCommandFinish",
+        "options": [
+          {
+            "label": "10 s",
+            "value": "10"
+          },
+          {
+            "label": "1 min",
+            "value": "60"
+          },
+          {
+            "label": "10 min",
+            "value": "600"
+          }
+        ]
       }
     ]
   },

@@ -81,8 +81,15 @@ the bundled `shell-integration/zsh` directory, and zsh integration silently fail
 
 The `resources/` folder is a synchronized Xcode group, so the files are bundled into
 `Deepscape.app/Contents/Resources/resources/ghostty/…` automatically on the next build —
-no `project.pbxproj` edit needed. (We don't bundle Ghostty's `themes/` or `terminfo/`;
-terminal colors come from Deepscape's settings via `GhosttyConfigSync`.)
+no `project.pbxproj` edit needed. Ghostty's `themes/` aren't bundled — terminal colors come
+from Deepscape's settings via `GhosttyConfigSync`.
+
+The compiled terminfo entries for `xterm-ghostty` / `ghostty` are bundled too, at
+`resources/ghostty/terminfo/` (checked in; `build-ghostty.mjs` doesn't refresh them).
+libghostty sets `TERM=xterm-ghostty`, and `TabViewStore.terminalEnvVars` points
+`TERMINFO_DIRS` there so programs in the terminal can resolve it — without it, key and
+cursor handling (e.g. backspace) breaks. Shell integration's `ssh-terminfo` feature reads the
+same entry to install it on remote hosts.
 
 ## Fresh clone
 

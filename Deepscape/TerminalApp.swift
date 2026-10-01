@@ -89,6 +89,14 @@ final class TerminalApp {
                     }
                     return true
 
+                case GHOSTTY_ACTION_COMMAND_FINISHED:
+                    let finished = action.action.command_finished
+                    DispatchQueue.main.async {
+                        container.notifyCommandFinished(exitCode: Int(finished.exit_code),
+                                                        duration: finished.duration)
+                    }
+                    return true
+
                 case GHOSTTY_ACTION_PWD:
                     guard let ptr = action.action.pwd.pwd else { return true }
                     let pwd = String(cString: ptr)
