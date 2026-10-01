@@ -41,6 +41,13 @@ class SettingsStore {
         return defaults[key] as? Int ?? 0
     }
 
+    func double(forKey key: String) -> Double {
+        if let v = dict[key] as? Double { return v }
+        if let v = dict[key] as? Int { return Double(v) }
+        if let v = defaults[key] as? Double { return v }
+        return Double(defaults[key] as? Int ?? 0)
+    }
+
     func string(forKey key: String) -> String {
         if let v = dict[key] as? String { return v }
         return defaults[key] as? String ?? ""

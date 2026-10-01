@@ -508,7 +508,9 @@ The folder ID is a SHA256-based hash of the project path, so it stays the same a
 
 ## Terminal Configuration
 
-Embedded terminal surfaces (`"kind": "terminal"`) are powered by [Ghostty](https://ghostty.org). Their appearance — colors, font, cursor style, etc. — is driven by Deepscape's own settings (colors, terminal style, padding), which Deepscape renders into a light and a dark Ghostty configuration in memory. There are no Ghostty config files on disk.
+Embedded terminal surfaces (`"kind": "terminal"`) are powered by [Ghostty](https://ghostty.org). Their appearance — colors, font, cursor style, etc. — is driven by Deepscape's own settings (colors, terminal style, padding, and the monospace font with the **Typography: Terminal** size, weight and line height), which Deepscape renders into a light and a dark Ghostty configuration in memory. There are no Ghostty config files on disk.
+
+The terminal uses the first family in the monospace font setting; if that font isn't installed, or the setting names only a generic family such as `monospace`, it falls back to Ghostty's built-in JetBrains Mono. The font weight applies only to variable fonts (such as JetBrains Mono installed from its variable `[wght]` files) — other fonts and the built-in fallback draw at their regular weight.
 
 The global terminal style is always light or dark, so the app-level default is simply whichever of the two matches it.
 

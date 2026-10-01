@@ -31,15 +31,22 @@ enum ThemeFont {
     /// Build a font from a CSS-style family stack: the first named family is used, unless
     /// it's a generic keyword (or empty), in which case the system font of `design` is used.
     static func resolve(stack: String, size: CGFloat, weight: Font.Weight, design: Font.Design) -> Font {
+        guard let family = family(fromStack: stack) else {
+            return .system(size: size, weight: weight, design: design)
+        }
+        return .custom(family, fixedSize: size).weight(weight)
+    }
+
+    /// The first family named in a CSS-style font stack, or nil when it's a generic keyword
+    /// (or empty) and the renderer's own default should be used. Shared with
+    /// `GhosttyConfigSync`, so the terminal and the in-pane chrome read a stack the same way.
+    static func family(fromStack stack: String) -> String? {
         let first = stack
             .split(separator: ",").first
             .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " '\"")) } ?? ""
         let generics: Set<String> = ["", "monospace", "monospaced", "ui-monospace",
                                      "system-ui", "ui-sans-serif", "sans-serif", "serif"]
-        if generics.contains(first.lowercased()) {
-            return .system(size: size, weight: weight, design: design)
-        }
-        return .custom(first, fixedSize: size).weight(weight)
+        return generics.contains(first.lowercased()) ? nil : first
     }
 
     /// Map a CSS numeric font-weight string ("100"…"900") to a SwiftUI `Font.Weight`.

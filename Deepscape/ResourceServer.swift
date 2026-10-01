@@ -108,8 +108,11 @@ enum ResourceServer {
     /// Replace `{{key}}` placeholders with values from SettingsStore.
     /// When `variant` is non-nil and a key isn't found directly, the renderer
     /// tries `key.{variant}` as a fallback (e.g. `colors.bg` → `colors.bg.dark`).
-    static func renderTemplate(_ template: String, variant: String? = nil) -> String {
-        let allValues = SettingsStore.shared.allValues()
+    /// `derived` supplies values computed from settings rather than stored in them; they take
+    /// precedence over settings of the same key.
+    static func renderTemplate(_ template: String, variant: String? = nil,
+                               derived: [String: Any] = [:]) -> String {
+        let allValues = SettingsStore.shared.allValues().merging(derived) { _, new in new }
 
         guard let regex = try? NSRegularExpression(pattern: "\\{\\{([^}]+)\\}\\}") else {
             return template
