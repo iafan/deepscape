@@ -109,8 +109,7 @@ final class URLHistoryStore: URLHistoryProviding, URLHistoryRecording {
     /// Only real destinations become history: http/https web pages and file:// paths, and
     /// never a search-results page (the query the user typed, not a place they chose to go).
     private func shouldRecord(_ url: URL) -> Bool {
-        guard let scheme = url.scheme?.lowercased(),
-              scheme == "http" || scheme == "https" || scheme == "file" else {
+        guard LinkRouter.isWebScheme(url) || url.scheme?.lowercased() == "file" else {
             return false
         }
         if let host = url.host?.lowercased(), host.contains("duckduckgo.com"),

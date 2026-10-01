@@ -924,26 +924,6 @@ enum WebView {
             }
         }
 
-        // MARK: - External Links
-
-        /// Ask whether to open `url` in another application, and hand it to the system on
-        /// confirmation. Presents the SwiftUI `ExternalLinkSheet` as a sheet on the web view's
-        /// window; if there is none (unhosted view), skip the prompt and don't open silently.
-        private func presentExternalLinkPrompt(for url: URL, in webView: WKWebView) {
-            guard let parent = webView.window else { return }
-            SheetPresenter.present(on: parent) { dismiss in
-                ExternalLinkSheet(
-                    url: url.absoluteString,
-                    onOpen: {
-                        dismiss()
-                        sessionLog("WebView: opening external link in system handler")
-                        NSWorkspace.shared.open(url)
-                    },
-                    onCancel: dismiss
-                )
-            }
-        }
-
         // MARK: - Download Policy
 
         func webView(_ webView: WKWebView,
@@ -968,7 +948,7 @@ enum WebView {
                let url = navigationAction.request.url, let targetScheme = url.scheme,
                !["deepscape", "blob", "data"].contains(targetScheme) {
                 let isLinkClick = navigationAction.navigationType == .linkActivated
-                if isLinkClick, ["http", "https"].contains(targetScheme), let onOpenNewTab {
+                if isLinkClick, LinkRouter.isWebScheme(targetScheme), let onOpenNewTab {
                     sessionLog("WebView: link from deepscape:// → new tab \(Coordinator.redactedURL(url))")
                     onOpenNewTab(url, /*background:*/ modifierNewTab)
                     decisionHandler(.cancel, preferences)
@@ -987,7 +967,7 @@ enum WebView {
             if isAppPage, navigationAction.navigationType == .linkActivated,
                navigationAction.targetFrame?.isMainFrame == true,
                let current = webView.url, let url = navigationAction.request.url,
-               ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+               LinkRouter.isWebScheme(url),
                !Coordinator.isSameOrigin(url, current), let onOpenNewTab {
                 sessionLog("WebView: link from an app page → new tab \(Coordinator.redactedURL(url))")
                 onOpenNewTab(url, /*background:*/ modifierNewTab)
@@ -1007,7 +987,7 @@ enum WebView {
                 if let onExternalScheme {
                     onExternalScheme(url)
                 } else {
-                    presentExternalLinkPrompt(for: url, in: webView)
+                    LinkRouter.confirmExternal(url, on: webView.window)
                 }
                 return
             }

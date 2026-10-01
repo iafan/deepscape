@@ -108,7 +108,8 @@ running. If the path no longer exists, the terminal falls back to the project di
 
 Hold **Cmd** and point at a URL in terminal output: the link is underlined, the pointer
 turns into a hand, and its address shows in a small bar at the bottom-left corner (see
-**Show link address on hover** in Settings). **Cmd-click** opens it in your default browser.
+**Show link address on hover** in Settings). **Cmd-click** opens it in a new browser tab of
+the window you clicked in.
 
 Full-screen programs that capture the mouse (editors, pagers, TUI apps) receive mouse
 movement and clicks themselves, so plain Cmd-hover doesn't highlight links there, and a
@@ -122,7 +123,7 @@ holding any keys. Clicking still goes to the program, so the link opens only if 
 supports that.
 
 Programs can also print hyperlinks whose visible text differs from their target. Web
-links open directly in your default browser. Any other target — an email address, a local
+links open directly, the same way. Any other target — an email address, a local
 file, or a link meant for another app — shows its full address and asks for confirmation
 first, the same way a browser tab does.
 

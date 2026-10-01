@@ -54,7 +54,7 @@ final class NamedTargetBridge: NSObject, WKScriptMessageHandler {
         if !trusted {
             // A site's window.open stays WebKit's popup, and a site can't open local files
             // or launch apps in a pane.
-            guard !viaOpen, ["http", "https"].contains(url.scheme?.lowercased()) else { return }
+            guard !viaOpen, LinkRouter.isWebScheme(url) else { return }
         }
         // Placement comes only from window.open's features string; a link opens a tab.
         let features = trusted && viaOpen ? TargetFeatures(parsing: body["features"] as? String ?? "") : TargetFeatures()

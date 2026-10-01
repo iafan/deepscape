@@ -39,7 +39,7 @@ enum TrackingURLUnwrapper {
               let comps = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let q = comps.queryItems?.first(where: { $0.name == "q" })?.value,
               let dest = URL(string: q),
-              let scheme = dest.scheme?.lowercased(), scheme == "http" || scheme == "https"
+              LinkRouter.isWebScheme(dest)
         else { return nil }
         return dest
     }

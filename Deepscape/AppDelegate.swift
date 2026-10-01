@@ -131,7 +131,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func routeURL(_ url: URL) {
         // Web / local-file links handed to us as the default browser open in a browser tab.
-        if let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" || scheme == "file" {
+        if LinkRouter.isWebScheme(url) || url.scheme?.lowercased() == "file" {
             // During cold start no window exists yet — queue the link and let the deferred
             // launch block restore the session first, then open it there.
             if didFinishLaunching {
@@ -159,9 +159,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Open a link handed to us by another app: as a new tab in the front window when one
-    /// exists, otherwise in a fresh browser window.
-    private func openInBrowser(_ url: URL) {
+    /// Open a link handed to us by another app, or activated in one of our own panes (see
+    /// `LinkRouter`): as a new tab in the front window when one exists, otherwise in a fresh
+    /// browser window.
+    func openInBrowser(_ url: URL) {
         let controller = WindowController.allControllers.first { $0.window === NSApp.keyWindow }
             ?? WindowController.allControllers.first
         if let controller {

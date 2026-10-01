@@ -174,15 +174,16 @@ final class TerminalApp {
                     return true
 
                 case GHOSTTY_ACTION_OPEN_URL:
-                    // Regex-detected links (plain URLs in output) fall through to
-                    // libghostty's own `open` fallback. OSC 8 hyperlinks are the one
-                    // kind it refuses on macOS, so they must be handled here.
                     let open = action.action.open_url
-                    guard open.kind == GHOSTTY_ACTION_OPEN_URL_KIND_OSC8,
-                          let ptr = open.url else { return false }
+                    guard let ptr = open.url else { return false }
                     let value = String(
                         decoding: UnsafeRawBufferPointer(start: ptr, count: Int(open.len)),
                         as: UTF8.self)
+                    // A URL detected in the output: web links are opened here, anything
+                    // else (a file path) falls through to libghostty's own `open`.
+                    guard open.kind == GHOSTTY_ACTION_OPEN_URL_KIND_OSC8 else {
+                        return container.openDetectedLink(value)
+                    }
                     DispatchQueue.main.async {
                         container.openHyperlink(value)
                     }

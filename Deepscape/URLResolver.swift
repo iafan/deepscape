@@ -37,7 +37,7 @@ extension URL {
     /// typed "https://x.com" matches the loaded "https://x.com/"). All other URLs are
     /// returned unchanged.
     var canonicalizedForBrowser: URL {
-        guard let scheme = scheme?.lowercased(), scheme == "http" || scheme == "https",
+        guard LinkRouter.isWebScheme(self),
               var c = URLComponents(url: self, resolvingAgainstBaseURL: false),
               c.path.isEmpty else { return self }
         c.path = "/"
