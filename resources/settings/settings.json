@@ -502,6 +502,13 @@
             "value": "600"
           }
         ]
+      },
+      {
+        "key": "terminal.hoverLinksInPrograms",
+        "name": "Highlight links in full-screen programs",
+        "description": "EXPERIMENTAL. In a program that takes over the mouse, underline a hyperlink and show its address when you point at it, without holding ⌘⇧. Clicking still goes to the program.",
+        "control": "toggle",
+        "default": false
       }
     ]
   },

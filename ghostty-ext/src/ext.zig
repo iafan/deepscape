@@ -6,10 +6,11 @@
 //! which is what makes the `export fn`s below part of the library.
 //!
 //! Stick to Ghostty's public (`pub`) Zig APIs here so the overlay needs as few
-//! patches to upstream as possible; the experimental renderer-health export is
-//! the exception, reading state that `0002-experimental-renderer-health.patch`
-//! adds. Declarations for every export live in
-//! `ghostty-ext/include/ghostty_deepscape.h`.
+//! patches to upstream as possible; the experimental exports are the
+//! exception: renderer-health reads state that
+//! `0002-experimental-renderer-health.patch` adds, and osc8-hover sets a
+//! switch `0003-experimental-osc8-hover.patch` reads. Declarations for every
+//! export live in `ghostty-ext/include/ghostty_deepscape.h`.
 
 const std = @import("std");
 const global = @import("../global.zig");
@@ -17,6 +18,7 @@ const cli = @import("../cli.zig");
 const Config = @import("../config.zig").Config;
 const EmbeddedSurface = @import("../apprt/embedded.zig").Surface;
 const renderer_health = @import("renderer_health.zig");
+const osc8_hover = @import("osc8_hover.zig");
 
 const log = std.log.scoped(.deepscape_ext);
 
@@ -47,7 +49,13 @@ fn loadString(self: *Config, alloc: std.mem.Allocator, data: []const u8, label: 
 /// The experimental patches compiled into this library, comma-separated, so a
 /// session log records which instrumented build produced it.
 export fn ghostty_deepscape_experimental() [*:0]const u8 {
-    return "renderer-health";
+    return "renderer-health,osc8-hover";
+}
+
+/// EXPERIMENTAL: preview OSC 8 hyperlinks on a plain hover while a program
+/// captures the mouse (see osc8_hover.zig). Off until Deepscape turns it on.
+export fn ghostty_deepscape_set_osc8_hover(enabled: bool) void {
+    osc8_hover.setEnabled(enabled);
 }
 
 /// A snapshot of a surface's renderer health; mirrors

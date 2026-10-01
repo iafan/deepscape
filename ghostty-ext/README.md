@@ -15,14 +15,23 @@ checkout stays pristine upstream.
 
 - `ghostty_config_load_string` — load config from an in-memory buffer (the counterpart of
   `ghostty_config_load_file`). Relative paths are not expanded.
-- `ghostty_deepscape_experimental` — the experimental patches compiled in (`renderer-health`),
-  logged at launch so a session log names the build that produced it.
+- `ghostty_deepscape_experimental` — the experimental patches compiled in
+  (`renderer-health,osc8-hover`), logged at launch so a session log names the build that
+  produced it.
 - `ghostty_deepscape_renderer_health` — **experimental**: a non-blocking snapshot of a
   surface's renderer (display-link call in progress and for how long, mailbox fill, time since
   the last mailbox drain), read by Deepscape's `TerminalWatchdog`. Backed by
   `src/renderer_health.zig` and `patches/0002-experimental-renderer-health.patch`, which
   brackets every `CVDisplayLink` stop/start/retarget and stamps each mailbox drain. See
   `docs/internal/libghostty-deadlock-issue.md`; drop both once upstream fixes the hang.
+- `ghostty_deepscape_set_osc8_hover` — **experimental**: while a program captures the mouse,
+  underline an OSC 8 hyperlink under the pointer and report it through `MOUSE_OVER_LINK` on a
+  plain hover, which upstream does only with Shift and Cmd/Ctrl held. Clicks still go to the
+  program. Set from the `terminal.hoverLinksInPrograms` setting (`GhosttyConfigSync.sync`).
+  Backed by `src/osc8_hover.zig` and `patches/0003-experimental-osc8-hover.patch`, which adds
+  the hover-only OSC 8 lookup to `Surface.zig`, redraws the screen when the pointer leaves a
+  link (upstream leans on a modifier release for that), and lifts the renderer's modifier
+  check for it.
 
 ## Adding an export
 
@@ -47,8 +56,10 @@ backtick-quoted path at the start of each bullet below and flags changes to it:
 - `src/cli/args.zig` — `cli.args.LineIterator`
 - `src/global.zig` — `global.alloc()`
 - `src/renderer/generic.zig` — patched to add `deepscape_health` and bracket the display-link
-  calls (`0002-experimental-renderer-health.patch`)
+  calls (`0002-experimental-renderer-health.patch`), and to underline a hovered OSC 8 link
+  without modifiers (`0003-…`)
 - `src/renderer/Thread.zig` — patched to stamp each mailbox drain (`0002-…`); `Thread.mailbox`
 - `src/datastruct/blocking_queue.zig` — the mailbox's `len` and `data` fields, read unlocked
 - `src/apprt/embedded.zig` — `Surface.core_surface`
-- `src/Surface.zig` — `renderer`, `renderer_thread`
+- `src/Surface.zig` — `renderer`, `renderer_thread`; patched in `cursorPosCallback` and
+  `mouseRefreshLinks`, beside `linkAtPos` (`0003-experimental-osc8-hover.patch`)

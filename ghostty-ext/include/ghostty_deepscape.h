@@ -55,6 +55,14 @@ typedef struct {
 GHOSTTY_API ghostty_deepscape_renderer_health_s
 ghostty_deepscape_renderer_health(ghostty_surface_t);
 
+// EXPERIMENTAL (patches/0003-experimental-osc8-hover.patch).
+
+// While a program captures the mouse, underline an OSC 8 hyperlink under the
+// pointer and report it through GHOSTTY_ACTION_MOUSE_OVER_LINK on a plain hover,
+// without the modifiers upstream requires. Clicks still go to the program.
+// App-wide; off by default.
+GHOSTTY_API void ghostty_deepscape_set_osc8_hover(bool enabled);
+
 #ifdef __cplusplus
 }
 #endif

@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import GhosttyKit
 
 /// Renders Deepscape's terminal settings into Ghostty config text, held in memory and loaded
 /// by `TerminalApp` via `ghostty_config_load_string` (Deepscape's libghostty overlay, see
@@ -48,6 +49,10 @@ enum GhosttyConfigSync {
     @discardableResult
     static func sync() -> Bool {
         dispatchPrecondition(condition: .onQueue(.main))
+        // An app-wide libghostty switch rather than a config option (the overlay's, see
+        // ghostty-ext/src/osc8_hover.zig), so it's set directly; settings changes reach here.
+        ghostty_deepscape_set_osc8_hover(
+            SettingsStore.shared.bool(forKey: "terminal.hoverLinksInPrograms"))
         guard let templateURL = Bundle.main.resourceURL?
             .appendingPathComponent("resources/settings/ghostty.conf.template"),
               let template = try? String(contentsOf: templateURL, encoding: .utf8)

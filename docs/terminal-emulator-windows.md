@@ -116,6 +116,11 @@ plain Cmd-click is handled by the program, which opens the link only if it suppo
 Hold **Cmd+Shift** to take the mouse back from the program: links are underlined with the
 hand pointer, and Cmd+Shift-click opens them.
 
+**Experimental:** with **Settings → Terminal → Highlight links in full-screen programs** on,
+pointing at a hyperlink in such a program underlines it and shows its address without
+holding any keys. Clicking still goes to the program, so the link opens only if the program
+supports that.
+
 Programs can also print hyperlinks whose visible text differs from their target. Web
 links open directly in your default browser. Any other target — an email address, a local
 file, or a link meant for another app — shows its full address and asks for confirmation
