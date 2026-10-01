@@ -120,6 +120,19 @@ links open directly in your default browser. Any other target — an email addre
 file, or a link meant for another app — shows its full address and asks for confirmation
 first, the same way a browser tab does.
 
+### Clipboard Prompts
+
+A terminal asks before two kinds of clipboard access, showing what's at stake:
+
+- **Unsafe pastes.** Pasting text with line breaks (into a program that hasn't turned on
+  bracketed paste) or control characters could run commands the moment it lands, so
+  Deepscape shows the text — control characters spelled out, e.g. `^[` for Escape — and
+  asks first. Turn this off with **Settings → Terminal → Confirm unsafe pastes**.
+- **Programs reading the clipboard.** A program can ask the terminal for your clipboard
+  contents through an escape sequence, including one running on a remote host over SSH.
+  **Settings → Terminal → Programs reading the clipboard** chooses whether that asks
+  each time (the default), is always allowed, or is always denied.
+
 ### Customizing Appearance
 
 Terminal appearance — colors, font, cursor style, etc. — is driven by Deepscape's settings, rendered into Ghostty configuration in memory. See [Configuration Files](configuration-files.md#terminal-configuration) for details.

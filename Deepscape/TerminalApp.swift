@@ -175,47 +175,33 @@ final class TerminalApp {
             read_clipboard_cb: { userdata, loc, state, mimes, mimesLen, list in
                 guard let userdata else { return GHOSTTY_CLIPBOARD_READ_UNSUPPORTED }
                 let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
-                guard let surface = container.surface else { return GHOSTTY_CLIPBOARD_READ_UNSUPPORTED }
+                guard let surface = container.surface, let state else {
+                    return GHOSTTY_CLIPBOARD_READ_UNSUPPORTED
+                }
                 guard let text = NSPasteboard.general.string(forType: .string) else {
                     return GHOSTTY_CLIPBOARD_READ_UNAVAILABLE
                 }
-                // Deepscape only serves plain text and auto-approves reads.
-                "text/plain".withCString { mimeStr in
-                    text.withCString { dataStr in
-                        var content = ghostty_clipboard_content_s(
-                            mime: mimeStr, data: dataStr, len: strlen(dataStr))
-                        withUnsafePointer(to: &content) { contentPtr in
-                            var complete = ghostty_clipboard_complete_s(
-                                contents: contentPtr,
-                                contents_len: 1,
-                                available: nil,
-                                available_len: 0,
-                                confirmed: true,
-                                remember: false)
-                            ghostty_surface_complete_clipboard_request(surface, &complete, state)
-                        }
-                    }
-                }
+                // Deepscape only serves plain text. The read goes in unconfirmed so libghostty
+                // applies `clipboard-read` and `clipboard-paste-protection`, routing anything
+                // that needs a yes through `confirm_read_clipboard_cb`.
+                GhosttyClipboard.complete(surface: surface, state: state,
+                                          contents: [("text/plain", Data(text.utf8))],
+                                          confirmed: false)
                 return GHOSTTY_CLIPBOARD_READ_STARTED
             },
             confirm_read_clipboard_cb: { userdata, confirm, state, request in
                 guard let userdata else { return }
                 let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
-                guard let surface = container.surface else { return }
+                guard let surface = container.surface, let state else { return }
                 guard let confirm else {
                     ghostty_surface_deny_clipboard_request(surface, state)
                     return
                 }
-                // Auto-approve, completing with the contents libghostty offered.
-                let c = confirm.pointee
-                var complete = ghostty_clipboard_complete_s(
-                    contents: c.contents,
-                    contents_len: c.contents_len,
-                    available: c.available,
-                    available_len: c.available_len,
-                    confirmed: true,
-                    remember: false)
-                ghostty_surface_complete_clipboard_request(surface, &complete, state)
+                // The payload is only lent for this call, so copy it before asking.
+                let confirmation = TerminalClipboardConfirmation(confirm.pointee, request: request)
+                DispatchQueue.main.async {
+                    container.confirmClipboardRequest(confirmation, state: state)
+                }
             },
             write_clipboard_cb: { userdata, loc, content, len, confirm in
                 guard let content, len > 0 else { return }
@@ -266,6 +252,13 @@ final class TerminalApp {
             label.withCString { ghostty_config_load_string(cfg, str, UInt(text.utf8.count), $0) }
         }
         ghostty_config_finalize(cfg)
+        // A line Ghostty rejects keeps that option at its default without any other sign, so
+        // surface every rejection.
+        for i in 0..<ghostty_config_diagnostics_count(cfg) {
+            let diagnostic = ghostty_config_get_diagnostic(cfg, i)
+            let message = diagnostic.message.map { String(cString: $0) } ?? "?"
+            sessionLog("TerminalApp: \(variant) config: \(message)")
+        }
         return cfg
     }
 

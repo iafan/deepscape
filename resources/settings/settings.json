@@ -194,27 +194,6 @@
     ]
   },
   {
-    "name": "Terminal Appearance",
-    "settings": [
-      {
-        "key": "terminalWindowPaddingY",
-        "name": "Vertical window padding",
-        "description": "Inner vertical padding (top and bottom) around the terminal content, in points.\nApplies to new terminal tabs only.",
-        "control": "integer",
-        "default": 5,
-        "unit": "pt"
-      },
-      {
-        "key": "terminalWindowPaddingX",
-        "name": "Horizontal window padding",
-        "description": "Inner horizontal padding (left and right) around the terminal content, in points.\nApplies to new terminal tabs only.",
-        "control": "integer",
-        "default": 5,
-        "unit": "pt"
-      }
-    ]
-  },
-  {
     "name": "Tab Management",
     "settings": [
       {
@@ -296,6 +275,55 @@
         "unit": "s",
         "min": 1,
         "max": 10
+      }
+    ]
+  },
+  {
+    "name": "Terminal",
+    "settings": [
+      {
+        "key": "terminal.windowPaddingY",
+        "name": "Vertical window padding",
+        "description": "Inner vertical padding (top and bottom) around the terminal content, in points.\nApplies to new terminal tabs only.",
+        "control": "integer",
+        "default": 5,
+        "unit": "pt"
+      },
+      {
+        "key": "terminal.windowPaddingX",
+        "name": "Horizontal window padding",
+        "description": "Inner horizontal padding (left and right) around the terminal content, in points.\nApplies to new terminal tabs only.",
+        "control": "integer",
+        "default": 5,
+        "unit": "pt"
+      },
+      {
+        "key": "terminal.clipboardRead",
+        "name": "Programs reading the clipboard",
+        "description": "Whether a program running in a terminal may read your clipboard (via the OSC 52 or Kitty clipboard escape sequences). A program over SSH can read it too, so the default asks each time.",
+        "control": "picker",
+        "default": "ask",
+        "options": [
+          {
+            "label": "Ask",
+            "value": "ask"
+          },
+          {
+            "label": "Allow",
+            "value": "allow"
+          },
+          {
+            "label": "Deny",
+            "value": "deny"
+          }
+        ]
+      },
+      {
+        "key": "terminal.pasteProtection",
+        "name": "Confirm unsafe pastes",
+        "description": "Ask before pasting text that could run commands as soon as it lands: text with line breaks (when the program hasn't turned on bracketed paste) or control characters.",
+        "control": "toggle",
+        "default": true
       }
     ]
   },
