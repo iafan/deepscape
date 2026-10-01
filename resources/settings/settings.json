@@ -298,6 +298,43 @@
         "unit": "pt"
       },
       {
+        "key": "terminal.cursorStyle",
+        "name": "Cursor shape",
+        "description": "The shape of the text cursor. Programs such as editors can still choose their own shape while they run.",
+        "control": "picker",
+        "default": "auto",
+        "options": [
+          {
+            "label": "Auto",
+            "value": "auto",
+            "notice": "<b>Auto</b> mode means a bar at the shell prompt and a block while a command runs."
+          },
+          {
+            "label": "Block",
+            "value": "block"
+          },
+          {
+            "label": "Bar",
+            "value": "bar"
+          },
+          {
+            "label": "Underline",
+            "value": "underline"
+          },
+          {
+            "label": "Hollow Block",
+            "value": "block_hollow"
+          }
+        ]
+      },
+      {
+        "key": "terminal.cursorBlink",
+        "name": "Blinking cursor",
+        "description": "Blink the text cursor. Programs can still turn blinking on or off for themselves.",
+        "control": "toggle",
+        "default": true
+      },
+      {
         "key": "terminal.optionAsAlt",
         "name": "Option key as Alt",
         "description": "Which Option keys act as Alt in a terminal, for shortcuts such as word jumps in shells and Meta bindings in editors. An Option key that acts as Alt doesn't type special characters (such as ø or ∂).",
