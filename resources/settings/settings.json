@@ -298,6 +298,27 @@
         "unit": "pt"
       },
       {
+        "key": "terminal.scrollbackLimit",
+        "name": "Scrollback limit",
+        "description": "How much history each terminal keeps before dropping its oldest lines. Memory is used only as the history grows. Default: 50 MB. Applies to new terminal tabs only.",
+        "control": "picker",
+        "default": "50000000",
+        "options": [
+          {
+            "label": "5 MB",
+            "value": "5000000"
+          },
+          {
+            "label": "50 MB",
+            "value": "50000000"
+          },
+          {
+            "label": "500 MB",
+            "value": "500000000"
+          }
+        ]
+      },
+      {
         "key": "terminal.cursorStyle",
         "name": "Cursor shape",
         "description": "The shape of the text cursor. Programs such as editors can still choose their own shape while they run.",

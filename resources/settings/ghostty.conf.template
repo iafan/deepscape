@@ -37,3 +37,4 @@ macos-option-as-alt = {{ghostty.optionAsAlt}}
 cursor-style = {{ghostty.cursorStyle}}
 cursor-style-blink = {{ghostty.cursorBlink}}
 copy-on-select = {{ghostty.copyOnSelect}}
+scrollback-limit-bytes = {{terminal.scrollbackLimit}}
