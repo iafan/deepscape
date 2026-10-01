@@ -27,3 +27,7 @@ font-family = {{ghostty.fontFamily}}
 font-size = {{typography.terminalFontSize}}
 font-variation = wght={{typography.terminalFontWeight}}
 adjust-cell-height = {{ghostty.adjustCellHeight}}
+window-padding-balance = true
+window-padding-color = extend
+minimum-contrast = 1.1
+shell-integration-features = ssh-terminfo,ssh-env
