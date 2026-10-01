@@ -365,6 +365,13 @@
         ]
       },
       {
+        "key": "terminal.copyOnSelect",
+        "name": "Copy on select",
+        "description": "Copy text to the clipboard as soon as you select it in a terminal, without pressing ⌘C.",
+        "control": "toggle",
+        "default": false
+      },
+      {
         "key": "terminal.clipboardRead",
         "name": "Programs reading the clipboard",
         "description": "Whether a program running in a terminal may read your clipboard (via the OSC 52 or Kitty clipboard escape sequences). A program over SSH can read it too, so the default asks each time.",

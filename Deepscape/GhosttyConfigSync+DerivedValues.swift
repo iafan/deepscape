@@ -14,7 +14,7 @@ import Foundation
 extension GhosttyConfigSync {
     /// Every derived template value, keyed by its `ghostty.*` placeholder.
     static func derivedValues() -> [String: Any] {
-        [fontValues(), keyboardValues(), cursorValues()]
+        [fontValues(), keyboardValues(), cursorValues(), clipboardValues()]
             .reduce(into: [:]) { $0.merge($1) { _, new in new } }
     }
 
@@ -50,6 +50,17 @@ extension GhosttyConfigSync {
             "ghostty.cursorBlink": store.bool(forKey: "terminal.cursorBlink") ? "" : "false",
             "ghostty.shellIntegrationFeatures": features.joined(separator: ","),
         ]
+    }
+
+    // MARK: - Clipboard
+
+    /// Template values derived from the clipboard settings:
+    /// - `ghostty.copyOnSelect`: `terminal.copyOnSelect` as `clipboard` or `none`, since a bool
+    ///   would render as `1`/`0`, which this enum option rejects. `clipboard` is the only mode
+    ///   that copies on macOS, which has no `primary` selection.
+    private static func clipboardValues() -> [String: Any] {
+        let copyOnSelect = SettingsStore.shared.bool(forKey: "terminal.copyOnSelect")
+        return ["ghostty.copyOnSelect": copyOnSelect ? "clipboard" : "none"]
     }
 
     // MARK: - Font
