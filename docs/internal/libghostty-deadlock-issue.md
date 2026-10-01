@@ -125,8 +125,9 @@ fills — which is what happened in the second incident.
 
 ## Instrumentation (experimental)
 
-After the second incident Deepscape records the wedge itself, so the next one is on file
-with its trigger even if no hang report is written:
+Added in `29d9eec` after the second incident: Deepscape records the wedge itself, so the
+next one is on file with its trigger even if no hang report is written. To drop it once
+upstream fixes the hang, start from that commit. It consists of:
 
 - **libghostty renderer health** — `ghostty-ext/patches/0002-experimental-renderer-health.patch`
   plus `ghostty-ext/src/renderer_health.zig`. Each renderer brackets every `CVDisplayLink`
