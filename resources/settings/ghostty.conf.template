@@ -38,3 +38,4 @@ cursor-style = {{ghostty.cursorStyle}}
 cursor-style-blink = {{ghostty.cursorBlink}}
 copy-on-select = {{ghostty.copyOnSelect}}
 scrollback-limit-bytes = {{terminal.scrollbackLimit}}
+mouse-scroll-multiplier = precision:{{terminal.trackpadScrollSpeed}},discrete:{{terminal.wheelScrollSpeed}}
