@@ -22,3 +22,4 @@ selection-background = {{colors.selectionBg}}
 selection-foreground = {{colors.selectionFg}}
 window-padding-x = {{terminalWindowPaddingX}}
 window-padding-y = {{terminalWindowPaddingY}}
+mouse-hide-while-typing = true
