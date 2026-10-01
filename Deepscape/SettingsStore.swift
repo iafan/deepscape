@@ -35,17 +35,24 @@ class SettingsStore {
     }
 
     func integer(forKey key: String) -> Int {
-        if let v = dict[key] as? Int { return v }
-        // JSON numbers may decode as Double
-        if let v = dict[key] as? Double { return Int(v) }
-        return defaults[key] as? Int ?? 0
+        // `Int(exactly:)` rather than `Int(_:)`, which traps on a value no Int can hold — an
+        // out-of-range or non-finite number hand-edited into settings.json.
+        Int(exactly: double(forKey: key).rounded(.towardZero)) ?? 0
     }
 
     func double(forKey key: String) -> Double {
-        if let v = dict[key] as? Double { return v }
-        if let v = dict[key] as? Int { return Double(v) }
-        if let v = defaults[key] as? Double { return v }
-        return Double(defaults[key] as? Int ?? 0)
+        Self.number(dict[key]) ?? Self.number(defaults[key]) ?? 0
+    }
+
+    /// A stored value as a number: a JSON number, which may decode as either Int or Double,
+    /// or a numeric string — a picker stores its option values as strings ("60").
+    private static func number(_ value: Any?) -> Double? {
+        switch value {
+        case let v as Int: Double(v)
+        case let v as Double: v
+        case let v as String: Double(v)
+        default: nil
+        }
     }
 
     func string(forKey key: String) -> String {
