@@ -1458,7 +1458,7 @@
         "name": "Font weight",
         "description": "Font weight for the terminal.",
         "control": "picker",
-        "default": "200",
+        "default": "400",
         "options": [
           {
             "label": "100 — Thin",

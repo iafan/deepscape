@@ -30,6 +30,6 @@
   "typography.codeMarginTop": 0.5,
   "typography.codeMarginBottom": 0.5,
   "typography.terminalFontSize": 13,
-  "typography.terminalFontWeight": "200",
+  "typography.terminalFontWeight": "400",
   "typography.terminalLineHeight": 1.3
 }
