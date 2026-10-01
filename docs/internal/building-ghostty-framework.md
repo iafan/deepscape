@@ -38,10 +38,10 @@ The script:
 2. runs, in `ghostty/`:
    ```sh
    DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
-     zig build -Doptimize=ReleaseFast -Demit-xcframework=true \
+     zig build -Doptimize=ReleaseFast -Dstrip=false -Demit-xcframework=true \
                -Demit-macos-app=false -Dxcframework-target=native
    ```
-   which produces `ghostty/macos/GhosttyKit.xcframework/` (~135 MB);
+   which produces `ghostty/macos/GhosttyKit.xcframework/` (~165 MB);
 3. restores `ghostty/` to its pristine upstream state;
 4. copies the framework to `Deepscape/Frameworks/`, adds the overlay header to its module
    map, and checks that the overlay's symbols were exported;
@@ -57,8 +57,9 @@ Both `ghostty/` and `Deepscape/Frameworks/` are in `.gitignore`.
 
 Upstream only adds C APIs the Ghostty macOS app needs, so Deepscape keeps its own in
 `ghostty-ext/`: Zig `export fn`s, a `ghostty_deepscape.h` header, and a minimal set of
-patches to upstream files (currently one line in `src/main_c.zig` that imports the
-overlay). `build-ghostty.mjs` applies it only for the duration of the build, so `ghostty/`
+patches to upstream files (one line in `src/main_c.zig` that imports the overlay, plus the
+**experimental** renderer-health instrumentation in `src/renderer/` — see
+`docs/internal/libghostty-deadlock-issue.md`). `build-ghostty.mjs` applies it only for the duration of the build, so `ghostty/`
 never carries local changes and `git pull` never conflicts. Swift sees the extra functions
 through the usual `import GhosttyKit`. See `ghostty-ext/README.md` for the exports,
 how to add one, and the upstream files the overlay depends on.
@@ -120,6 +121,7 @@ Upgrade libghostty to {short-sha}
 | Flag | Purpose |
 |------|---------|
 | `-Doptimize=ReleaseFast` | Optimized build (use `Debug` for development) |
+| `-Dstrip=false` | Keep DWARF in the static library (ReleaseFast strips by default), so the release dSYM resolves Ghostty's frames in hang reports. The shipped app is stripped either way |
 | `-Demit-xcframework=true` | Build the xcframework |
 | `-Demit-macos-app=false` | Skip building the Ghostty.app bundle (which would need `xcode-select` pointed at Xcode) |
 | `-Dxcframework-target=native` | Build for macOS only (skip iOS/simulator cross-compilation) |

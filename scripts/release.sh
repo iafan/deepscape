@@ -53,6 +53,15 @@ echo "▸ Archiving (Release)…"
 xcodebuild -project Deepscape.xcodeproj -scheme Deepscape -configuration Release \
 	-archivePath "$BUILD/Deepscape.xcarchive" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO archive
 
+# Keep this build's dSYMs: $BUILD is wiped on the next run, and a hang or crash report from the
+# shipped app only symbolicates against the dSYM whose UUID matches its binary
+# (scripts/symbolicate.mjs finds it here by UUID). Re-signing below doesn't change the UUID.
+DSYM_STORE="${DSYM_STORE:-$HOME/.deepscape-release/dsyms}"
+echo "▸ Saving dSYMs → $DSYM_STORE/$BUILD_NUM"
+rm -rf "${DSYM_STORE:?}/$BUILD_NUM"
+mkdir -p "$DSYM_STORE/$BUILD_NUM"
+ditto "$BUILD/Deepscape.xcarchive/dSYMs" "$DSYM_STORE/$BUILD_NUM"
+
 # Re-sign the archived app with the Developer ID identity (hardened runtime + secure
 # timestamp). This Xcode's `exportArchive` won't offer a developer-id path for this app,
 # so we sign the archived product directly: inner Mach-O first, then the app bundle.

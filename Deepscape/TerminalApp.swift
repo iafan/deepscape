@@ -243,7 +243,7 @@ final class TerminalApp {
             return
         }
         self.app = ghosttyApp
-        sessionLog("TerminalApp: initialized successfully")
+        sessionLog("TerminalApp: initialized successfully — libghostty \(BuildInfo.ghosttySHA), experimental: \(String(cString: ghostty_deepscape_experimental()))")
 
         configObserver = NotificationCenter.default.addObserver(
             forName: GhosttyConfigSync.didChange, object: nil, queue: .main

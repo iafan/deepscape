@@ -34,6 +34,8 @@ It archives Release (arm64-only — the bundled GhosttyKit.xcframework has no x8
 slice), re-signs with the Developer ID Application identity + hardened runtime, submits
 to Apple's notary service (`--wait`), staples the ticket onto the `.app`, and packages it
 with `ditto`.
+It also keeps the archive's dSYMs in `~/.deepscape-release/dsyms/<build>/`; to symbolicate a
+hang or crash report from a shipped build, run `node scripts/symbolicate.mjs <report>`.
 
 One-time setup: a "Developer ID Application" certificate in the login keychain, and a
 stored notary profile:

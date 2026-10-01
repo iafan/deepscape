@@ -35,6 +35,9 @@ final class TerminalContainer: NSView {
     /// Whether a live terminal surface currently exists.
     var hasSurface: Bool { surface != nil }
 
+    /// Names this terminal in session-log lines (its tab's short id, as `TabViewStore` logs it).
+    var logID = "?"
+
     /// The pid of the pane's foreground process group leader — the running job, or the
     /// shell itself when idle — or nil with no live surface. The process monitor walks up
     /// from it to find the pane's root process.
@@ -269,6 +272,8 @@ final class TerminalContainer: NSView {
             return
         }
 
+        if let surface { TerminalWatchdog.shared.register(surface, label: logID) }
+
         // Send initial size
         updateSurfaceSize()
 
@@ -294,6 +299,7 @@ final class TerminalContainer: NSView {
 
     func destroySurface() {
         if let s = surface {
+            TerminalWatchdog.shared.unregister(s)
             ghostty_surface_free(s)
             surface = nil
             sessionLog("TerminalContainer: surface destroyed")

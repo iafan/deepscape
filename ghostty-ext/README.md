@@ -15,6 +15,14 @@ checkout stays pristine upstream.
 
 - `ghostty_config_load_string` — load config from an in-memory buffer (the counterpart of
   `ghostty_config_load_file`). Relative paths are not expanded.
+- `ghostty_deepscape_experimental` — the experimental patches compiled in (`renderer-health`),
+  logged at launch so a session log names the build that produced it.
+- `ghostty_deepscape_renderer_health` — **experimental**: a non-blocking snapshot of a
+  surface's renderer (display-link call in progress and for how long, mailbox fill, time since
+  the last mailbox drain), read by Deepscape's `TerminalWatchdog`. Backed by
+  `src/renderer_health.zig` and `patches/0002-experimental-renderer-health.patch`, which
+  brackets every `CVDisplayLink` stop/start/retarget and stamps each mailbox drain. See
+  `docs/internal/libghostty-deadlock-issue.md`; drop both once upstream fixes the hang.
 
 ## Adding an export
 
@@ -38,3 +46,9 @@ backtick-quoted path at the start of each bullet below and flags changes to it:
 - `src/config/Config.zig` — `Config.loadIter`
 - `src/cli/args.zig` — `cli.args.LineIterator`
 - `src/global.zig` — `global.alloc()`
+- `src/renderer/generic.zig` — patched to add `deepscape_health` and bracket the display-link
+  calls (`0002-experimental-renderer-health.patch`)
+- `src/renderer/Thread.zig` — patched to stamp each mailbox drain (`0002-…`); `Thread.mailbox`
+- `src/datastruct/blocking_queue.zig` — the mailbox's `len` and `data` fields, read unlocked
+- `src/apprt/embedded.zig` — `Surface.core_surface`
+- `src/Surface.zig` — `renderer`, `renderer_thread`

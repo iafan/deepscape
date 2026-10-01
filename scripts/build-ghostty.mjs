@@ -31,7 +31,11 @@ const frameworkDest = join(root, "Deepscape", "Frameworks", "GhosttyKit.xcframew
 const shellIntegrationDest = join(root, "resources", "ghostty", "shell-integration");
 // Every symbol the overlay exports; checked in the built library so a missing import patch
 // fails here instead of at Deepscape's link step.
-const extSymbols = ["_ghostty_config_load_string"];
+const extSymbols = [
+  "_ghostty_config_load_string",
+  "_ghostty_deepscape_experimental",
+  "_ghostty_deepscape_renderer_health",
+];
 
 const env = { ...process.env, DEVELOPER_DIR: "/Applications/Xcode.app/Contents/Developer" };
 
@@ -78,7 +82,10 @@ try {
       throw new Error(`${p} no longer applies to this ghostty revision — update the patch.`);
     }
   }
-  run("zig", ["build", "-Doptimize=ReleaseFast", "-Demit-xcframework=true",
+  // -Dstrip=false keeps DWARF in the static library (ReleaseFast strips by default), so the
+  // Deepscape dSYM that release.sh archives resolves Ghostty's frames in hang reports instead
+  // of only its nearest exported ghostty_* symbol. The shipped binary is stripped either way.
+  run("zig", ["build", "-Doptimize=ReleaseFast", "-Dstrip=false", "-Demit-xcframework=true",
     "-Demit-macos-app=false", "-Dxcframework-target=native"]);
 } finally {
   restoreUpstream();

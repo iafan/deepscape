@@ -62,6 +62,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         URLHistoryStore.shared.start()
         SystemNotificationForwarder.shared.start()
         SystemHealthMonitor.shared.start()
+        DisplayChangeLogger.shared.start()
+        TerminalWatchdog.shared.start()
         MemoryGuard.shared.start()
 
         // Register Apple Event handler for warm-start URL events

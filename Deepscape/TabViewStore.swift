@@ -642,6 +642,7 @@ class TabViewStore {
 
         case .terminal:
             let host = TerminalHostView()
+            host.terminal.logID = String(surfaceID.uuidString.prefix(4))
             let spec = Self.terminalLaunchSpec(surface, projectDir: projectDir)
             DispatchQueue.main.async {
                 host.launch(spec)

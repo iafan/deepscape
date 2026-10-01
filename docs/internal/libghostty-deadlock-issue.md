@@ -1,6 +1,7 @@
 # Terminal hang: Ghostty renderer stuck in `CVDisplayLinkStop`
 
-**Status:** mitigated, not fixed. Root cause is inside CoreVideo; what we control is how
+**Status:** mitigated, not fixed — recurred on 2026-09-30 with the upstream `draw_mutex` fix
+in place (see "Second incident"). Root cause is inside CoreVideo; what we control is how
 often we hit it and whether it can freeze the main thread.
 
 ## Incident
@@ -72,7 +73,42 @@ are inferred from frame shape and source.
 | `6688aa072` | 2026-08-26 | Park the display link while idle — frequent `stop()` calls |
 | `7b47213f9` | 2026-08-29 | libghostty in the hung build |
 | `72cf50855` | 2026-09-07 | Never stop the link while holding `draw_mutex` (fixes the #14150 lock-up) |
-| `27e8b3fa8` | 2026-09-20 | Current libghostty; includes `72cf50855` |
+| `27e8b3fa8` | 2026-09-20 | Includes `72cf50855` |
+| `12752b2ac` | 2026-09-28 | libghostty in the second hung build |
+
+## Second incident (2026-09-30)
+
+macOS hang report, 2026-09-30 22:34, Release build in `/Applications`, macOS 26.6.2, libghostty
+`12752b2ac` (includes `72cf50855`). The UI was unresponsive for 28 s before sampling. The
+machine had not slept; the process had been up for 74 294 s (since 01:56).
+
+- **Wedge:** one `renderer` thread in `CVDisplayLink::stop()` → `__psynch_cvwait`, last ran
+  **73 124 s** before sampling, i.e. at **02:16:12**. The session log has a display
+  reconfiguration at that exact second (`WindowPlacementTracker: placing on Wisecoco … /
+  LG HDR 4K`, the secondary display's origin shifted), the #14150 trigger. Both
+  `CVDisplayLink` threads idle in `waitUntil`, as before. Deepscape pushed no display id at
+  that moment (it never calls `ghostty_surface_set_occlusion` either), so the `stop()` was
+  most likely the renderer's own idle park (`6688aa072`) racing the reconfiguration.
+- **Wedged pane:** that surface's io threads kept running — OSC notifications from its tab
+  kept arriving for hours — but nothing was drawn, so the pane looked frozen while the
+  shell was alive.
+- **Freeze, 20 h later:** the user resized the window. Main thread, symbolicated against
+  build 594's dSYM: `-[NSWindow _resizeWithEvent:]` → layout → `TerminalContainer.layout()`
+  → `ghostty_surface_set_size` → (inlined `Surface.resize`) → `__ulock_wait2`. `Surface.resize`
+  pushes `.resize` to the renderer mailbox with `.forever` (`src/Surface.zig`). A live resize produces a burst of size
+  messages, filling the undrained 64-slot queue. The surface's `io` thread blocked at the
+  same moment on the same push from `Termio.resize` (`src/termio/Termio.zig`) — its innermost
+  frame is the same address as the main thread's — and its `io-reader` stalled behind it.
+  (That libghostty was stripped, so its internal frames only resolved to the nearest exported
+  `ghostty_*` symbol; see "Instrumentation" for the fix.)
+
+Conclusions:
+
+- The `draw_mutex` fix is not sufficient; the mailbox coupling alone freezes the UI.
+- The display-id dedupe (`3f390f1`) doesn't cover this trigger — no display-id push was
+  involved.
+- A wedge is user-visible long before the freeze (a pane that stops redrawing), and any
+  later size/focus/config push to that surface can turn it into an app-wide hang.
 
 ## What we've done
 
@@ -85,24 +121,60 @@ are inferred from frame shape and source.
 Neither prevents `CVDisplayLinkStop` from wedging; they reduce how often we call it on
 the reparent path and how the main thread can get stuck behind it. The remaining exposure
 is the mailbox: if a renderer wedges, the main thread freezes once that surface's queue
-fills.
+fills — which is what happened in the second incident.
+
+## Instrumentation (experimental)
+
+After the second incident Deepscape records the wedge itself, so the next one is on file
+with its trigger even if no hang report is written:
+
+- **libghostty renderer health** — `ghostty-ext/patches/0002-experimental-renderer-health.patch`
+  plus `ghostty-ext/src/renderer_health.zig`. Each renderer brackets every `CVDisplayLink`
+  stop/start/`setCurrentCGDisplay` with atomic timestamps and stamps each mailbox drain;
+  `ghostty_deepscape_renderer_health(surface)` reads them without taking any lock. The
+  launch line `TerminalApp: initialized successfully — libghostty <sha>, experimental:
+  renderer-health` says the build has it. Drop the patch once upstream fixes the hang.
+- **`TerminalWatchdog`** — every 10 s, off the main thread, pings the main queue and reads
+  every live surface's health. It logs only problems, once each, plus their recovery:
+  - `main thread unresponsive for N s` / `responsive again after N s`;
+  - `terminal F98C renderer stuck in CVDisplayLinkStop for N s, mailbox n/64` (a call over
+    2 s), or `not draining its mailbox` (messages left undrained over 5 s on two checks);
+  - `terminal F98C mailbox 64/64 full — the next main-thread push to it … blocks`;
+  - `slowest display-link call so far took N s` (a near-miss over 250 ms).
+
+  The terminal id is its tab's short id, as `TabViewStore: view(for:) CREATE` logs it.
+- **`DisplayChangeLogger`** — every display reconfiguration (per display, with what changed,
+  bounds and mode), screen/system sleep and wake, and session lock/unlock. The wedge in the
+  second incident could only be tied to a display change through `WindowPlacementTracker`.
+- **Release dSYMs** — `scripts/release.sh` copies each archive's dSYMs to
+  `~/.deepscape-release/dsyms/<build>/`, and libghostty is built with `-Dstrip=false` so
+  those dSYMs carry Ghostty's frames too. `node scripts/symbolicate.mjs <report>` finds the
+  dSYM matching the report's binary UUID and resolves every `??? (Deepscape + …)` frame.
 
 ## Potential further fixes
 
 Ordered from least to most invasive:
 
-1. **Watch for recurrence on `27e8b3fa8`.** If it doesn't recur, the `draw_mutex` fix
-   was likely what turned the wedge into a UI freeze, and we can stop here.
+1. ~~**Watch for recurrence on `27e8b3fa8`.**~~ Recurred on `12752b2ac` (see "Second
+   incident"); the `draw_mutex` fix alone doesn't prevent the UI freeze.
 2. **Local patch: don't stop the link while the surface is visible** — revert to
-   pre-`6688aa072` behavior (stop only on occlusion). Removes almost all `stop()` calls at
-   a small power cost. A narrower variant: skip only the `stop()` branch in
-   `syncDisplayLink` when it just retargeted the display (keep the `start()` branch; a
-   bare `return` there would leave a surface with pending work unsynced).
+   pre-`6688aa072` behavior (stop only on occlusion). Removes the idle-park `stop()` calls
+   that the second incident points at. Because Deepscape never calls
+   `ghostty_surface_set_occlusion`, this means the link effectively never stops for a live
+   surface: every surface's link ticks at vsync (an `Async.notify` per frame), which is
+   the power cost Ghostty had before `6688aa072`. Wiring up occlusion from the window's
+   `occlusionState` would win most of that back, at the cost of reintroducing `stop()` on
+   occlusion changes. A narrower variant — skip only the `stop()` branch in
+   `syncDisplayLink` when it just retargeted the display — would not have prevented the
+   second incident.
 3. **Local patch: non-blocking main-thread pushes.** Change the main-thread renderer
    pushes to `.instant` (display id, occlusion, focus are latest-value-wins and safe to
    drop) so a wedged renderer can't freeze the UI. Patching only `set_display_id` just
-   moves the freeze to the next resize/occlusion push. Size/config messages carry state
-   and would need coalescing rather than dropping.
+   moves the freeze to the next resize/occlusion push — the second incident froze on
+   `set_size`. Size/config messages carry state and would need coalescing rather than
+   dropping; `Termio.resize` makes the same `.forever` push from the io thread. This keeps
+   the app alive but leaves the wedged pane undrawn, so it's a backstop for 2, not a
+   replacement.
 4. **Replace `CVDisplayLink`.** Apple deprecated the `CVDisplayLink` C API in macOS 15 in
    favor of `NSView/NSWindow/NSScreen.displayLink(target:selector:)` (`CADisplayLink`,
    macOS 14+; our minimum is 15.6). That removes the blocking stop entirely, but it's a
@@ -115,15 +187,9 @@ Any local libghostty patch has to be re-applied on every upgrade (see
 
 ## Future: detecting hangs in the field
 
-This hang was only diagnosable because macOS happened to write a hang report, and macOS
-doesn't always write one — the reporter of #14150 got no "Not Responding" and no report,
-and had to run `spindump` by hand. A few additions would make a recurrence visible on any
-machine:
+"Instrumentation" above covers the main-thread watchdog, renderer health, display changes
+and release dSYMs. Still open:
 
-- **Main-thread watchdog** (e.g. `HangWatchdog.swift`): a background thread pings the main
-  queue about once a second, and logs `HangWatchdog: main thread unresponsive for N s`
-  (and the stall's total length if the main thread recovers). `sessionLog` writes on its
-  own serial queue, so it keeps working while the main thread is frozen.
 - **Automatic stack capture**: once a stall passes a threshold (say 5 s), the watchdog runs
   `/usr/bin/sample <own pid> 3 -file ~/.deepscape/hang-<timestamp>.txt`, with a
   cooldown. `sample` needs no root for the user's own process and records every thread,
@@ -135,18 +201,17 @@ machine:
 - **Keep the evidence across a relaunch**: the session log is cleared on every launch
   (`SessionLog.swift`), so a force-quit + relaunch erases it. Rotate the previous log to
   `session.prev.log` instead, and keep `hang-*.txt` captures out of the launch cleanup.
-- **Keep release dSYMs**: have `scripts/release.sh` copy each archive's `.dSYM` aside per
-  build number, so Ghostty frames in any future report or capture can be resolved with
-  `atos`.
 - **MetricKit** (`MXMetricManager`, `MXHangDiagnostic`) is a zero-infrastructure
   complement: macOS delivers hang call trees on a later launch, though delivery is delayed
   and not guaranteed.
 
 ## Diagnosing a recurrence
 
-Keep the dSYM of any build you run day-to-day (`build/Deepscape.xcarchive/dSYMs`), since
-the Ghostty frames are only symbolicatable against the exact binary's UUID. In the report,
-check:
+Start with the session log (copy it before relaunching — it's cleared on launch): the
+`TerminalWatchdog` lines give the wedge's time, terminal and call, and the
+`DisplayChangeLogger` lines just before it give the trigger. For a hang report, run
+`node scripts/symbolicate.mjs <report>`; a debug build's frames need that build's own dSYM
+from DerivedData. In the report, check:
 
 - the `renderer` thread in `CVDisplayLink::stop()` and its "last ran" age versus the hang
   duration (wedge first, freeze later = the coupling story above);
