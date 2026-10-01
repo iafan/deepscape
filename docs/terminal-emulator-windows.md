@@ -106,8 +106,9 @@ running. If the path no longer exists, the terminal falls back to the project di
 
 ### Opening Links
 
-Hold **Cmd** and point at a URL in terminal output: the link is underlined and the pointer
-turns into a hand. **Cmd-click** opens it in your default browser.
+Hold **Cmd** and point at a URL in terminal output: the link is underlined, the pointer
+turns into a hand, and its address shows in a small bar at the bottom-left corner (see
+**Show link address on hover** in Settings). **Cmd-click** opens it in your default browser.
 
 Full-screen programs that capture the mouse (editors, pagers, TUI apps) receive mouse
 movement and clicks themselves, so plain Cmd-hover doesn't highlight links there, and a

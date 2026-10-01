@@ -225,7 +225,7 @@
       {
         "key": "showLinkURLOnHover",
         "name": "Show link address on hover",
-        "description": "When you point at a link in a browser tab, show its destination in a small bar at the bottom-left corner — like the status bar in Safari or Chrome. Applies to newly loaded pages.",
+        "description": "When you point at a link in a browser tab, or hold ⌘ over one in a terminal, show its destination in a small bar at the bottom-left corner — like the status bar in Safari or Chrome. In a browser tab, applies to newly loaded pages.",
         "control": "toggle",
         "default": true
       },

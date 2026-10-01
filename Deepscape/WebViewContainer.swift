@@ -39,13 +39,10 @@ class WebViewContainer: NSView {
         _blockingOverlay = overlay
         return overlay
     }
-    /// The pane's status bar (bottom-left) — a hosted `PaneTooltip` fed by the coordinator's
-    /// status slot (link hover, and any future producer via `setStatus(_:from:)`). Its host
-    /// spans the pane but is transparent and takes no events, so it floats over the web view
-    /// without hiding it and stays out of `syncWebViewVisibility`.
-    private var statusOverlay: PaneTooltipHostingView?
-    /// The shown bubble's text and style; updated in place so width changes can animate.
-    private var statusModel: PaneTooltipModel?
+    /// The pane's status bar (bottom-left), fed by the coordinator's status slot (link hover,
+    /// and any future producer via `setStatus(_:from:)`). It floats over the web view without
+    /// hiding it, so it stays out of `syncWebViewVisibility`.
+    private lazy var statusBubble = PaneStatusBubble(host: self)
     /// True while a retry (Reload from an error) is in flight: the web view stays
     /// hidden — even though the error overlay is gone — until the navigation
     /// commits, so the stale page doesn't flash before a repeated failure.
@@ -70,7 +67,8 @@ class WebViewContainer: NSView {
                 self?.awaitingCommit = true
             }
             coordinator?.onStatusChanged = { [weak self] in
-                self?.statusMessageChanged()
+                guard let self else { return }
+                self.statusBubble.show(self.coordinator?.statusMessage)
             }
         }
     }
@@ -96,12 +94,7 @@ class WebViewContainer: NSView {
         // Keep any blocking overlay glued to this pane as it resizes (window resize, split
         // drag).
         _blockingOverlay?.sync()
-        // The status bubble's width cap follows the pane; resizing isn't animated, so the
-        // bubble tracks a split drag rather than trailing behind it.
-        if let statusModel {
-            let style = statusStyle()
-            if statusModel.style.maxWidth != style.maxWidth { statusModel.style = style }
-        }
+        statusBubble.layout()
     }
 
     // A WKWebView reparented into another pane/window can keep showing a blank or stale frame
@@ -140,74 +133,6 @@ class WebViewContainer: NSView {
                 webView.frame = self.bounds
             }
         }
-    }
-
-    // MARK: - Status Overlay (bottom-left)
-
-    /// Text-width cap of a freshly shown status bubble. It widens to the full pane once the
-    /// same text has shown for `statusExpandDelay` (see `statusMessageChanged`), matching
-    /// Chromium's status bubble: skimming across links keeps it compact, dwelling on one
-    /// reveals the whole URL.
-    private static let statusCollapsedWidth: CGFloat = 400
-    private static let statusExpandDelay: TimeInterval = 1.5
-
-    /// Whether the bubble has widened to the pane. Sticky while any status shows — later
-    /// hovers stay wide — and reset when the bubble closes.
-    private var statusExpanded = false
-    private var statusExpandWork: DispatchWorkItem?
-
-    /// The status bubble's style: text capped at `statusCollapsedWidth` until expanded, and
-    /// always at the pane's width less `PaneTooltip.inset` on each side.
-    private func statusStyle() -> TooltipStyle {
-        var style = PaneTooltip.style(maxWidth: 0)
-        let paneCap = bounds.width - PaneTooltip.inset * 2 - style.horizontalPadding * 2
-        style.maxWidth = max(0, statusExpanded ? paneCap : min(Self.statusCollapsedWidth, paneCap))
-        return style
-    }
-
-    /// Shows the coordinator's current status and (re)arms the expansion: each new text
-    /// restarts the dwell timer, so only text left undisturbed for `statusExpandDelay` widens
-    /// the bubble (animated). Closing it cancels the timer and collapses it.
-    private func statusMessageChanged() {
-        statusExpandWork?.cancel()
-        statusExpandWork = nil
-        if coordinator?.statusMessage == nil {
-            statusExpanded = false
-        } else if !statusExpanded {
-            let work = DispatchWorkItem { [weak self] in
-                guard let self, self.coordinator?.statusMessage != nil else { return }
-                self.statusExpandWork = nil
-                self.statusExpanded = true
-                withAnimation(PaneTooltip.widenAnimation) {
-                    self.statusModel?.style = self.statusStyle()
-                }
-            }
-            statusExpandWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + Self.statusExpandDelay, execute: work)
-        }
-        updateStatusOverlay()
-    }
-
-    /// Shows, updates or removes the bubble to match the coordinator's status. A showing
-    /// bubble keeps its host and model, so a new text or style changes it in place.
-    private func updateStatusOverlay() {
-        guard let text = coordinator?.statusMessage else {
-            statusOverlay?.removeFromSuperview()
-            statusOverlay = nil
-            statusModel = nil
-            return
-        }
-        if let statusModel {
-            statusModel.text = text
-            statusModel.style = statusStyle()
-            return
-        }
-        let model = PaneTooltipModel(text: text, style: statusStyle())
-        let host = PaneTooltipHostingView(rootView: PaneTooltip(model: model))
-        host.frame = bounds
-        addSubview(host)   // above the web view; error/auth covers add later, so they win
-        statusOverlay = host
-        statusModel = model
     }
 
     // MARK: - Error Overlay

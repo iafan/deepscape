@@ -89,6 +89,20 @@ final class TerminalApp {
                     }
                     return true
 
+                case GHOSTTY_ACTION_MOUSE_OVER_LINK:
+                    // An empty address means the pointer left the link.
+                    let link = action.action.mouse_over_link
+                    let url = link.url.flatMap { ptr in
+                        link.len > 0
+                            ? String(decoding: UnsafeRawBufferPointer(start: ptr, count: link.len),
+                                     as: UTF8.self)
+                            : nil
+                    }
+                    DispatchQueue.main.async {
+                        container.onLinkHover?(url)
+                    }
+                    return true
+
                 case GHOSTTY_ACTION_COMMAND_FINISHED:
                     let finished = action.action.command_finished
                     DispatchQueue.main.async {

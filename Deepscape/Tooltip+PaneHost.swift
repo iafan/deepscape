@@ -5,7 +5,7 @@
 //  Hosts a `TooltipBubble` pinned to a view's bottom-left corner — the in-view counterpart of
 //  the floating `TooltipPanel`. An observable model feeds it, so the host lives as long as the
 //  bubble shows and changes (new text, a new width cap) update it in place — which is what
-//  lets a width change animate. Used for the browser pane's status bar (`WebViewContainer`).
+//  lets a width change animate. `PaneStatusBubble` drives it as a pane's status bar.
 //
 
 import AppKit

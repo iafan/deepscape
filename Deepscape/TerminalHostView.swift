@@ -19,10 +19,19 @@ final class TerminalHostView: SurfaceHostView {
     /// autorun command, which start on their own and never show it.
     private var manualCommand: String?
 
+    /// The address of a hovered link, bottom-left — the browser pane's status bar
+    /// (`WebViewContainer`). It lives here rather than on the terminal, which can't hold
+    /// subviews.
+    private lazy var statusBubble = PaneStatusBubble(host: self)
+
     override init() {
         super.init()
         setContent(terminal)
-        terminal.onRunningChanged = { [weak self] _ in self?.syncCard() }
+        terminal.onRunningChanged = { [weak self] running in
+            self?.syncCard()
+            if !running { self?.statusBubble.show(nil) }
+        }
+        terminal.onLinkHover = { [weak self] url in self?.showLinkHover(url) }
         // On process exit an interactive shell or autorun command restarts; a manual command
         // tears down, which brings its card back (via onRunningChanged).
         terminal.onSurfaceClosed = { [weak self] in
@@ -51,6 +60,24 @@ final class TerminalHostView: SurfaceHostView {
     /// the host's appearance on its own.
     func applyTheme(_ style: String) {
         terminal.applyTheme(style)
+    }
+
+    override func layout() {
+        super.layout()
+        statusBubble.layout()
+    }
+
+    /// Show a hovered link's address, under the same setting and display rules as a browser
+    /// pane (`LinkHoverBridge`). The target of an OSC 8 hyperlink is whatever the program
+    /// printed, so `linkURL` drops one that isn't a plausible address — which also can't be
+    /// opened (see `openHyperlink`) — rather than show arbitrary text.
+    private func showLinkHover(_ url: String?) {
+        guard AppSettings.shared.showLinkURLOnHover.boolValue else {
+            statusBubble.show(nil)
+            return
+        }
+        let link = url.flatMap(LinkHoverBridge.linkURL)
+        statusBubble.show(LinkHoverBridge.statusText(for: link))
     }
 
     /// Show the card exactly while a manual command has no live surface.
