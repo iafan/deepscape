@@ -111,10 +111,10 @@
     set edit:before-readline = (conj $edit:before-readline $beam~)
     set edit:after-readline  = (conj $edit:after-readline {|_| reset })
   }
+  # Deepscape: first, moving an existing entry to the front, so the app's own
+  # `ds` wins over another build's set up by the startup files.
   if (and (has-value $features path) (has-env GHOSTTY_BIN_DIR)) {
-    if (not (has-value $paths $E:GHOSTTY_BIN_DIR)) {
-        set paths = [$@paths $E:GHOSTTY_BIN_DIR]
-    }
+    set paths = [$E:GHOSTTY_BIN_DIR (each {|p| if (not-eq $p $E:GHOSTTY_BIN_DIR) { put $p } } $paths)]
   }
   if (and (has-value $features sudo) (not-eq "" $E:TERMINFO) (has-external sudo)) {
     edit:add-var sudo~ $sudo-with-terminfo~

@@ -79,11 +79,15 @@ if [ -n "$GHOSTTY_BASH_INJECT" ]; then
   builtin unset GHOSTTY_BASH_RCFILE
 fi
 
-# Add Ghostty binary to PATH if the path feature is enabled
+# Add Ghostty binary to PATH if the path feature is enabled.
+# Deepscape: first, moving an existing entry to the front, so the app's own
+# `ds` wins over another build's set up by the startup files.
 if [[ "$GHOSTTY_SHELL_FEATURES" == *"path"* && -n "$GHOSTTY_BIN_DIR" ]]; then
-  if [[ ":$PATH:" != *":$GHOSTTY_BIN_DIR:"* ]]; then
-    export PATH="$PATH:$GHOSTTY_BIN_DIR"
-  fi
+  _ghostty_path=":$PATH:"
+  _ghostty_path="${_ghostty_path//":$GHOSTTY_BIN_DIR:"/:}"
+  _ghostty_path="${_ghostty_path#:}"
+  export PATH="$GHOSTTY_BIN_DIR${_ghostty_path:+:${_ghostty_path%:}}"
+  builtin unset _ghostty_path
 fi
 
 # Sudo

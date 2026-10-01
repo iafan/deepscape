@@ -33,6 +33,19 @@ checkout stays pristine upstream.
   link (upstream leans on a modifier release for that), and lifts the renderer's modifier
   check for it.
 
+## Behavior patches
+
+Patches that change upstream behavior without adding an export:
+
+- `patches/0004-bin-dir-first.patch` — puts the app's binary directory (`GHOSTTY_BIN_DIR`, the
+  app's `Contents/MacOS`) **first** on a terminal's `PATH`, where upstream appends it last, so
+  `ds` in a Deepscape terminal is that build's own copy rather than `~/.local/bin/ds`, which
+  points at whichever build launched last. `src/termio/Exec.zig` prepends it when starting the
+  shell; the bash, zsh, fish and elvish integration scripts move it back to the front once the
+  shell's startup files have run (nushell's has no `path` feature). The scripts ship from
+  `resources/ghostty/shell-integration/`, which `build-ghostty.mjs` refreshes from the patched
+  build.
+
 ## Adding an export
 
 1. Add the `export fn` to `src/ext.zig`, using only Ghostty's `pub` Zig APIs where possible.
@@ -63,3 +76,8 @@ backtick-quoted path at the start of each bullet below and flags changes to it:
 - `src/apprt/embedded.zig` — `Surface.core_surface`
 - `src/Surface.zig` — `renderer`, `renderer_thread`; patched in `cursorPosCallback` and
   `mouseRefreshLinks`, beside `linkAtPos` (`0003-experimental-osc8-hover.patch`)
+- `src/termio/Exec.zig` — patched to prepend `GHOSTTY_BIN_DIR` to `PATH` (`0004-bin-dir-first.patch`)
+- `src/shell-integration/bash/ghostty.bash` — patched `path` feature (`0004-…`)
+- `src/shell-integration/zsh/ghostty-integration` — patched `path` feature (`0004-…`)
+- `src/shell-integration/fish/vendor_conf.d/ghostty-shell-integration.fish` — patched `path` feature (`0004-…`)
+- `src/shell-integration/elvish/lib/ghostty-integration.elv` — patched `path` feature (`0004-…`)

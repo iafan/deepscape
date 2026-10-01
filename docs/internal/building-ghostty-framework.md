@@ -78,6 +78,9 @@ at `resources/ghostty/shell-integration/`. The `zig build` emits them at
 `ghostty/zig-out/share/ghostty/shell-integration/`, and `build-ghostty.mjs` copies them into
 the bundled resources. The copy keeps the hidden `zsh/.zshenv` — Ghostty points `ZDOTDIR` at
 the bundled `shell-integration/zsh` directory, and zsh integration silently fails without it.
+The scripts come from the patched build, so they carry the overlay's changes to them
+(`ghostty-ext/patches/0004-bin-dir-first.patch`, which keeps the app's `ds` first on `PATH`)
+and differ from upstream's.
 
 The `resources/` folder is a synchronized Xcode group, so the files are bundled into
 `Deepscape.app/Contents/Resources/resources/ghostty/…` automatically on the next build —

@@ -15,7 +15,9 @@ export PATH="$HOME/.local/bin:$PATH"
 Run `ds help` to see all available commands and `ds help <command>` for detailed usage.
 
 Each Deepscape build ships its own `ds`, and a `ds` always talks to the build it came from — so
-a debug build and a stable copy running side by side each answer their own `ds` commands. The
+a debug build and a stable copy running side by side each answer their own `ds` commands. In
+Deepscape's own terminals, `ds` is that build's copy: its directory comes first on `PATH` (see
+[Shell Integration](terminal-emulator-windows.md#shell-integration)). Elsewhere, the
 `~/.local/bin/ds` symlink points at whichever build launched last.
 
 ## Opening web links

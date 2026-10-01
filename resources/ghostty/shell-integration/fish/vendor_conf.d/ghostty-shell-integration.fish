@@ -89,9 +89,11 @@ function __ghostty_setup --on-event fish_prompt -d "Setup ghostty integration"
         end
     end
 
-    # Add Ghostty binary to PATH if the path feature is enabled
+    # Add Ghostty binary to PATH if the path feature is enabled.
+    # Deepscape: first, moving an existing entry to the front, so the app's
+    # own `ds` wins over another build's set up by the startup files.
     if contains path $features; and test -n "$GHOSTTY_BIN_DIR"
-        fish_add_path --global --path --append "$GHOSTTY_BIN_DIR"
+        fish_add_path --global --path --move --prepend "$GHOSTTY_BIN_DIR"
     end
 
     # When using sudo shell integration feature, ensure $TERMINFO is set

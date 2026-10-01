@@ -154,6 +154,8 @@ know what the shell is doing, which several features depend on:
 - **Working directory** — a restored terminal reopens in the directory its shell was last
   in.
 - **Cursor shape** — the bar at the prompt in **Settings → Terminal → Cursor shape → Auto**.
+- **`ds`** — the Deepscape build's own `ds` stays first on `PATH`, even after your shell
+  startup files reorder it (see [Command Line Interface](command-line-interface.md)).
 - **Command-finished notifications** — see below.
 
 A terminal running another shell, or a `command` that isn't a shell, works normally but

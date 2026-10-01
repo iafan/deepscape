@@ -1,0 +1,124 @@
+diff --git a/src/shell-integration/bash/ghostty.bash b/src/shell-integration/bash/ghostty.bash
+index 101f750ce..dfca888c1 100644
+--- a/src/shell-integration/bash/ghostty.bash
++++ b/src/shell-integration/bash/ghostty.bash
+@@ -79,11 +79,15 @@ if [ -n "$GHOSTTY_BASH_INJECT" ]; then
+   builtin unset GHOSTTY_BASH_RCFILE
+ fi
+ 
+-# Add Ghostty binary to PATH if the path feature is enabled
++# Add Ghostty binary to PATH if the path feature is enabled.
++# Deepscape: first, moving an existing entry to the front, so the app's own
++# `ds` wins over another build's set up by the startup files.
+ if [[ "$GHOSTTY_SHELL_FEATURES" == *"path"* && -n "$GHOSTTY_BIN_DIR" ]]; then
+-  if [[ ":$PATH:" != *":$GHOSTTY_BIN_DIR:"* ]]; then
+-    export PATH="$PATH:$GHOSTTY_BIN_DIR"
+-  fi
++  _ghostty_path=":$PATH:"
++  _ghostty_path="${_ghostty_path//":$GHOSTTY_BIN_DIR:"/:}"
++  _ghostty_path="${_ghostty_path#:}"
++  export PATH="$GHOSTTY_BIN_DIR${_ghostty_path:+:${_ghostty_path%:}}"
++  builtin unset _ghostty_path
+ fi
+ 
+ # Sudo
+diff --git a/src/shell-integration/elvish/lib/ghostty-integration.elv b/src/shell-integration/elvish/lib/ghostty-integration.elv
+index fc334c378..72c43ebfc 100644
+--- a/src/shell-integration/elvish/lib/ghostty-integration.elv
++++ b/src/shell-integration/elvish/lib/ghostty-integration.elv
+@@ -111,10 +111,10 @@
+     set edit:before-readline = (conj $edit:before-readline $beam~)
+     set edit:after-readline  = (conj $edit:after-readline {|_| reset })
+   }
++  # Deepscape: first, moving an existing entry to the front, so the app's own
++  # `ds` wins over another build's set up by the startup files.
+   if (and (has-value $features path) (has-env GHOSTTY_BIN_DIR)) {
+-    if (not (has-value $paths $E:GHOSTTY_BIN_DIR)) {
+-        set paths = [$@paths $E:GHOSTTY_BIN_DIR]
+-    }
++    set paths = [$E:GHOSTTY_BIN_DIR (each {|p| if (not-eq $p $E:GHOSTTY_BIN_DIR) { put $p } } $paths)]
+   }
+   if (and (has-value $features sudo) (not-eq "" $E:TERMINFO) (has-external sudo)) {
+     edit:add-var sudo~ $sudo-with-terminfo~
+diff --git a/src/shell-integration/fish/vendor_conf.d/ghostty-shell-integration.fish b/src/shell-integration/fish/vendor_conf.d/ghostty-shell-integration.fish
+index e0360b5ac..b44ba1398 100644
+--- a/src/shell-integration/fish/vendor_conf.d/ghostty-shell-integration.fish
++++ b/src/shell-integration/fish/vendor_conf.d/ghostty-shell-integration.fish
+@@ -89,9 +89,11 @@ function __ghostty_setup --on-event fish_prompt -d "Setup ghostty integration"
+         end
+     end
+ 
+-    # Add Ghostty binary to PATH if the path feature is enabled
++    # Add Ghostty binary to PATH if the path feature is enabled.
++    # Deepscape: first, moving an existing entry to the front, so the app's
++    # own `ds` wins over another build's set up by the startup files.
+     if contains path $features; and test -n "$GHOSTTY_BIN_DIR"
+-        fish_add_path --global --path --append "$GHOSTTY_BIN_DIR"
++        fish_add_path --global --path --move --prepend "$GHOSTTY_BIN_DIR"
+     end
+ 
+     # When using sudo shell integration feature, ensure $TERMINFO is set
+diff --git a/src/shell-integration/zsh/ghostty-integration b/src/shell-integration/zsh/ghostty-integration
+index a96ff4bb0..2eb2af520 100644
+--- a/src/shell-integration/zsh/ghostty-integration
++++ b/src/shell-integration/zsh/ghostty-integration
+@@ -279,11 +279,11 @@ _ghostty_deferred_init() {
+         fi
+     "${functions[_ghostty_zle_line_init]}
+ 
+-    # Add Ghostty binary to PATH if the path feature is enabled
++    # Add Ghostty binary to PATH if the path feature is enabled.
++    # Deepscape: first, moving an existing entry to the front, so the app's
++    # own `ds` wins over another build's set up by the startup files.
+     if [[ "$GHOSTTY_SHELL_FEATURES" == *"path"* ]] && [[ -n "$GHOSTTY_BIN_DIR" ]]; then
+-      if [[ ":$PATH:" != *":$GHOSTTY_BIN_DIR:"* ]]; then
+-        builtin export PATH="$PATH:$GHOSTTY_BIN_DIR"
+-      fi
++      path=("$GHOSTTY_BIN_DIR" "${(@)path:#$GHOSTTY_BIN_DIR}")
+     fi
+ 
+     # Sudo
+diff --git a/src/termio/Exec.zig b/src/termio/Exec.zig
+index 8c7123f02..60510c010 100644
+--- a/src/termio/Exec.zig
++++ b/src/termio/Exec.zig
+@@ -680,27 +680,28 @@ const Subprocess = struct {
+                 break :ghostty_path;
+             }];
+             const exe_dir = std.fs.path.dirname(exe_bin_path) orelse break :ghostty_path;
+-            log.debug("appending ghostty bin to path dir={s}", .{exe_dir});
++            log.debug("prepending ghostty bin to path dir={s}", .{exe_dir});
+ 
+             // We always set this so that if the shell overwrites the path
+             // scripts still have a way to find the Ghostty binary when
+             // running in Ghostty.
+             try env.put("GHOSTTY_BIN_DIR", exe_dir);
+ 
+-            // Append if we have a path. We want to append so that ghostty is
+-            // the last priority in the path. If we don't have a path set
++            // Deepscape: put the app's binary directory first, moving an
++            // existing entry to the front, so the app's own `ds` wins over
++            // another build's on PATH (the shell-integration `path` feature
++            // keeps it first past shell startup). If we don't have a path set
+             // then we just set it to the directory of the binary.
+             if (env.get("PATH")) |path| {
+-                // Verify that our path doesn't already contain this entry
+-                var it = std.mem.tokenizeScalar(u8, path, std.fs.path.delimiter);
++                var front: std.ArrayList(u8) = .empty;
++                try front.appendSlice(alloc, exe_dir);
++                var it = std.mem.splitScalar(u8, path, std.fs.path.delimiter);
+                 while (it.next()) |entry| {
+-                    if (std.mem.eql(u8, entry, exe_dir)) break :ghostty_path;
++                    if (std.mem.eql(u8, entry, exe_dir)) continue;
++                    try front.append(alloc, std.fs.path.delimiter);
++                    try front.appendSlice(alloc, entry);
+                 }
+-
+-                try env.put(
+-                    "PATH",
+-                    try appendEnv(alloc, path, exe_dir),
+-                );
++                try env.put("PATH", front.items);
+             } else {
+                 try env.put("PATH", exe_dir);
+             }
