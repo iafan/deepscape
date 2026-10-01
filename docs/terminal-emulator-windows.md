@@ -148,12 +148,35 @@ know what the shell is doing, which several features depend on:
 - **Working directory** — a restored terminal reopens in the directory its shell was last
   in.
 - **Cursor shape** — the bar at the prompt in **Settings → Terminal → Cursor shape → Auto**.
-- **SSH** — connecting to a host that doesn't know Deepscape's terminal type still gets
-  working keys and colors.
 - **Command-finished notifications** — see below.
 
 A terminal running another shell, or a `command` that isn't a shell, works normally but
 without these.
+
+### SSH to Older Hosts
+
+Deepscape's terminal identifies itself as `xterm-ghostty`, and `ssh` passes that on to the
+remote host. Newer systems know it (macOS 15 and later, and recent Linux distributions), but on
+an older host, programs may report an unknown terminal type, and `clear`, `vim`, `less` or
+`tmux` may misbehave. There are two ways to fix a host:
+
+- **Install the terminal's description on it, once.** From a Deepscape terminal, run:
+
+  ```sh
+  infocmp -x xterm-ghostty | ssh host -- tic -x -
+  ```
+
+  This copies the description into `~/.terminfo` on the remote host, and every later session
+  there gets the terminal's full capabilities.
+- **Fall back to a terminal type every host knows.** Add `SetEnv TERM=xterm-256color` to the
+  host's entry in `~/.ssh/config`:
+
+  ```
+  Host old-server
+      SetEnv TERM=xterm-256color
+  ```
+
+  Nothing is installed on the host; sessions there use the widely supported `xterm-256color`.
 
 ### Command-Finished Notifications
 

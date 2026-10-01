@@ -88,8 +88,11 @@ The compiled terminfo entries for `xterm-ghostty` / `ghostty` are bundled too, a
 `resources/ghostty/terminfo/` (checked in; `build-ghostty.mjs` doesn't refresh them).
 libghostty sets `TERM=xterm-ghostty`, and `TabViewStore.terminalEnvVars` points
 `TERMINFO_DIRS` there so programs in the terminal can resolve it — without it, key and
-cursor handling (e.g. backspace) breaks. Shell integration's `ssh-terminfo` feature reads the
-same entry to install it on remote hosts.
+cursor handling (e.g. backspace) breaks.
+
+Shell integration's `ssh-terminfo` / `ssh-env` features stay off (`GhosttyConfigSync`): they
+wrap `ssh` in `"$GHOSTTY_BIN_DIR/ghostty" +ssh`, Ghostty's own CLI, which Deepscape doesn't
+ship — `GHOSTTY_BIN_DIR` is the app's `Contents/MacOS` — so every `ssh` would fail.
 
 ## Fresh clone
 

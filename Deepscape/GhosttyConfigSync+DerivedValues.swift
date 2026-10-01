@@ -35,20 +35,19 @@ extension GhosttyConfigSync {
     ///   leaves `cursor-style` at Ghostty's block.
     /// - `ghostty.cursorBlink`: empty while `terminal.cursorBlink` is on — unset, unlike `true`,
     ///   still lets programs turn blinking off with DEC mode 12 — and `false` when it's off.
-    /// - `ghostty.shellIntegrationFeatures`: always `ssh-terminfo` and `ssh-env`, so ssh to a
-    ///   host without the `xterm-ghostty` terminfo still works. `no-cursor` joins them for an
-    ///   explicit shape, because shell integration otherwise draws a bar at every prompt
-    ///   whatever `cursor-style` says. "auto" keeps that bar: it's the shape Auto stands for.
+    /// - `ghostty.shellIntegrationFeatures`: `no-cursor` for an explicit shape, because shell
+    ///   integration otherwise draws a bar at every prompt whatever `cursor-style` says; empty
+    ///   (Ghostty's defaults) for "auto", which keeps that bar — it's the shape Auto stands for.
+    ///   The `ssh-*` features stay off: they wrap `ssh` in Ghostty's own `ghostty` binary,
+    ///   which Deepscape doesn't ship, so every `ssh` would fail.
     private static func cursorValues() -> [String: Any] {
         let store = SettingsStore.shared
         let style = store.string(forKey: "terminal.cursorStyle")
         let explicit = style != "auto"
-        var features = ["ssh-terminfo", "ssh-env"]
-        if explicit { features.append("no-cursor") }
         return [
             "ghostty.cursorStyle": explicit ? style : "",
             "ghostty.cursorBlink": store.bool(forKey: "terminal.cursorBlink") ? "" : "false",
-            "ghostty.shellIntegrationFeatures": features.joined(separator: ","),
+            "ghostty.shellIntegrationFeatures": explicit ? "no-cursor" : "",
         ]
     }
 
