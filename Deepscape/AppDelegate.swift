@@ -84,7 +84,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 let restored = SessionManager.shared.restoreIfNeeded()
                 // A web/file link that launched the app opens in its own new window, so it never
                 // disturbs the restored session's layout — the user can attach it wherever.
-                pending.forEach { WindowManager.shared.createBrowserWindow(url: $0, title: $0.host ?? "Browser") }
+                pending.forEach { WindowManager.shared.createBrowserWindow(url: $0, title: $0.host) }
                 // Fall back to a blank window only when nothing else produced one.
                 if !restored && pending.isEmpty {
                     WindowManager.shared.createWindow()
@@ -169,7 +169,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             controller.openURL(url)
             NSApp.activate(ignoringOtherApps: true)
         } else {
-            WindowManager.shared.createBrowserWindow(url: url, title: url.host ?? "Browser")
+            WindowManager.shared.createBrowserWindow(url: url, title: url.host)
         }
     }
 

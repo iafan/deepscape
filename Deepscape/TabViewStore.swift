@@ -493,7 +493,7 @@ class TabViewStore {
         // "Open Link in New Window" (context menu): open a normal browser window on the link,
         // in this surface's profile, so a privacy tab's new window stays private.
         coordinator.onOpenLinkInNewWindow = { url, sourceFrame in
-            WindowManager.shared.createBrowserWindow(url: url, title: url.host ?? "Browser",
+            WindowManager.shared.createBrowserWindow(url: url, title: url.host,
                                                      profile: profile, matchingFrame: sourceFrame)
         }
         // A consent-granted web Notification: emit into the same pipeline a terminal uses,

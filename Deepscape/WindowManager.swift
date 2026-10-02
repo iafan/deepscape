@@ -71,7 +71,7 @@ class WindowManager {
         windowController.install(on: window)
 
         let resolvedConfig = config ?? WindowConfig(scene: .group(.init(children: [
-            .surface(.init(title: "New Tab", content: .new))
+            .surface(.placeholder(.new))
         ])))
         if let install {
             // Restore from a layout snapshot: install synchronously (no `apply`, whose async
@@ -160,10 +160,10 @@ class WindowManager {
     /// Central builder for every "new browser window" path — the New Browser Window command,
     /// default-browser link routing, and the Settings / theme-preview panels — so they all
     /// construct the same scene instead of hand-rolling the config tree.
-    func createBrowserWindow(url: URL? = nil, title: String = "Browser", profile: Profile? = nil,
+    func createBrowserWindow(url: URL? = nil, title: String? = nil, profile: Profile? = nil,
                              matchingFrame: NSRect? = nil) {
         let config = WindowConfig(scene: .group(.init(children: [
-            .surface(.init(title: title, content: .browser(.init(currentUrl: url))))
+            .surface(.placeholder(.browser(.init(currentUrl: url)), title: title))
         ])))
         // When opening from an existing window (e.g. "Open Link in New Window"), match its
         // size and cascade slightly so the new window doesn't perfectly occlude the source.
@@ -195,7 +195,7 @@ class WindowManager {
 
     func createTerminalWindow() {
         let config = WindowConfig(scene: .group(.init(children: [
-            .surface(.init(title: "Terminal", content: .terminal(.init())))
+            .surface(.placeholder(.terminal(.init())))
         ])))
         createWindow(config: config)
         NSApp.activate(ignoringOtherApps: true)

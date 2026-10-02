@@ -128,6 +128,14 @@ indirect enum PaneConfig: Codable, Equatable {
             self.content = content
         }
 
+        /// A surface the app builds itself (a new window's starting tab), labeled `title` or,
+        /// with none, its kind's default name. The label is only a placeholder, so it's flagged
+        /// auto-managed: an explicit title without the flag reads as user-chosen (sticky), and
+        /// the tab would never re-label from the app picked in it or the page it loads.
+        static func placeholder(_ content: Content, title: String? = nil) -> SurfaceConfig {
+            SurfaceConfig(title: title, autoTitle: true, content: content)
+        }
+
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             title = try container.decodeIfPresent(String.self, forKey: .title)
