@@ -1,0 +1,256 @@
+/* A stage in the theme's background with one row of station cards, the focused one
+   centered, fading out at the window's edges. The cards keep white text over their pictures
+   whatever the theme. */
+:root {
+  --card-width: 240px;
+  --card-height: 180px;
+  --card-gap: 16px;
+  --card-radius: 12px;
+  --marker-width: 14px;
+  --marker-height: 8px;
+  --marker-gap: 8px;
+  --stage: var(--deepscape-bg, #000);
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--stage);
+  color: var(--deepscape-fg, #fff);
+  font-family: var(--deepscape-font-regular, -apple-system, BlinkMacSystemFont, sans-serif);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.carousel {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: default;
+}
+
+/* The track starts with its first card centered; radio.js slides it left by
+   whole cards (plus the fraction a drag or scroll is between them). */
+.track {
+  position: absolute;
+  top: calc(50% - var(--card-height) / 2);
+  left: calc(50% - var(--card-width) / 2);
+  display: flex;
+  gap: var(--card-gap);
+  will-change: transform;
+}
+
+.track.animated {
+  transition: transform 0.25s ease-out;
+}
+
+.card {
+  position: relative;
+  flex: none;
+  width: var(--card-width);
+  height: var(--card-height);
+  border-radius: var(--card-radius);
+  overflow: hidden;
+  background: hsl(var(--card-hue, 220) 70% 45%);
+  /* White whatever the theme: the text sits on the station's picture or color, not the stage. */
+  color: #fff;
+}
+
+/* An inner shadow darkening the card's edges. It's drawn by an overlay above the picture:
+   an inset shadow on the card itself would sit under it. */
+.card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 24px rgb(0 0 0 / 0.45);
+  pointer-events: none;
+}
+
+/* YouTube thumbnails are letterboxed 4:3 frames; scaling crops the bars. */
+.card img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.34);
+  pointer-events: none;
+}
+
+.card .caption {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  padding: 12px;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.45));
+}
+
+.card .text {
+  flex: 1;
+  min-width: 0;
+}
+
+.card .author {
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.card .title {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* The playing card's indicator: a spinner while it loads, bouncing bars while
+   it plays, still bars while it's paused. */
+.indicator {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+
+.indicator.loading {
+  box-sizing: border-box;
+  border: 2px solid rgb(255 255 255 / 0.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.indicator.playing, .indicator.paused {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.indicator .bar {
+  width: 3px;
+  height: 100%;
+  background: #fff;
+  border-radius: 1px;
+}
+
+.indicator.playing .bar {
+  animation: bounce 0.6s ease-in-out infinite alternate;
+}
+
+.indicator.playing .bar:nth-child(2) { animation-delay: -0.2s; }
+.indicator.playing .bar:nth-child(3) { animation-delay: -0.4s; }
+.indicator.paused .bar { height: 40%; }
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes bounce {
+  from { height: 10%; }
+  to { height: 100%; }
+}
+
+/* Triangles above and below the centered card, pointing at it: the selection. The centered
+   card always sits in the middle of the stage, so they stay put while the cards slide. */
+.marker {
+  position: absolute;
+  left: calc(50% - var(--marker-width) / 2);
+  width: var(--marker-width);
+  height: var(--marker-height);
+  background: var(--deepscape-selection-bg, #fff);
+  pointer-events: none;
+}
+
+.marker.above {
+  top: calc(50% - var(--card-height) / 2 - var(--marker-gap) - var(--marker-height));
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.marker.below {
+  top: calc(50% + var(--card-height) / 2 + var(--marker-gap));
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.fade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 5%;
+  pointer-events: none;
+}
+
+.fade.left { left: 0; background: linear-gradient(to right, var(--stage), transparent); }
+.fade.right { right: 0; background: linear-gradient(to left, var(--stage), transparent); }
+
+/* A line under the cards for what went wrong (the user declining the pane, a
+   stream that won't play); it fades after a few seconds. */
+.status {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% + var(--card-height) / 2 + var(--marker-gap) + var(--marker-height) + 10px);
+  text-align: center;
+  font-size: 12px;
+  color: var(--deepscape-text-secondary, rgb(255 255 255 / 0.6));
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.status.visible {
+  opacity: 1;
+}
+
+/* The menu: the whole window dimmed, its items in a panel at the center. */
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 0.6);
+}
+
+.menu-backdrop[hidden] {
+  display: none;
+}
+
+/* The panel is a shade off the stage, so it stands out from it in either theme. */
+.menu {
+  min-width: 200px;
+  padding: 6px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--deepscape-bg, #242424) 94%, var(--deepscape-fg, #fff));
+  color: var(--deepscape-fg, #fff);
+  box-shadow: 0 10px 40px rgb(0 0 0 / 0.6),
+    0 0 0 1px color-mix(in srgb, var(--deepscape-bg, #242424) 80%, var(--deepscape-fg, #fff));
+  font-size: 14px;
+}
+
+.menu button {
+  display: block;
+  width: 100%;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.menu button.selected {
+  background: var(--deepscape-selection-bg, #0a84ff);
+  color: var(--deepscape-selection-fg, #fff);
+}
+
+.menu button:disabled {
+  color: var(--deepscape-text-secondary, rgb(255 255 255 / 0.35));
+}

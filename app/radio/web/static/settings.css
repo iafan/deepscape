@@ -1,0 +1,253 @@
+/* The Settings window, laid out and themed like Deepscape's own Settings page (resources/
+   settings): a centered column, uppercase section titles in the selection color, and
+   controls in a tint of the theme's background. */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 32px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.section-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--deepscape-selection-bg);
+}
+
+.section-desc {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--deepscape-text-secondary);
+}
+
+.stations {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.station {
+  display: grid;
+  grid-template-columns: 20px 48px minmax(0, 2fr) minmax(0, 3fr) 24px;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  border-radius: 6px;
+}
+
+/* The row being dragged lifts off the list. */
+.station.dragging {
+  background: color-mix(in srgb, var(--deepscape-bg) 90%, var(--deepscape-fg));
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
+}
+
+.handle,
+.remove {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--deepscape-text-secondary);
+  font: inherit;
+}
+
+.handle {
+  cursor: grab;
+  touch-action: none;
+}
+
+.dragging .handle {
+  cursor: grabbing;
+}
+
+.remove {
+  width: 24px;
+  font-size: 16px;
+}
+
+.handle:hover,
+.remove:hover,
+.handle:focus-visible,
+.remove:focus-visible {
+  color: var(--deepscape-fg);
+  outline: none;
+  background: color-mix(in srgb, var(--deepscape-bg) 88%, var(--deepscape-fg));
+}
+
+.handle svg {
+  width: 10px;
+  height: 14px;
+}
+
+/* The station's picture, cropped like its carousel card: YouTube thumbnails are letterboxed
+   4:3 frames, so scaling crops the bars. Empty, a tint holds the place. */
+.thumb {
+  width: 48px;
+  height: 27px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--deepscape-bg) 90%, var(--deepscape-fg));
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.34);
+}
+
+.station input {
+  width: 100%;
+  padding: 4px 8px;
+  border: 1px solid color-mix(in srgb, var(--deepscape-bg) 80%, var(--deepscape-fg));
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--deepscape-bg) 95%, var(--deepscape-fg));
+  color: var(--deepscape-fg);
+  font-family: var(--deepscape-font-regular);
+  font-size: 12px;
+  outline: none;
+}
+
+.station input.url {
+  font-family: var(--deepscape-font-mono);
+}
+
+.station input:focus {
+  border-color: color-mix(in srgb, var(--deepscape-bg) 50%, var(--deepscape-fg));
+}
+
+.station input::placeholder {
+  color: var(--deepscape-text-secondary);
+}
+
+/* The field that adds a station sits where a new row will appear: its URL spans the thumbnail,
+   name and URL columns. */
+.station.adding input {
+  grid-column: 2 / 5;
+}
+
+.add-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--deepscape-text-secondary);
+  font-size: 16px;
+}
+
+/* A URL the radio can't play: not http(s). The station is kept, but left off the carousel. */
+.station input.url.invalid {
+  border-color: var(--deepscape-terminal-red);
+}
+
+/* A setting: its name and description on the left, its control on the right — the layout of
+   a row in Deepscape's Settings. */
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 40px;
+}
+
+.row .info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.row .name {
+  font-size: 13px;
+  color: var(--deepscape-fg);
+}
+
+.row .desc {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--deepscape-text-secondary);
+}
+
+.volume {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.volume input {
+  width: 160px;
+  accent-color: var(--deepscape-selection-bg);
+}
+
+.volume .value {
+  width: 36px;
+  font-family: var(--deepscape-font-mono);
+  font-size: 12px;
+  text-align: right;
+  color: var(--deepscape-text-secondary);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.button {
+  padding: 4px 12px;
+  border: 1px solid color-mix(in srgb, var(--deepscape-bg) 80%, var(--deepscape-fg));
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--deepscape-bg) 95%, var(--deepscape-fg));
+  color: var(--deepscape-fg);
+  font-family: var(--deepscape-font-regular);
+  font-size: 12px;
+}
+
+.button:hover {
+  background: color-mix(in srgb, var(--deepscape-bg) 88%, var(--deepscape-fg));
+}
+
+.button.quiet {
+  border-color: transparent;
+  background: none;
+  color: var(--deepscape-text-secondary);
+}
+
+.button.quiet:hover {
+  color: var(--deepscape-fg);
+}
+
+.save-state {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--deepscape-text-secondary);
+}
+
+.save-state.error {
+  color: var(--deepscape-terminal-red);
+}

@@ -1,0 +1,9 @@
+{
+    "name": "radio",
+    "command": "./ds-radio",
+    "surfaces": {
+        "contentScripts": [
+            { "match": ["*.youtube.com"], "inject": ["surfaces/youtube.js"] }
+        ]
+    }
+}
