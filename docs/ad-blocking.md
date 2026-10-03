@@ -27,6 +27,11 @@ Origin / Adblock Plus filter lists — for example, download
   ublock-filters.txt
 ```
 
+For uBlock Origin's own lists, use the built versions that uBlock Origin itself downloads —
+e.g. `https://ublockorigin.github.io/uAssets/filters/filters.min.txt` — not the raw
+`filters.txt` from the uAssets repository. The raw files pull most of their rules in through
+`!#include` lines, which Deepscape does not follow, so most of the list would be missing.
+
 Deepscape compiles the rules the first time it sees them (a few seconds for the full
 default set, off the main thread so it never blocks the UI) and caches the compiled result
 keyed by content hash. Later launches with the same lists load straight from that cache and
@@ -99,7 +104,9 @@ uBlock Origin scriptlets that matter most against anti-adblock and injected ads 
 (with their common aliases): `set-constant`, `abort-on-property-read`/`-write`,
 `abort-current-script`, `prevent-setTimeout`/`-setInterval`, `prevent-addEventListener`,
 `prevent-fetch`, `prevent-xhr`, `noeval-if`, `nowebrtc`, `remove-attr`, `remove-class`,
-`json-prune`, `trusted-click-element`, and `prevent-window-open`. Unrecognized scriptlets are
+`json-prune`, `json-prune-xhr-response` / `json-prune-fetch-response` (which strip ads from
+the data a page loads — promoted posts from X's timeline, for example),
+`trusted-click-element`, and `prevent-window-open`. Unrecognized scriptlets are
 skipped (uBlock Origin ships 200+; this is a working subset, not full parity).
 
 ## Limitations
@@ -109,7 +116,8 @@ Some uBlock Origin features still have no equivalent and are skipped:
 - **Network options with no WebKit equivalent** (`$redirect`, `$removeparam`, `$replace`,
   `$csp`, `$cookie`, …) are recognized and skipped rather than mis-applied. Note that
   `$redirect=noopjs`-style neutralization is not yet emulated in the scriptlet engine.
-- **Scriptlets outside the supported set** above are skipped.
+- **Scriptlets outside the supported set** above are skipped, as is a supported scriptlet
+  whose rule adds a condition the engine can't check (such as `stackToMatch`).
 
 Skipped rules never break a list — Deepscape logs a summary of what was converted and what
 was skipped to `~/.deepscape/session.log` on each compile, e.g.:

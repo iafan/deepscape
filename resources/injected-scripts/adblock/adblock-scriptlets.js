@@ -85,25 +85,26 @@ function dsChainDefine(root, chain, defineLeaf) {
     })(root, 0);
 }
 
-// Parse a "key:value key2:value2" prop-match argument (or "*"/"") into matchers.
-function dsParseProps(arg) {
-    if (!arg || arg === "*") return [];
-    var conds = [];
-    var tokens = arg.split(/\s+/);
-    for (var i = 0; i < tokens.length; i++) {
-        var idx = tokens[i].indexOf(":");
-        if (idx === -1) continue;
-        conds.push({ key: tokens[i].slice(0, idx), match: dsMakeMatcher(tokens[i].slice(idx + 1)) });
-    }
-    return conds;
-}
-
-function dsPropsMatch(conds, obj) {
-    for (var i = 0; i < conds.length; i++) {
-        var v = obj[conds[i].key];
-        if (v === undefined || !conds[i].match(String(v))) return false;
-    }
-    return true;
+// A request filter for the network scriptlets (prevent-xhr/-fetch, json-prune-*-response),
+// built from their space-separated condition argument. A `name:pattern` token tests that
+// property of the request; any other token tests the URL — including a full `https://…`
+// address, whose colon belongs to the address. Every condition must hold, and a condition on
+// a property the request doesn't carry fails. "*" accepts every request, an empty argument none.
+function dsRequestFilter(arg) {
+    if (arg === "*") return function () { return true; };
+    var tests = (arg || "").split(/\s+/).filter(Boolean).map(function (token) {
+        var named = /^([A-Za-z]+):(?!\/\/)([\s\S]*)$/.exec(token);
+        var prop = named ? named[1] : "url";
+        var matches = dsMakeMatcher(named ? named[2] : token);
+        return function (request) {
+            return request[prop] !== undefined && matches(String(request[prop]));
+        };
+    });
+    if (!tests.length) return function () { return false; };
+    return function (request) {
+        for (var i = 0; i < tests.length; i++) if (!tests[i](request)) return false;
+        return true;
+    };
 }
 
 // Run `fn` now, at DOMContentLoaded, and on DOM mutations (used by remove-attr/-class).
@@ -122,29 +123,146 @@ function dsRunObserving(fn) {
     } catch (e) {}
 }
 
-function dsDeletePath(obj, path) {
-    var parts = path.split(".");
-    (function rec(o, idx) {
-        if (!o || typeof o !== "object") return;
-        var p = parts[idx];
-        if (idx === parts.length - 1) {
-            if (p === "*") { for (var k in o) delete o[k]; } else delete o[p];
-            return;
-        }
-        if (p === "*") { for (var k2 in o) rec(o[k2], idx + 1); }
-        else rec(o[p], idx + 1);
-    })(obj, 0);
+// --- JSON pruning (json-prune, json-prune-xhr-response, json-prune-fetch-response) ---
+//
+// A rule names JSON paths as dot-separated segments. A segment is a property name or one of:
+//   `[]` `{}` `*`  every element of an array / value of an object;
+//   `[-]` `{-}`    an element / value removed whole when the rest of the path exists inside
+//                  it — `entries.[-].content.itemContent.promotedMetadata` drops promoted
+//                  entries rather than just their marker.
+// Paths are compiled to step lists once, when the scriptlet is installed.
+
+function dsCompileJsonPath(text) {
+    return text.split(".").map(function (segment) {
+        if (segment === "[-]" || segment === "{-}") return { drop: true };
+        if (segment === "[]" || segment === "{}" || segment === "*") return { each: true };
+        return { key: segment };
+    });
 }
 
-function dsHasPath(obj, path) {
-    var parts = path.split(".");
-    var o = obj;
-    for (var i = 0; i < parts.length; i++) {
-        if (!o || typeof o !== "object") return false;
-        if (!(parts[i] in o)) return false;
-        o = o[parts[i]];
+function dsHasOwn(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); }
+
+// Whether `steps` from index `at` lead to at least one existing property under `node`.
+function dsJsonPathFound(node, steps, at) {
+    if (node === null || typeof node !== "object") return false;
+    var step = steps[at];
+    var last = at === steps.length - 1;
+    if (step.key !== undefined) {
+        if (!dsHasOwn(node, step.key)) return false;
+        return last || dsJsonPathFound(node[step.key], steps, at + 1);
     }
-    return true;
+    var keys = Object.keys(node);
+    if (last) return keys.length > 0;
+    for (var i = 0; i < keys.length; i++) if (dsJsonPathFound(node[keys[i]], steps, at + 1)) return true;
+    return false;
+}
+
+// Delete what `steps` from index `at` name under `node`; returns whether anything was removed.
+function dsJsonPathRemove(node, steps, at) {
+    if (node === null || typeof node !== "object") return false;
+    var step = steps[at];
+    var last = at === steps.length - 1;
+    var keys, i, removed = false;
+    if (step.drop && !last) {
+        if (Array.isArray(node)) {
+            // Compact in place: the page holds this array, so it must stay the same object.
+            var kept = 0;
+            for (i = 0; i < node.length; i++) {
+                if (dsJsonPathFound(node[i], steps, at + 1)) continue;
+                node[kept++] = node[i];
+            }
+            removed = kept < node.length;
+            node.length = kept;
+            return removed;
+        }
+        keys = Object.keys(node);
+        for (i = 0; i < keys.length; i++) {
+            if (!dsJsonPathFound(node[keys[i]], steps, at + 1)) continue;
+            delete node[keys[i]];
+            removed = true;
+        }
+        return removed;
+    }
+    if (step.key !== undefined) {
+        if (!dsHasOwn(node, step.key)) return false;
+        if (!last) return dsJsonPathRemove(node[step.key], steps, at + 1);
+        delete node[step.key];
+        return true;
+    }
+    if (last) {
+        // A trailing wildcard empties the container.
+        if (Array.isArray(node)) { removed = node.length > 0; node.length = 0; return removed; }
+        keys = Object.keys(node);
+        for (i = 0; i < keys.length; i++) delete node[keys[i]];
+        return keys.length > 0;
+    }
+    keys = Object.keys(node);
+    for (i = 0; i < keys.length; i++) if (dsJsonPathRemove(node[keys[i]], steps, at + 1)) removed = true;
+    return removed;
+}
+
+// A json-prune* rule as a function that prunes a parsed payload in place and returns whether it
+// changed anything. The `removeArg` paths are deleted only from a payload in which every
+// `requireArg` path exists (both are space-separated path lists).
+function dsJsonPruner(removeArg, requireArg) {
+    function compile(arg) {
+        if (arg === "''") return []; // an argument written as explicitly empty
+        return (arg || "").split(/\s+/).filter(Boolean).map(dsCompileJsonPath);
+    }
+    var remove = compile(removeArg);
+    var required = compile(requireArg);
+    return function (obj) {
+        if (!remove.length || obj === null || typeof obj !== "object") return false;
+        for (var r = 0; r < required.length; r++) if (!dsJsonPathFound(obj, required[r], 0)) return false;
+        var changed = false;
+        for (var i = 0; i < remove.length; i++) if (dsJsonPathRemove(obj, remove[i], 0)) changed = true;
+        return changed;
+    };
+}
+
+// The body a pruned response reports: a JSON string is re-serialized only when pruning changed
+// it; an already-parsed object (responseType "json") is pruned in place.
+function dsPrunedBody(raw, prune) {
+    try {
+        if (typeof raw === "string") {
+            var obj = JSON.parse(raw);
+            if (prune(obj)) { dsLog("response pruned"); return JSON.stringify(obj); }
+        } else if (prune(raw)) {
+            dsLog("response pruned");
+        }
+    } catch (e) { /* not JSON: leave it as is */ }
+    return raw;
+}
+
+// A scriptlet's trailing `name, value` argument pairs, from index `start`, as an object.
+function dsNamedArgs(args, start) {
+    var named = {};
+    for (var i = start; i + 1 < args.length; i += 2) named[args[i]] = args[i + 1];
+    return named;
+}
+
+// The request filter for a json-prune-*-response rule, from its named arguments after the two
+// path lists: `propsToMatch` picks the requests, and without it every request is checked.
+// Returns null — skip the rule — when it carries any other named condition, since honoring
+// only part of it would prune more than the rule asks.
+function dsResponseRuleFilter(scriptlet, args) {
+    var named = dsNamedArgs(args, 2);
+    for (var name in named) {
+        if (name !== "propsToMatch") { dsLog(scriptlet + ": unsupported argument", name); return null; }
+    }
+    return "propsToMatch" in named ? dsRequestFilter(named.propsToMatch) : function () { return true; };
+}
+
+// A fetch() call's request, as the properties dsRequestFilter conditions test.
+function dsFetchRequest(input, init) {
+    var isRequest = typeof Request === "function" && input instanceof Request;
+    var body = init && init.body;
+    return {
+        url: isRequest ? input.url : String(input),
+        method: (init && init.method) || (isRequest ? input.method : "GET"),
+        mode: (init && init.mode) || (isRequest ? input.mode : "cors"),
+        body: typeof body === "string" ? body : undefined
+    };
 }
 
 // --- the scriptlet library ---
@@ -231,14 +349,13 @@ var DS_SCRIPTLETS = {
 
     "prevent-fetch": function (propsArg, responseType) {
         if (typeof self.fetch !== "function") return;
-        var conds = dsParseProps(propsArg);
+        var wanted = dsRequestFilter(propsArg);
         var orig = self.fetch;
         self.fetch = function (input, init) {
             try {
-                var url = typeof input === "string" ? input : (input && input.url) || "";
-                var method = (init && init.method) || (input && input.method) || "GET";
-                if (dsPropsMatch(conds, { url: url, method: method })) {
-                    dsLog("fetch defused", url);
+                var request = dsFetchRequest(input, init);
+                if (wanted(request)) {
+                    dsLog("fetch defused", request.url);
                     var body = responseType === "obj" ? "{}" : "";
                     return Promise.resolve(new Response(body, { status: 200, statusText: "OK" }));
                 }
@@ -249,11 +366,11 @@ var DS_SCRIPTLETS = {
 
     "prevent-xhr": function (propsArg) {
         if (typeof XMLHttpRequest !== "function") return;
-        var conds = dsParseProps(propsArg);
+        var wanted = dsRequestFilter(propsArg);
         var origOpen = XMLHttpRequest.prototype.open;
         var origSend = XMLHttpRequest.prototype.send;
         XMLHttpRequest.prototype.open = function (method, url) {
-            this._dsMatch = dsPropsMatch(conds, { url: String(url), method: String(method) });
+            this._dsMatch = wanted({ url: String(url), method: String(method) });
             return origOpen.apply(this, arguments);
         };
         XMLHttpRequest.prototype.send = function () {
@@ -322,23 +439,87 @@ var DS_SCRIPTLETS = {
     },
 
     "json-prune": function (removeArg, requireArg) {
-        var toRemove = (removeArg || "").split(/\s+/).filter(Boolean);
-        var required = (requireArg || "").split(/\s+/).filter(Boolean);
-        if (!toRemove.length) return;
-        function prune(obj) {
-            if (!obj || typeof obj !== "object") return obj;
-            for (var r = 0; r < required.length; r++) if (!dsHasPath(obj, required[r])) return obj;
-            for (var i = 0; i < toRemove.length; i++) dsDeletePath(obj, toRemove[i]);
-            return obj;
-        }
+        if (!removeArg) return;
+        var prune = dsJsonPruner(removeArg, requireArg);
+        function pruned(obj) { try { prune(obj); } catch (e) {} return obj; }
         var origParse = JSON.parse;
-        JSON.parse = function () { var res = origParse.apply(this, arguments); try { return prune(res); } catch (e) { return res; } };
+        JSON.parse = function () { return pruned(origParse.apply(this, arguments)); };
         if (window.Response && Response.prototype.json) {
             var origJson = Response.prototype.json;
-            Response.prototype.json = function () {
-                return origJson.apply(this, arguments).then(function (res) { try { return prune(res); } catch (e) { return res; } });
-            };
+            Response.prototype.json = function () { return origJson.apply(this, arguments).then(pruned); };
         }
+    },
+
+    // Prune the JSON body of matching XHRs before the page reads it — X delivers its promoted
+    // posts inside timeline responses. dsResponseRuleFilter picks the requests. The body is
+    // pruned once, when the request completes, and `response` / `responseText` report that
+    // result from then on.
+    "json-prune-xhr-response": function (removeArg, requireArg) {
+        if (!removeArg || typeof XMLHttpRequest !== "function") return;
+        var wanted = dsResponseRuleFilter("json-prune-xhr-response", arguments);
+        if (!wanted) return;
+        var prune = dsJsonPruner(removeArg, requireArg);
+        var proto = XMLHttpRequest.prototype;
+        var innerOpen = proto.open;
+        var innerResponse = Object.getOwnPropertyDescriptor(proto, "response");
+        var innerText = Object.getOwnPropertyDescriptor(proto, "responseText");
+        if (!innerResponse || !innerResponse.get || !innerText || !innerText.get) return;
+        var watched = new WeakMap(); // xhr → {} until completed, then { body }
+        proto.open = function (method, url) {
+            if (wanted({ url: String(url), method: String(method) })) watched.set(this, {});
+            else watched.delete(this);
+            return innerOpen.apply(this, arguments);
+        };
+        function body(xhr) {
+            var raw = innerResponse.get.call(xhr);
+            var entry = watched.get(xhr);
+            if (!entry || xhr.readyState !== 4) return raw;
+            if (!("body" in entry)) entry.body = dsPrunedBody(raw, prune);
+            return entry.body;
+        }
+        Object.defineProperty(proto, "response", {
+            configurable: true, enumerable: innerResponse.enumerable,
+            get: function () { return body(this); }
+        });
+        Object.defineProperty(proto, "responseText", {
+            configurable: true, enumerable: innerText.enumerable,
+            get: function () {
+                var b = watched.has(this) ? body(this) : undefined;
+                return typeof b === "string" ? b : innerText.get.call(this);
+            }
+        });
+    },
+
+    // Prune the JSON body of matching fetch() responses — YouTube's player data, for one,
+    // carries its ad placements. dsResponseRuleFilter picks the requests. A response that
+    // pruning changes reaches the page as a copy carrying the pruned body with the original's
+    // status, headers, URL and type; any other response reaches it untouched. A matching
+    // response is read in full before the page sees it, so it doesn't stream.
+    "json-prune-fetch-response": function (removeArg, requireArg) {
+        if (!removeArg || typeof self.fetch !== "function" || typeof Response !== "function") return;
+        var wanted = dsResponseRuleFilter("json-prune-fetch-response", arguments);
+        if (!wanted) return;
+        var prune = dsJsonPruner(removeArg, requireArg);
+        var innerFetch = self.fetch;
+        self.fetch = function (input, init) {
+            var pending = innerFetch.apply(this, arguments);
+            var matches = false;
+            try { matches = wanted(dsFetchRequest(input, init)); } catch (e) {}
+            if (!matches) return pending;
+            return pending.then(function (response) {
+                return response.clone().text().then(function (text) {
+                    var body = dsPrunedBody(text, prune);
+                    if (body === text) return response;
+                    var copy = new Response(body, {
+                        status: response.status, statusText: response.statusText, headers: response.headers
+                    });
+                    Object.defineProperty(copy, "url", { value: response.url });
+                    Object.defineProperty(copy, "redirected", { value: response.redirected });
+                    Object.defineProperty(copy, "type", { value: response.type });
+                    return copy;
+                }).catch(function () { return response; });
+            });
+        };
     },
 
     "trusted-click-element": function (selectorsArg, extraMatch, delayArg) {
