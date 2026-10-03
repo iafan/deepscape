@@ -172,9 +172,7 @@ final class SilentRedirectProber {
         // Register the surface, then hand it to the grace-window GC — the same reap path a
         // closed tab takes — so the page is torn down cleanly by the sweep rather than abruptly.
         let reg = SurfaceRegistry.shared
-        reg.views[id] = WebHostView(page: session.container)
-        reg.coordinators[id] = session.coordinator
-        reg.cachedSurfaces[id] = session.surface
+        reg.registerLiveBrowserSurface(session.surface, page: session.container, coordinator: session.coordinator)
         reg.closeView(for: id)
     }
 
@@ -195,10 +193,7 @@ final class SilentRedirectProber {
         // browser tab. (The initial commit already happened during the probe, before wiring, so
         // a promoted page isn't added to URL-bar history — an acceptable gap for the rare
         // matched-but-not-redirecting link.)
-        let reg = SurfaceRegistry.shared
-        reg.views[id] = WebHostView(page: session.container)
-        reg.coordinators[id] = coordinator
-        reg.cachedSurfaces[id] = session.surface
+        SurfaceRegistry.shared.registerLiveBrowserSurface(session.surface, page: session.container)
         store.wireBrowserCoordinator(coordinator, surfaceID: id,
                                      injectScripts: session.injectScripts, profile: session.profile)
         session.onNoHandoff()

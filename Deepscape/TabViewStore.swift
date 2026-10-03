@@ -565,13 +565,12 @@ class TabViewStore {
                                                       injectScripts: injectScripts, profile: profile,
                                                       configuration: configuration)
         // The popup's live location isn't known yet (WebKit drives the navigation), so the
-        // surface starts URL-less. Pre-registering its live view means view(for:) returns it
-        // as-is rather than trying to rebuild one from a (nonexistent) seed; the live URL is
-        // snapshotted into currentUrl at save time (see LayoutIO.liveURL).
+        // surface starts URL-less: pre-registered, its live view is shown as-is rather than
+        // rebuilt from a (nonexistent) seed; the live URL is snapshotted into currentUrl at
+        // save time (see LayoutIO.liveURL).
         let surface = Surface(id: newID, content: .browser(.init(injectScripts: injectScripts)),
                               profileKind: profileKind)
-        reg.views[newID] = WebHostView(page: container)
-        reg.cachedSurfaces[newID] = surface
+        reg.registerLiveBrowserSurface(surface, page: container)
 
         let tab = Tab(title: "New Tab", surface: surface)
         // An explicit width/height means a genuine popup window (auth dialogs); otherwise a
@@ -697,6 +696,7 @@ class TabViewStore {
             page.onLaunchFailure = { [weak container = page.container] error in
                 container?.showError(message: error.localizedDescription, detail: tab.displayTitle)
             }
+            page.enableOwnedPanes()
             page.start()
             return page.container
 

@@ -1,0 +1,9 @@
+{
+    "name": "surfaces-demo",
+    "command": "./ds-surfaces-demo",
+    "surfaces": {
+        "contentScripts": [
+            { "match": ["example.com", "*.example.com"], "inject": ["surfaces/control.js"] }
+        ]
+    }
+}

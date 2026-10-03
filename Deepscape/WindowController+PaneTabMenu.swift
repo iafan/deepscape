@@ -718,7 +718,9 @@ extension WindowController {
         }
     }
 
-    func closeTab(id tabID: UUID, in group: TabGroup) {
+    /// `replacingLastTab: false` never leaves a New Tab behind, for a tab taken out of the window
+    /// rather than closed by the user (an app's owned pane being hidden — see `OwnedPane`).
+    func closeTab(id tabID: UUID, in group: TabGroup, replacingLastTab: Bool = true) {
         guard let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
         let closing = group.tabs[index]
         // Detached content tab: closing it returns the content to its placeholder rather than
@@ -738,7 +740,8 @@ extension WindowController {
             // close the window. With the setting off — or when closing a New Tab itself, which
             // never spawns a replacement — the empty group collapses (a split pane) or, if it
             // was the only pane, the window closes.
-            let keepOpen = !closing.isNewTab && AppSettings.shared.replaceLastTabWithNewTab.boolValue
+            let keepOpen = replacingLastTab && !closing.isNewTab
+                && AppSettings.shared.replaceLastTabWithNewTab.boolValue
             if keepOpen {
                 addTab(to: group)
             } else if rootPane.allGroups.count > 1 {

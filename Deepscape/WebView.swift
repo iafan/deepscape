@@ -122,7 +122,7 @@ enum WebView {
     /// `appPage` picks the plugin-app variant of scripts that trust an app's own page (see
     /// `NamedTargetBridge`).
     private static func addAllScripts(to controller: WKUserContentController, injectScripts: [URL],
-                                      appPage: Bool = false) {
+                                      extraUserScripts: [WKUserScript], appPage: Bool) {
         if sendConsoleMessagesToHost {
             controller.addUserScript(consoleLoggerScript)
         }
@@ -155,18 +155,25 @@ enum WebView {
         for scriptURL in injectScripts {
             controller.addUserScript(userScript(for: scriptURL))
         }
+        // Caller-supplied scripts (e.g. a probe's document-visibility spoof) — added last so
+        // they run after the standard injects.
+        for script in extraUserScripts { controller.addUserScript(script) }
     }
 
-    /// Rebuild a live controller's entire user-script set: drop every script and re-add the
-    /// base + inject scripts (message handlers are untouched — `removeAllUserScripts` only
-    /// clears scripts). Used by `AdBlockManager` when toggling ad blocking, which must be
-    /// able to *remove* the tier-2 engine scripts — WebKit has no single-script removal, so
-    /// the only way is to clear all and reinstall the ones that should stay. The caller
-    /// re-adds the tier-2 scripts afterwards when ad blocking is on. Only affects the next
-    /// navigation; scripts already executed on the live page are unaffected.
-    static func reinstallUserScripts(on controller: WKUserContentController, injectScripts: [URL]) {
+    /// Rebuild a live web view's entire user-script set: drop every script and re-add the ones
+    /// it was created with (`Coordinator.scriptSetup`; message handlers are untouched —
+    /// `removeAllUserScripts` only clears scripts). Used by `AdBlockManager` when toggling ad
+    /// blocking, which must be able to *remove* the tier-2 engine scripts — WebKit has no
+    /// single-script removal, so the only way is to clear all and reinstall the ones that
+    /// should stay. The caller re-adds the tier-2 scripts afterwards when ad blocking is on.
+    /// Only affects the next navigation; scripts already executed on the live page are
+    /// unaffected.
+    static func reinstallUserScripts(for coordinator: Coordinator) {
+        guard let controller = coordinator.contentController else { return }
+        let setup = coordinator.scriptSetup
         controller.removeAllUserScripts()
-        addAllScripts(to: controller, injectScripts: injectScripts)
+        addAllScripts(to: controller, injectScripts: setup.injectScripts,
+                      extraUserScripts: setup.extraUserScripts, appPage: setup.appPage)
     }
 
     static func load(_ url: URL, in webView: WKWebView) {
@@ -276,20 +283,19 @@ enum WebView {
         // isolated world, so a theme color change reaches them live (see ThemeStylesheet).
         config.userContentController.add(coordinator.themeStylesheetController, contentWorld: ThemeStylesheet.world, name: ThemeStylesheet.handlerName)
         config.userContentController.add(coordinator, contentWorld: .page, name: PrintPageSizeProbe.handlerName)
-        addAllScripts(to: config.userContentController, injectScripts: injectScripts, appPage: appPage)
-        // Caller-supplied scripts (e.g. a probe's document-visibility spoof) — added last so
-        // they run after the standard injects.
-        for script in extraUserScripts { config.userContentController.addUserScript(script) }
+        addAllScripts(to: config.userContentController, injectScripts: injectScripts,
+                      extraUserScripts: extraUserScripts, appPage: appPage)
 
         // Every web view, so a later Settings change reaches it (see BrowserSettingsSync).
         BrowserSettingsSync.shared.register(coordinator)
 
         // Ad blocking (browser tabs only): register the coordinator so the manager can add
         // the compiled lists / tier-2 scripts and keep this tab in sync when the rules folder
-        // changes or the user toggles ad blocking in Settings. The controller and inject
-        // scripts are stashed on the coordinator first so a live toggle can rebuild them.
+        // changes or the user toggles ad blocking in Settings. The controller and script setup
+        // are stashed on the coordinator first so a live toggle can rebuild them.
         coordinator.contentController = config.userContentController
-        coordinator.currentInjectScripts = injectScripts
+        coordinator.scriptSetup = .init(injectScripts: injectScripts, extraUserScripts: extraUserScripts,
+                                        appPage: appPage)
         if enableAdBlock {
             AdBlockManager.shared.register(coordinator: coordinator)
         }
@@ -341,7 +347,6 @@ enum WebView {
         coordinator.hintController.webView = webView
         coordinator.themeStylesheetController.webView = webView
         coordinator.currentURL = url
-        coordinator.currentInjectScripts = injectScripts
         return (container, webView, coordinator)
     }
 
@@ -396,7 +401,15 @@ enum WebView {
         /// leaving the page can land in its address field (see WebView+FocusCycle.swift).
         weak var addressBar: BrowserNavState?
         var currentURL: URL?
-        var currentInjectScripts: [URL] = []
+        /// The user scripts the web view was created with (`createWebView`'s arguments), kept so
+        /// a rebuild of its script set (`reinstallUserScripts`) restores exactly them — an owned
+        /// pane's app scripts among them.
+        struct ScriptSetup {
+            var injectScripts: [URL] = []
+            var extraUserScripts: [WKUserScript] = []
+            var appPage = false
+        }
+        var scriptSetup = ScriptSetup()
         /// True when this tab's website data store is non-persistent (a privacy session).
         /// Set at creation from the resolved configuration; read when handling HTTP auth so
         /// credentials aren't written to the shared persistent store.

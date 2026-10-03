@@ -74,16 +74,24 @@ extension WindowController {
         let (surfaceContent, args) = content.surfaceContent
         var surface = Surface(content: surfaceContent, args: args, profileKind: profileKind)
         surface.target = target
-        let tab = Tab(title: "", surface: surface)
+        placeNewTab(Tab(title: "", surface: surface), placement: features.placement, focus: features.focus,
+                    beside: anchorID, profileKind: profileKind)
+    }
+
+    /// Place a new `tab` beside the pane showing `anchorID`: a tab after it, a split of its tab,
+    /// or a window of its own in `profileKind`'s profile. Shared by named targets
+    /// (`createTarget`) and an app's owned panes being shown (`OwnedSurfaces.show`).
+    func placeNewTab(_ tab: Tab, placement: TargetFeatures.Placement, focus: Bool,
+                     beside anchorID: UUID, profileKind: ProfileKind) {
         let anchor = tabLocation(forSurface: anchorID)
         let group = anchor?.group ?? activeGroup
 
-        switch features.placement {
+        switch placement {
         case .tab:
             // Shown at once, as a browser shows a newly named window.
             group.tabs.insert(tab, at: anchor.map { $0.index + 1 } ?? group.tabs.count)
             group.selectedTabID = tab.id
-            if features.focus { revealGroup(group, selectTab: tab.id) }
+            if focus { revealGroup(group, selectTab: tab.id) }
         case .split(let edge):
             // The anchor's tab is split, not the pane holding it: the new pane and the anchor
             // share that tab, leaving the tab's siblings and the window's panes as they are.
@@ -106,7 +114,7 @@ extension WindowController {
                 group.selectedTabID = tab.id
                 return
             }
-            if features.focus { revealGroup(newGroup, selectTab: tab.id) }
+            if focus { revealGroup(newGroup, selectTab: tab.id) }
         case .window:
             _ = WindowManager.shared.createWindow(liveTab: tab,
                                                   profile: ProfileManager.shared.profile(for: profileKind))

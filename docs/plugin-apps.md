@@ -39,6 +39,7 @@ Per-project apps (under `<project>/.deepscape/apps/`) override global apps with 
 | `properties`      | Property[]    | User-editable arguments (see [Editable Properties](#editable-properties)). A `path`-typed property also marks its key for path resolution. |
 | `dynamicProperties` | bool        | The running app refines `properties` at runtime (see [Runtime properties](#runtime-properties)). Defaults to false. |
 | `wallpaperMode`   | bool          | The app can run as a window's toolbar wallpaper (see [Running as a wallpaper](#running-as-a-wallpaper)). Defaults to false. |
+| `surfaces`        | object        | The app's page can own browser panes and script them (see [App-Owned Surfaces](webapi/owned-surfaces.md)). |
 
 ### Editable Properties
 

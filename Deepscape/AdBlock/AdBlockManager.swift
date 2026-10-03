@@ -255,7 +255,7 @@ final class AdBlockManager {
             for list in compiledLists { controller.add(list) }
         }
         coordinator.tier2ScriptsInjected = false
-        WebView.reinstallUserScripts(on: controller, injectScripts: coordinator.currentInjectScripts)
+        WebView.reinstallUserScripts(for: coordinator)
         if enabled {
             injectTier2Scripts(into: controller, coordinator: coordinator)
         }

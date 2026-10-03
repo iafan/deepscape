@@ -1,0 +1,58 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Surfaces Demo</title>
+<link rel="stylesheet" href="../static/demo.css">
+</head>
+<body>
+<main>
+  <h1>Owned surfaces</h1>
+  <p class="lede">Opens browser panes, runs the handlers <code>surfaces/control.js</code> defines in them,
+    and logs their events. Reload this page to reclaim open panes by key.</p>
+
+  <div class="panel">
+    <span class="title">Pane</span>
+    <div class="field"><label for="key">Key</label><input id="key" value="pane-1"></div>
+    <div class="field"><label for="open-url">URL</label><input id="open-url" value="https://example.com/"></div>
+    <div class="controls">
+      <button id="open" class="primary">Open</button>
+      <button id="close" data-needs="pane">Close</button>
+      <span id="status" class="state">not open</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <span class="title">Show</span>
+    <div class="controls">
+      <button data-needs="hidden" data-show="right">Show right</button>
+      <button data-needs="hidden" data-show="window">Show in window</button>
+      <button data-needs="hidden" data-show="tab">Show as tab</button>
+      <button id="focus" data-needs="shown">Focus</button>
+      <button id="hide" data-needs="shown">Hide</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <span class="title">Call</span>
+    <div class="field"><label for="call-name">Handler</label><input id="call-name" value="title"></div>
+    <div class="field"><label for="call-args">Args (JSON)</label><input id="call-args" value="null"></div>
+    <div class="controls"><button id="call" class="primary" data-needs="pane">Call</button></div>
+  </div>
+
+  <div class="panel">
+    <span class="title">Navigate</span>
+    <div class="field"><label for="nav-url">URL</label><input id="nav-url" placeholder="Page to navigate to"></div>
+    <div class="controls">
+      <button id="navigate" data-needs="pane">Navigate</button>
+      <button id="reload" data-needs="pane">Reload</button>
+    </div>
+  </div>
+
+  <div class="section">Log</div>
+  <pre id="log" class="textlog"></pre>
+</main>
+<script src="../static/demo.js"></script>
+</body>
+</html>

@@ -123,6 +123,14 @@ final class SurfaceRegistry {
     /// set intact — so GC compares against it and skips its work when nothing changed,
     /// making GC effectively event-driven (it acts only when a reference appears or drops).
     private var lastReferenced: Set<UUID>?
+    /// The surfaces the windows' tab trees held at the last GC, so the window-reference
+    /// observers hear only of a change.
+    private var lastWindowReferenced: Set<UUID> = []
+    /// See `observeWindowReferences`.
+    private var windowReferenceObservers: [(Set<UUID>) -> Void] = []
+    /// Surfaces kept alive whether or not a window holds them, each mapped to the surface it's
+    /// kept alive with (see `keepAlive`).
+    private var keepAliveOwners: [UUID: UUID] = [:]
     /// Set while a coalesced GC is queued, so many change signals in one runloop turn
     /// (several windows syncing for one edit) collapse into a single sweep.
     private var gcScheduled = false
@@ -305,7 +313,44 @@ final class SurfaceRegistry {
         host.tabViewStore?.onLiveURL?(surfaceID, url)
     }
 
+    // MARK: - Keep-alive
+
+    /// Keep `surfaceID` alive whether or not a window holds it: the GC never reaps it, and
+    /// closing its tab or window only takes it out of the tree (`closeView` passes over it). Its
+    /// media is suspended and resumed with `owner`'s. For a surface that lives in no window
+    /// part of the time — an app's owned pane, hidden (see `OwnedPane`).
+    func keepAlive(_ surfaceID: UUID, with owner: UUID) {
+        keepAliveOwners[surfaceID] = owner
+    }
+
+    /// Return `surfaceID` to the ordinary rules: unreferenced by any window, it's reaped like
+    /// any orphan.
+    func endKeepAlive(_ surfaceID: UUID) {
+        keepAliveOwners.removeValue(forKey: surfaceID)
+    }
+
+    func isKeptAlive(_ surfaceID: UUID) -> Bool { keepAliveOwners[surfaceID] != nil }
+
+    /// Calls `observer` with the surfaces the windows' tab trees hold whenever that set changes —
+    /// a tab added, closed or moved out of every window. Runs from GC, after the change settles,
+    /// and leaves out a window that is closing.
+    func observeWindowReferences(_ observer: @escaping (Set<UUID>) -> Void) {
+        windowReferenceObservers.append(observer)
+    }
+
     // MARK: - Lifecycle (context-free)
+
+    /// Register a browser surface whose page was built before any tab showed it — a popup, a
+    /// silent-redirect probe, an app's owned pane — so the tab that shows `surface` gets this
+    /// live page from `TabViewStore.view(for:)` instead of building and loading another.
+    /// `coordinator` is for a caller holding an unwired one (a probe's), which teardown must
+    /// still find; wiring registers a coordinator itself (`TabViewStore.wireWebSurface`).
+    func registerLiveBrowserSurface(_ surface: Surface, page: WebViewContainer,
+                                    coordinator: WebView.Coordinator? = nil) {
+        views[surface.id] = WebHostView(page: page)
+        if let coordinator { coordinators[surface.id] = coordinator }
+        cachedSurfaces[surface.id] = surface
+    }
 
     /// Destroy a surface's live view and drop all its bookkeeping. Transient teardown
     /// that may recreate (e.g. an app-type change); does NOT tombstone.
@@ -354,6 +399,8 @@ final class SurfaceRegistry {
     /// over undo; the reap fires the `_close` SPI, ending the web content process and its capture.
     func closeView(for surfaceID: UUID?) {
         guard let surfaceID else { return }
+        // A kept-alive surface outlives its tab (see `keepAlive`).
+        guard !isKeptAlive(surfaceID) else { return }
         beginGrace(surfaceID, blanked: true, grace: closeGrace(for: surfaceID), now: Date())
         sweepExpired()
     }
@@ -390,6 +437,11 @@ final class SurfaceRegistry {
         for controller in WindowController.allControllers where controller !== excluded {
             referenced.formUnion(controller.allTabs.compactMap(\.surfaceID))
         }
+        if referenced != lastWindowReferenced {
+            lastWindowReferenced = referenced
+            for observer in windowReferenceObservers { observer(referenced) }
+        }
+        referenced.formUnion(keepAliveOwners.keys)
         // Skip the sweep when the referenced union is unchanged since the last GC: a new
         // orphan can only appear by an id *leaving* the union, so an unchanged set means
         // there is nothing new to stamp and nothing to revive. This is what turns a
@@ -470,15 +522,22 @@ final class SurfaceRegistry {
     /// surfaces are affected: all media playback is suspended (stopping audio, pausing video),
     /// and WebKit throttles a windowless view's timers on its own. Idempotent per stamp (only
     /// ever called when a surface newly begins its grace window).
+    /// The surfaces kept alive with it go quiet too (see `keepAlive`).
     private func suspendMedia(_ surfaceID: UUID) {
-        guard let webView = webView(for: surfaceID) else { return }
-        webView.setAllMediaPlaybackSuspended(true)
+        for id in [surfaceID] + keptAlive(with: surfaceID) {
+            webView(for: id)?.setAllMediaPlaybackSuspended(true)
+        }
     }
 
     /// Resume a surface revived within its grace window (referenced again), undoing `suspendMedia`.
     private func unsuspendMedia(_ surfaceID: UUID) {
-        guard let webView = webView(for: surfaceID) else { return }
-        webView.setAllMediaPlaybackSuspended(false)
+        for id in [surfaceID] + keptAlive(with: surfaceID) {
+            webView(for: id)?.setAllMediaPlaybackSuspended(false)
+        }
+    }
+
+    private func keptAlive(with owner: UUID) -> [UUID] {
+        keepAliveOwners.filter { $0.value == owner }.map(\.key)
     }
 
     /// The `WKWebView` backing a surface, whether it's a browser tab or a plugin.

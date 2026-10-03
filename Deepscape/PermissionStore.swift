@@ -29,6 +29,9 @@ final class PermissionStore {
     /// same store later (e.g. replacing `WebView`'s blanket media-capture grant).
     enum Feature: String {
         case notifications
+        /// A plugin app owning browser panes; the origin is the app's approval key (see
+        /// `OwnedSurfaceApproval`).
+        case ownedSurfaces
     }
 
     /// In-memory cache keyed by "origin\u{0}feature", loaded once at open. The consent path

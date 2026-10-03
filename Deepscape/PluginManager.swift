@@ -20,6 +20,8 @@ class PluginManager {
         /// Whether the app can run as a window's toolbar wallpaper (Personalize → Wallpaper):
         /// its page fills any strip size, including none, and needs no input.
         var wallpaperMode: Bool?
+        /// Lets the app's page own browser panes and script them (see `OwnedPanes`).
+        var surfaces: AppSurfaces?
     }
 
     struct AppRegistration {
@@ -29,6 +31,7 @@ class PluginManager {
         var properties: [AppProperty] = []
         var dynamicProperties = false
         var wallpaperMode = false
+        var surfaces: AppSurfaces?
     }
 
     enum PluginError: Error, LocalizedError {
@@ -250,6 +253,14 @@ class PluginManager {
         return names.filter { resolveApp(name: $0, projectDir: projectDir)?.wallpaperMode == true }.sorted()
     }
 
+    /// The app's `surfaces` declaration, with its directory, which tells a project app from a
+    /// global one of the same name (see `OwnedSurfaceApproval`). nil for an app that declares
+    /// none, which can't own panes.
+    func surfaces(appName: String, projectDir: String?) -> (surfaces: AppSurfaces, appDir: String)? {
+        guard let reg = resolveApp(name: appName, projectDir: projectDir), let surfaces = reg.surfaces else { return nil }
+        return (surfaces, reg.appDir)
+    }
+
     // MARK: - App Registry
 
     private func cacheKey(appName: String, projectDir: String?) -> String {
@@ -288,7 +299,8 @@ class PluginManager {
         return AppRegistration(name: appName, commandPath: commandPath, appDir: appDir,
                                properties: manifest.properties ?? [],
                                dynamicProperties: manifest.dynamicProperties ?? false,
-                               wallpaperMode: manifest.wallpaperMode ?? false)
+                               wallpaperMode: manifest.wallpaperMode ?? false,
+                               surfaces: manifest.surfaces)
     }
 
     // MARK: - Process Management

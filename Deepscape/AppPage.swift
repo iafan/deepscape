@@ -7,9 +7,9 @@
 //  page's life against the app's running instance: launching the app and loading the page,
 //  piping changed args to the app (the stdin `args` event; the page rewrites its own URL),
 //  following the app to a restarted instance, and ending the session. Hosts add only what's
-//  theirs — `TabViewStore` a tab's error card and media tracking, `PluginWallpaperView`
-//  click-through and its page script. Registered in `SurfaceRegistry.appPages` while open,
-//  so tab messages reach it.
+//  theirs — `TabViewStore` a tab's error card, media tracking and owned browser panes
+//  (`enableOwnedPanes`), `PluginWallpaperView` click-through and its page script. Registered in
+//  `SurfaceRegistry.appPages` while open, so tab messages reach it.
 //
 
 import WebKit
@@ -23,11 +23,14 @@ final class AppPage {
     /// Called when the app can't be launched.
     var onLaunchFailure: ((Error) -> Void)?
 
-    private let projectDir: String?
+    let projectDir: String?
     private let appOverrides: [String: AppOverride]?
     /// The instance the page is loaded from; nil while the app launches (or failed to).
-    private var baseURL: URL?
+    private(set) var baseURL: URL?
     private var launchTask: Task<Void, Never>?
+    /// The browser panes the page owns; nil, with no `window.deepscape.surfaces` on the page,
+    /// until `enableOwnedPanes` gives it them.
+    private(set) var panes: OwnedPanes?
 
     init(app: String, surfaceID: UUID, args: [String: String], projectDir: String?,
          appOverrides: [String: AppOverride]?, extraUserScripts: [WKUserScript] = []) {
@@ -44,6 +47,14 @@ final class AppPage {
                                                             extraUserScripts: extraUserScripts,
                                                             appPage: true)
         SurfaceRegistry.shared.appPages[surfaceID] = self
+    }
+
+    /// Gives the page the browser panes its app may own (`OwnedPanes`), if the app declares
+    /// `surfaces`. Only a tab's host calls it — a pane is placed beside its owner's tab — and
+    /// before `start`, so the API is in place for the page's first load.
+    func enableOwnedPanes() {
+        guard panes == nil, PluginManager.shared.surfaces(appName: app, projectDir: projectDir) != nil else { return }
+        panes = OwnedPanes(page: self)
     }
 
     /// Launches the app (or reuses its running instance) and loads the page, with the args as
@@ -83,11 +94,12 @@ final class AppPage {
         load(from: current)
     }
 
-    /// Ends the session — no more tab messages, and the app drops it (and may go idle) — and
-    /// tears the web view down.
+    /// Ends the session — no more tab messages, the app drops it (and may go idle), and the
+    /// panes the page owns close — and tears the web view down.
     func close() {
         launchTask?.cancel()
         SurfaceRegistry.shared.appPages.removeValue(forKey: surfaceID)
+        panes?.closeAll()
         PluginManager.shared.closeTab(surfaceID: surfaceID)
         if let webView = coordinator.wkWebView {
             WebView.destroy(webView)

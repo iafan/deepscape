@@ -17,3 +17,4 @@ Each API is documented separately:
 | [Deepscape Bridge](webapi/deepscape-bridge.md) | `deepscape://` pages | `window.deepscape` — read/write app settings and open the native color picker. |
 | [Printing](webapi/printing.md) | All pages | `window.print()` and ⌘P render the page to a PDF sized to its `@page` and open it. WKWebView's built-in `window.print()` is a no-op. |
 | [Named Targets](webapi/named-targets.md) | All pages (`window.open` and placement: plugin, `deepscape://` and `file:` pages) | `<a target="name">` and `window.open(url, "name")` load into a saved, named pane — a tab, split pane or window — that the page's later opens reuse. |
+| [App-Owned Surfaces](webapi/owned-surfaces.md) | Plugin app pages that declare `surfaces` | `window.deepscape.surfaces` — open background browser panes, script them with the app's content scripts, and receive their events. |
