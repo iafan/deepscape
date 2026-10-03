@@ -1,0 +1,131 @@
+# UI Components
+
+Deepscape ships the components its own Settings window is built from, so a plugin app's
+pages can look and behave the same way. They are custom elements drawn in the current
+theme's colors and fonts, and they follow theme changes live.
+
+```html
+<link rel="stylesheet" href="deepscape://theme.css">
+<link rel="stylesheet" href="deepscape://default.css">
+<script src="deepscape://ui/ui.js"></script>
+<script src="deepscape://ui/settings.js"></script> <!-- optional: the settings renderer -->
+```
+
+Any page inside Deepscape can load them, an app's page included. They are served from the
+installed Deepscape, so a page always gets the version that ships with it. Elements,
+attributes and events are only ever added, never renamed or removed. A page that wants a
+component newer than the installed Deepscape can check `customElements.get(name)`.
+
+## Controls
+
+Each control holds a value and works the same way:
+
+- `el.value` reads or sets it. The value can also be given as an attribute in HTML.
+  Setting `value` never reports a change.
+- An edit dispatches a `change` CustomEvent with the new value in `event.detail`.
+
+| Element | Value | Attributes |
+|---|---|---|
+| `<ds-toggle>` | boolean | `checked` |
+| `<ds-number>` | number, clamped to its range | `min`, `max`, `unit`, `decimals` |
+| `<ds-slider>` | number; reports while dragged | `min`, `max`, `step`, `unit` |
+| `<ds-picker>` | the chosen option's `value` | `options` (JSON `[{ value, label }]`) |
+| `<ds-text>` | string, reported on commit | `placeholder` |
+| `<ds-textarea>` | string, reported on commit | `placeholder` |
+| `<ds-color>` | `#rrggbb` | — |
+| `<ds-color-pair>` | `{ light, dark }` | `light`, `dark` |
+| `<ds-list>` | the items, in order | `item-label` |
+
+`<ds-list>` is a reorderable list. Set `renderItem(item)` to return each item's content.
+Every item gets a drag handle (focus it and press ↑ ↓ to move with the keyboard) and a
+remove button. A move or a removal reports the new order. Children you put inside the
+element appear after the items, and a child with class `row` lines up with the items'
+columns, which suits an "add" row.
+
+The color picker that opens from a swatch is only available on Deepscape's own pages. On
+an app's page, `<ds-color>` is edited as a hex field.
+
+The fields inside a control fire their own native `change` events, and those bubble. When
+you listen for `change` on a control that contains other fields, such as a `<ds-list>`
+whose items hold inputs, check `event.target === control`.
+
+## Layout
+
+- `<ds-settings>` — a settings page's centered column.
+- `<ds-section label description>` — a titled group.
+- `<ds-row label description>` — a setting: name and description on the left, the control
+  you put inside it on the right. Add class `stacked` for a full-width control.
+- `<ds-button variant="quiet">` — a button labeled by its content.
+- `<ds-save-state>` — a status line. Call `show(text)`, or
+  `show(text, { error: true })` to show it in red.
+- `<ds-search>`, `<ds-empty>` — a search field and the "nothing matches" message.
+
+## Settings pages from a schema
+
+`dsRenderSettings(container, schema, options)` builds a whole settings page into
+`container`. Deepscape's own Settings window is built this way.
+
+```js
+const form = dsRenderSettings(document.querySelector('ds-settings'), [
+  { name: 'Playback', settings: [
+    { key: 'volume', name: 'Volume', control: 'slider', min: 0, max: 100, unit: '%', default: 100 },
+    { key: 'autoplay', name: 'Autoplay', control: 'toggle', default: false },
+  ] },
+], {
+  values: savedSettings,
+  onChange: (key, value) => save(key, value),
+});
+```
+
+**Schema.** The schema is an array of sections, each `{ name, description?, settings }`.
+Each setting has these fields:
+
+- `key` and `control` are required. Built-in controls: `toggle`, `integer`, `number`,
+  `slider`, `picker`, `text`, `textarea`, `color`, `color-pair`.
+- `name`, `description` and `default` are optional. A description may use simple HTML:
+  links, emphasis, code, lists.
+- `options` lists a picker's choices. An option's `notice` is shown under the row while
+  that option is selected.
+- `min`, `max`, `step`, `unit` and `placeholder` apply to the matching controls.
+- `dependsOn` names a setting; while that one is off, this row is dimmed.
+- `layout: "stacked"` puts the control on its own line under the label.
+
+**Options.**
+
+- `values` — the current values by key. A missing key takes its `default`.
+- `onChange(key, value)` — called on every edit.
+- `search: true` — adds a search field that filters the rows.
+- `showKeys: true` — shows each setting's key under its name.
+
+**Return value.** The call returns:
+
+- `form.values` — the values as edited.
+- `form.control(key)` — the element that edits `key`.
+- `form.setValue(key, value)` — updates a control without reporting a change.
+
+### Custom controls
+
+A setting whose `control` names a custom element is edited by that element. This works
+for any value the built-in controls can't edit, such as a list of records. Define the
+element before calling `dsRenderSettings`. The renderer then:
+
+1. creates the element,
+2. sets its `setting` property (the schema entry) and its `value`,
+3. treats each `change` CustomEvent the element dispatches on itself as the key's new
+   value.
+
+The element can send other events too, for actions such as "restore defaults". The page
+listens for them through `form.control(key)`.
+
+```js
+customElements.define('my-item-list', class extends HTMLElement {
+  set value(items) { /* render the items */ }
+  get value() { /* the items as edited */ }
+  // on each edit:
+  //   this.dispatchEvent(new CustomEvent('change', { detail: this.value }));
+});
+
+dsRenderSettings(container, [
+  { name: 'Items', settings: [{ key: 'items', control: 'my-item-list', layout: 'stacked' }] },
+], { values, onChange });
+```

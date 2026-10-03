@@ -15,17 +15,14 @@ type radioSettings struct {
 	// Stations are the user's list; nil, saved as null, stands for the built-in list, so it
 	// tracks the app's own list rather than a copy of it.
 	Stations []stationEntry `json:"stations"`
-	// StreamVolume is the volume direct audio streams play at, 0–100. A YouTube station
-	// plays at the volume its own player keeps.
+	// StreamVolume is the volume direct audio streams play at, in streamVolume's range. A
+	// YouTube station plays at the volume its own player keeps.
 	StreamVolume int `json:"streamVolume"`
 }
 
-// defaultStreamVolume is the stream volume until the user sets one.
-const defaultStreamVolume = 100
-
 // normalize keeps values in range.
 func (s *radioSettings) normalize() {
-	s.StreamVolume = min(max(s.StreamVolume, 0), 100)
+	s.StreamVolume = streamVolume.clamp(s.StreamVolume)
 }
 
 // stations is the list that plays: the user's, or the built-in one.
@@ -56,7 +53,7 @@ func newSettingsStore() *settingsStore {
 func (s *settingsStore) load() (radioSettings, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	defaults := radioSettings{StreamVolume: defaultStreamVolume}
+	defaults := radioSettings{StreamVolume: streamVolume.Default}
 	data, err := os.ReadFile(s.path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return defaults, nil
@@ -65,7 +62,7 @@ func (s *settingsStore) load() (radioSettings, error) {
 		return defaults, err
 	}
 	// Unmarshaled over the defaults, so a file from before a setting existed keeps its default.
-	saved := radioSettings{StreamVolume: defaultStreamVolume}
+	saved := radioSettings{StreamVolume: streamVolume.Default}
 	if err := json.Unmarshal(data, &saved); err != nil {
 		return defaults, err
 	}
@@ -94,7 +91,7 @@ func (s *settingsStore) save(settings radioSettings) error {
 func (s *settingsStore) resetStations() error {
 	settings, _ := s.load()
 	settings.Stations = nil
-	if settings.StreamVolume != defaultStreamVolume {
+	if settings.StreamVolume != streamVolume.Default {
 		return s.save(settings)
 	}
 	s.mu.Lock()

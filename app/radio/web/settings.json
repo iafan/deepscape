@@ -1,0 +1,25 @@
+[
+    {
+        "name": "Stations",
+        "description": "Played in this order. Drag a station by its handle to move it. Paste a link, and the station&rsquo;s name and picture are filled in. A YouTube link plays its page; any other link is played as an audio stream.",
+        "settings": [
+            { "key": "stations", "control": "radio-station-list", "layout": "stacked" }
+        ]
+    },
+    {
+        "name": "Playback",
+        "settings": [
+            {
+                "key": "streamVolume",
+                "name": "Stream Volume",
+                "description": "The volume direct audio streams play at. A YouTube station keeps its own player&rsquo;s volume.",
+                "control": "slider",
+                "min": 0,
+                "max": 100,
+                "step": 1,
+                "unit": "%",
+                "default": 100
+            }
+        ]
+    }
+]

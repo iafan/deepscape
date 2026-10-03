@@ -7,185 +7,26 @@
 <link rel="stylesheet" href="deepscape://default.css">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-
-  body {
-    display: flex;
-    flex-direction: column;
-    gap: 28px;
-    padding: 24px 32px;
-    max-width: 720px;
-    margin: 0 auto;
-  }
-
-  /* A dependent setting whose prerequisite is off: dimmed to show it's not currently in
-     effect, but still interactive (the user may change it ahead of enabling the parent). */
-  ds-row[dimmed] { opacity: 0.45; }
 </style>
-<script src="ui.js"></script>
+<script src="deepscape://ui/ui.js"></script>
+<script src="deepscape://ui/settings.js"></script>
 </head>
 <body>
 
-<ds-search autofocus></ds-search>
-<ds-section-list id="content"></ds-section-list>
-<ds-empty id="empty"></ds-empty>
+<ds-settings id="settings"></ds-settings>
 
 <script>
 (async function() {
   const bridge = window.deepscape || null;
   const schema = await fetch('settings.json').then(r => r.json());
   const values = bridge ? await bridge.getSettings().catch(() => ({})) : {};
-  // Live view of the current values, so a setting can dim its dependents the moment its
-  // toggle changes (before any reload).
-  const liveValues = Object.assign({}, values);
-
-  function setSetting(key, value) {
-    liveValues[key] = value;
-    if (bridge) bridge.setSettingValue(key, value).catch(() => {});
-    refreshDimming();
-  }
-
-  // Dim any row whose `dependsOn` prerequisite is currently falsy.
-  function refreshDimming() {
-    for (const row of rows) {
-      const dep = row.setting && row.setting.dependsOn;
-      if (!dep) continue;
-      row.el.toggleAttribute('dimmed', !liveValues[dep]);
-    }
-  }
-
-  const content = document.getElementById('content');
-  const emptyEl = document.getElementById('empty');
-  const rows = [];
-
-  for (const group of schema) {
-    const section = document.createElement('ds-section');
-    section.setAttribute('label', group.name);
-    const sectionRows = [];
-
-    for (const setting of group.settings) {
-      const value = values[setting.key] ?? setting.default;
-      liveValues[setting.key] = value;
-      const row = document.createElement('ds-row');
-      row.setAttribute('label', setting.name);
-      if (setting.description) row.setAttribute('description', setting.description);
-      row.setAttribute('key', setting.key);
-
-      const control = createControl(setting, value);
-      // A multi-line control is full-width, so its row stacks the label above it.
-      if (setting.control === 'textarea') row.classList.add('stacked');
-      row.appendChild(control);
-      section.appendChild(row);
-
-      // A picker option may carry a `notice` (safe HTML) shown under the row while that
-      // option is selected — a caveat that applies to one choice, not the whole setting.
-      if (setting.options && setting.options.some(o => o.notice)) {
-        const showNotice = (v) => {
-          const notice = setting.options.find(o => o.value === v)?.notice;
-          if (notice) row.setAttribute('notice', notice);
-          else row.removeAttribute('notice');
-        };
-        showNotice(value);
-        control.addEventListener('change', (e) => showNotice(e.detail));
-      }
-
-      // Search the description's rendered text, so its markup doesn't produce matches.
-      const descText = setting.description ? dsSafeHTML(setting.description).textContent : '';
-      const searchText = (group.name + ' ' + setting.name + ' ' + setting.key
-        + ' ' + descText).toLowerCase();
-      sectionRows.push({ el: row, searchText });
-      rows.push({ el: row, searchText, setting });
-    }
-
-    section._rows = sectionRows;
-    content.appendChild(section);
-  }
-
-  refreshDimming();
-
-  function createControl(setting, value) {
-    let el;
-    if (setting.control === 'toggle') {
-      el = document.createElement('ds-toggle');
-      if (value) el.setAttribute('checked', '');
-      el.addEventListener('change', (e) => setSetting(setting.key, e.detail));
-    } else if (setting.control === 'integer') {
-      el = document.createElement('ds-number');
-      el.setAttribute('value', value);
-      if (setting.unit) el.setAttribute('unit', setting.unit);
-      if (setting.min != null) el.setAttribute('min', setting.min);
-      if (setting.max != null) el.setAttribute('max', setting.max);
-      el.addEventListener('change', (e) => setSetting(setting.key, e.detail));
-    } else if (setting.control === 'picker') {
-      el = document.createElement('ds-picker');
-      el.setAttribute('value', value);
-      el.setAttribute('options', JSON.stringify(setting.options));
-      el.addEventListener('change', (e) => setSetting(setting.key, e.detail));
-    } else if (setting.control === 'number') {
-      el = document.createElement('ds-number');
-      el.setAttribute('value', value);
-      el.setAttribute('decimals', '2');
-      if (setting.unit) el.setAttribute('unit', setting.unit);
-      if (setting.min != null) el.setAttribute('min', setting.min);
-      if (setting.max != null) el.setAttribute('max', setting.max);
-      el.addEventListener('change', (e) => setSetting(setting.key, e.detail));
-    } else if (setting.control === 'color') {
-      el = document.createElement('ds-color');
-      el.setAttribute('value', value);
-      el.addEventListener('change', (e) => setSetting(setting.key, e.detail));
-    } else if (setting.control === 'color-pair') {
-      el = document.createElement('ds-color-pair');
-      const suffixes = setting.suffixes || ['light', 'dark'];
-      const defaults = setting.default || ['#000000', '#000000'];
-      const lightVal = values[setting.key + '.' + suffixes[0]] ?? defaults[0];
-      const darkVal = values[setting.key + '.' + suffixes[1]] ?? defaults[1];
-      el.setAttribute('light', lightVal);
-      el.setAttribute('dark', darkVal);
-      el.addEventListener('change', (e) => {
-        setSetting(setting.key + '.' + suffixes[0], e.detail.light);
-        setSetting(setting.key + '.' + suffixes[1], e.detail.dark);
-      });
-    } else if (setting.control === 'text') {
-      el = document.createElement('ds-text');
-      el.setAttribute('value', value ?? '');
-      el.addEventListener('change', (e) => setSetting(setting.key, e.detail));
-    } else if (setting.control === 'textarea') {
-      el = document.createElement('ds-textarea');
-      el.setAttribute('value', value ?? '');
-      if (setting.placeholder) el.setAttribute('placeholder', setting.placeholder);
-      el.addEventListener('change', (e) => setSetting(setting.key, e.detail));
-    }
-    return el;
-  }
-
-  function matchesTokens(text, tokens) {
-    let start = 0;
-    for (const token of tokens) {
-      const pos = text.indexOf(token, start);
-      if (pos === -1) return false;
-      start = pos + token.length;
-    }
-    return true;
-  }
-
-  document.querySelector('ds-search').addEventListener('search', (e) => {
-    const raw = e.detail.toLowerCase().trim();
-    const tokens = raw ? raw.split(/\s+/) : [];
-    let anyVisible = false;
-
-    for (const row of rows) {
-      const match = tokens.length === 0 || matchesTokens(row.searchText, tokens);
-      row.el.toggleAttribute('hidden', !match);
-      if (match) anyVisible = true;
-    }
-
-    for (const section of content.querySelectorAll('ds-section')) {
-      const sectionRows = section._rows;
-      if (!sectionRows) continue;
-      const hasVisible = sectionRows.some(r => !r.el.hasAttribute('hidden'));
-      section.toggleAttribute('hidden', !hasVisible);
-    }
-
-    emptyEl.toggleAttribute('visible', !anyVisible);
+  dsRenderSettings(document.getElementById('settings'), schema, {
+    values,
+    search: true,
+    showKeys: true,
+    onChange(key, value) {
+      if (bridge) bridge.setSettingValue(key, value).catch(() => {});
+    },
   });
 })();
 </script>

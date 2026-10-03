@@ -26,7 +26,6 @@ var defaultStations = []stationEntry{
 	{"Lofi Girl / synthwave radio", "https://www.youtube.com/watch?v=4xDzrJKXOOY"},
 	{"Devs FM / Terminal 1987 Never Closed", "https://www.youtube.com/watch?v=gopYmb38DgM"},
 	{"RetroPulse FM / 80s Retro Synthwave & Chillwave Radio", "https://www.youtube.com/watch?v=jY3A06qWwfw"},
-	{"Versus Music Official / ARC Raiders Soundtrack", "https://www.youtube.com/watch?v=TgoAXlFRDRU"},
 	{"Cassiopeia Station", "https://stream.cassiopeia-station.ru:5015/stream"},
 	{"SpaceWave - Cosmic Relaxation / Blade Runner Bliss: PURE Ambient Cyberpunk Music", "https://www.youtube.com/watch?v=4FhsjQ2xess"},
 	{"Alex Kroune / Chromanova.fm", "https://music.youtube.com/watch?v=Pu0FUlen0RE&list=PLlirO9OeWNoT_FYPzeLX5149M2kapWc8R"},

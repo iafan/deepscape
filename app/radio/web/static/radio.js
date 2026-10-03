@@ -24,6 +24,8 @@
   let stations = window.RADIO.stations || [];
   // YouTube metadata by station URL (see meta.go).
   const meta = new Map();
+  // Station URLs whose last lookup failed; their cards take their hue until a retry answers.
+  const metaFailed = new Set();
   // The centered card, fractional while a drag or scroll is between cards.
   let position = 0;
   // The station playing: its URL and kind, and 'loading', 'playing' or 'paused'.
@@ -67,7 +69,14 @@
     return { author: station.name.slice(0, slash), title: station.name.slice(slash + 3) };
   }
 
-  // A stable hue per card, for a station with no thumbnail (yet).
+  // The radio icon in the middle of a direct stream's card, which has no picture to show.
+  // Source: https://lucide.dev/icons/radio
+  const radioIcon = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    + '<path d="M16.247 7.761a6 6 0 0 1 0 8.478"/><path d="M19.075 4.933a10 10 0 0 1 0 14.134"/>'
+    + '<path d="M4.925 19.067a10 10 0 0 1 0-14.134"/><path d="M7.753 16.239a6 6 0 0 1 0-8.478"/>'
+    + '<circle cx="12" cy="12" r="2"/></svg>';
+
+  // A stable hue per card, for a station with no picture to show.
   function hue(text) {
     let hash = 0;
     for (let i = 0; i < text.length; i++) {
@@ -89,12 +98,21 @@
       card.className = 'card';
       card.dataset.index = i;
       card.style.setProperty('--card-hue', hue(author + title));
-      const thumbnail = meta.get(station.url)?.thumbnail;
+      if (station.kind !== 'youtube') card.innerHTML = radioIcon;
+      // A YouTube station's card stays clear while its picture is on the way: until its
+      // lookup answers without one, or the image fails to load.
+      const m = meta.get(station.url);
+      const thumbnail = m?.thumbnail;
+      const pending = !m && !metaFailed.has(station.url);
+      card.classList.toggle('awaiting-picture', station.kind === 'youtube' && (pending || !!thumbnail));
       if (thumbnail) {
         const img = document.createElement('img');
         img.src = thumbnail;
         img.alt = '';
-        img.onerror = () => img.remove();
+        img.onerror = () => {
+          img.remove();
+          card.classList.remove('awaiting-picture');
+        };
         card.append(img);
       }
       const caption = document.createElement('div');
@@ -249,12 +267,16 @@
       if (station.kind !== 'youtube' || meta.has(station.url)) continue;
       fetch(`../meta?url=${encodeURIComponent(station.url)}`)
         .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null)
         .then((m) => {
-          if (!m) return;
-          meta.set(station.url, m);
+          if (m) {
+            meta.set(station.url, m);
+            metaFailed.delete(station.url);
+          } else {
+            metaFailed.add(station.url);
+          }
           render();
-        })
-        .catch(() => {});
+        });
     }
   }
 
@@ -345,9 +367,9 @@
 
   // The menu dims the whole window and shows its items at the center. A click on the
   // centered card or Return opens it; ↑ ↓ move between the items that apply, Return runs
-  // one, and Esc or a click outside closes it. The selection belongs to the keyboard:
-  // hovering doesn't move it, and a clicked item shows selected only for a moment before
-  // it runs.
+  // one, and Esc or a click outside closes it. The item under the pointer is the selection,
+  // and leaving it clears the selection, as in a macOS menu; a clicked item shows selected
+  // for a moment before it runs.
   const menuItems = document.getElementById('menu-items');
   // The open menu's items, each `{ label, enabled, action }`, and the selected one's index.
   let entries = [];
@@ -376,6 +398,12 @@
       button.textContent = entry.label;
       button.disabled = !entry.enabled;
       button.addEventListener('click', () => clickEntry(i));
+      button.addEventListener('pointerenter', () => {
+        if (entry.enabled && !clickTimer) select(i);
+      });
+      button.addEventListener('pointerleave', () => {
+        if (selected === i && !clickTimer) select(-1);
+      });
       return button;
     }));
     select(selected);
@@ -398,10 +426,12 @@
   }
 
   // Moves the selection `step` items (1 down, -1 up) to the next one that applies, wrapping.
+  // With none selected (the pointer left the items), ↓ starts at the top and ↑ at the bottom.
   function moveSelection(step) {
     const count = entries.length;
+    const from = selected >= 0 ? selected : step > 0 ? -1 : count;
     for (let k = 1; k <= count; k++) {
-      const index = (((selected + step * k) % count) + count) % count;
+      const index = (((from + step * k) % count) + count) % count;
       if (entries[index].enabled) return select(index);
     }
   }

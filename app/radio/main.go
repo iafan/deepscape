@@ -44,6 +44,7 @@ func main() {
 //	surfaces/<file>  the content scripts the manifest injects into owned panes
 //	meta?url=<url>   a station's canonical URL, kind, title and, on YouTube, channel and thumbnail
 //	settings         the saved settings: GET reads, PUT saves, DELETE restores the built-in stations
+//	settings.json    the Settings window's schema (see schema.go)
 //	<uuid>/?<args>   the app's tab: the radio, or with view=settings the Settings window
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	first, rest, ok := pluginkit.SplitPath(r, s.token)
@@ -58,6 +59,8 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.handleMeta(w, r)
 	case first == "settings" && rest == "":
 		s.handleSettings(w, r)
+	case first == "settings.json" && rest == "":
+		pluginkit.ServeEmbedded(w, r, webFS, "web", first)
 	case rest == "":
 		s.handlePage(w, r, first)
 	default:
@@ -95,7 +98,7 @@ func (s *server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 	case http.MethodPut:
-		settings := radioSettings{StreamVolume: defaultStreamVolume}
+		settings := radioSettings{StreamVolume: streamVolume.Default}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&settings); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return

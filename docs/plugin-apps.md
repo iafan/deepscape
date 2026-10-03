@@ -204,6 +204,8 @@ Any other `deepscape://` URL (not under `deepscape://app/`) serves bundled resou
 
 A page that links `deepscape://theme.css` with a `<link rel="stylesheet">` element, in any frame, stays current with the theme: when a theme color changes, Deepscape re-fetches the stylesheet in place, with no reload. Read colors through its CSS variables rather than copying them once in a script, so they follow the change.
 
+An app's settings page can use the components Deepscape's own Settings window is built from: load `deepscape://ui/ui.js`, and `deepscape://ui/settings.js` to build the page from a schema. See [UI Components](webapi/ui-components.md).
+
 ## Hot Reload
 
 Deepscape watches managed plugin binaries for changes. When a binary is recompiled on disk, Deepscape automatically:
