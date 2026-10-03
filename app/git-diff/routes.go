@@ -4,7 +4,6 @@ import (
 	"embed"
 	"encoding/json"
 	"html/template"
-	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -128,7 +127,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case first == "static":
-		s.handleStatic(w, r, rest)
+		pluginkit.ServeEmbedded(w, r, webFS, "web", rest)
 	case rest == "":
 		s.handlePage(w, r, first)
 	case rest == "changes":
@@ -169,7 +168,7 @@ func (s *server) handleChanges(w http.ResponseWriter, r *http.Request, tab strin
 		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
 		return
 	}
-	writeJSON(w, sum)
+	pluginkit.WriteJSON(w, sum)
 }
 
 func (s *server) handleDiff(w http.ResponseWriter, r *http.Request, tab string) {
@@ -183,18 +182,5 @@ func (s *server) handleDiff(w http.ResponseWriter, r *http.Request, tab string) 
 		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
 		return
 	}
-	writeJSON(w, d)
-}
-
-func (s *server) handleStatic(w http.ResponseWriter, r *http.Request, file string) {
-	sub, _ := fs.Sub(webFS, "web")
-	r2 := r.Clone(r.Context())
-	r2.URL.Path = "/" + file
-	http.FileServerFS(sub).ServeHTTP(w, r2)
-}
-
-func writeJSON(w http.ResponseWriter, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(v)
+	pluginkit.WriteJSON(w, d)
 }

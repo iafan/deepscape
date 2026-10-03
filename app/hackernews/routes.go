@@ -4,7 +4,6 @@ import (
 	"embed"
 	"encoding/json"
 	"html/template"
-	"io/fs"
 	"net/http"
 	"strconv"
 
@@ -72,7 +71,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case first == "static":
-		s.handleStatic(w, r, rest)
+		pluginkit.ServeEmbedded(w, r, webFS, "web", rest)
 	case first == "api" && rest == "stories":
 		s.handleStories(w, r)
 	case first == "api" && rest == "discussion":
@@ -131,7 +130,7 @@ func (s *server) handleStories(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
 	}
-	writeJSON(w, map[string]any{"stories": stories, "more": more})
+	pluginkit.WriteJSON(w, map[string]any{"stories": stories, "more": more})
 }
 
 func (s *server) handleDiscussion(w http.ResponseWriter, r *http.Request) {
@@ -145,7 +144,7 @@ func (s *server) handleDiscussion(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
 	}
-	writeJSON(w, tree)
+	pluginkit.WriteJSON(w, tree)
 }
 
 // handleLastComment answers `{"last": <unix seconds>}`, 0 when the story has no comments.
@@ -160,18 +159,5 @@ func (s *server) handleLastComment(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
 	}
-	writeJSON(w, map[string]int64{"last": last})
-}
-
-func (s *server) handleStatic(w http.ResponseWriter, r *http.Request, file string) {
-	sub, _ := fs.Sub(webFS, "web")
-	r2 := r.Clone(r.Context())
-	r2.URL.Path = "/" + file
-	http.FileServerFS(sub).ServeHTTP(w, r2)
-}
-
-func writeJSON(w http.ResponseWriter, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(v)
+	pluginkit.WriteJSON(w, map[string]int64{"last": last})
 }

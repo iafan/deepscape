@@ -4,7 +4,6 @@ import (
 	"embed"
 	"encoding/json"
 	"html/template"
-	"io/fs"
 	"net/http"
 	"strings"
 
@@ -42,7 +41,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "pack":
 		s.handlePack(w, r, rest)
 	case "static":
-		s.handleStatic(w, r, rest)
+		pluginkit.ServeEmbedded(w, r, webFS, "web", rest)
 	default:
 		switch rest {
 		case "":
@@ -131,11 +130,4 @@ func (s *server) handlePack(w http.ResponseWriter, r *http.Request, rest string)
 	if !found {
 		http.NotFound(w, r)
 	}
-}
-
-func (s *server) handleStatic(w http.ResponseWriter, r *http.Request, file string) {
-	sub, _ := fs.Sub(webFS, "web")
-	r2 := r.Clone(r.Context())
-	r2.URL.Path = "/" + file
-	http.FileServerFS(sub).ServeHTTP(w, r2)
 }

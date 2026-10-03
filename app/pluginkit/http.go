@@ -1,6 +1,8 @@
 package pluginkit
 
 import (
+	"encoding/json"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"strings"
@@ -40,4 +42,27 @@ func EncodeQuery(args map[string]string) string {
 		q.Set(k, v)
 	}
 	return q.Encode()
+}
+
+// ServeEmbedded serves the file `name` from the directory `dir` of an app's embedded files
+// (its page's scripts, styles and images), as http.FileServer does: the content type from
+// the extension, conditional and range requests. A rebuilt app restarts on a new token, so
+// its pages load every file from a new URL and need no cache headers.
+func ServeEmbedded(w http.ResponseWriter, r *http.Request, fsys fs.FS, dir, name string) {
+	sub, err := fs.Sub(fsys, dir)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	r2 := r.Clone(r.Context())
+	r2.URL.Path = "/" + name
+	http.FileServerFS(sub).ServeHTTP(w, r2)
+}
+
+// WriteJSON answers a request with `v` as JSON. It's never cached: an app's JSON reflects
+// state that changes while the app runs.
+func WriteJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(v)
 }

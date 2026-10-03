@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"errors"
 	"html/template"
-	"io/fs"
 	"net/http"
 
 	"github.com/iafan/deepscape-pluginkit"
@@ -54,7 +53,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case first == "static" || first == "surfaces":
-		serveFile(w, r, first+"/"+rest)
+		pluginkit.ServeEmbedded(w, r, webFS, "web", first+"/"+rest)
 	case first == "meta" && rest == "":
 		s.handleMeta(w, r)
 	case first == "settings" && rest == "":
@@ -89,7 +88,7 @@ func (s *server) handleMeta(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	writeJSON(w, meta)
+	pluginkit.WriteJSON(w, meta)
 }
 
 func (s *server) handleSettings(w http.ResponseWriter, r *http.Request) {
@@ -120,7 +119,7 @@ func (s *server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	settings := s.loadSettings()
 	// The window edits the list that plays, built-in or not.
 	settings.Stations = settings.stations()
-	writeJSON(w, settings)
+	pluginkit.WriteJSON(w, settings)
 }
 
 // loadSettings reads the saved settings; one that can't be read is reported and the defaults
@@ -172,18 +171,4 @@ func (s *server) broadcastSettings() {
 func (s *server) setArgs(tab string, args map[string]string) {
 	s.tabs.Set(tab, args)
 	s.sendSettings(tab, args, s.player())
-}
-
-func writeJSON(w http.ResponseWriter, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(v)
-}
-
-func serveFile(w http.ResponseWriter, r *http.Request, name string) {
-	sub, _ := fs.Sub(webFS, "web")
-	w.Header().Set("Cache-Control", "no-store")
-	r2 := r.Clone(r.Context())
-	r2.URL.Path = "/" + name
-	http.FileServerFS(sub).ServeHTTP(w, r2)
 }

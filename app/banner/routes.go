@@ -4,7 +4,6 @@ import (
 	"embed"
 	"encoding/json"
 	"html/template"
-	"io/fs"
 	"net/http"
 
 	"github.com/iafan/deepscape-pluginkit"
@@ -32,7 +31,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if first == "static" {
-		s.handleStatic(w, r, rest)
+		pluginkit.ServeEmbedded(w, r, webFS, "web", rest)
 		return
 	}
 	if rest != "" {
@@ -53,11 +52,4 @@ func (s *server) handleBanner(w http.ResponseWriter, r *http.Request, uuid strin
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	bannerPage.Execute(w, map[string]any{"Root": root, "Config": template.JS(config)})
-}
-
-func (s *server) handleStatic(w http.ResponseWriter, r *http.Request, file string) {
-	sub, _ := fs.Sub(webFS, "web")
-	r2 := r.Clone(r.Context())
-	r2.URL.Path = "/" + file
-	http.FileServerFS(sub).ServeHTTP(w, r2)
 }

@@ -1,9 +1,6 @@
 package pluginkit
 
-import (
-	"encoding/json"
-	"net/http"
-)
+import "net/http"
 
 // Option is one choice of an `enum` property: the stored value and the label
 // shown for it.
@@ -27,7 +24,5 @@ type Property struct {
 
 // ServeProperties answers a `properties` request with `props`.
 func ServeProperties(w http.ResponseWriter, props []Property) {
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(props)
+	WriteJSON(w, props)
 }

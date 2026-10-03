@@ -5,7 +5,6 @@ package main
 
 import (
 	"embed"
-	"io/fs"
 	"net/http"
 
 	"github.com/iafan/deepscape-pluginkit"
@@ -39,7 +38,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case first == "static" || first == "surfaces":
-		serveFile(w, r, first+"/"+rest)
+		pluginkit.ServeEmbedded(w, r, webFS, "web", first+"/"+rest)
 	case rest == "":
 		s.tabs.Set(first, pluginkit.QueryArgs(r))
 		servePage(w)
@@ -59,12 +58,4 @@ func servePage(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Write(page)
-}
-
-func serveFile(w http.ResponseWriter, r *http.Request, name string) {
-	sub, _ := fs.Sub(webFS, "web")
-	w.Header().Set("Cache-Control", "no-store")
-	r2 := r.Clone(r.Context())
-	r2.URL.Path = "/" + name
-	http.FileServerFS(sub).ServeHTTP(w, r2)
 }
