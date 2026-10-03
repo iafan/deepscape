@@ -124,8 +124,8 @@ class SurfaceHostView: NSView {
 
     /// Give keyboard focus to the surface: the card while it shows, otherwise the content.
     /// The single entry point `TabViewStore.focusView` uses for a hosted surface. A surface
-    /// with neither (a fresh browser tab, before its first address) leaves focus where it is —
-    /// on its URL bar, which takes focus itself — rather than clearing it.
+    /// with neither (a fresh browser tab, before its first address) leaves focus alone: its URL
+    /// bar claims focus itself whenever its pane becomes active (`FocusGrabber`).
     func focusContent() {
         guard let target = card != nil ? self : contentFocusTarget else { return }
         window?.makeFirstResponder(target)

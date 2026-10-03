@@ -1,34 +1,49 @@
 import SwiftUI
 
 /// Invisible NSViewRepresentable that reliably drives SwiftUI focus via AppKit.
-/// Sets @FocusState when the view is added to a window, which is more
-/// reliable than onAppear in mixed SwiftUI/AppKit environments.
+/// Sets @FocusState when the view is added to a window while enabled, and again each time it
+/// becomes enabled — more reliable than onAppear in mixed SwiftUI/AppKit environments.
 struct FocusGrabber: NSViewRepresentable {
     @FocusState.Binding var isFocused: Bool
-    /// Whether to actually claim focus on attach. Non-active panes (e.g. the other
-    /// quadrants of a freshly loaded split) must not steal keyboard focus, or the tab
-    /// highlight and the real first responder end up on different panes.
+    /// Whether to claim focus. Non-active panes (e.g. the other quadrants of a freshly loaded
+    /// split) must not steal keyboard focus, or the tab highlight and the real first responder
+    /// end up on different panes. Turning it on claims focus too, so a view that already
+    /// exists takes focus when its pane is activated or its window becomes key.
     var isEnabled: Bool = true
 
     func makeNSView(context: Context) -> FocusGrabberView {
         let view = FocusGrabberView()
-        view.onAttach = { [self] in if isEnabled { isFocused = true } }
+        view.onGrab = { [self] in isFocused = true }
+        view.isEnabled = isEnabled
         return view
     }
 
     func updateNSView(_ nsView: FocusGrabberView, context: Context) {
-        nsView.onAttach = { [self] in if isEnabled { isFocused = true } }
+        nsView.onGrab = { [self] in isFocused = true }
+        nsView.isEnabled = isEnabled
     }
 }
 
 class FocusGrabberView: NSView {
-    var onAttach: (() -> Void)?
+    var onGrab: (() -> Void)?
+    /// Acted on only at the rising edge, so re-renders while enabled don't pull focus back
+    /// from somewhere the user moved it.
+    var isEnabled = false {
+        didSet { if isEnabled, !oldValue { grab() } }
+    }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        if isEnabled { grab() }
+    }
+
+    /// Deferred past the current SwiftUI update / AppKit attach, and dropped if the view was
+    /// disabled or left its window meanwhile.
+    private func grab() {
         guard window != nil else { return }
         DispatchQueue.main.async { [weak self] in
-            self?.onAttach?()
+            guard let self, self.isEnabled, self.window != nil else { return }
+            self.onGrab?()
         }
     }
 }

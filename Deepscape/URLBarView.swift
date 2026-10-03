@@ -35,8 +35,9 @@ struct URLBarView: View {
     var canGoHome: Bool
     /// Whether the Home button is enabled — false when the page is already at the initial URL.
     var homeEnabled: Bool
-    /// When true, the address field claims keyboard focus (a freshly opened browser tab
-    /// with no URL yet — the field is where the user types the first address).
+    /// While true, the address field claims keyboard focus on appearing and whenever this turns
+    /// on (a browser tab with no URL yet, in the active pane of the key window — the field is
+    /// where the user types the first address, and the only thing in the tab that takes focus).
     var autofocus: Bool
     /// Bumped to move keyboard focus into the address field from outside (Tab leaving the page
     /// below the bar). Only changes are acted on.
@@ -48,7 +49,10 @@ struct URLBarView: View {
     var onForward: () -> Void
     var onReload: () -> Void
     var onHome: () -> Void
-    var onSubmit: (String) -> Void
+    /// Navigate to the submitted address. Returns whether it was accepted: the field gives up
+    /// focus only on success, so input that goes nowhere stays in the field to be corrected
+    /// instead of leaving keyboard focus on nothing.
+    var onSubmit: (String) -> Bool
     /// Forget a history entry (forward-delete on a highlighted suggestion). No-op by default
     /// so contexts without history wiring can omit it.
     var onDeleteSuggestion: (URLHistoryEntry) -> Void = { _ in }
@@ -131,23 +135,22 @@ struct URLBarView: View {
     }
 
     /// Commit: if a suggestion is highlighted, navigate to it; otherwise submit the typed
-    /// text. Either way the popup closes.
+    /// text. Either way the popup closes once the address is accepted.
     private func commit() {
         if let i = selectedIndex, suggestions.indices.contains(i) {
             choose(suggestions[i])
-        } else {
-            let trimmed = editText.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { return }
-            onSubmit(trimmed)
-            dismissSuggestions()
+            return
         }
+        let trimmed = editText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, onSubmit(trimmed) else { return }
+        dismissSuggestions()
         isFocused = false
     }
 
     /// Navigate to a chosen suggestion, reflecting it in the field first.
     private func choose(_ entry: URLHistoryEntry) {
         editText = entry.url.absoluteString
-        onSubmit(entry.url.absoluteString)
+        guard onSubmit(entry.url.absoluteString) else { return }
         dismissSuggestions()
         isFocused = false
     }
@@ -196,9 +199,9 @@ struct URLBarView: View {
                 // interact natively instead of being read as a window drag.
                 .titleBarInteractive(cornerRadius: 8, active: isFocused)
                 .focused($isFocused)
-                // Reliably claim focus on a freshly opened, URL-less tab (more robust than
-                // onAppear in the mixed SwiftUI/AppKit host). Disabled otherwise so toggling
-                // the bar on a loaded page doesn't steal focus from the web view.
+                // Claim focus while `autofocus` holds (more robust than onAppear in the mixed
+                // SwiftUI/AppKit host). Disabled otherwise so toggling the bar on a loaded page
+                // doesn't steal focus from the web view.
                 .background(FocusGrabber(isFocused: $isFocused, isEnabled: autofocus))
                 // Highlight the whole address on focus so it can be overtyped in one go.
                 .background(SelectAllOnFocus(isFocused: isFocused, selectAllRequest: selectAllRequest))
@@ -496,13 +499,18 @@ struct BrowserURLBar: View {
 
     /// Resolve the typed address and either navigate the live web view in place, or — for a
     /// fresh tab with no web view yet — seed the surface so one is created and loaded.
-    private func submit(_ text: String) {
-        guard let resolution = InputResolver.resolve(text) else { return }
+    /// Returns false when the text resolves to nothing to load.
+    private func submit(_ text: String) -> Bool {
+        guard let resolution = InputResolver.resolve(text) else {
+            sessionLog("BrowserURLBar: no URL resolves from \"\(text)\" — keeping the address field focused")
+            return false
+        }
         if nav.hasWebView {
             nav.loadURL(resolution.url)
         } else {
             onCreateSurface(resolution.url)
         }
+        return true
     }
 }
 
