@@ -12,6 +12,10 @@ class WindowManager {
     /// The screen of the Deepscape window that most recently became key: where a window opens
     /// when none of its remembered displays is connected.
     private(set) var lastActiveScreen: NSScreen?
+    /// The Deepscape window that most recently became key — the one the session marks
+    /// `focused`. Tracked here because `NSApp.keyWindow` is nil whenever the app is inactive,
+    /// which is when a periodic session flush usually runs.
+    private(set) weak var lastKeyWindow: NSWindow?
     private var windowKeyObserver: NSObjectProtocol?
 
     private init() {
@@ -23,6 +27,7 @@ class WindowManager {
             guard let window = notification.object as? NSWindow,
                   WindowController.allControllers.contains(where: { $0.window === window }),
                   let screen = window.screen else { return }
+            self?.lastKeyWindow = window
             self?.lastActiveScreen = screen
         }
     }

@@ -12,8 +12,8 @@ import AppKit
 class ConfigFileHandler {
     static let shared = ConfigFileHandler()
 
-    /// Open every window of the configs `url` names (see `WindowManager.open`), then bring
-    /// them to the front — any marked `focused` last, so it ends up key.
+    /// Open every window of the configs `url` names (see `WindowManager.open`, which brings
+    /// them to the front and makes the `focused` one key).
     func handleOpen(_ url: URL) {
         sessionLog("ConfigFileHandler: handleOpen received \(url.absoluteString)")
         guard let target = URLResolver.shared.resolve(url) else { return }
@@ -29,11 +29,7 @@ class ConfigFileHandler {
                 WindowManager.shared.createWindow()
             }
         } else {
-            let controllers = WindowManager.shared.open(windows)
-            let focused = zip(windows, controllers).filter { $0.0.focused == true }.map(\.1)
-            let unfocused = controllers.filter { c in !focused.contains { $0 === c } }
-            for controller in unfocused { controller.window?.orderFront(nil) }
-            for controller in focused { controller.window?.makeKeyAndOrderFront(nil) }
+            WindowManager.shared.open(windows)
         }
 
         NSApp.activate(ignoringOtherApps: true)

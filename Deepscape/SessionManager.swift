@@ -103,11 +103,15 @@ final class SessionManager {
         let ordered = NSApp.orderedWindows.reversed().compactMap { window in
             WindowController.allControllers.first { $0.window === window }
         }
+        let keyWindow = WindowManager.shared.lastKeyWindow
         return Workspace(windows: ordered.compactMap { controller in
             // Privacy windows are ephemeral by definition — never persist or restore them,
             // or we'd try to rehydrate a session whose in-memory store no longer exists.
             guard !controller.isPrivacy, !controller.isEmptyDefault else { return nil }
-            return controller.currentWindowConfig()
+            var config = controller.currentWindowConfig()
+            // Restore makes this window key; z-order can't carry it (see `WindowManager.open`).
+            if controller.window === keyWindow { config.focused = true }
+            return config
         })
     }
 
