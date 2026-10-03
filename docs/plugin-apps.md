@@ -52,7 +52,7 @@ Each entry in `properties` declares one argument a user can edit from a tab's **
 |---------------|----------|-------------|
 | `key`         | string   | The `args` key this property reads and writes. |
 | `label`       | string   | Field label; defaults to `key`. |
-| `type`        | string   | `string` (default), `path`, `bool`, `number`, `enum`, or `time`. |
+| `type`        | string   | `string` (default), `path`, `bool`, `number`, `enum`, `time`, `rgbColor`, `rgbaColor`, or `font`. |
 | `default`     | string   | Seed value when the tab has no value for `key` yet. |
 | `placeholder` | string   | Placeholder shown while the field is empty. |
 | `options`     | object[] | Choices for an `enum` field, each `{ "value": …, "label": … }`: the stored value and the text shown for it. Omit them to have the app supply the choices (see [Runtime properties](#runtime-properties)). |
@@ -60,6 +60,10 @@ Each entry in `properties` declares one argument a user can edit from a tab's **
 | `help`        | string   | One-line hint shown beneath the field. |
 
 A `time` property holds a time of day as `HH:MM`; the dialog shows it as a time picker.
+
+An `rgbColor` property holds an opaque color as `#RRGGBB`, and an `rgbaColor` property a color with alpha as `#RRGGBBAA`; the dialog shows a color well, with opacity for `rgbaColor`. An empty value means the app's own default, and **Reset** returns a picked color to it.
+
+A `font` property holds one of the theme's fonts, picked from a list: `accent`, `regular` or `mono`. A page that links `deepscape://theme.css` gets the font's family as `var(--deepscape-font-<value>)`, which follows Settings → Typography. A value that names none of them shows as the property's `default`, or as `regular` when that isn't a theme font either.
 
 A value an `enum`'s choices don't include shows as a blank choice and is kept unless another is picked.
 

@@ -251,9 +251,13 @@ struct TabEditSheet: View {
                                       .init(value: "auto", label: "Auto")]),
                 AppProperty(key: "readonly", label: "Read-only", type: .bool),
                 AppProperty(key: "pack", label: "Pack", type: .enum),
-                AppProperty(key: "time", label: "Time", type: .time)
+                AppProperty(key: "time", label: "Time", type: .time),
+                AppProperty(key: "background", label: "Background", type: .rgbColor),
+                AppProperty(key: "tint", label: "Tint", type: .rgbaColor),
+                AppProperty(key: "font", label: "Font", type: .font)
             ],
-            values: ["file": "~/Projects/Deepscape/README.md", "readonly": "false"]),
+            values: ["file": "~/Projects/Deepscape/README.md", "readonly": "false",
+                     "tint": "#3478f680", "font": "accent"]),
         title: "Docs", autoTitle: false, currentTitle: "notes",
         loadProperties: { _, _ in [.init(key: "pack", options: [.init(value: "landscapes", label: "Landscapes")])] })
 }

@@ -47,6 +47,30 @@ struct AppProperty: Codable, Equatable, Identifiable {
     /// (`Patch`) — for choices that depend on what's installed or on another field's value.
     var hasDynamicOptions: Bool { type == .enum && options == nil }
 
+    /// The choices a picker field offers: a `.font`'s are the theme's fonts, an `.enum`'s
+    /// its `options`.
+    var choices: [Option] { type == .font ? Self.themeFonts : options ?? [] }
+
+    /// The theme's fonts a `.font` property picks from, labeled as in Settings → Typography.
+    /// Each value is a font role, named as the theme's own font pickers name it (e.g.
+    /// `typography.headingFont`); a page linking `deepscape://theme.css` reads the family as
+    /// `var(--deepscape-font-<role>)`, which follows the setting live.
+    static let themeFonts: [Option] = [
+        Option(value: "accent", label: "Accent font"),
+        Option(value: "regular", label: "Regular font"),
+        Option(value: "mono", label: "Monospace font"),
+    ]
+
+    /// The theme font a `.font` property shows for `value`: the value when it names one of
+    /// `themeFonts`, else the declared `default`, else the regular font — so an empty or
+    /// bogus value (from a hand-edited config) reads as a real font, not a blank choice.
+    func themeFont(_ value: String) -> String {
+        let fonts = Set(Self.themeFonts.map(\.value))
+        if fonts.contains(value) { return value }
+        if let declared = self.default, fonts.contains(declared) { return declared }
+        return "regular"
+    }
+
     /// An app's runtime update to the declared property of the same `key`: each field it sets
     /// replaces the declared one. It can't change the `type`, so a field never changes what
     /// it stores, nor the `default` or `required`, which the dialog applies from the manifest
@@ -82,6 +106,12 @@ struct AppProperty: Codable, Equatable, Identifiable {
         case `enum`
         /// A time of day as "HH:MM"; empty when never set.
         case time
+        /// An opaque sRGB color as "#rrggbb"; empty when never set.
+        case rgbColor
+        /// An sRGB color with alpha as "#rrggbbaa"; empty when never set.
+        case rgbaColor
+        /// One of the theme's fonts (`themeFonts`), picked from a fixed list.
+        case font
     }
 
     /// One choice of an `.enum`, from the manifest's `options` or its app's runtime

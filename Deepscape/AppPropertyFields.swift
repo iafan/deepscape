@@ -44,11 +44,13 @@ struct AppPropertyFields: View {
         }
     }
 
-    /// Seed values for `properties` from existing args, falling back to each default.
+    /// Seed values for `properties` from existing args, falling back to each default. A font
+    /// always seeds as one of the theme's fonts (`AppProperty.themeFont`).
     static func seed(_ properties: [AppProperty], from args: [String: String]) -> [String: String] {
         var seeded: [String: String] = [:]
         for property in properties {
-            seeded[property.key] = args[property.key] ?? property.default ?? ""
+            let value = args[property.key] ?? property.default ?? ""
+            seeded[property.key] = property.type == .font ? property.themeFont(value) : value
         }
         return seeded
     }
@@ -104,7 +106,7 @@ struct AppPropertyFields: View {
                 helpText(property)
             }
 
-        case .enum:
+        case .enum, .font:
             EditFieldRow(label: property.displayLabel + ":") {
                 Picker("", selection: binding(for: property.key)) {
                     choices(property)
@@ -119,6 +121,12 @@ struct AppPropertyFields: View {
                 helpText(property)
             }
 
+        case .rgbColor, .rgbaColor:
+            EditFieldRow(label: property.displayLabel + ":") {
+                colorField(property)
+                helpText(property)
+            }
+
         case .string, .path, .number:
             EditFieldRow(label: property.displayLabel + ":") {
                 TextField(property.placeholder ?? "", text: binding(for: property.key))
@@ -127,12 +135,12 @@ struct AppPropertyFields: View {
         }
     }
 
-    /// An enum's choices, plus a blank entry holding the current value when they don't
-    /// include it (an app's list yet to load, or a declared enum's value outside its options),
-    /// so the picker always has a tag for its selection.
+    /// An enum's or font's choices, plus a blank entry holding the current value when they
+    /// don't include it (an app's list yet to load, or a declared enum's value outside its
+    /// options), so the picker always has a tag for its selection.
     @ViewBuilder
     private func choices(_ property: AppProperty) -> some View {
-        let options = property.options ?? []
+        let options = property.choices
         let current = values[property.key] ?? ""
         ForEach(options, id: \.value) { option in
             Text(option.label).tag(option.value)
@@ -152,6 +160,35 @@ struct AppPropertyFields: View {
             ))
             .fixedSize()
             Spacer()
+        }
+    }
+
+    /// An `rgbColor` or `rgbaColor` field: a color well beside the stored hex. An empty value
+    /// — the app's own default — shows "Default" and a clear well until a color is picked;
+    /// Reset empties it again. An `rgbColor` drops the alpha the well can't hide, so it
+    /// stores "#rrggbb" and the app never sees a translucent value it didn't ask for.
+    private func colorField(_ property: AppProperty) -> some View {
+        let current = values[property.key] ?? ""
+        let withAlpha = property.type == .rgbaColor
+        return HStack {
+            ColorPicker("", selection: Binding(
+                get: { RGBAColor(hex: current)?.color ?? .clear },
+                set: { color in
+                    var rgba = RGBAColor(NSColor(color))
+                    if !withAlpha { rgba.alpha = 1 }
+                    let hex = rgba.hexString
+                    values[property.key] = withAlpha ? hex : String(hex.prefix(7))
+                }
+            ), supportsOpacity: withAlpha)
+            .labelsHidden()
+            Text(current.isEmpty ? "Default" : current)
+                .foregroundStyle(.secondary)
+                .monospaced(!current.isEmpty)
+            Spacer()
+            if !current.isEmpty && property.required != true {
+                Button("Reset") { values[property.key] = "" }
+                    .buttonStyle(.link)
+            }
         }
     }
 

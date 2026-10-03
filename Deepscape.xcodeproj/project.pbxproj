@@ -78,6 +78,7 @@
 				NoticePanel.swift,
 				PlaceholderPanel.swift,
 				ProcessMonitorView.swift,
+				RGBAColor.swift,
 				RoundGlyphButton.swift,
 				StartPane.swift,
 				TabBar.swift,
