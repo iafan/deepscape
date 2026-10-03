@@ -142,6 +142,10 @@ All under `Deepscape/OwnedSurfaces/`, plus the two scripts in `resources/injecte
 - `OwnedPane` — one pane: a browser surface registered live in `SurfaceRegistry`
   (`registerLiveBrowserSurface`) but referenced by no window while hidden; show/hide/focus,
   `call`, and the pane runtime's messages.
+- `OwnedPaneParking` — where a hidden pane's view waits: a zero-size, clipping lot at the back
+  of its owner's window, where WebKit still treats the page as visible. Out of every window,
+  WebKit loads no media for it; in a window off screen, it suspends the page's media
+  buffering soon after the page loads.
 - `OwnedSurfacesBridge` — the host page's message handler, beside `NamedTargetBridge`
   (`DeepscapeBridge` is limited to `deepscape:` pages).
 - `OwnedSurfaceScripts` — the per-app content world and the fetched, host-fenced user scripts.

@@ -136,8 +136,9 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     }
 
     /// Whether `view` may become this window's first responder. A view inside a surface may
-    /// only while that surface's pane is active, or when the user is Tab-traversing into it;
-    /// views outside every surface (tab bars, the URL bar, SwiftUI chrome) are unrestricted.
+    /// only while that surface's pane is active, or when the user is Tab-traversing into it,
+    /// and never when no tab of this window holds the surface; views outside every surface
+    /// (tab bars, the URL bar, SwiftUI chrome) are unrestricted.
     /// This keeps a background page from taking focus by itself: a script focusing a field on
     /// load makes WebKit request first responder, which would move focus — and, through
     /// `firstResponderDidChange`, the active pane — away from the pane the user is in. Every deliberate focus change activates its pane first (a
@@ -145,9 +146,11 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// passes. A refused page keeps its focused element, which gets focus when its pane is
     /// next activated. Called by `DeepscapeWindow.makeFirstResponder`.
     func admitsFirstResponder(_ view: NSView) -> Bool {
-        guard let surfaceID = SurfaceRegistry.shared.surfaceID(containing: view),
-              let group = tabLocation(forSurface: surfaceID)?.group,
-              group.id != activeGroupID else { return true }
+        guard let surfaceID = SurfaceRegistry.shared.surfaceID(containing: view) else { return true }
+        // A surface none of this window's tabs holds — an app's owned pane parked out of sight
+        // here (`OwnedPaneParking`) — never takes focus: keys would drive a page nobody sees.
+        guard let group = tabLocation(forSurface: surfaceID)?.group else { return false }
+        guard group.id != activeGroupID else { return true }
         // Tab / Shift-Tab walking the window's key-view loop into a neighboring pane.
         guard let event = NSApp.currentEvent, event.type == .keyDown else { return false }
         return event.keyCode == 48

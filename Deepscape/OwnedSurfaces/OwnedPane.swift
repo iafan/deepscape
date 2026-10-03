@@ -8,9 +8,9 @@
 //  run in its pages in the app's isolated world (`OwnedSurfaceScripts`); the owning page runs
 //  their handlers with `call`, and they send it events with `post`.
 //
-//  A pane is hidden or shown, and switching never reloads it. Hidden, it's in no window: a web
-//  view outside any window keeps loading, running scripts and playing media, as
-//  `SilentRedirectProber`'s probe surfaces do. Shown, it's a tab in some window's tree, placed
+//  A pane is hidden or shown, and switching never reloads it. Hidden, it's in no window's tab
+//  tree, and its view waits out of sight in its owner's window (`OwnedPaneParking`), where
+//  WebKit still runs it as a visible page. Shown, it's a tab in some window's tree, placed
 //  beside its owner as named targets are (`WindowController.placeNewTab`). However its tab
 //  leaves the trees — `hide`, the user closing the tab or its window — the pane is hidden again
 //  rather than closed: the registry keeps it alive with its owner (`SurfaceRegistry.keepAlive`),
@@ -50,6 +50,7 @@ final class OwnedPane {
         reg.registerLiveBrowserSurface(Surface(id: surfaceID, content: .browser(.init(currentUrl: url)),
                                                profileKind: profileKind), page: container)
         reg.keepAlive(surfaceID, with: ownerID)
+        parkView()
     }
 
     /// The pane's page; registered in `SurfaceRegistry` like any browser surface's.
@@ -126,6 +127,7 @@ final class OwnedPane {
         owner?.remove(self)
         reg.endKeepAlive(surfaceID)
         removeTab()
+        if let view = reg.views[surfaceID] { OwnedPaneParking.unpark(view) }
         webView?.configuration.userContentController
             .removeScriptMessageHandler(forName: OwnedSurfaceScripts.handlerName, contentWorld: world)
         reg.removeView(for: surfaceID)
@@ -142,11 +144,22 @@ final class OwnedPane {
 
     // MARK: - Events to the owner
 
-    /// Tells the owner the pane was shown or hidden, if that's news to it.
+    /// Parks a pane no tab shows (see `OwnedPaneParking`) and tells the owner the pane was
+    /// shown or hidden, if that's news to it.
     func syncShown(_ shown: Bool) {
+        if !shown { parkView() }
         guard shown != reportedShown else { return }
         reportedShown = shown
         owner?.deliver(self, type: shown ? "shown" : "hidden")
+    }
+
+    /// Parks the pane's view in its owner's window, out of the tab that held it, if any — and
+    /// follows the owner's tab when it moves to another window.
+    private func parkView() {
+        let reg = SurfaceRegistry.shared
+        guard let view = reg.views[surfaceID], let window = reg.hostController(forSurface: ownerID)?.window,
+              OwnedPaneParking.park(view, in: window) else { return }
+        sessionLog("OwnedPane: parked \(key) (\(surfaceID.uuidString.prefix(4)))")
     }
 
     /// A message from the runtime in the pane's page: a page load, or the app script's `post`.
