@@ -1,0 +1,28 @@
+/* Colors default to Deepscape's theme (deepscape://theme.css); the fallbacks keep
+   the page legible when opened outside Deepscape. banner.js sets --banner-* from the
+   tab's settings, overriding the theme. */
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body {
+  position: relative;
+  background: var(--banner-background, var(--deepscape-bg, #fff));
+}
+
+/* The text runs up the page's left edge, starting at its bottom-left corner: the
+   box's top-left corner is pinned to that corner and the box turned a quarter turn
+   counterclockwise around it, so its first line hugs the left edge. As a toolbar
+   wallpaper the corner moves in by the edges Deepscape hides under the window's
+   content (--deepscape-wallpaper-inset-*), so the text stays in view, and the tab's
+   offsets (--banner-x/-y, set by banner.js) shift it right and up from there. */
+.banner {
+  position: absolute;
+  left: calc(var(--deepscape-wallpaper-inset-left, 0px) + var(--banner-x, 0px));
+  top: calc(100% - var(--deepscape-wallpaper-inset-bottom, 0px) - var(--banner-y, 0px));
+  transform-origin: 0 0;
+  transform: rotate(-90deg);
+  white-space: pre;
+  line-height: 1;
+  color: var(--banner-color, var(--deepscape-fg, #222));
+  font-family: var(--banner-font);
+  font-size: var(--banner-size, 48px);
+  user-select: none; -webkit-user-select: none;
+}

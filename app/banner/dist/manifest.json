@@ -1,0 +1,50 @@
+{
+    "name": "banner",
+    "command": "./ds-banner",
+    "wallpaperMode": true,
+    "properties": [
+        {
+            "key": "text",
+            "label": "Text",
+            "type": "string",
+            "placeholder": "Hello"
+        },
+        {
+            "key": "font",
+            "label": "Font",
+            "type": "font",
+            "default": "regular"
+        },
+        {
+            "key": "size",
+            "label": "Size",
+            "type": "number",
+            "default": "48",
+            "help": "Font size in points"
+        },
+        {
+            "key": "xOffset",
+            "label": "X offset",
+            "type": "number",
+            "default": "0",
+            "help": "Points to shift the text right; negative shifts it left"
+        },
+        {
+            "key": "yOffset",
+            "label": "Y offset",
+            "type": "number",
+            "default": "0",
+            "help": "Points to shift the text up; negative shifts it down"
+        },
+        {
+            "key": "color",
+            "label": "Text color",
+            "type": "rgbaColor"
+        },
+        {
+            "key": "background",
+            "label": "Background",
+            "type": "rgbColor"
+        }
+    ]
+}
