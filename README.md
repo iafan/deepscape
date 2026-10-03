@@ -4,6 +4,8 @@
 
 <a href="https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/main.png"><img src="https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/main-thumb.png" alt="A Deepscape window with browser and terminal panes tiled side by side"></a>
 
+More screenshots: [Theme preview](https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/theme-preview.png) · [Settings](https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/settings.png) · [Hacker News app (light theme)](https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/hacker-news.png)
+
 Deepscape is a layout manager + browser + terminal emulator for macOS that helps you organize any kind of work.
 
 - **A browser where each tab can hold a web page, a terminal app or a shell.** Split any pane vertically or horizontally, nest tabs at any level, and spread windows across displays and desktops.
