@@ -160,7 +160,7 @@
       el('span', { class: 'name' }, entry.name),
       el('span', { class: 'meta' },
         el('span', { class: 'size' }, entry.dir ? '' : formatSize(entry.size)),
-        el('span', { class: 'modified' }, formatDate(entry.modified))),
+        modified(entry.modified)),
       el('span', { class: 'chevron', 'aria-hidden': 'true' }, entry.dir ? '\u203a' : ''));
   };
 
@@ -255,13 +255,28 @@
     return `${n < 10 ? n.toFixed(1).replace(/\.0$/, '') : Math.round(n)} ${units[unit]}`;
   }
 
-  // The time of day for this year's dates, the year for older ones.
-  const thisYear = new Date().getFullYear();
-  const recent = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  const older = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-  function formatDate(seconds) {
-    const date = new Date(seconds * 1000);
-    return (date.getFullYear() === thisYear ? recent : older).format(date);
+  // How long ago an entry changed, in words, faded by age (--fresh in browser.css): full
+  // strength for a change just now, down to dim at FADED_AGE and beyond. On a log scale, like
+  // the size dots: on a linear one, everything but the last few hours' changes would read as
+  // old.
+  const FADED_AGE = 90 * 24 * 60 * 60;
+  const JUST_NOW = 60;
+  function modified(seconds) {
+    const age = Math.max(0, Date.now() / 1000 - seconds);
+    const span = el('span', { class: 'modified' }, timeAgo(age));
+    const faded = (Math.log(Math.max(age, JUST_NOW)) - Math.log(JUST_NOW)) / (Math.log(FADED_AGE) - Math.log(JUST_NOW));
+    span.style.setProperty('--fresh', (1 - Math.min(faded, 1)).toFixed(3));
+    return span;
+  }
+
+  // In the largest whole unit: 59 minutes ago, then 1 hour ago. A future time — a clock ahead
+  // of this Mac's — counts as just now.
+  const relative = new Intl.RelativeTimeFormat('en', { numeric: 'always' });
+  const UNITS = [['year', 365 * 86400], ['month', 30 * 86400], ['day', 86400], ['hour', 3600], ['minute', 60]];
+  function timeAgo(age) {
+    if (age < JUST_NOW) return 'A few moments ago';
+    const [unit, length] = UNITS.find(([, length]) => age >= length);
+    return relative.format(-Math.floor(age / length), unit);
   }
 
   show(cfg.dir);

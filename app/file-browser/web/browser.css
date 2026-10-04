@@ -45,10 +45,9 @@ button {
 #files li { padding: 0.3rem 1rem 0.3rem 0.65rem; }
 .entry { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
 .icon { flex: none; width: 1.1rem; height: 1.1rem; color: var(--ds-nav-muted); }
-/* A folder's icon in the link color and its name in the heading color, so the folders above
-   the files read as their own group; a selected row's take the selection's text color. */
-.folder .icon { color: var(--deepscape-link, #3478f6); }
-.folder .name { color: var(--deepscape-heading, #222); }
+/* A folder's icon and name in the link color, so the folders above the files read as their
+   own group; a selected row's take the selection's text color. */
+.folder :is(.icon, .name) { color: var(--deepscape-link, #3478f6); }
 #files li.selected :is(.icon, .name) { color: inherit; }
 /* A file's dot, in the icon's column: its size follows --busy (0…1, the file's size against
    the folder's other files, set by sizeDot in browser.js), up to a little short of the
@@ -73,8 +72,16 @@ button {
 .hidden-entry { opacity: 0.6; }
 .meta {
   flex: none; display: flex; gap: 1rem;
-  font-size: 0.82em; color: var(--ds-nav-muted); font-variant-numeric: tabular-nums;
+  font-size: 0.82em; font-variant-numeric: tabular-nums;
 }
-.size { min-width: 4.5em; text-align: right; }
-.modified { min-width: 9.5em; text-align: right; }
+.size { min-width: 4.5em; text-align: right; color: var(--ds-nav-muted); }
+/* An entry's age, in the row's text color like a file's dot: fully opaque for a change just
+   now, down to dim for one 3 months old or more, following --fresh (1…0, set by modified in
+   browser.js). */
+.modified {
+  --min-opacity: 0.2;
+  --max-opacity: 1;
+  min-width: 9.5em; text-align: right;
+  opacity: calc(var(--min-opacity) + var(--fresh, 1) * (var(--max-opacity) - var(--min-opacity)));
+}
 .chevron { flex: none; width: 0.75rem; color: var(--ds-nav-muted); text-align: center; }

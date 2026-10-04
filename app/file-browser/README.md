@@ -22,6 +22,7 @@ The page (`web/`) is embedded into the binary, so rebuild after changing it. `di
 
 - `<uuid>/?<args>` serves the page, and `<uuid>/list?dir=` lists a folder under the tab's `root` as JSON. The page sorts it: folders first, then names in Finder's order (numbers by value). Below the root, a **Parent folder** row tops the list and goes up a level. Entering a folder selects that row, so Enter goes straight back up. Going up selects the folder you came from.
 - A folder shows the folder icon. A file shows a dot sized by the file's size against the folder's other files, on a log scale from the smallest to the largest, since sizes in one folder can span bytes to gigabytes.
+- The modification time reads as an age (`3 days ago`, `A few moments ago`), fully opaque for a change just now and fading, on a log scale, to dim at 3 months or older.
 - Opening a file calls `window.open('deepscape://app/preview/?file=<path>', 'preview', 'x-deepscape-split=right')`. The open file's row keeps a bar at its left edge.
 - Moving to another folder shows it at once and saves `dir` on the tab (`<uuid>/save`). Deepscape echoes saved args back as the `args` event. The page skips its own echoes, so a slow echo can't pull it back to a folder it has already left. Args from elsewhere (the Edit dialog, a config file) apply in place, except a new `root`, which reloads the page.
 - The folder each tab shows is watched (`pluginkit/watch`), and a change to its entries refreshes the list in place. The selection stays on the same entry, or on the same row when that entry is gone.
