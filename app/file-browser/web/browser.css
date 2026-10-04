@@ -51,14 +51,16 @@ button {
 .folder .name { color: var(--deepscape-heading, #222); }
 #files li.selected :is(.icon, .name) { color: inherit; }
 /* A file's dot, in the icon's column: its size follows --busy (0…1, the file's size against
-   the folder's other files, set by sizeDot in browser.js), up to the column's width. It's the
-   row's text color, from 20% opaque for the smallest up to 50% for the largest, so the files
-   that take the most space stand out the most. */
+   the folder's other files, set by sizeDot in browser.js), up to a little short of the
+   column's width. It's the row's text color, from 20% opaque for the smallest up to 50% for
+   the largest, so the files that take the most space stand out the most. */
 .dot { display: grid; place-items: center; color: inherit; }
 .dot::before {
   --min-opacity: 0.2;
   --max-opacity: 0.5;
-  --size: calc(0.3rem + var(--busy, 0.5) * 0.8rem);
+  --min-size: 0.3rem;
+  --max-size: 0.95rem;
+  --size: calc(var(--min-size) + var(--busy, 0.5) * (var(--max-size) - var(--min-size)));
   content: '';
   width: var(--size); height: var(--size);
   border-radius: 50%;
