@@ -226,7 +226,7 @@
     e.preventDefault();
   });
 
-  const FOLDER_ICON = '<path d="M1.5 4.5a1 1 0 0 1 1-1h3.6l1.5 1.5h5.9a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z" fill="currentColor"/>';
+  const FOLDER_ICON = '<path d="M1.5 2.5a1 1 0 0 1 1-1h3.6l1.5 1.5h5.9a1 1 0 0 1 1 1v8.5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z" fill="currentColor"/>';
   const PARENT_ICON = '<path d="M13.5 8h-11M6.5 4 2.5 8l4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>';
   function icon(paths) {
     const span = el('span', { class: 'icon', 'aria-hidden': 'true' });
