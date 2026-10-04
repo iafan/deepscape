@@ -14,7 +14,7 @@ Plugin apps live under `app/<name>/`. Build output goes to `dist/` (which is sym
 cd app/preview && go build -o dist/ds-preview .
 ```
 
-Plugin apps embed their frontend assets into the Go binary, so after any frontend change you must rebuild the Go binary — a `touch` alone is not sufficient. Deepscape detects the updated binary and reloads the app.
+Plugin apps embed their frontend assets into the Go binary, so after any frontend change you must rebuild the Go binary — a `touch` alone is not sufficient. An app with a `frontend/` npm project (`notes`, `codespace`, `preview`) needs `npm install && npm run build` there before `go build`. Deepscape detects the updated binary and reloads the app.
 
 The plugin protocol (launch flags, stdout/stdin events, the `/<token>/…` URL layout) lives once in `app/pluginkit/`, which each app pulls in through a `replace` in its `go.mod`. It also holds each app's per-tab state — `ArgsStore`, the open tabs' args, from which an app derives everything else — and `pluginkit/watch`, which watches the folders those tabs use. Put protocol plumbing there rather than in an app, and after changing it rebuild every app under `app/`.
 

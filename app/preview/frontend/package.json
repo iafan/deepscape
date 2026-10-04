@@ -1,0 +1,23 @@
+{
+  "name": "deepscape-preview",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc && vite build"
+  },
+  "dependencies": {
+    "highlight.js": "^11.11.1",
+    "marked": "^17.0.1",
+    "marked-frontmatter": "^1.0.1",
+    "marked-highlight": "^2.2.3",
+    "marked-mermaid-flowchart": "^1.0.0",
+    "marked-tree-to-html": "^1.0.3",
+    "mermaid-flowchart": "^0.0.1",
+    "tree-to-html": "^1.0.1",
+    "json-to-frontmatter-html": "^1.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vite": "^7.3.1"
+  }
+}

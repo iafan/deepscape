@@ -1,6 +1,7 @@
 package main
 
 import (
+	"embed"
 	"fmt"
 	"html"
 	"net/http"
@@ -11,6 +12,12 @@ import (
 	"github.com/iafan/deepscape-pluginkit"
 	"github.com/iafan/deepscape-pluginkit/watch"
 )
+
+// frontendFS holds the Markdown renderer's script and stylesheet, built from
+// frontend/ (see README.md).
+//
+//go:embed frontend/dist
+var frontendFS embed.FS
 
 // server holds all state for the preview app. A tab's `file` arg is the file
 // it previews, and its `watch` arg lists globs, relative to that file's folder,
@@ -88,15 +95,10 @@ func (s *server) filePath(uuid string) (string, bool) {
 	return args["file"], ok
 }
 
-func renderMarkdown(filePath string) (string, error) {
-	data, err := os.ReadFile(filePath)
-	if err != nil {
-		return "", err
-	}
-	return html.EscapeString(string(data)), nil
-}
-
-func renderPage(content, filePath string) string {
+// renderMarkdownPage is the shell of a Markdown preview: frontend/src/main.ts
+// fetches the file's source from `raw` and renders it into #content, again on
+// each change.
+func renderMarkdownPage(filePath string) string {
 	title := filepath.Base(filePath)
 	return fmt.Sprintf(`<!DOCTYPE html>
 <html>
@@ -105,34 +107,13 @@ func renderPage(content, filePath string) string {
 <title>%s</title>
 <link rel="stylesheet" href="deepscape://theme.css">
 <link rel="stylesheet" href="deepscape://default.css">
-<style>
-* { margin: 0; padding: 0; box-sizing: border-box; }
-body { background: var(--deepscape-bg); color: var(--deepscape-fg); }
-pre {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 13px;
-  line-height: 1.5;
-  padding: 16px;
-  white-space: pre-wrap;
-  word-wrap: break-word;
-}
-</style>
+<link rel="stylesheet" href="../static/markdown.css">
 </head>
 <body>
-<pre id="content">%s</pre>
-<script>
-window.addEventListener('message', function(e) {
-  // The tab's args changed: reload on them (see pluginkit.ArgsChanged).
-  if (e.data && e.data.type === 'args') { location.replace('?' + e.data.query); return; }
-  if (e.data && e.data.type === 'fetch' && e.data.url) {
-    fetch(e.data.url).then(r => r.text()).then(t => {
-      document.getElementById("content").innerHTML = t;
-    });
-  }
-});
-</script>
+<article id="content" class="markdown-body"></article>
+<script src="../static/markdown.js"></script>
 </body>
-</html>`, html.EscapeString(title), content)
+</html>`, html.EscapeString(title))
 }
 
 func renderHTMLPage(filePath string) string {
@@ -229,10 +210,20 @@ body {
 </html>`, html.EscapeString(title), html.EscapeString(ext))
 }
 
+// Routes, all under /<token>/:
+//
+//	static/<file>    the Markdown renderer's script and stylesheet
+//	<uuid>/?<args>   the app's tab
+//	<uuid>/raw       the previewed file's source
+//	<uuid>/<path>    a file beside the previewed one (its images, scripts, styles)
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	uuid, sub, ok := pluginkit.SplitPath(r, s.token)
 	if !ok {
 		http.NotFound(w, r)
+		return
+	}
+	if uuid == "static" {
+		pluginkit.ServeEmbedded(w, r, frontendFS, "frontend/dist", sub)
 		return
 	}
 
@@ -267,14 +258,7 @@ func (s *server) handlePage(w http.ResponseWriter, r *http.Request, uuid string)
 		fmt.Fprint(w, renderHTMLPage(filePath))
 		return
 	}
-
-	content, err := renderMarkdown(filePath)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	fmt.Fprint(w, renderPage(content, filePath))
+	fmt.Fprint(w, renderMarkdownPage(filePath))
 }
 
 func (s *server) handleRaw(w http.ResponseWriter, r *http.Request, uuid string) {
@@ -284,25 +268,21 @@ func (s *server) handleRaw(w http.ResponseWriter, r *http.Request, uuid string) 
 		return
 	}
 
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-
-	if isHTMLFile(filePath) {
-		data, err := os.ReadFile(filePath)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		fmt.Fprint(w, string(data))
-		return
-	}
-
-	content, err := renderMarkdown(filePath)
+	data, err := os.ReadFile(filePath)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	fmt.Fprint(w, content)
+
+	// An HTML file is the page of the preview's iframe; a Markdown file's
+	// source is rendered by the page's script.
+	contentType := "text/markdown; charset=utf-8"
+	if isHTMLFile(filePath) {
+		contentType = "text/html; charset=utf-8"
+	}
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Cache-Control", "no-store")
+	w.Write(data)
 }
 
 func (s *server) handleFile(w http.ResponseWriter, r *http.Request, uuid, sub string) {
@@ -312,7 +292,7 @@ func (s *server) handleFile(w http.ResponseWriter, r *http.Request, uuid, sub st
 		return
 	}
 
-	// Resolve the requested path relative to the HTML file's directory.
+	// Resolve the requested path relative to the previewed file's directory.
 	baseDir := filepath.Dir(filePath)
 	requested := filepath.Join(baseDir, sub)
 
