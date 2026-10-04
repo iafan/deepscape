@@ -38,6 +38,10 @@ struct PaneTreeView: View {
             PaneView(group: group, store: store, projectDir: projectDir,
                      windowController: windowController, inheritedScheme: inheritedScheme,
                      isTopLevel: isTopLevel)
+                // One view per group. Switching an outer tab between two group-holding tabs
+                // sits the new group in the same structural slot, and a reused view would carry
+                // the old group's measured @State (`tabsContentLength`) over to it.
+                .id(group.id)
         case .split(let split):
             // The split's dividers follow the inherited theme (the global style at the
             // root), so a themed subtree's gaps match its panes.
@@ -422,7 +426,7 @@ struct PaneView: View, ThemeResolvingHost {
             .background(toolbarTheme.bg)
             // Report this pane's window-relative frame so keyboard navigation can treat
             // panes like windows (converted to screen coords live, at navigation time).
-            .background(PaneFrameReporter {
+            .background(PaneFrameReporter(owner: group.id) {
                 group.frameInWindow = $0
                 group.frameInWindowChanged.send($0)
             })
@@ -621,7 +625,7 @@ struct PaneView: View, ThemeResolvingHost {
         }
         // Report this pane's content region (window-relative) so a tab-content split
         // preview can highlight exactly the area it will subdivide.
-        .background(PaneFrameReporter { group.contentFrameInWindow = $0 })
+        .background(PaneFrameReporter(owner: group.id) { group.contentFrameInWindow = $0 })
     }
 
     private var tabStrip: some View {
@@ -734,25 +738,42 @@ private struct RoundedPaneClip: ViewModifier {
 /// Reports its frame in its window's base coordinate system whenever it lays out
 /// or its window changes. Window-relative (not screen) so it stays valid across
 /// window moves — callers convert to screen coords live via `window.convertToScreen`.
+///
+/// `owner` identifies what the frame is reported for, for a reporter SwiftUI can reuse across
+/// owners (a `PaneView` slot rendering another `TabGroup`). A new owner is re-reported even
+/// when the frame is unchanged, which the frame dedup would otherwise skip — leaving it
+/// unmeasured, so `WindowController.pane(at:)` can't find it for focus-follows-click.
 struct PaneFrameReporter: NSViewRepresentable {
+    var owner: AnyHashable? = nil
     let onFrame: (CGRect) -> Void
 
     func makeNSView(context: Context) -> NSView {
-        FrameReportingView(onFrame: onFrame)
+        FrameReportingView(owner: owner, onFrame: onFrame)
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
-        (nsView as? FrameReportingView)?.onFrame = onFrame
+        guard let view = nsView as? FrameReportingView else { return }
+        view.onFrame = onFrame
+        view.setOwner(owner)
     }
 
     private final class FrameReportingView: NSView {
         var onFrame: (CGRect) -> Void
+        private var owner: AnyHashable?
         private var lastReported: CGRect = .zero
         private var resizeObserver: NSObjectProtocol?
 
-        init(onFrame: @escaping (CGRect) -> Void) {
+        init(owner: AnyHashable?, onFrame: @escaping (CGRect) -> Void) {
+            self.owner = owner
             self.onFrame = onFrame
             super.init(frame: .zero)
+        }
+
+        func setOwner(_ newOwner: AnyHashable?) {
+            guard newOwner != owner else { return }
+            owner = newOwner
+            lastReported = .zero
+            report()
         }
 
         @available(*, unavailable)

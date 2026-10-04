@@ -149,11 +149,15 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         guard let surfaceID = SurfaceRegistry.shared.surfaceID(containing: view) else { return true }
         // A surface none of this window's tabs holds — an app's owned pane parked out of sight
         // here (`OwnedPaneParking`) — never takes focus: keys would drive a page nobody sees.
-        guard let group = tabLocation(forSurface: surfaceID)?.group else { return false }
+        guard let group = tabLocation(forSurface: surfaceID)?.group else {
+            sessionLog("WindowController: refused first responder for \(type(of: view)) — no tab holds surface \(surfaceID.uuidString.prefix(4))")
+            return false
+        }
         guard group.id != activeGroupID else { return true }
         // Tab / Shift-Tab walking the window's key-view loop into a neighboring pane.
-        guard let event = NSApp.currentEvent, event.type == .keyDown else { return false }
-        return event.keyCode == 48
+        if let event = NSApp.currentEvent, event.type == .keyDown, event.keyCode == 48 { return true }
+        sessionLog("WindowController: refused first responder for \(type(of: view)) — its pane \(group.selectedTab?.displayTitle ?? "?") isn't active (frame \(group.frameInWindow))")
+        return false
     }
 
     /// Make the pane holding the window's new first responder the active one, so the highlight

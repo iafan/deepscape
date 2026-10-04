@@ -250,7 +250,6 @@ class DeepscapeWindow: NSWindow {
     override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
         let controller = WindowController.allControllers.first(where: { $0.window === self })
         if let view = responder as? NSView, let controller, !controller.admitsFirstResponder(view) {
-            sessionLog("DeepscapeWindow: refused first responder for \(type(of: view)) — its pane isn't active")
             return false
         }
         let changed = super.makeFirstResponder(responder)
