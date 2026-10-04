@@ -277,6 +277,9 @@
   /* Code */
   --deepscape-code-font: var(--deepscape-font-{{typography.codeFont}}), var(--deepscape-font-regular);
   --deepscape-code-size: {{typography.codeSize}};
+  /* The font size of code: the mono base size scaled by codeSize, as the
+     heading and paragraph sizes scale their base. */
+  --deepscape-code-font-size: calc(var(--deepscape-font-size-mono) * var(--deepscape-code-size));
   --deepscape-code-line-height: {{typography.codeLineHeight}};
   --deepscape-code-weight: {{typography.codeWeight}};
   --deepscape-code-margin-top: {{typography.codeMarginTop}}em;

@@ -66,7 +66,7 @@ a { color: var(--deepscape-link); text-decoration: underline; cursor: pointer; }
 
 code {
   font-family: var(--deepscape-code-font);
-  font-size: var(--deepscape-font-size-mono);
+  font-size: var(--deepscape-code-font-size);
   padding: 1px 5px;
   border-radius: 4px;
   background: var(--deepscape-inline-code-bg);
@@ -82,7 +82,7 @@ pre {
   padding: 14px 16px;
   overflow-x: auto;
   font-family: var(--deepscape-code-font);
-  font-size: var(--deepscape-font-size-mono);
+  font-size: var(--deepscape-code-font-size);
   font-weight: var(--deepscape-code-weight);
   line-height: var(--deepscape-code-line-height);
   color: var(--deepscape-syntax-variable);
