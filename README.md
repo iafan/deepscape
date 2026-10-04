@@ -2,9 +2,9 @@
 
 **Multitask like a Pro.**
 
-<a href="https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/main.png"><img src="https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/main-thumb.png" alt="A Deepscape window with browser and terminal panes tiled side by side"></a>
+<a href="https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/main.webp"><img src="https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/main-thumb.webp" alt="A Deepscape window with browser and terminal panes tiled side by side"></a>
 
-More screenshots: [Theme preview](https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/theme-preview.png) · [Settings](https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/settings.png) · [Hacker News app (light theme)](https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/hacker-news.png)
+More screenshots: [Theme preview](https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/theme-preview.webp) · [Settings](https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/settings.webp) · [Hacker News app (light theme)](https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/hacker-news.webp)
 
 Deepscape is a layout manager + browser + terminal emulator for macOS that helps you organize any kind of work.
 
