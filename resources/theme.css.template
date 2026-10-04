@@ -275,7 +275,7 @@
   --deepscape-paragraph-margin-bottom: {{typography.paragraphMarginBottom}}em;
 
   /* Code */
-  --deepscape-code-font: var(--deepscape-font-{{typography.codeFont}});
+  --deepscape-code-font: var(--deepscape-font-{{typography.codeFont}}), var(--deepscape-font-regular);
   --deepscape-code-size: {{typography.codeSize}};
   --deepscape-code-line-height: {{typography.codeLineHeight}};
   --deepscape-code-weight: {{typography.codeWeight}};

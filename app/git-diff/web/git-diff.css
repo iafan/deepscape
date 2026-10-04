@@ -117,10 +117,10 @@ button {
 
 /* ── Diff ─────────────────────────────────────────────────── */
 
-/* The diff is set like the terminal: its font, size, weight and line height. */
+/* The diff is set in the theme's code font, at the terminal's size, weight and line height. */
 .lines {
   padding: 0.25rem 0 2rem;
-  font-family: var(--deepscape-font-mono, ui-monospace, monospace);
+  font-family: var(--deepscape-code-font);
   font-size: var(--deepscape-terminal-font-size, 13px);
   font-weight: var(--deepscape-terminal-font-weight, normal);
   line-height: var(--deepscape-terminal-line-height, 1.35);
