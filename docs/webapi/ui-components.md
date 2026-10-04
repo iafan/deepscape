@@ -49,6 +49,65 @@ The fields inside a control fire their own native `change` events, and those bub
 you listen for `change` on a control that contains other fields, such as a `<ds-list>`
 whose items hold inputs, check `event.target === control`.
 
+## Navigable list
+
+`<ds-nav-list>` is a list you move through and open items from, like a native app's
+sidebar or a file list: a feed whose stories open in another pane, a folder whose files
+open beside it. Its rows take the theme's selection colors.
+
+```js
+const list = document.querySelector('ds-nav-list');
+list.renderItem = (story) => { /* return the row's content: an element or text */ };
+list.itemKey = (story) => story.id;
+list.value = stories;
+list.addEventListener('open', (e) => {
+  const { item, index, event } = e.detail;
+  // show `item` elsewhere; `event` is the click or keydown that opened it
+  list.current = item.id;
+});
+```
+
+| Member | Meaning |
+|---|---|
+| `value` | The items. A new value keeps the selection on the item with the same key, and drops it when that item is gone. |
+| `renderItem(item)` | Returns a row's content. |
+| `itemKey(item)` | Names an item, so the selection and `current` follow it. Defaults to the item. |
+| `select(index, { scroll })` | Selects a row (`-1` for none) and scrolls it into view unless `scroll` is `false`. |
+| `selectedIndex`, `selectedItem` | The selected row and its item. |
+| `open(index, event)` | Opens a row as a click or Enter does, for a key of the page's own. |
+| `indexOfKey(key)` | The row of the item with that key, or `-1`. |
+| `current` | The key of the item showing elsewhere. Its row keeps a bar at its left edge. |
+
+A click selects a row and opens it. Enter or `o` opens the selected row. `j`/`k` or ↓/↑
+move the selection, and `g`/`G` or Home/End jump to the ends. The keys work while the list
+has focus. With the `page-keys` attribute, they work anywhere in the page except in a text
+field, which suits a page that is mostly the list. Enter on a focused button or link keeps
+its own meaning there. A key the page has already handled
+(`preventDefault`) is left alone, so the page can bind keys of its own.
+
+Each row is an `<li>` with class `selected` while selected and `current` while current. The
+list's own styles never win over a page's, so a page can restyle the rows freely. Inside a
+row, `var(--ds-nav-muted)` is the color for secondary text. It is toned to the selection's
+text color while the row is selected.
+
+## Building elements
+
+`dsEl(tag, attrs, ...children)` creates an element, sets its attributes and appends its
+children in one call:
+
+```js
+dsEl('div', { class: 'story' },
+  dsEl('span', { class: 'title' }, story.title),
+  story.url && dsEl('span', { class: 'domain', title: story.url }, host));
+```
+
+- An attribute whose value is `null`, `undefined` or `false` is left off, and `true` sets it
+  empty (`{ hidden: true }`).
+- A child is a string or a node. A `null` or `false` child is skipped, so either can be
+  written conditionally.
+- Strings are added as text and never parsed as HTML, so content from the network can't
+  inject markup.
+
 ## Layout
 
 - `<ds-settings>` — a settings page's centered column.
@@ -59,6 +118,10 @@ whose items hold inputs, check `event.target === control`.
 - `<ds-save-state>` — a status line. Call `show(text)`, or
   `show(text, { error: true })` to show it in red.
 - `<ds-search>`, `<ds-empty>` — a search field and the "nothing matches" message.
+- `<ds-sticky-header>` — a bar that stays over the top of the page while it scrolls. The
+  page's scroll padding follows the bar's height, so anything scrolled into view stops below
+  the bar instead of under it: a `<ds-nav-list>`'s selected row, a focused field, a
+  `#fragment` link, a Find match. Style its padding, border and layout as you like.
 
 ## Settings pages from a schema
 

@@ -27,11 +27,10 @@ button {
 
 /* ── List ─────────────────────────────────────────────────── */
 
+/* A <ds-sticky-header>, which keeps it over the top of the page. */
 .bar {
-  position: sticky; top: 0; z-index: 1;
   display: flex; align-items: center; gap: 0.8rem;
   padding: 0.65rem 1rem;
-  background: var(--deepscape-bg, #fff);
   border-bottom: 1px solid var(--rule);
 }
 .feeds { display: flex; gap: 0.125rem; flex: 1; overflow: hidden; }
@@ -41,29 +40,16 @@ button {
 .feed:hover { color: var(--deepscape-fg, #222); background: var(--rule); }
 .feed.active { color: var(--deepscape-fg, #222); background: var(--rule); }
 
-.stories { list-style: none; margin: 0; padding: 0.25rem 0; }
-/* A row of the list: a story, or More after them. */
-.row {
-  display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 1rem 0.4rem 0.65rem;
-  cursor: default;
-  border-left: 3px solid transparent;
-  user-select: none; -webkit-user-select: none;
-}
-.row:hover { background: color-mix(in srgb, var(--deepscape-fg, #222) 4%, transparent); }
+.stories > ol { padding: 0.25rem 0; }
+/* A row of the list (a <ds-nav-list>, which draws the selection and the current story's bar):
+   a story, or More after them. Its muted text follows the selection (--ds-nav-muted). */
+.story { display: flex; align-items: center; gap: 0.5rem; }
+.stories :is(.meta, .domain) { color: var(--ds-nav-muted); }
 /* As tall as a story's two lines — its headline and, at 0.82em, its meta line. */
 .more-row {
-  justify-content: center;
+  display: flex; align-items: center; justify-content: center;
   min-height: calc(1.82em * var(--deepscape-paragraph-line-height, 1.65));
-  color: var(--muted);
-}
-/* The selected row takes the theme's selection colors, as a native list does; its muted text
-   stays muted, as the selection's text color toned down. */
-.row.selected {
-  background: var(--deepscape-selection-bg, #3478f6);
-  color: var(--deepscape-selection-fg, #fff);
-}
-.row.selected .meta, .row.selected .domain {
-  color: color-mix(in srgb, var(--deepscape-selection-fg, #fff) 70%, transparent);
+  color: var(--ds-nav-muted);
 }
 /* A story's comment count, as a bubble. Its size follows --busy (0…1, how many comments,
    set by rescale in list.js) — the column is as wide as the largest bubble, so the titles line
@@ -71,7 +57,7 @@ button {
    paint), its opacity runs from 100% (--cool 0: a comment within the last minute) to 30%
    (--cool 1: quiet for 12 hours), and until then it's a neutral tint. The count is in the
    background color (--paper), as if cut out of the bubble. A selected row swaps in the
-   selection's colors; the open story's bubble is solid in them (.story.current). */
+   selection's colors; the open story's bubble is solid in them (li.current). */
 .bubble {
   --busy: 0;
   --cool: 1;
@@ -94,17 +80,13 @@ button {
   background: color-mix(in srgb, var(--ink) calc(100% - var(--cool) * 70%), transparent);
   color: var(--paper);
 }
-.row.selected .bubble {
+.stories li.selected .bubble {
   --ink: var(--deepscape-selection-fg, #fff);
   --paper: var(--deepscape-selection-bg, #3478f6);
 }
-/* The open story's bar and bubble — they mark the story showing in the other panes. The bar
-   is in the selection color, or in the selection's text color while the row is selected, so
-   it stays visible against the selection. The bubble is solid in the selection colors once
-   the selection moves on. */
-.story.current { border-left-color: var(--deepscape-selection-bg, #3478f6); }
-.story.current.selected { border-left-color: var(--deepscape-selection-fg, #fff); }
-.story.current:not(.selected) .bubble {
+/* The open story's bubble, solid in the selection colors once the selection moves on, like
+   the bar the list draws at its row's edge. */
+.stories li.current:not(.selected) .bubble {
   background: var(--deepscape-selection-bg, #3478f6);
   color: var(--deepscape-selection-fg, #fff);
 }

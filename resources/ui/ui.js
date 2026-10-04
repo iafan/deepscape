@@ -388,6 +388,43 @@ _styles.textContent = `
   }
   ds-list .handle svg { width: 10px; height: 14px; }
 
+  /* ds-nav-list — rows in the theme's selection colors, as a native list's. Every rule is
+     wrapped in :where(), so a page's own row styles win whatever their specificity. A row's
+     muted text uses --ds-nav-muted, which the selection tones to its own text color. The
+     current row (the one showing elsewhere) keeps a bar at its left edge, drawn in the
+     selection's text color while selected so it stays visible against the selection. */
+  :where(ds-nav-list) { display: block; }
+  :where(ds-nav-list:focus) { outline: none; }
+  :where(ds-nav-list > ol) { margin: 0; padding: 0; list-style: none; }
+  :where(ds-nav-list > ol > li) {
+    --ds-nav-muted: var(--deepscape-text-secondary);
+    padding: 0.4rem 1rem 0.4rem 0.65rem;
+    border-left: 3px solid transparent;
+    cursor: default;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  :where(ds-nav-list > ol > li:hover) {
+    background: color-mix(in srgb, var(--deepscape-fg) 4%, transparent);
+  }
+  :where(ds-nav-list > ol > li.selected) {
+    --ds-nav-muted: color-mix(in srgb, var(--deepscape-selection-fg) 70%, transparent);
+    background: var(--deepscape-selection-bg);
+    color: var(--deepscape-selection-fg);
+  }
+  :where(ds-nav-list > ol > li.current) { border-left-color: var(--deepscape-selection-bg); }
+  :where(ds-nav-list > ol > li.current.selected) { border-left-color: var(--deepscape-selection-fg); }
+
+  /* ds-sticky-header — a bar that stays over the top of the page while it scrolls. Wrapped in
+     :where() like ds-nav-list, so a page's own bar styles win. */
+  :where(ds-sticky-header) {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--deepscape-bg);
+  }
+
   /* ds-save-state */
   ds-save-state { font-size: 11px; color: var(--deepscape-text-secondary); }
   ds-save-state[error] { color: var(--deepscape-terminal-red); }
@@ -406,6 +443,23 @@ _styles.textContent = `
   ds-empty[visible] { display: block; }
 `;
 document.head.appendChild(_styles);
+
+// --- dsEl ---
+
+// Builds an element: `dsEl('a', { class: 'title', href }, 'text', child…)`. An attribute
+// whose value is null, undefined or false is left off, and true sets it empty; a null or
+// false child is skipped, so either can be written conditionally. Text is set as text, never
+// parsed as HTML, so content from the network can't inject markup.
+function dsEl(tag, attrs, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs || {})) {
+    if (value != null && value !== false) node.setAttribute(key, value === true ? '' : value);
+  }
+  for (const child of children) {
+    if (child != null && child !== false) node.append(child);
+  }
+  return node;
+}
 
 // --- dsSafeHTML ---
 
@@ -983,6 +1037,155 @@ const _HANDLE_ICON = '<svg viewBox="0 0 10 14" fill="currentColor" aria-hidden="
   + [2, 7, 12].map((y) => `<circle cx="2.5" cy="${y}" r="1.3"/><circle cx="7.5" cy="${y}" r="1.3"/>`).join('')
   + '</svg>';
 customElements.define('ds-list', DsList);
+
+// --- <ds-nav-list> ---
+
+// A list driven like a native one: a click or the keys select a row, and opening it — a
+// click, Enter or `o` — dispatches `open` with `{ item, index, event }` in its detail, for
+// the page to act on (show the item in another pane, enter a folder). `event` is the click
+// or keydown, so the page can tell a modified click apart. Each row holds what
+// `renderItem(item)` returns; `itemKey(item)` names an item (its id, its path) for the
+// selection and `current` to follow across a new value.
+//
+// Keys: j/k or ↓/↑ move the selection, g/G or Home/End jump to the ends. They reach the list
+// while it has focus, or anywhere in the page with the `page-keys` attribute — for a page
+// that is the list — except in a text field, and Enter on a focused button or link, which
+// keeps its own meaning. A key already handled (preventDefault) before it reaches the list is
+// left alone.
+class DsNavList extends HTMLElement {
+  constructor() {
+    super();
+    this._items = [];
+    this._selected = -1;
+    this._current = null;
+    this.renderItem = (item) => document.createTextNode(String(item));
+    this.itemKey = (item) => item;
+    this._onKey = (e) => this._key(e);
+  }
+
+  connectedCallback() {
+    if (!this._list) {
+      this._list = document.createElement('ol');
+      this.prepend(this._list);
+      this._list.addEventListener('click', (e) => {
+        const li = e.target.closest('li');
+        if (!li || li.parentElement !== this._list || e.button !== 0) return;
+        const index = this._indexOf(li);
+        this.select(index, { scroll: false });
+        this.open(index, e);
+      });
+      this._render();
+    }
+    if (!this.hasAttribute('page-keys') && !this.hasAttribute('tabindex')) this.tabIndex = 0;
+    (this.hasAttribute('page-keys') ? document : this).addEventListener('keydown', this._onKey);
+  }
+
+  disconnectedCallback() {
+    document.removeEventListener('keydown', this._onKey);
+    this.removeEventListener('keydown', this._onKey);
+  }
+
+  get value() { return [...this._items]; }
+  // A new value keeps the selection on the item with the same key, wherever it moved, and
+  // drops it when that item is gone.
+  set value(items) {
+    const key = this.selectedItem === undefined ? undefined : this.itemKey(this.selectedItem);
+    this._items = [...(items || [])];
+    this._selected = key === undefined ? -1 : this.indexOfKey(key);
+    this._render();
+  }
+
+  get selectedIndex() { return this._selected; }
+  get selectedItem() { return this._items[this._selected]; }
+
+  indexOfKey(key) {
+    return this._items.findIndex((item) => this.itemKey(item) === key);
+  }
+
+  // Selects row `index` (-1 for none), scrolling it into view unless `scroll` is false.
+  select(index, { scroll = true } = {}) {
+    if (index < -1 || index >= this._items.length) return;
+    this._rowAt(this._selected)?.classList.remove('selected');
+    this._selected = index;
+    const li = this._rowAt(index);
+    if (!li) return;
+    li.classList.add('selected');
+    if (scroll) li.scrollIntoView({ block: 'nearest' });
+  }
+
+  // The key of the item showing elsewhere, marked by the bar at its row's edge; null for none.
+  get current() { return this._current; }
+  set current(key) {
+    this._current = key;
+    if (!this._list) return;
+    for (const li of this._list.children) {
+      li.classList.toggle('current', key != null && this.itemKey(this._items[this._indexOf(li)]) === key);
+    }
+  }
+
+  _render() {
+    if (!this._list) return;
+    this._list.replaceChildren(...this._items.map((item, i) => this._row(item, i)));
+  }
+
+  _row(item, index) {
+    const li = document.createElement('li');
+    if (index === this._selected) li.classList.add('selected');
+    if (this._current != null && this.itemKey(item) === this._current) li.classList.add('current');
+    li.append(this.renderItem(item));
+    return li;
+  }
+
+  _rowAt(index) { return index >= 0 && this._list ? this._list.children[index] : undefined; }
+  _indexOf(li) { return Array.prototype.indexOf.call(this._list.children, li); }
+
+  // Opens row `index` as a click or Enter does: dispatches `open` for it. `event` is what
+  // opened it, passed on in the detail.
+  open(index, event) {
+    const item = this._items[index];
+    if (item === undefined) return;
+    this.dispatchEvent(new CustomEvent('open', { detail: { item, index, event } }));
+  }
+
+  _key(e) {
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+    if (e.key === 'Enter' && e.target.closest?.('button, a[href], summary')) return;
+    const last = this._items.length - 1;
+    switch (e.key) {
+      case 'j': case 'ArrowDown': this.select(Math.min(last, this._selected + 1)); break;
+      case 'k': case 'ArrowUp': this.select(Math.max(0, this._selected - 1)); break;
+      case 'g': case 'Home': this.select(Math.min(0, last)); break;
+      case 'G': case 'End': this.select(last); break;
+      case 'Enter': case 'o': this.open(this._selected, e); break;
+      default: return;
+    }
+    e.preventDefault();
+  }
+}
+customElements.define('ds-nav-list', DsNavList);
+
+// --- <ds-sticky-header> ---
+
+// A bar stuck to the top of the page, and the page told so: the scrolling element's
+// scroll-padding-top follows the bar's height, so whatever the page scrolls into view — a
+// list's selected row, a focused field, a #fragment, a Find match — stops below the bar
+// rather than under it. The height is watched, since the theme's font size and wrapping set it.
+class DsStickyHeader extends HTMLElement {
+  connectedCallback() {
+    if (!this.hasAttribute('role')) this.setAttribute('role', 'banner');
+    this._observer = new ResizeObserver(() => {
+      document.scrollingElement.style.scrollPaddingTop = `${this.offsetHeight}px`;
+    });
+    this._observer.observe(this);
+  }
+
+  disconnectedCallback() {
+    this._observer.disconnect();
+    document.scrollingElement.style.scrollPaddingTop = '';
+  }
+}
+customElements.define('ds-sticky-header', DsStickyHeader);
 
 // --- <ds-save-state> ---
 

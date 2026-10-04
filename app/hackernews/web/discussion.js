@@ -2,7 +2,8 @@
 // collapsible. Links — the title, "on Hacker News", links inside comments — open into the
 // article pane (hn.openArticle), leaving this one on the discussion.
 (() => {
-  const { cfg, el } = hn;
+  const { cfg } = hn;
+  const el = dsEl;
   const app = document.getElementById('app');
 
   // Comment and story text is HTML written by strangers, and this page may open panes, so

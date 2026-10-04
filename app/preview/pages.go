@@ -1,0 +1,135 @@
+package main
+
+import (
+	"fmt"
+	"html"
+	"os"
+	"path/filepath"
+)
+
+// pageFor builds the page that previews a file: a frame for the formats WebKit shows
+// itself, and otherwise a shell whose `data-view` picks the frontend view that fills it
+// (frontend/src/main.ts).
+func pageFor(filePath string) string {
+	name := filepath.Base(filePath)
+	k, err := kindOf(filePath)
+	switch {
+	case err != nil:
+		return viewPage(name, "notice", noticeContent("Can\u2019t open "+name, err.Error()))
+	case k == kindHTML || k == kindPDF:
+		return framePage(name)
+	case k == kindMarkdown:
+		return viewPage(name, "markdown", `<article id="content" class="markdown-body"></article>`)
+	case k == kindImage:
+		return viewPage(name, "image", `<main id="content" class="image-view"><img src="raw" alt=""></main>`)
+	case k == kindText:
+		return viewPage(name, "code", `<main id="content"></main>`)
+	default:
+		size := ""
+		if info, err := os.Stat(filePath); err == nil {
+			size = formatSize(info.Size())
+		}
+		return viewPage(name, "notice", noticeContent(name, "Binary file \u00b7 "+size))
+	}
+}
+
+// viewPage is the shell of a frontend view: the theme, the views' stylesheet and script,
+// and `content`, the element the view fills (#content).
+func viewPage(name, view, content string) string {
+	return fmt.Sprintf(`<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>%s</title>
+<link rel="stylesheet" href="deepscape://theme.css">
+<link rel="stylesheet" href="deepscape://default.css">
+<link rel="stylesheet" href="../static/preview.css">
+</head>
+<body data-view="%s" data-name="%s">
+%s
+<script src="../static/preview.js"></script>
+</body>
+</html>`, html.EscapeString(name), view, html.EscapeString(name), content)
+}
+
+// framePage shows the file in a frame — an HTML page as is, a PDF in WebKit's viewer — and
+// on each change loads it again into a second frame, swapped in once loaded with the
+// scroll position carried over, so a live reload doesn't flash.
+func framePage(name string) string {
+	return fmt.Sprintf(`<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>%s</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { width: 100vw; height: 100vh; overflow: hidden; background: transparent; }
+iframe {
+  position: absolute; top: 0; left: 0;
+  width: 100%%; height: 100%%;
+  border: none; background: transparent; color-scheme: normal;
+}
+.hidden { visibility: hidden; }
+</style>
+</head>
+<body>
+<iframe id="f0" src="raw"></iframe>
+<iframe id="f1" class="hidden"></iframe>
+<script>
+(function() {
+  var frames = [document.getElementById("f0"), document.getElementById("f1")];
+  var active = 0;
+  var loading = false;
+
+  window.addEventListener('message', function(e) {
+    // The tab's args changed: reload on them (see pluginkit.ArgsChanged).
+    if (e.data && e.data.type === 'args') { location.replace('?' + e.data.query); return; }
+    if (!(e.data && e.data.type === 'fetch' && e.data.url)) return;
+    if (loading) return;
+    loading = true;
+    var next = 1 - active;
+    var nextFrame = frames[next];
+    nextFrame.onload = function() {
+      nextFrame.onload = null;
+      try {
+        var oldDoc = frames[active].contentDocument.documentElement;
+        var newDoc = nextFrame.contentDocument.documentElement;
+        newDoc.scrollTop = oldDoc.scrollTop;
+        newDoc.scrollLeft = oldDoc.scrollLeft;
+      } catch(e) {}
+      frames[active].classList.add("hidden");
+      nextFrame.classList.remove("hidden");
+      active = next;
+      loading = false;
+    };
+    var url = e.data.url;
+    if (nextFrame.contentWindow && nextFrame.contentWindow.location.pathname.endsWith("/" + url)) {
+      nextFrame.contentWindow.location.reload();
+    } else {
+      nextFrame.src = url;
+    }
+  });
+})();
+</script>
+</body>
+</html>`, html.EscapeString(name))
+}
+
+func noticeContent(title, detail string) string {
+	return fmt.Sprintf(`<main id="content" class="notice-view"><div><strong>%s</strong>%s</div></main>`,
+		html.EscapeString(title), html.EscapeString(detail))
+}
+
+// formatSize spells a size in the decimal units Finder uses: 1 KB is 1000 bytes.
+func formatSize(n int64) string {
+	switch {
+	case n < 1000:
+		return fmt.Sprintf("%d bytes", n)
+	case n < 1000_000:
+		return fmt.Sprintf("%.0f KB", float64(n)/1000)
+	case n < 1000_000_000:
+		return fmt.Sprintf("%.1f MB", float64(n)/1000_000)
+	default:
+		return fmt.Sprintf("%.1f GB", float64(n)/1000_000_000)
+	}
+}

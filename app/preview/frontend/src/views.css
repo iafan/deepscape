@@ -1,0 +1,76 @@
+/* The views other than Markdown (markdown.css): source code, an image, and a notice for a
+   file there's nothing to show of. In theme variables, like the rest. */
+
+/* ── Source code ────────────────────────────────────────────── */
+
+/* The line numbers and the source, side by side in the code font. Lines don't wrap, so a
+   line number always faces its line; a long line scrolls the page sideways. */
+.code-view {
+  display: flex;
+  min-width: max-content;
+  font-family: var(--deepscape-code-font);
+  font-size: var(--deepscape-code-font-size);
+  font-weight: var(--deepscape-code-weight);
+  line-height: var(--deepscape-code-line-height);
+}
+
+/* default.css draws a pre as a code block; here the whole page is the code. */
+.code-view pre {
+  margin: 0;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  overflow: visible;
+  tab-size: 4;
+}
+
+.code-view .gutter {
+  position: sticky;
+  left: 0;
+  padding-right: 12px;
+  text-align: right;
+  color: var(--deepscape-text-secondary);
+  opacity: 0.6;
+  background: var(--deepscape-bg);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.code-view .source { color: var(--deepscape-syntax-variable); }
+
+.truncated {
+  margin: 0 16px 16px;
+  color: var(--deepscape-text-secondary);
+  font-size: 0.9em;
+}
+
+/* ── Image ──────────────────────────────────────────────────── */
+
+/* Fitted to the pane, never enlarged past its own size. */
+.image-view {
+  display: grid;
+  place-items: center;
+  height: 100vh;
+  padding: 16px;
+}
+
+.image-view img {
+  max-width: 100%;
+  max-height: calc(100vh - 32px);
+  object-fit: contain;
+}
+
+/* ── Notice ─────────────────────────────────────────────────── */
+
+.notice-view {
+  display: grid;
+  place-items: center;
+  height: 100vh;
+  padding: 16px;
+  text-align: center;
+  color: var(--deepscape-text-secondary);
+}
+
+.notice-view strong { display: block; color: var(--deepscape-fg); font-weight: 500; }

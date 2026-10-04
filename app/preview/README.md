@@ -1,6 +1,14 @@
 # Preview
 
-Previews an HTML or Markdown file in a Deepscape tab and live-reloads it when the file, or a file its `watch` globs match, changes. HTML is shown as is; Markdown is rendered with marked — GitHub-flavored, with syntax highlighting, frontmatter tables, ASCII trees and Mermaid flowcharts — and styled by the Deepscape theme (`deepscape://theme.css`, `deepscape://default.css`). The Go server embeds the compiled renderer into a single binary.
+Previews a file in a Deepscape tab and live-reloads it when the file, or a file its `watch` globs match, changes. All in the Deepscape theme (`deepscape://theme.css`, `deepscape://default.css`):
+
+- **Markdown** (`.md`) is rendered with marked — GitHub-flavored, with syntax highlighting, frontmatter tables, ASCII trees and Mermaid flowcharts.
+- **HTML** is shown as is, and a **PDF** in WebKit's viewer.
+- **Images** (PNG, JPEG, GIF, WebP, SVG, HEIC, AVIF, …) are fitted to the pane.
+- **Any other text file** is shown as source with line numbers, highlighted by highlight.js in the language its extension names. A file over 4 MB shows its first 4 MB; one over 500 KB isn't highlighted.
+- **A binary file** — one whose first 8 KB hold a NUL byte — shows its size.
+
+The Go server embeds the compiled views (`frontend/`) into a single binary. `kinds.go` decides how a file is shown, `pages.go` builds its page, and the frontend view the page names fills it in (`frontend/src/main.ts`).
 
 ## Build
 

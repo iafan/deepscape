@@ -8,7 +8,7 @@
             "type": "path",
             "required": true,
             "placeholder": "README.md",
-            "help": "HTML or Markdown file to render"
+            "help": "Any file: Markdown and HTML render, source is highlighted, images and PDFs show as is"
         },
         {
             "key": "watch",

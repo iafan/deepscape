@@ -1,0 +1,78 @@
+/* Colors and fonts come from Deepscape's theme (deepscape://theme.css, default.css), and the
+   sticky bar and the rows' selection from <ds-sticky-header> and <ds-nav-list>
+   (deepscape://ui/ui.js). 1rem is the theme's base font
+   size, so spacing and sizes in rem follow it. */
+html { font-size: var(--deepscape-font-size-regular, 16px); }
+:root {
+  --rule: color-mix(in srgb, var(--deepscape-fg, #222) 12%, transparent);
+}
+body {
+  margin: 0;
+  background: var(--deepscape-bg, #fff); color: var(--deepscape-fg, #222);
+}
+button {
+  font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer;
+}
+.status { margin: 1em 1rem; color: var(--deepscape-text-secondary, #888); }
+.status[hidden] { display: none; }
+
+/* The folder being left, while the one entered loads. */
+#files { transition: opacity 0.15s; }
+#files.stale { opacity: 0.5; }
+
+/* The path from the root to the folder shown, in a <ds-sticky-header>; each folder on it is a
+   button that goes there. */
+.bar {
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid var(--rule);
+}
+.crumbs {
+  display: flex; align-items: center; gap: 0.125rem;
+  overflow: hidden; white-space: nowrap;
+  font-size: 0.9em;
+}
+.crumb {
+  padding: 0.125rem 0.4rem; border-radius: 0.4rem;
+  color: var(--deepscape-text-secondary, #888);
+  overflow: hidden; text-overflow: ellipsis;
+}
+.crumb:hover { color: var(--deepscape-fg, #222); background: var(--rule); }
+.crumb:last-child { color: var(--deepscape-fg, #222); font-weight: 500; flex: none; }
+.crumb-sep { color: var(--deepscape-text-secondary, #888); opacity: 0.6; }
+
+/* A row: a folder's icon or a file's size dot, the entry's name, its size and modification
+   time, then a chevron on a folder, which opens into the list rather than beside it. */
+#files li { padding: 0.3rem 1rem 0.3rem 0.65rem; }
+.entry { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.icon { flex: none; width: 1.1rem; height: 1.1rem; color: var(--ds-nav-muted); }
+/* A folder's icon in the link color and its name in the heading color, so the folders above
+   the files read as their own group; a selected row's take the selection's text color. */
+.folder .icon { color: var(--deepscape-link, #3478f6); }
+.folder .name { color: var(--deepscape-heading, #222); }
+#files li.selected :is(.icon, .name) { color: inherit; }
+/* A file's dot, in the icon's column: its size follows --busy (0…1, the file's size against
+   the folder's other files, set by sizeDot in browser.js), up to the column's width. It's the
+   row's text color, from 20% opaque for the smallest up to 50% for the largest, so the files
+   that take the most space stand out the most. */
+.dot { display: grid; place-items: center; color: inherit; }
+.dot::before {
+  --min-opacity: 0.2;
+  --max-opacity: 0.5;
+  --size: calc(0.3rem + var(--busy, 0.5) * 0.8rem);
+  content: '';
+  width: var(--size); height: var(--size);
+  border-radius: 50%;
+  background: currentColor;
+  opacity: calc(var(--min-opacity) + var(--busy, 0.5) * (var(--max-opacity) - var(--min-opacity)));
+}
+.name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link .name { font-style: italic; }
+.parent .name { color: var(--ds-nav-muted); }
+.hidden-entry { opacity: 0.6; }
+.meta {
+  flex: none; display: flex; gap: 1rem;
+  font-size: 0.82em; color: var(--ds-nav-muted); font-variant-numeric: tabular-nums;
+}
+.size { min-width: 4.5em; text-align: right; }
+.modified { min-width: 9.5em; text-align: right; }
+.chevron { flex: none; width: 0.75rem; color: var(--ds-nav-muted); text-align: center; }

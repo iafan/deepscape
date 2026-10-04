@@ -109,50 +109,6 @@
   height: auto;
 }
 
-/* ── Syntax highlighting: highlight.js classes in the theme's syntax colors ── */
-
-.hljs-comment,
-.hljs-quote { color: var(--deepscape-syntax-comment); font-style: italic; }
-.hljs-keyword,
-.hljs-selector-tag,
-.hljs-doctag { color: var(--deepscape-syntax-keyword); }
-.hljs-string,
-.hljs-char { color: var(--deepscape-syntax-string); }
-.hljs-regexp { color: var(--deepscape-syntax-regex); }
-.hljs-number { color: var(--deepscape-syntax-number); }
-.hljs-literal,
-.hljs-symbol,
-.hljs-bullet { color: var(--deepscape-syntax-constant); }
-.hljs-variable,
-.hljs-template-variable,
-.hljs-subst { color: var(--deepscape-syntax-variable); }
-.hljs-attr,
-.hljs-attribute,
-.hljs-selector-attr,
-.hljs-selector-pseudo { color: var(--deepscape-syntax-attribute); }
-.hljs-property { color: var(--deepscape-syntax-property); }
-.hljs-built_in { color: var(--deepscape-syntax-builtin); }
-.hljs-type,
-.hljs-title.class_,
-.hljs-class .hljs-title { color: var(--deepscape-syntax-type); }
-.hljs-title,
-.hljs-title.function_,
-.hljs-function .hljs-title { color: var(--deepscape-syntax-function); }
-.hljs-params { color: var(--deepscape-syntax-parameter); }
-.hljs-name,
-.hljs-tag,
-.hljs-selector-id,
-.hljs-selector-class { color: var(--deepscape-syntax-tag); }
-.hljs-meta { color: var(--deepscape-syntax-label); }
-.hljs-operator { color: var(--deepscape-syntax-operator); }
-.hljs-punctuation { color: var(--deepscape-syntax-punctuation); }
-.hljs-section { color: var(--deepscape-heading); font-weight: 600; }
-.hljs-link { color: var(--deepscape-link); }
-.hljs-addition { color: var(--deepscape-terminal-green); }
-.hljs-deletion { color: var(--deepscape-terminal-red); }
-.hljs-emphasis { font-style: italic; }
-.hljs-strong { font-weight: 600; }
-
 /* ── Flowcharts (mermaid-flowchart) ─────────────────────────── */
 
 .mermaid-container {

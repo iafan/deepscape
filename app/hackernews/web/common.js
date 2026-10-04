@@ -60,18 +60,6 @@ window.hn = (() => {
     return `${n} ${word}${n === 1 ? '' : 's'}`;
   }
 
-  // Build an element: `el('a', { class: 'title', href }, 'text', child…)`. Text is set as
-  // text, never parsed as HTML.
-  function el(tag, attrs, ...children) {
-    const node = document.createElement(tag);
-    for (const [key, value] of Object.entries(attrs || {})) {
-      if (value != null && value !== false) node.setAttribute(key, value === true ? '' : value);
-    }
-    for (const child of children) {
-      if (child != null && child !== false) node.append(child);
-    }
-    return node;
-  }
 
   // A comment count short enough for a bubble: 1234 → 1.2k.
   function compact(n) {
@@ -95,6 +83,6 @@ window.hn = (() => {
   }
 
   const api = { cfg, openDiscussion, openArticle, isModified, itemURL, domain, timeAgo, plural,
-    compact, coolness, el, status, onArgs: null };
+    compact, coolness, status, onArgs: null };
   return api;
 })();

@@ -1,0 +1,19 @@
+{
+    "name": "file-browser",
+    "command": "./ds-file-browser",
+    "properties": [
+        {
+            "key": "root",
+            "label": "Folder",
+            "type": "path",
+            "placeholder": "~/Documents",
+            "help": "The folder to browse; defaults to the project folder"
+        },
+        {
+            "key": "hidden",
+            "label": "Show hidden files",
+            "type": "bool",
+            "default": "false"
+        }
+    ]
+}

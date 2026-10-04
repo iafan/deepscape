@@ -27,4 +27,4 @@ The pages (`web/`) are embedded into the binary, so rebuild after changing them.
 
 ## Keys (list)
 
-`j`/`k` or ↓/↑ select a file, Enter or `o` opens its diff, `r` reloads. Clicking the totals in either pane's bar reloads that pane.
+The list is a `<ds-nav-list>` (`docs/webapi/ui-components.md`). `j`/`k` or ↓/↑ select a file, `g`/`G` or Home/End jump to the first or last, Enter or `o` opens its diff, `r` reloads. Clicking the totals in either pane's bar reloads that pane.

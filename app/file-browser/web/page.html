@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Files</title>
+<link rel="stylesheet" href="deepscape://theme.css">
+<link rel="stylesheet" href="deepscape://default.css">
+<link rel="stylesheet" href="{{.Base}}static/browser.css">
+<script src="deepscape://ui/ui.js"></script>
+</head>
+<body>
+<ds-sticky-header class="bar"><nav class="crumbs" aria-label="Folder"></nav></ds-sticky-header>
+<ds-nav-list id="files" page-keys></ds-nav-list>
+<p id="status" class="status" aria-live="polite" hidden></p>
+<script>window.FB = {{.Config}};</script>
+<script src="{{.Base}}static/browser.js"></script>
+</body>
+</html>

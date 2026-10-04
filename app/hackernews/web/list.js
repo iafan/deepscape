@@ -1,34 +1,29 @@
-// The story list: one feed, a page at a time. Clicking a story's row (or Enter on the
-// selected one) opens its discussion and its article into the panes beside the list (see
-// hn.openDiscussion / hn.openArticle); j/k or the arrow keys move the selection; r, or a click
-// on the current feed's button, reloads.
+// The story list: one feed, a page at a time, in a <ds-nav-list>. Clicking a story's row (or
+// Enter on the selected one) opens its discussion and its article into the panes beside the
+// list (see hn.openDiscussion / hn.openArticle); j/k or the arrow keys move the selection; r,
+// or a click on the current feed's button, reloads.
 // The last row, More, loads the next page the same way.
 (() => {
-  const { cfg, el } = hn;
+  const { cfg } = hn;
+  const el = dsEl;
   const app = document.getElementById('app');
 
   const feeds = [['top', 'Top'], ['new', 'New'], ['best', 'Best'], ['ask', 'Ask'], ['show', 'Show']];
   const nav = el('nav', { class: 'feeds' }, ...feeds.map(([value, label]) =>
     el('button', { class: 'feed', 'data-feed': value }, label)));
-  const list = el('ol', { class: 'stories' });
-  const bar = el('header', { class: 'bar' }, nav);
+  const list = el('ds-nav-list', { class: 'stories', 'page-keys': true });
+  const bar = el('ds-sticky-header', { class: 'bar' }, nav);
   app.append(bar, list);
 
-  // The row after the stories that loads the next page, while there is one. A row like the
+  // The row after the stories that loads the next page, while there is one. An item like the
   // stories, so it's selected and opened the same way.
-  const moreRow = el('li', { class: 'row more-row', role: 'button' }, 'More');
-
-  // The bar stays over the top of the page, so a row scrolled into view (select) stops below
-  // it rather than under it.
-  new ResizeObserver(() => {
-    document.documentElement.style.scrollPaddingTop = `${bar.offsetHeight}px`;
-  }).observe(bar);
+  const MORE = { more: true };
+  let moreLabel = null;
 
   let stories = [];
   let page = 0;
-  let selected = -1;
-  // The story whose panes are showing, marked in the list.
-  let current = null;
+  // Each story's bubble, by id, for rescale and paint to reach; the rows build them.
+  const bubbles = new Map();
 
   // Load page `next` of the feed. Page 1 replaces the list: the stories on screen dim until
   // the new ones arrive (a feed switch, a reload). Later pages (More) append to it. Only the
@@ -38,35 +33,31 @@
     const load = ++loads;
     const replacing = next === 1 && stories.length > 0;
     if (replacing) list.classList.add('stale');
-    else if (next > 1) moreRow.textContent = 'Loading…';   // in place of More, where it was picked
-    else hn.status('Loading…');
+    else if (next > 1) moreLabel.textContent = 'Loading\u2026';   // in place of More, where it was picked
+    else hn.status('Loading\u2026');
     try {
       const res = await fetch(`${cfg.root}api/stories?feed=${cfg.feed}&page=${next}`);
       if (!res.ok) throw new Error((await res.text()) || res.statusText);
       const data = await res.json();
       if (load !== loads) return;
+      // A selection on More passes to the first story it brought in, which takes its place.
+      const onMore = list.selectedItem === MORE;
       if (next === 1) {
         stories = [];
-        selected = -1;
-        list.replaceChildren();
+        list.value = [];   // a new feed starts with nothing selected
         scrollTo(0, 0);
       }
       page = next;
-      moreRow.remove();
-      for (const s of data.stories) {
-        list.append(row(s));
-        stories.push(s);
-      }
-      moreRow.textContent = 'More';
-      if (data.more) list.append(moreRow);
-      // A selection on More passes to the first story it brought in, which takes its place.
-      if (selected >= 0) select(Math.min(selected, list.children.length - 1), { scroll: false });
+      stories.push(...data.stories);
+      bubbles.clear();
+      list.value = data.more ? [...stories, MORE] : stories;
+      if (onMore) list.select(stories.length - data.stories.length, { scroll: false });
       rescale();
       loadActivity(data.stories);
       hn.status(stories.length ? '' : 'No stories.');
     } catch (e) {
       if (load !== loads) return;
-      moreRow.textContent = 'More';
+      if (moreLabel) moreLabel.textContent = 'More';
       hn.status(`Couldn\u2019t load stories: ${e.message}`);
     } finally {
       if (load === loads) list.classList.remove('stale');
@@ -89,17 +80,24 @@
   // takes the click and the pointer, and nothing in it can be dragged or selected on its own.
   // Its bubble shows the story's comment count: sized by how busy the story is (`rescale`),
   // colored by how recently anyone commented (`paint`).
-  function row(s) {
-    const meta = [hn.plural(s.score, 'point'), `by ${s.by}`, hn.timeAgo(s.time)].join(' · ');
-    return el('li', { class: s.id === current ? 'row story current' : 'row story',
-                      'data-id': s.id, role: 'button' },
-      el('span', { class: 'bubble', title: hn.plural(s.comments, 'comment') }, hn.compact(s.comments)),
+  list.itemKey = s => (s === MORE ? 'more' : s.id);
+  list.renderItem = s => {
+    if (s === MORE) {
+      moreLabel = el('div', { class: 'more-row' }, 'More');
+      return moreLabel;
+    }
+    const meta = [hn.plural(s.score, 'point'), `by ${s.by}`, hn.timeAgo(s.time)].join(' \u00b7 ');
+    const bubble = el('span', { class: 'bubble', title: hn.plural(s.comments, 'comment') }, hn.compact(s.comments));
+    bubbles.set(s.id, bubble);
+    paint(s.id);   // a row built again (another page loaded, a reload) keeps its color
+    return el('div', { class: 'story' },
+      bubble,
       el('div', { class: 'body' },
         el('div', { class: 'headline' },
           el('span', { class: 'title' }, s.title),
           s.url && el('span', { class: 'domain' }, hn.domain(s.url))),
         el('div', { class: 'meta' }, meta)));
-  }
+  };
 
   // Map each story's comment count onto 0…1 against the busiest story in the list, which sizes
   // its bubble (--busy in hn.css), so the biggest discussions stand out. On a square-root
@@ -108,10 +106,10 @@
   // changes, as its busiest may.
   function rescale() {
     const top = Math.max(0, ...stories.map(s => s.comments));
-    stories.forEach((s, i) => {
+    for (const s of stories) {
       const busy = top ? Math.sqrt(s.comments / top) : 0;
-      list.children[i].firstChild.style.setProperty('--busy', busy.toFixed(3));
-    });
+      bubbles.get(s.id)?.style.setProperty('--busy', busy.toFixed(3));
+    }
   }
 
   // When each story last saw activity (unix seconds): its newest comment, or its posting for a
@@ -123,7 +121,6 @@
   // arrives; until then it stays neutral rather than showing a temperature it may not have.
   function loadActivity(batch) {
     for (const s of batch) {
-      if (lastActive.has(s.id)) paint(s.id);
       fetch(`${cfg.root}api/last-comment?id=${s.id}`)
         .then(res => res.ok ? res.json() : Promise.reject(new Error(res.statusText)))
         .then(({ last }) => {
@@ -136,7 +133,7 @@
 
   // Fade a story's bubble by how long it's been quiet (hn.coolness).
   function paint(id) {
-    const bubble = list.querySelector(`.story[data-id="${id}"] .bubble`);
+    const bubble = bubbles.get(id);
     const last = lastActive.get(id);
     if (!bubble || last == null) return;
     bubble.style.setProperty('--cool', hn.coolness(last).toFixed(3));
@@ -150,37 +147,16 @@
   // Stories cool as time passes, so the colors are brought up to date every minute.
   setInterval(() => { for (const id of lastActive.keys()) paint(id); }, 60000);
 
-  // Select row `index` of the list — a story, or More after them.
-  function select(index, { scroll = true } = {}) {
-    const item = list.children[index];
-    if (!item) return;
-    list.querySelector('.row.selected')?.classList.remove('selected');
-    selected = index;
-    item.classList.add('selected');
-    if (scroll) item.scrollIntoView({ block: 'nearest' });
-  }
-
-  function open(index) {
-    if (list.children[index] === moreRow) {
+  list.addEventListener('open', e => {
+    const s = e.detail.item;
+    if (s === MORE) {
       loadPage(page + 1);
       return;
     }
-    const s = stories[index];
-    if (!s) return;
-    list.querySelector('.current')?.classList.remove('current');
-    list.children[index].classList.add('current');
-    current = s.id;
+    list.current = s.id;
     // The discussion first: the article is placed relative to it.
     hn.openDiscussion(s.id);
     if (s.url) hn.openArticle(s.url);
-  }
-
-  list.addEventListener('click', e => {
-    const item = e.target.closest('.row');
-    if (!item || e.button !== 0) return;
-    const index = Array.prototype.indexOf.call(list.children, item);
-    select(index, { scroll: false });
-    open(index);
   });
 
   nav.addEventListener('click', async e => {
@@ -216,15 +192,10 @@
     return true;
   };
 
+  // The list moves and opens with its own keys (ds-nav-list); r reloads.
   addEventListener('keydown', e => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-    switch (e.key) {
-      case 'j': case 'ArrowDown': select(selected + 1); break;
-      case 'k': case 'ArrowUp': select(Math.max(0, selected - 1)); break;
-      case 'Enter': case 'o': open(selected); break;
-      case 'r': reload(); break;
-      default: return;
-    }
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.key !== 'r') return;
+    reload();
     e.preventDefault();
   });
 

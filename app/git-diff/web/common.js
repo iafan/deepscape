@@ -54,18 +54,6 @@ window.gd = (() => {
     return res.json();
   }
 
-  // Build an element: `el('span', { class: 'name' }, 'text', child…)`. Text is set as text,
-  // never parsed as HTML.
-  function el(tag, attrs, ...children) {
-    const node = document.createElement(tag);
-    for (const [key, value] of Object.entries(attrs || {})) {
-      if (value != null && value !== false) node.setAttribute(key, value === true ? '' : value);
-    }
-    for (const child of children) {
-      if (child != null && child !== false) node.append(child);
-    }
-    return node;
-  }
 
   // A line count short enough for a bubble: 1234 → 1.2k.
   function compact(n) {
@@ -82,6 +70,6 @@ window.gd = (() => {
     statusEl.hidden = !text;
   }
 
-  const api = { cfg, watch, refetch, reload, fetchJSON, el, compact, plus, minus, status, onArgs: null };
+  const api = { cfg, watch, refetch, reload, fetchJSON, compact, plus, minus, status, onArgs: null };
   return api;
 })();

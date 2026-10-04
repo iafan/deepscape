@@ -226,6 +226,8 @@ An app's page behaves like a page in a browser tab. A link it opens with `target
 
 An app's page can load pages — including sites it can't embed in an `<iframe>` — and other app views into panes of their own, with `<a target="name">` links and `window.open(url, "name", features)`. The first open under a name creates the pane (as a tab, a split beside the app, or a window), and later opens reuse it; the name is saved, so it survives relaunches and moving the pane. A `deepscape://app/<name>/?<args>` URL opens an app view. See [Named Targets](webapi/named-targets.md).
 
+The bundled `file-browser` app works this way. Opening a file calls `window.open("deepscape://app/preview/?file=<path>", "preview", "x-deepscape-split=right")`, so the first file splits a preview pane off beside the list, and later files load into that same pane. Its list is a `<ds-nav-list>` (see [UI Components](webapi/ui-components.md#navigable-list)), as are the hackernews and git-diff apps' lists.
+
 ## Custom Find
 
 Find (Cmd+F) searches a page's visible text and highlights every match in the search match colors from Settings, the current one in the active match color. Plugin apps with structured data can provide their own Find implementation for domain-specific search.

@@ -558,6 +558,10 @@ Plugin apps are external executables that serve rendered content to Deepscape's 
 }
 ```
 
+The `preview` app shows any file: it renders Markdown, shows HTML as is, highlights source code, and displays images and PDFs.
+
+The `file-browser` app lists a folder. Its `root` arg sets the folder and defaults to the project folder. Folders open in place, and files open in a `preview` pane beside the list, so `{ "kind": "file-browser", "args": { "root": ".." } }` gives the user a browsable view of the project.
+
 The preview app also supports a `watch` arg for live-reloading when sibling files change. Pass comma-separated glob patterns (relative to the HTML file's directory):
 
 ```json

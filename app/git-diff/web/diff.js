@@ -2,13 +2,14 @@
 // changes. The list opens it into its `diff` pane, and shows another file here in place. A
 // click on the totals reloads it.
 (() => {
-  const { cfg, el } = gd;
+  const { cfg } = gd;
+  const el = dsEl;
   const app = document.getElementById('app');
 
   const name = el('span', { class: 'path' });
   const from = el('span', { class: 'from' });
   const totals = el('span', { class: 'totals', role: 'button', title: 'Reload' });
-  const bar = el('header', { class: 'bar' }, el('div', { class: 'where' }, name, from), totals);
+  const bar = el('ds-sticky-header', { class: 'bar' }, el('div', { class: 'where' }, name, from), totals);
   const body = el('div', { class: 'lines' });
   app.append(bar, body);
 

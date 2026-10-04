@@ -24,15 +24,14 @@ button {
 .stale { opacity: 0.5; }
 /* An empty list or diff takes no room, so its padding doesn't push the status down: the
    status sits under the bar at the same height in both panes. */
-.files:empty, .lines:empty { display: none; }
+.files > ol:empty, .lines:empty { display: none; }
 .add { color: var(--add); }
 .del { color: var(--del); }
 
+/* A <ds-sticky-header>, which keeps it over the top of the page. */
 .bar {
-  position: sticky; top: 0; z-index: 1;
   display: flex; align-items: baseline; gap: 0.8rem;
   padding: 0.65rem 1rem;
-  background: var(--deepscape-bg, #fff);
   border-bottom: 1px solid var(--rule);
 }
 .where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -53,33 +52,18 @@ button {
 
 /* ── List ─────────────────────────────────────────────────── */
 
-.files { list-style: none; margin: 0; padding: 0.25rem 0; }
-.row {
-  display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 1rem 0.3rem 0.65rem;
-  cursor: default;
-  border-left: 3px solid transparent;
-  user-select: none; -webkit-user-select: none;
-}
-.row:hover { background: color-mix(in srgb, var(--deepscape-fg, #222) 4%, transparent); }
-/* The selected row takes the theme's selection colors, as a native list does; its muted text
-   stays muted, as the selection's text color toned down. */
-.row.selected {
-  background: var(--deepscape-selection-bg, #3478f6);
-  color: var(--deepscape-selection-fg, #fff);
-}
-.row.selected .meta, .row.selected .dir {
-  color: color-mix(in srgb, var(--deepscape-selection-fg, #fff) 70%, transparent);
-}
-/* The file showing in the diff pane keeps a bar at its row's left edge, in the selection
-   color, or in the selection's text color while the row is selected, so it stays visible. */
-.row.current { border-left-color: var(--deepscape-selection-bg, #3478f6); }
-.row.current.selected { border-left-color: var(--deepscape-selection-fg, #fff); }
+/* The rows are a <ds-nav-list>'s, which draws the selection and the bar at the edge of the
+   file showing in the diff pane; muted text follows the selection (--ds-nav-muted). */
+.files > ol { padding: 0.25rem 0; }
+.files li { padding: 0.3rem 1rem 0.3rem 0.65rem; }
+.file { display: flex; align-items: center; gap: 0.5rem; }
+.files :is(.meta, .dir) { color: var(--ds-nav-muted); }
 
 .body { min-width: 0; }
 .headline { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .headline .name { font-weight: 500; }
-.headline .dir { margin-left: 0.4rem; color: var(--muted); font-size: 0.82em; }
-.row.deleted .name { text-decoration: line-through; text-decoration-color: var(--muted); }
+.headline .dir { margin-left: 0.4rem; font-size: 0.82em; }
+.file.deleted .name { text-decoration: line-through; text-decoration-color: var(--muted); }
 
 /* A file's added and deleted line counts, as a bubble holding them on two lines (a zero count
    is left out). Its size follows --busy (0…1, how many lines changed, set by rescale in
@@ -110,7 +94,7 @@ button {
   background: color-mix(in srgb, var(--deepscape-fg, #222) 12%, transparent);
   color: color-mix(in srgb, var(--deepscape-fg, #222) 60%, transparent);
 }
-.row.selected .bubble {
+.files li.selected .bubble {
   background: var(--deepscape-selection-fg, #fff);
   color: var(--deepscape-selection-bg, #3478f6);
 }
