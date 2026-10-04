@@ -1,7 +1,3 @@
----
-website-description: Windows, tabs, split panes, menus, and saving and restoring layouts.
----
-
 # User Interface
 
 Deepscape is a project-oriented browser for focused work. It is not intended for general-purpose web browsing. The UI is minimalistic, with the ability to completely hide all chrome and show only the content window. Example uses:

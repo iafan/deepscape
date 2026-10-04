@@ -1,7 +1,3 @@
----
-website-description: Describe windows, tabs, layouts, and appearance in JSON files that ds opens.
----
-
 # Configuration Files
 
 Deepscape can be configured using JSON files that control window layout, tabs, and appearance. Each `.json` file in the `.deepscape/` directory describes one or more windows.

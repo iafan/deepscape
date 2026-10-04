@@ -1,7 +1,3 @@
----
-website-description: Build apps that serve custom rendered content to Deepscape tabs over HTTP.
----
-
 # Plugin Apps
 
 A Deepscape plugin app is any executable that serves rendered content to Deepscape's WebView tabs via HTTP. Plugin apps enable custom file rendering, live previews, and interactive tools that go beyond what a plain browser or terminal tab can do. Deepscape handles the logistics — launching apps on demand, assigning ports to avoid conflicts, and terminating idle processes automatically.

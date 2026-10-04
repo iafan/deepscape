@@ -1,7 +1,3 @@
----
-website-description: Control Deepscape and query its state from the terminal with the ds command.
----
-
 # Command Line Interface
 
 Deepscape ships with a `ds` command-line tool for controlling the app and querying system state from the terminal.

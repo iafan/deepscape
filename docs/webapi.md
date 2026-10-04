@@ -1,7 +1,3 @@
----
-website-description: Web APIs that Deepscape adds to browser tabs where WebKit doesn't provide them.
----
-
 # Web API Extensions
 
 Deepscape's browser tabs run on WebKit (`WKWebView`). Beyond the standard web

@@ -1,7 +1,3 @@
----
-website-description: How Deepscape keeps itself up to date, and the update channels you can follow.
----
-
 # Software Updates
 
 Deepscape has a built-in updater that keeps the app current without going through the App

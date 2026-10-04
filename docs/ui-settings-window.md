@@ -1,7 +1,3 @@
----
-website-description: The options in the Settings window.
----
-
 # Settings Window
 
 Open Settings with **Cmd+,** (or via the app menu). If a Settings page is already open in any window, it's brought to the front instead of opening another window. The Defaults tab contains:

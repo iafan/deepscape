@@ -1,7 +1,3 @@
----
-website-description: Animated, time-of-day wallpapers, and the pack format for making your own.
----
-
 # Live Wallpapers
 
 Live wallpapers are scenes drawn as a function of the time of day: the light, sky and stars follow the clock, or stay fixed at a time you pick. They come in **packs**, and the `live-wallpapers` plugin app shows them.
