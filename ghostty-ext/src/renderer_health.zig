@@ -12,8 +12,6 @@
 //! Every field is an atomic written by the thread making the call and read by
 //! the watchdog. Nothing here takes a lock, so a reader can never block behind
 //! a wedged renderer.
-//!
-//! See docs/internal/libghostty-deadlock-issue.md.
 
 const std = @import("std");
 const builtin = @import("builtin");

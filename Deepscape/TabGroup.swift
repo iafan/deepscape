@@ -7,8 +7,6 @@
 //  between children, and a TabGroup is a self-contained pane with its own tab
 //  bar and tabs.
 //
-//  See docs/internal/split-views-plan.md.
-//
 
 import Combine
 import CoreGraphics

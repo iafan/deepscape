@@ -13,8 +13,6 @@
 //
 //   --pull   fast-forward ghostty/ to origin/main before building
 //
-// See docs/internal/building-ghostty-framework.md.
-//
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -64,7 +62,7 @@ function restoreUpstream() {
 }
 
 if (!existsSync(ghostty)) {
-  console.error("ghostty/ not found — clone it first (see docs/internal/building-ghostty-framework.md).");
+  console.error("ghostty/ not found — clone it first: git clone https://github.com/ghostty-org/ghostty.git");
   process.exit(1);
 }
 

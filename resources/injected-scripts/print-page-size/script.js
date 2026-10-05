@@ -1,5 +1,5 @@
 // Print page-size probe. See Deepscape/WebView+Print.swift for the header and the native SPI it
-// feeds, and docs/internal/implementing-print.md. Wraps window.print() so the frame that calls it
+// feeds. Wraps window.print() so the frame that calls it
 // first resolves its own @page size and posts it to the printPageSize handler (ahead of the native
 // print on the FIFO IPC connection), then invokes the captured native print. Loaded from the
 // bundle via JSPreprocessor (no debug regions).

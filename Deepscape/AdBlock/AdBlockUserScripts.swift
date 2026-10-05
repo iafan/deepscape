@@ -85,8 +85,7 @@ enum AdBlockUserScripts {
 
     /// One of the engine's parts from `resources/injected-scripts/adblock/`. These are plain
     /// assembled scripts (no `//#if` debug regions), so `JSPreprocessor.load` just reads the file;
-    /// it's the shared reader for the `resources/injected-scripts/` layout (see
-    /// `docs/internal/injected-scripts.md`).
+    /// it's the shared reader for the `resources/injected-scripts/` layout.
     private static func resource(_ name: String) -> String? {
         JSPreprocessor.load("adblock/\(name).js")
     }

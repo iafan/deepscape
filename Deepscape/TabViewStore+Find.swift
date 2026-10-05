@@ -136,7 +136,7 @@ extension TabViewStore {
 
     /// Make a find call — `find` with `query`, `findNext` or `findPrev` — on a web surface and
     /// publish the `{total, selected, capped}` it returns. A plugin app's page may define
-    /// `window.deepscapeFindProvider` for domain-specific search (docs/plugin-apps.md), which
+    /// `window.deepscapeFindProvider` for domain-specific search (docs/webapi/plugin-apps.md), which
     /// takes the call when present; every other page, and every browser page, uses
     /// `window.__dsFind` in `PageFind.world`, which also takes the theme's match colors.
     private func webFind(_ surface: Surface, _ method: String, query: String? = nil) {

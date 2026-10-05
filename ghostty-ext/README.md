@@ -22,8 +22,8 @@ checkout stays pristine upstream.
   surface's renderer (display-link call in progress and for how long, mailbox fill, time since
   the last mailbox drain), read by Deepscape's `TerminalWatchdog`. Backed by
   `src/renderer_health.zig` and `patches/0002-experimental-renderer-health.patch`, which
-  brackets every `CVDisplayLink` stop/start/retarget and stamps each mailbox drain. See
-  `docs/internal/libghostty-deadlock-issue.md`; drop both once upstream fixes the hang.
+  brackets every `CVDisplayLink` stop/start/retarget and stamps each mailbox drain. Drop both
+  once upstream fixes the hang.
 - `ghostty_deepscape_set_osc8_hover` — **experimental**: while a program captures the mouse,
   underline an OSC 8 hyperlink under the pointer and report it through `MOUSE_OVER_LINK` on a
   plain hover, which upstream does only with Shift and Cmd/Ctrl held. Clicks still go to the

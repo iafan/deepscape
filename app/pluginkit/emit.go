@@ -1,5 +1,5 @@
 // Package pluginkit implements the Deepscape plugin-app protocol shared by the
-// apps under app/ (see docs/plugin-apps.md): the launch flags, the JSON-line
+// apps under app/ (see docs/webapi/plugin-apps.md): the launch flags, the JSON-line
 // events on stdout and stdin, and the /<token>/... URL layout.
 package pluginkit
 

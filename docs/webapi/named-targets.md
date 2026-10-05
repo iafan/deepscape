@@ -95,16 +95,16 @@ driven from the keyboard keeps working.
 ## What a pane shows
 
 A web or `file:` URL shows the page. A `deepscape://app/<name>/?<args>` URL shows the
-[plugin app](../plugin-apps.md) `<name>` with those args. Opening a URL of the other kind
+[plugin app](plugin-apps.md) `<name>` with those args. Opening a URL of the other kind
 into an existing pane switches the pane over, keeping its name.
 
 Loading into an existing page is a normal navigation, so the pane's Back button returns to
 the previous page. A pane showing an app gets the new args as its `args` event (see
-[Applying new arguments](../plugin-apps.md#applying-new-arguments)). A pane that is
+[Applying new arguments](plugin-apps.md#applying-new-arguments)). A pane that is
 suspended, or that hasn't opened its page yet, opens the new one right away.
 
 ## In a configuration file
 
 The name is saved on the pane as `target`, and the opener's scope as `targetScope` (see
-[Configuration Files](../configuration-files.md#surface-nodes)). Deepscape writes both;
+[Configuration Files](../user/technical/config-file-format.md#surface-fields)). Deepscape writes both;
 you don't need to author them.

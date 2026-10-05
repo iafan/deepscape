@@ -4,7 +4,7 @@
 //
 //  The JSON descriptor the self-updater fetches from R2 to learn about the latest build. One
 //  manifest per channel, at a stable per-channel URL (the channel lives in the URL/folder, not in
-//  the JSON). See scripts/sign-update.mjs for the producing side; docs/updates.md for the feature.
+//  the JSON). See scripts/sign-update.mjs for the producing side; docs/user/technical/README.md for the feature.
 //
 
 import Foundation

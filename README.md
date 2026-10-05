@@ -17,7 +17,7 @@ Deepscape is a layout manager + browser + terminal emulator for macOS that helps
 
 ## Documentation
 
-See [`docs/`](docs/) for user documentation, and [`CLAUDE.md`](CLAUDE.md) for build and release instructions.
+See [`docs/user/`](docs/user/README.md) for user documentation, and [`CLAUDE.md`](CLAUDE.md) for build and release instructions.
 
 ## License
 

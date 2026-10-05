@@ -15,8 +15,6 @@
 //      project directory, app overrides, and notification/search routing — plus the
 //      create/update/search logic that reads and writes this registry's storage.
 //
-//  See docs/internal/surface-registry-plan.md.
-//
 
 import AppKit
 import WebKit

@@ -1,0 +1,125 @@
+# Working in the Terminal Emulator
+
+Any Deepscape tab can be a terminal. Terminals are native, built on Ghostty’s terminal engine
+(ghostty.org), so full-screen programs, colors, fonts and mouse support work as they do in a
+standalone terminal app. A terminal tab can sit in a split beside a web page, move between windows,
+or be part of a layout inside another tab, like any other tab.
+
+To open a terminal tab, press **⌘T** for a new tab and then **T**. To open a new window with a
+terminal, press **􀪗 T** — the leader key (⌥ Esc by default) followed by T; see [Spatial keyboard
+navigation and resizing](../layouts/keyboard-navigation.md).
+
+A new terminal runs your login shell. Where it starts depends on its window:
+
+- A window opened from a project’s workspace config (with `ds open`, see [The `ds` CLI
+  tool](ds-cli.md)) belongs to that **project**. Its terminals start in the project folder and get a
+  few variables describing the project (see [Environment variables](#environment-variables)).
+- Any other window’s terminals start in your home folder.
+
+## In this section
+
+- [Pinned tabs with pre-configured commands](pinned-tabs.md) — dev servers, log tails and agents,
+  run on demand.
+- [Configuration options](configuration.md) — where terminal settings live.
+- [Keyboard shortcuts](keyboard-shortcuts.md) — terminal shortcuts and Option as Alt.
+- [The `ds` CLI tool](ds-cli.md) — opening workspaces and links from the command line, and which
+  Deepscape it talks to.
+
+## Shell integration
+
+A terminal only sees a stream of text, so it can’t tell on its own where a prompt starts, which
+folder the shell is in, or when a command finishes. **Shell integration** is a small script that
+tells it. Terminals running **zsh, bash, fish, elvish or nushell** load it automatically — there’s
+nothing to add to your shell’s startup files. These features depend on it:
+
+- **A restored terminal reopens in the folder its shell was last in.**
+- **Command-finished notifications** — when a command runs for a while and then finishes, you get
+  a notification saying whether it succeeded, how long it took and where it ran. Set it up in
+  **Settings → Terminal → Notify when a command finishes** (on) and **Only for commands running at
+  least** (1 minute).
+- **The cursor turns into a bar at the prompt** when **Settings → Terminal → Cursor shape** is
+  **Auto**.
+- **⌘↑ and ⌘↓ jump between prompts** in the scrollback.
+- **Deepscape’s own `ds` command comes first on your `PATH`** (see [The `ds` CLI tool](ds-cli.md)).
+
+Other shells, and commands that aren’t shells, work normally without these.
+
+## Links
+
+Hold **⌘** and point at a URL in the output to underline it and see its address; **⌘-click**
+opens it in a new browser tab of the same window. Programs that open web pages through the
+`BROWSER` environment variable (such as `gh`) open them as Deepscape tabs too.
+
+Full-screen programs that capture the mouse — editors, pagers, TUI apps — receive clicks
+themselves. Hold **⌘⇧** to take the mouse back: links are underlined again and ⌘⇧-click opens them.
+With **Settings → Terminal → Highlight links in full-screen programs** (experimental) on, pointing
+at a link in such a program shows its address without holding any keys.
+
+A link to anything other than a web page — an email address, a local file, another app’s link —
+shows its full address and asks before opening.
+
+## Clipboard safety
+
+A terminal asks before two kinds of clipboard access:
+
+- **Unsafe pastes.** Pasted text with line breaks (when the program hasn’t asked for bracketed
+  paste) or control characters could run commands the moment it lands, so Deepscape shows it and
+  asks first. Turn this off with **Settings → Terminal → Confirm unsafe pastes**.
+- **Programs reading the clipboard.** A program — even one on a remote host over SSH — can ask the
+  terminal for your clipboard. **Settings → Terminal → Programs reading the clipboard** chooses
+  **Ask** (the default), **Allow** or **Deny**.
+
+## When the shell exits
+
+When an interactive shell exits — `exit`, or ⌃D — the tab starts a fresh shell in its place. A tab
+running a command behaves as described in [Pinned tabs with pre-configured commands](pinned-tabs.md).
+
+## Environment variables
+
+Every terminal gets two variables from Deepscape:
+
+| Variable | Value |
+|---|---|
+| `TERM_HOST` | `Deepscape`, so scripts can tell where they run |
+| `BROWSER` | Deepscape’s `ds` command, so programs that open web pages through `BROWSER` (such as `gh`) open them as Deepscape tabs. A `BROWSER` you set yourself takes precedence |
+
+A terminal in a project window also gets three variables describing the project:
+
+| Variable | Value |
+|---|---|
+| `DS_PATH` | The project folder |
+| `DS_FOLDER_ID` | A short id made from the project folder’s path; the same folder always gets the same id |
+| `DS_PORT_BASE` | A port number reserved for the project: 5180 for the first project opened, 5190 for the second, and so on |
+
+These help when several projects are open at once. If each project’s dev server listens on
+`$DS_PORT_BASE`, two projects never fight over a port. A browser tab in the project’s workspace
+config can use the same number in its address, written `{{DS_PORT_BASE}}`, so the terminal and the
+browser tab agree on where the server is — for example, a terminal tab running
+`npm run dev -- --port $DS_PORT_BASE` beside a browser tab at `http://localhost:{{DS_PORT_BASE}}`
+(see [Macros](../technical/config-file-format.md#macros)).
+
+## SSH to older hosts
+
+Deepscape’s terminal identifies itself as `xterm-ghostty`, and `ssh` passes that on. Hosts that
+don’t know it report an unknown terminal type, and `clear`, `vim`, `less` or `tmux` may misbehave
+there. Fix a host either way:
+
+- Install the terminal’s description on it once, from a Deepscape terminal:
+
+  ```sh
+  infocmp -x xterm-ghostty | ssh host -- tic -x -
+  ```
+
+- Or fall back to a widely known type by adding `SetEnv TERM=xterm-256color` to the host’s entry
+  in `~/.ssh/config`.
+
+## A shorter prompt
+
+In zsh, add this line to `~/.zshrc` to name the project folder `~.`:
+
+```sh
+hash -d .=$DS_PATH
+```
+
+Prompts then show paths inside the project as `~./src` instead of the full path, and `cd ~.`
+jumps back to the project from anywhere.

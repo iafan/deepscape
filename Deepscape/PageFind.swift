@@ -10,7 +10,7 @@
 //
 //  The script runs in an ISOLATED content world (`world`), so a page's scripts can't restyle
 //  the overlay, read the query, or replace the provider — mirrors HintNavigation. A plugin
-//  app's page that brings its own `window.deepscapeFindProvider` (docs/plugin-apps.md) is
+//  app's page that brings its own `window.deepscapeFindProvider` (docs/webapi/plugin-apps.md) is
 //  asked first, in the page world; see `TabViewStore.webFind`.
 //
 

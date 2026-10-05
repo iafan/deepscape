@@ -1,0 +1,57 @@
+# Vim-like Navigation
+
+Browser extensions such as Vimium let you use the web without a mouse: press a key, every link on
+the page gets a short label, and typing a label clicks that link. Deepscape has this built in, as
+**letter hints**, and its leader key commands switch tabs and panes from the keyboard as well.
+
+## Letter hints
+
+Hints start from the leader key (written 􀪗, ⌥ Esc by default — see [Spatial keyboard navigation
+and resizing](../layouts/keyboard-navigation.md)). For example, to follow a link:
+
+1. Hold **⌥** and press **Esc**, then **N**. Every link, button and other clickable element on
+   screen gets a label of one or two letters.
+2. Still holding ⌥, type the label of the link you want.
+3. The link opens, just as if you had clicked it.
+
+Some details:
+
+- A one-letter label activates on its letter, a two-letter label on its second letter. Labels that
+  no longer match fade as you type, and **Backspace** removes the last letter you typed.
+- A text field is focused rather than clicked, with the caret at the end, so you can start typing.
+- **Hold ⇧** while typing a link’s last letter to open it in a new tab instead.
+- Activating a target returns you to command mode, so you can press **N** again for the next one.
+- **N** again dismisses the hints without activating anything. Releasing the leader modifier or
+  pressing **Esc** leaves command mode, as always.
+
+Hints cover anything that behaves like a control: links, buttons, form fields, elements with a
+click handler or a button, link or menu role, and anything the page styles with a pointer cursor —
+which catches buttons built from plain `<div>`s. Controls inside embedded frames are included.
+Scrolling hides the hints while you move and relabels what’s visible once you stop.
+
+Turn the feature off with **Settings → Browsing → Keyboard hint navigation**; the change applies
+to pages loaded afterwards.
+
+## Moving around without the mouse
+
+| Keys | Action |
+|---|---|
+| 􀪗 ] / 􀪗 [ (or 􀪗 Tab / 􀪗 ⇧Tab) | Next / previous tab |
+| 􀪗 ← → ↑ ↓ | Focus the pane or window in that direction |
+| 􀪗 ⌫ | Back to the previously focused tab |
+| 􀪗 / | The page’s context menu, as a right-click would open it |
+
+## The Tab key
+
+By default, **Tab** in a browser tab visits only form fields, and **⌥Tab** reaches links and
+buttons as well — as in Safari. Turn on **Settings → Browsing → Press Tab to highlight each item**
+to make Tab visit everything, as in Chrome.
+
+Tab and ⇧Tab also stay inside the tab: past the page’s last item, focus moves to the URL bar (when
+it’s shown) and then wraps back to the start of the page. Turn off **Settings → Browsing → Keep
+Tab inside the browser tab** to let Tab move on to the next control in the window instead.
+
+## Remapping
+
+The leader keys, including **N** for hints, come from a keymap you can replace — see [Common
+keyboard shortcuts](../look/keyboard-shortcuts.md).

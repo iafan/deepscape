@@ -57,7 +57,7 @@ Deepscape has an in-house auto-updater (no Sparkle). The app signs each release 
 Ed25519 key and verifies downloads with CryptoKit; **Deepscape → Check for Updates…** fetches a
 manifest from R2, downloads + verifies the zip, and installs via the `ds apply-update` helper
 (swaps the app in place, with an admin-auth fallback, then relaunches). User docs:
-`docs/updates.md`. Code: `Deepscape/Update/`, `ds/UpdateApplyCommand.swift`.
+`docs/user/technical/README.md` (Software updates). Code: `Deepscape/Update/`, `ds/UpdateApplyCommand.swift`.
 
 `scripts/release.sh` publishes the update at the end of a normal release run. It signs the
 notarized zip with `scripts/sign-update.mjs`, uploads
@@ -139,7 +139,7 @@ The DeepscapePreview target only syncs the `DeepscapePreview/` folder by default
   a `LeaderKeyManager+<Feature>.swift` extension + handlers registered by id
   (`registerCommand` / `registerCapture`). Extend the layer system — add a small primitive
   when a new interaction shape is needed — rather than special-casing `LeaderKeyManager`'s
-  event loop. See `docs/internal/keyboard-layers.md` for the model and worked examples.
+  event loop.
 
 ## Comments
 

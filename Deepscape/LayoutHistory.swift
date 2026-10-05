@@ -13,7 +13,7 @@
 //  (frozen) instances, and `AppLayoutHistory` installs a fresh clone of a stored snapshot on
 //  restore so the stored one stays pristine for repeated undo/redo. Windows are matched
 //  across undo/redo by a stable `WindowController.windowID`, so a closed window is recreated
-//  and a detached tab moves back. See docs/internal/split-views-plan.md for the tree model.
+//  and a detached tab moves back.
 //
 
 import AppKit

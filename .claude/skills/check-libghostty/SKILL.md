@@ -9,8 +9,8 @@ Deepscape embeds libghostty on macOS via its **C API** (`include/ghostty.h`) and
 **embedded apprt** (`src/apprt/embedded.zig`), rendered with **Metal**. Most upstream
 commits are Linux/GTK, OpenGL, iOS, translations, CI, or docs — none of which change the
 binary Deepscape actually ships. This skill decides whether a fetch brings anything that
-warrants the (~135 MB, several-minute) `zig build` + reinstall in
-`docs/internal/building-ghostty-framework.md`.
+warrants the (~135 MB, several-minute) `zig build` + reinstall done by
+`scripts/build-ghostty.mjs`.
 
 The `ghostty/` checkout lives at the project root and is gitignored. If it's missing,
 there's nothing to check — point the user at the **Fresh clone** section of that doc.
@@ -91,5 +91,4 @@ Give a short verdict, then evidence:
 Do **not** pull, merge, or rebuild on your own — report the verdict and let the user
 decide (per project rules: don't change git state or run heavy builds unasked; moving
 `refs/deepscape/checked` is the exception, since it only records what was reviewed). If they
-say to proceed, run `node scripts/build-ghostty.mjs --pull` (see the **Update** section of
-`docs/internal/building-ghostty-framework.md`).
+say to proceed, run `node scripts/build-ghostty.mjs --pull`.

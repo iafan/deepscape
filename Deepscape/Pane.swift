@@ -6,8 +6,6 @@
 //  panes: a `split` divides space between child panes, while a `tabGroup` is a
 //  self-contained "mini-window" with its own tab bar and set of tabs.
 //
-//  See docs/internal/split-views-plan.md for the full design.
-//
 
 import Foundation
 

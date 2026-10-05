@@ -29,8 +29,8 @@ private struct KeyboardConfigFile: Decodable {
     /// Layers keyed by name. The base layer is the one whose trigger type is "leader";
     /// every other is reached via a `keydown` `{ "layer": "<name>" }` action.
     ///
-    /// Layers and binding entries also carry a `description`, used only by the website's
-    /// generated docs; it is deliberately not decoded here.
+    /// Layers and binding entries also carry a `description`, documenting each binding for
+    /// whoever reads or edits the keymap; the app has no use for it, so it isn't decoded.
     let layers: [String: LayerConfig]
 }
 

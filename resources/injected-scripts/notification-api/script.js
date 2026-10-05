@@ -1,5 +1,5 @@
 // Web Notifications API polyfill. See Deepscape/NotificationAPIBridge.swift for the header and
-// the native handler, and docs/internal/notifications-api-bridge.md. Loaded from the bundle via
+// the native handler. Loaded from the bundle via
 // JSPreprocessor (no debug regions).
 (function() {
     if (window.Notification && window.Notification.__deepscape) return;

@@ -15,8 +15,7 @@
 //      into a system that is short of memory.
 //
 //  A tab is only ever suspended automatically while it is off screen, past a grace window,
-//  and not using the microphone, camera, or audio. See
-//  docs/internal/tab-suspension.md.
+//  and not using the microphone, camera, or audio.
 //
 
 import AppKit

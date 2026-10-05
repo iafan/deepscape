@@ -13,8 +13,7 @@ import Foundation
 /// homes, so testing exercises live data. Files a debug run must keep to itself — window session,
 /// settings, log, database, terminal configs — take a `-debug` suffix via `perBuildSupportFile`;
 /// everything else (keyboard map, plugin registry) is shared. Compiled into the `ds` CLI target
-/// as well, so the app and the CLI resolve the directory identically. See
-/// docs/internal/debug-vs-release-builds.md for the full split (bundle, icon, files).
+/// as well, so the app and the CLI resolve the directory identically.
 enum AppEnvironment {
     /// Name of the home support directory — the single knob every stored file derives from.
     static let supportDirName = ".deepscape"

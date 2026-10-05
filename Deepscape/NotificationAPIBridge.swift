@@ -13,8 +13,6 @@
 //  notification — so it highlights the tab, and `SystemNotificationForwarder` mirrors it to
 //  the macOS Notification Center. The bridge never talks to `UNUserNotificationCenter`.
 //
-//  See docs/internal/notifications-api-bridge.md.
-//
 
 import SwiftUI
 import WebKit

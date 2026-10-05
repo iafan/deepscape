@@ -1,7 +1,6 @@
 ---
 name: deepscape
 description: Configure Deepscape workspaces — create and edit .deepscape/*.json config files to open tiled browser windows, terminal shells, split panes, inline HTML banners, and inject scripts. Use this skill when the user asks to set up, modify, or manage their Deepscape workspace. Proactively suggest initializing a workspace when a project has no .deepscape/ directory yet, and periodically evaluate existing workspaces to suggest improvements — such as adding terminal windows, live-preview tabs for web projects, documentation views, or other project-relevant UI to streamline the user's workflow.
-website-description: Quick reference for AI agents to configure Deepscape workspaces.
 ---
 
 # Deepscape Skill Guide
@@ -24,7 +23,7 @@ my-project/
   ...
 ```
 
-Run `ds` from the project directory to open all windows at once, or `ds main` to open a single config by name.
+Run `ds open` from the project directory to open all windows at once, or `ds open main` to open a single config by name. (`ds` with no arguments only prints help.)
 
 ## Config Schema
 
@@ -82,7 +81,7 @@ The tree is recursive: a `group`'s tab or a `split`'s pane can be any node, so a
 - `autoTitle` — whether `title` is auto-managed. When `true`, a browser tab relabels itself as its page title changes (falling back to the URL without its scheme). Defaults to `true` when no `title` is given and `false` when one is — so an explicit `title` is sticky unless you also set `autoTitle: true`. Clearing a tab's title in the Edit dialog turns this back on.
 - `kind` — `"browser"` (default), `"terminal"`, `"new"` (blank chooser), or a plugin app name (e.g. `"preview"`).
 - `id` — optional stable identifier; surfaces with the same `id` preserve their session across config changes.
-- `initialUrl` — a web URL, a file path (relative to the project root), or a `data:text/html` URI for inline HTML (browser surfaces). The seed set by the user; never overwritten on save. When set it always wins — the tab always reopens at this URL, and the live `currentUrl` is not saved.
+- `initialUrl` — a web URL, a file path (relative to the config file's folder, `.deepscape/`), or a `data:text/html` URI for inline HTML (browser surfaces). The seed set by the user; never overwritten on save. When set it always wins — the tab always reopens at this URL, and the live `currentUrl` is not saved.
 - `currentUrl` — a browser tab's live location, written automatically on save so a session reopens where it was left (after redirects / navigation). Used only when `initialUrl` is unset (and not saved when it is set). Machine-managed — you don't author this.
 - `autoOpen` — for a browser surface with an `initialUrl`, whether the web view loads immediately on open. Defaults to `false`: the tab shows a "click to open" card with the URL, and the page loads only on click (or Enter while the pane is focused). Set to `true` to load right away. The browser analogue of `autorun`. Applies only to seeded tabs — a tab with no `initialUrl` always opens immediately.
 - `command` — command to run in a terminal surface (defaults to the user's shell).
@@ -289,7 +288,7 @@ Point a surface's `initialUrl` at any web address:
 }
 ```
 
-File paths work too — relative paths resolve from the project root (parent of `.deepscape/`):
+File paths work too — relative paths resolve from the config file's folder (`.deepscape/`), so `../` reaches the project root:
 
 ```json
 {
@@ -526,7 +525,7 @@ Key points for inline HTML:
 
 ## Iterative Workflow
 
-You don't need to build the entire workspace upfront. Start small and iterate. Deepscape doesn't watch config files — **after you finish editing a config, run `ds open <file.json>`** (or `ds` for every config in `.deepscape/`) to apply it.
+You don't need to build the entire workspace upfront. Start small and iterate. Deepscape doesn't watch config files — **after you finish editing a config, run `ds open <file.json>`** (or `ds open` for every config in `.deepscape/`) to apply it.
 
 1. Create the `.deepscape/` folder and a config with one window that has only an `id` (e.g. `{ "windows": [{ "id": "<uuidgen output>" }] }`), then run `ds open .deepscape/<name>.json` — a blank window appears. Ask the user what they want to see in it.
 2. To add windows, add entries to `windows` (each with its own `id`) or add more `.json` files, then run `ds open` on the file.
@@ -606,15 +605,15 @@ HTML files can reference sibling files via relative paths (e.g. `<script src="ui
 }
 ```
 
-Plugin apps are discovered from `~/.deepscape/apps/<name>/manifest.json` (global) or `<project>/.deepscape/apps/<name>/manifest.json` (per-project, takes priority). See [Plugin Apps](plugin-apps.md) for the full developer guide.
+Plugin apps are discovered from `~/.deepscape/apps/<name>/manifest.json` (global) or `<project>/.deepscape/apps/<name>/manifest.json` (per-project, takes priority). See [Plugin Apps](webapi/plugin-apps.md) for the full developer guide.
 
 ## Quick Checklist
 
 1. Create a `.deepscape/` directory in the project root.
-2. Add one `.json` file per window.
-3. Give each window a `scene` node — usually a `group` of `surface` tabs (or a `split` to tile a window into panes).
-4. Set `window` geometry to tile windows across the screen.
+2. Add a `.json` config holding a `windows` array — one or more windows per file, each with an `id` from `uuidgen`.
+3. Give each window a `scene` node — usually a `group` of `surface` tabs (or a `split` to tile a window into panes). Give each tab an `id` too, so re-opening keeps it live.
+4. Set each window's `placements` to tile windows across the screen.
 5. Use `toolbarHidden` / `trafficLightsHidden` for chrome-less windows.
 6. For terminal windows, use `"kind": "terminal"` surfaces.
-7. Run `ds` from the project directory to open all windows.
-8. Edit any `.json` file — windows update automatically.
+7. Run `ds open` from the project directory to open all windows (`ds` alone only prints help).
+8. After editing a config, run `ds open` again — configs aren't watched; windows whose `id` matches update in place.

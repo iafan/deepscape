@@ -1,6 +1,6 @@
 # Live Wallpapers
 
-A Deepscape plugin app that shows live wallpaper packs from `~/.deepscape/live-wallpapers/`. User docs, including the pack format and the `LiveWallpaper` API: [docs/live-wallpapers.md](../../docs/live-wallpapers.md).
+A Deepscape plugin app that shows live wallpaper packs from `~/.deepscape/live-wallpapers/`. User docs, including the pack format and the `LiveWallpaper` API: [Example apps → Live wallpaper packs](../../docs/user/apps/example-apps.md#live-wallpaper-packs).
 
 ## Build
 

@@ -9,8 +9,7 @@
 //  Swift flags — not a runtime `if (DEBUG)` guard over code that ships regardless. The markers are
 //  plain `//` comments, so the source file stays valid, lintable JS on its own.
 //
-//  See `HintNavigation` for the first consumer and the `Bundle`/`static let` lazy-load pattern,
-//  and `docs/internal/injected-scripts.md` for the convention and how to migrate a script.
+//  See `HintNavigation` for the first consumer and the `Bundle`/`static let` lazy-load pattern.
 //
 
 import Foundation

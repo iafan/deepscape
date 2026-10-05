@@ -19,7 +19,7 @@
 // Usage (from anywhere):
 //   node scripts/update-adblock-lists.mjs [--dir <path>] [--dry-run]
 //
-// See docs/ad-blocking.md.
+// See docs/user/browser/ad-blocking.md.
 //
 import { mkdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";

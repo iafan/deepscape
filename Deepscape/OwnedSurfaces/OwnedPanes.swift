@@ -9,8 +9,6 @@
 //  Built only for a tab's page of an app whose manifest declares `surfaces`, so no other page
 //  gets the API; the page reaches it through `OwnedSurfacesBridge`.
 //
-//  See docs/internal/owned-surfaces-plan.md.
-//
 
 import WebKit
 

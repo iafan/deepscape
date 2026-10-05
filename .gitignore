@@ -10,3 +10,4 @@ build/
 build-promote/
 /.claude/settings.local.json
 app/*/dist/settings.json
+docs/.local/

@@ -11,8 +11,6 @@
 //  authorization is owned here (requested lazily, read silently), so declining it simply
 //  means no banners while tab highlighting keeps working.
 //
-//  See docs/internal/notifications-api-bridge.md.
-//
 
 import AppKit
 import Combine

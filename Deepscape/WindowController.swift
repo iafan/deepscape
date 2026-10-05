@@ -25,8 +25,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     static var allControllers: [WindowController] { registry.allObjects }
 
     /// The window content is always a pane tree. A plain (non-split) window is a
-    /// single `.group(rootGroup)`; a split window is a deeper tree. See
-    /// docs/internal/split-views-plan.md.
+    /// single `.group(rootGroup)`; a split window is a deeper tree.
     @Published var rootPane: PaneNode
     /// The pane the window-level commands (add/close/find/zoom/reload) act on.
     @Published var activeGroupID: UUID

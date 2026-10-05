@@ -376,7 +376,7 @@ final class TerminalContainer: NSView {
         // wedge inside CoreVideo. The renderer then stops draining its mailbox, and once
         // that fills, this blocking push freezes the main thread. A same-window/same-screen
         // tab reparent pushes the same id, so only pay that reconfiguration on a genuine
-        // cross-display move. See docs/internal/libghostty-deadlock-issue.md.
+        // cross-display move.
         guard displayID != lastDisplayID else { return }
         lastDisplayID = displayID
         ghostty_surface_set_display_id(surface, displayID)

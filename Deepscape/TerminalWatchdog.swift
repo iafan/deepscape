@@ -6,8 +6,7 @@
 import Foundation
 import GhosttyKit
 
-/// EXPERIMENTAL instrumentation for the libghostty renderer hang
-/// (docs/internal/libghostty-deadlock-issue.md): a terminal's renderer wedges inside
+/// EXPERIMENTAL instrumentation for the libghostty renderer hang: a terminal's renderer wedges inside
 /// `CVDisplayLinkStop`, the pane stops drawing, and once its mailbox fills the next main-thread
 /// push to it (a resize, a focus change) freezes the app.
 ///

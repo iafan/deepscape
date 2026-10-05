@@ -6,8 +6,7 @@
 import AppKit
 
 /// Logs display reconfigurations, sleep/wake and session lock/unlock to the session log.
-/// CoreVideo's display link can wedge during a reconfiguration
-/// (docs/internal/libghostty-deadlock-issue.md); `TerminalWatchdog` reports the wedge, and these
+/// CoreVideo's display link can wedge during a reconfiguration; `TerminalWatchdog` reports the wedge, and these
 /// lines are what tie it to its trigger. Each reconfiguration logs every affected display twice:
 /// once as it begins and once with the flags describing what changed.
 final class DisplayChangeLogger {

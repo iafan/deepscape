@@ -26,7 +26,7 @@
 //  is already here when the SPI fires (`resolvePrintPageSize` waits briefly otherwise). A frame with
 //  no `@page`, or a page that replaced `window.print` so our wrapper never ran, uses default paper.
 //  (`beforeprint` can't do this — WebKit fires it during the print render, too late to size the
-//  paper; a private frame-eval SPI crashes on a signature mismatch. See docs/internal/implementing-print.md.)
+//  paper; a private frame-eval SPI crashes on a signature mismatch.)
 //
 //  Both print SPIs are undocumented but long-stable, and used defensively: the frame handle is
 //  treated as an opaque object (never dereferenced), the delegate selectors are matched exactly, and

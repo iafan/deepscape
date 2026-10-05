@@ -1,6 +1,6 @@
 # App-Owned Surfaces
 
-A [plugin app](../plugin-apps.md)'s page can own browser panes and script them. An owned pane
+A [plugin app](plugin-apps.md)'s page can own browser panes and script them. An owned pane
 is a full Deepscape browser — ad blocking, and the sign-ins of the profile its tab belongs to —
 that the app's page opens, drives and listens to. It reaches what an `<iframe>` can't: a site
 that refuses to be framed, and a site's page the app needs to script — play its media, read its
@@ -116,4 +116,4 @@ All of a tab's panes close when the tab closes or is suspended, and they go quie
 a closed tab can still be brought back with Undo.
 
 `window.deepscape.surfaces` exists only on the page of an app that declares `surfaces`, in a
-tab; a [wallpaper](../plugin-apps.md#running-as-a-wallpaper) doesn't get it.
+tab; a [wallpaper](plugin-apps.md#running-as-a-wallpaper) doesn't get it.

@@ -1,0 +1,41 @@
+# Configuration File
+
+When you change something in **Settings** (⌘,), Deepscape writes it to
+`~/.deepscape/settings.json`. Because it’s a plain JSON file, you can also edit it by hand, copy it
+to another Mac, or keep it under version control.
+
+Each setting is stored under its **key**, the name Settings shows beneath each row:
+
+```json
+{
+  "colors.bg.dark": "#1e1e1e",
+  "colors.bg.light": "#e2ded6",
+  "leaderKeyModifier": "option",
+  "memory.tabLimitGB": 5,
+  "style": "dark",
+  "typography.fontMono": "'JetBrains Mono', monospace"
+}
+```
+
+A theme color has two keys, one per variant: `colors.bg.light` and `colors.bg.dark` for the setting
+Settings lists as `colors.bg`.
+
+## Editing it by hand
+
+The file is watched: save it and Deepscape applies the change right away, as if you had changed it
+in Settings. A key you delete goes back to its default. Settings writes the file back with every
+known key filled in and sorted, so it doubles as a list of everything you can set.
+
+Keys
+Deepscape doesn’t recognize — left over from an older version, or mistyped — are kept in the file
+and listed in the session log at launch.
+
+## Not stored here
+
+- **Per-window and per-tab choices** — a window’s style, personalization or always-on-top, a tab’s
+  style, starting URL or command — belong to the layout, and are stored in the session and in
+  exported layouts (see [Session file](session-file.md)).
+- **The leader keymap** is `~/.deepscape/keyboard.json`, which, when present, replaces the built-in
+  keymap. It’s read at launch (see [Common keyboard shortcuts](../look/keyboard-shortcuts.md)).
+- **Terminal configuration** is generated from these settings; Ghostty’s own config files are
+  never read (see [Terminal configuration options](../terminal/configuration.md)).

@@ -7,8 +7,6 @@
 //  a self-contained pane — its own in-content tab bar plus the selected tab's
 //  surface.
 //
-//  See docs/internal/split-views-plan.md.
-//
 
 import Combine
 import SwiftUI

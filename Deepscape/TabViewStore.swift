@@ -31,7 +31,6 @@ struct TabNotificationOptions {
 /// own one. Everything is keyed by the **surface's stable id** (`Surface.id`), not the
 /// owning tab's id: a surface keeps its id as it moves between tabs (split/collapse, and
 /// later cross-window moves), so its live view is never recreated by the move.
-/// See docs/internal/surface-registry-plan.md.
 class TabViewStore {
     /// The shared heap. All storage lives here so surfaces outlive any one window.
     let reg = SurfaceRegistry.shared
