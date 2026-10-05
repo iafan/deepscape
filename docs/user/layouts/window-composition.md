@@ -77,6 +77,8 @@ A tab that holds a layout is labeled like any other tab; **Edit…** on it chang
   Closing the last tab in the window closes the window.
 - **Close Group** on the group menu closes a group with all its tabs. It isn’t available while the
   window has only one group.
+- A group that is a tab’s whole layout has no groups beside it to take its space. Closing its last
+  tab, or using **Close Group** on it, turns that tab into a New Tab.
 
 A split left with a single group disappears, so splitting a group and then closing the new half
 returns the window to the shape it had before.

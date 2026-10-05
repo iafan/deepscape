@@ -185,17 +185,25 @@ extension WindowController {
         sessionLog("WindowController: unwrapped group")
     }
 
-    /// Close `group`, giving its space to its neighbors and focusing one of them.
-    /// No-op when the window has only a single group.
+    /// Close `group`, giving its space to its neighbors and focusing one of them. A group
+    /// that is a tab's own pane has no neighbors, so that tab becomes a New Tab and is
+    /// focused instead. No-op for the root group, so a window always keeps one.
     func closeGroup(_ group: TabGroup) {
         let active = group
-        guard rootPane.allGroups.count > 1,
-              let (parent, index) = findParentSplit(of: active, in: rootPane) else { return }
+        guard rootPane.allGroups.count > 1, let slot = locateGroup(active) else { return }
 
-        // Choose a neighbor to focus after removal.
-        let neighborIndex = index > 0 ? index - 1 : 1
-        let neighborGroup = parent.children.indices.contains(neighborIndex)
-            ? firstGroup(in: parent.children[neighborIndex]) : nil
+        // Choose a group to focus after removal.
+        let neighborGroup: TabGroup?
+        switch slot {
+        case .splitChild(let parent, let index):
+            let neighborIndex = index > 0 ? index - 1 : 1
+            neighborGroup = parent.children.indices.contains(neighborIndex)
+                ? firstGroup(in: parent.children[neighborIndex]) : nil
+        case .tabPane(let owner, _):
+            neighborGroup = owner
+        case .root:
+            return
+        }
 
         // Detached content in this pane returns to its placeholder instead of being destroyed
         // (mirrors closing the detached window or tab). bringBack removes it from `active`, so
@@ -212,11 +220,20 @@ extension WindowController {
         // the collapse can't resurrect the just-destroyed terminal/webview.
         for tab in active.tabs { SurfaceRegistry.shared.closeView(for: tab.surfaceID) }
 
-        // Remove this pane's slot, then collapse the split if only one child remains,
-        // so splitting and then closing returns the tree to its original shape (no
-        // degenerate one-child splits left behind).
-        parent.removeChild(at: index)
-        collapseIfDegenerate(parent)
+        switch slot {
+        case .splitChild(let parent, let index):
+            // Remove this pane's slot, then collapse the split if only one child remains,
+            // so splitting and then closing returns the tree to its original shape (no
+            // degenerate one-child splits left behind).
+            parent.removeChild(at: index)
+            collapseIfDegenerate(parent)
+        case .tabPane(let owner, let tabIndex):
+            // The owning tab shows the Browser/Terminal chooser in the group's place.
+            owner.tabs[tabIndex].adoptSurface(of: Tab.newTab())
+            owner.selectedTabID = owner.tabs[tabIndex].id
+        case .root:
+            break
+        }
 
         // Closing the pane may have removed one half of a detach pair (its placeholder or its
         // detached content); drop the now-dangling link on the surviving counterpart.
@@ -317,6 +334,12 @@ extension WindowController {
             }
             return nil
         }
+    }
+
+    /// Whether `group` is a tab's own pane (a container tab hosting a nested group), which
+    /// `closeGroup` replaces with a New Tab rather than collapsing into a neighbor.
+    func isTabPaneGroup(_ group: TabGroup) -> Bool {
+        findTabOwningGroup(group, in: rootPane) != nil
     }
 
     /// The three places a `.group` node can sit in the tree: the window root, a split
