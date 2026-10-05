@@ -5,8 +5,8 @@ change you didn’t mean to make, and saving a layout to a file so you can reope
 
 ## Undo and redo
 
-Suppose you close a group by mistake. Press **Leader Z** (**Leader** means the leader key, ⌥ Esc by
-default) and the group comes back, with its tabs where they were. **Leader ⇧Z** redoes. Both are also
+Suppose you close a group by mistake. Press **<img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> Z** (<img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> is the leader key, ⌥ Esc by
+default) and the group comes back, with its tabs where they were. **<img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> ⇧Z** redoes. Both are also
 at the top of the **Layout** menu. ⌘Z is left for undoing text edits.
 
 Undo covers changes to the arrangement of your windows:

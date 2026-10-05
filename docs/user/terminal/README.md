@@ -6,7 +6,7 @@ standalone terminal app. A terminal tab can sit in a split beside a web page, mo
 or be part of a layout inside another tab, like any other tab.
 
 To open a terminal tab, press **⌘T** for a new tab and then **T**. To open a new window with a
-terminal, press **Leader T** — the leader key (⌥ Esc by default) followed by T; see [Spatial keyboard
+terminal, press **<img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> T** — the leader key (⌥ Esc by default) followed by T; see [Spatial keyboard
 navigation and resizing](../layouts/keyboard-navigation.md).
 
 A new terminal runs your login shell. Where it starts depends on its window:

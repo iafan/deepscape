@@ -14,11 +14,9 @@ So Deepscape puts all its layout commands behind a single combination, the **lea
 the leader key first, and the keys that follow are read as Deepscape commands instead of being sent
 to the page or terminal. When you let go, keys go back to the program as usual.
 
-In these docs the leader key is written as **Leader**: “Leader T” means “press the leader key, then
-T”. Deepscape’s own menus show it as a circle with its top half filled,
-<img src="images/leader-key.svg" alt="leader key symbol" height="16">, so the File menu’s
-**New Terminal Window (<img src="images/leader-key.svg" alt="leader key symbol" height="16"> T)**
-is the same command as Leader T.
+In these docs and in Deepscape’s menus, the leader key is shown as a circle with its top half
+filled: <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16">. “<img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> T” means “press the leader key, then T” — the File menu’s
+**New Terminal Window (<img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> T)** is that command.
 
 ### Choosing the leader key
 
@@ -39,7 +37,7 @@ The rest of this page assumes the default, ⌥ Esc.
 
 Try opening a terminal window:
 
-1. Hold **⌥** and press **Esc**. A small <img src="images/leader-key.svg" alt="leader key symbol" height="16"> appears in the top-left corner of the screen, and the
+1. Hold **⌥** and press **Esc**. A small <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> appears in the top-left corner of the screen, and the
    focused window is outlined. You’re now in **command mode**.
 2. Keep holding ⌥ and press **T**. A new terminal window opens.
 3. Let go of ⌥. Command mode ends.
@@ -48,7 +46,7 @@ While you hold the modifier you can press as many command keys as you like — f
 arrows in a row to walk across panes. Releasing the modifier, or pressing **Esc**, ends command mode.
 
 If holding the modifier is awkward, use **sticky mode**: press **Esc** a second time right after the
-leader key (within 0.2 seconds). The <img src="images/leader-key.svg" alt="leader key symbol" height="16"> indicator turns fully opaque and command mode stays on after
+leader key (within 0.2 seconds). The <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> indicator turns fully opaque and command mode stays on after
 you let go, so you can press command keys one at a time. Press **Esc** to leave.
 
 ## Moving focus
@@ -57,10 +55,10 @@ With command mode on, the arrow keys move focus to the nearest pane or window in
 
 | Keys | Action |
 |---|---|
-| Leader ← → ↑ ↓ | Focus the nearest pane or window in that direction |
-| Leader ⌫ | Go back to the previously focused tab; press again to return |
-| Leader [ or Leader ⇧Tab | Previous tab in the focused group |
-| Leader ] or Leader Tab | Next tab in the focused group |
+| <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> ← → ↑ ↓ | Focus the nearest pane or window in that direction |
+| <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> ⌫ | Go back to the previously focused tab; press again to return |
+| <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> [ or <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> ⇧Tab | Previous tab in the focused group |
+| <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> ] or <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> Tab | Next tab in the focused group |
 
 The arrows treat every pane of every window on every display as one grid. A pane in a split is a
 target just like a whole window, so the same keys take you from the left half of a split to the
@@ -108,15 +106,15 @@ The leader key also reaches the rest of Deepscape’s layout commands:
 
 | Keys | Action |
 |---|---|
-| Leader \ | Split the focused tab side by side |
-| Leader - | Split the focused tab stacked |
-| Leader X | Close the focused group |
-| Leader Enter | Pop the focused tab out into its own window |
-| Leader Z / Leader ⇧Z | Undo / redo a layout change |
-| Leader B / Leader T | New browser / terminal window |
-| Leader ' | Open the window menu |
-| Leader / | Open the focused content’s own context menu, as a right-click on it would |
-| Leader N | Label everything clickable on the page with letter hints (see [Vim-like navigation](../browser/vim-like-navigation.md)) |
+| <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> \ | Split the focused tab side by side |
+| <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> - | Split the focused tab stacked |
+| <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> X | Close the focused group |
+| <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> Enter | Pop the focused tab out into its own window |
+| <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> Z / <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> ⇧Z | Undo / redo a layout change |
+| <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> B / <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> T | New browser / terminal window |
+| <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> ' | Open the window menu |
+| <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> / | Open the focused content’s own context menu, as a right-click on it would |
+| <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> N | Label everything clickable on the page with letter hints (see [Vim-like navigation](../browser/vim-like-navigation.md)) |
 
 Which key runs which command can be changed — see [Common keyboard
 shortcuts](../look/keyboard-shortcuts.md).

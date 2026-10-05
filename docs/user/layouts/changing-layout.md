@@ -35,8 +35,8 @@ The tab menu has the same split commands, but they split the **tab’s content**
 This is how one tab bar ends up holding several complete workspaces (see [A tab can hold a
 layout](window-composition.md#a-tab-can-hold-a-layout)).
 
-From the keyboard, **Leader \\** splits the focused tab side by side and **Leader -** stacks it
-(**Leader** means the leader key, ⌥ Esc by default).
+From the keyboard, **<img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> \\** splits the focused tab side by side and **<img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> -** stacks it
+(<img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> is the leader key, ⌥ Esc by default).
 
 Splitting is offered on a tab that holds a single page, terminal or app. A tab that already holds
 a layout is split further from the groups inside it.
@@ -69,7 +69,7 @@ with everything inside it, and a copy of a loaded web page opens at the same add
 Drag the divider between two groups to resize them. Divider positions are saved with the session.
 
 **Close Group** on the group menu closes the group with its tabs, and the groups beside it take its
-space. From the keyboard, **Leader X** closes the focused group.
+space. From the keyboard, **<img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> X** closes the focused group.
 
 ## Other group menu items
 

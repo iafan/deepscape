@@ -15,10 +15,10 @@ navigation and resizing](keyboard-navigation.md)).
 |---|---|
 | ⌘N | A new window with a New Tab chooser |
 | ⌘⇧N | A new privacy window (see [Privacy mode](../browser/privacy-mode.md)) |
-| Leader B | A new browser window |
-| Leader T | A new terminal window |
+| <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> B | A new browser window |
+| <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> T | A new terminal window |
 
-**Leader** means the leader key, ⌥ Esc by default.
+<img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> is the leader key, ⌥ Esc by default.
 
 New windows open at the position and size set in **Settings → Default Window Geometry**, given as
 percentages of the screen. By default a new window is half the screen’s width and height, centered.
@@ -29,11 +29,11 @@ There are two ways:
 
 - **Drag the tab off its tab bar** and drop it anywhere except on a tab bar. A new window opens
   where you dropped it.
-- **Pop it out with Leader Enter.** The focused tab opens in a centered window sized by
+- **Pop it out with <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> Enter.** The focused tab opens in a centered window sized by
   **Settings → Detached Window → Size** (95% of the screen by default). Its old place shows a
   placeholder, *Content is open in another window*, with **Show** to bring that window forward and
   **Bring it back** to return the tab. Closing the popped-out window also returns the tab.
-  Pressing Leader Enter again on the placeholder raises the popped-out window.
+  Pressing <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> Enter again on the placeholder raises the popped-out window.
 
 Popping out suits a quick closer look — reading a long page at full size, say — when you want the
 tab back in its place afterwards.
@@ -49,7 +49,7 @@ other apps:
   connected again, they move back to where they were on it.
 - A window you move while its display is disconnected stays where you put it.
 
-To send a window to another display from the keyboard, hold **Leader ⇧** and press the display’s number.
+To send a window to another display from the keyboard, hold **<img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> ⇧** and press the display’s number.
 The window keeps its proportions: a window filling the left half of one display fills the left half
 of the other.
 

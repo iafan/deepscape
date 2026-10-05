@@ -86,14 +86,28 @@ Use these terms consistently:
 | **split** | Groups placed side by side (**horizontal**) or stacked (**vertical**) |
 | **pane** | A group's area within a split |
 | **window menu / group menu / tab menu** | Right-click the window's top edge / an empty spot on a tab bar / a tab |
-| **leader key**, written **Leader** | ⌥ Esc by default; “Leader T” = leader key, then T. The app’s menus show it as a symbol that most fonts can’t draw, so docs use the word; only `layouts/keyboard-navigation.md` shows the symbol, as `layouts/images/leader-key.svg` |
+| **leader key**, shown as the leader key image (below) | ⌥ Esc by default; “[image] T” = leader key, then T |
 | **command mode** | The state after pressing the leader key |
 | **pinned tab** | A browser tab with a starting URL, or a terminal tab with a command |
 | **project** | The folder a window belongs to when opened from `.deepscape/` with `ds open` |
 | **New Tab chooser** | A blank tab offering Browser (B) / Terminal (T) |
 
-On every page, the first use of **Leader** gets a one-line explanation ("the leader key, ⌥ Esc by
-default") and a link to `layouts/keyboard-navigation.md`.
+### The leader key symbol
+
+Deepscape’s menus show the leader key as an SF Symbol (a circle with its top half filled) that has
+no glyph in most fonts, including GitHub’s. Never type the symbol into the docs; use this image,
+always written exactly the same way — a root-relative path, so the snippet is identical in every
+file:
+
+```html
+<img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16">
+```
+
+In prose and tables: `**<img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> T**`, `| <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> ⇧Z | … |`. Headings and the Settings label (**Settings →
+Leader Key → Leader key combination**) keep the words.
+
+On every page, the first use of the image gets a one-line explanation (“… is the leader key, ⌥ Esc
+by default”) and a link to `layouts/keyboard-navigation.md`.
 
 ## Formatting
 
@@ -101,7 +115,7 @@ default") and a link to `layouts/keyboard-navigation.md`.
 - *Italics* only for on-screen text that isn't a control (a placeholder message) or light emphasis —
   never for references to other pages.
 - Settings paths: **Settings → Browsing → Unwrap tracking URLs**. Menu paths: **Layout → Show Tree**.
-- Keys: macOS symbols ⌘ ⌥ ⌃ ⇧ ⌫, combined without spaces (⌥⌘R). Leader keys: **Leader Z**, **Leader ⇧Z**.
+- Keys: macOS symbols ⌘ ⌥ ⌃ ⇧ ⌫, combined without spaces (⌥⌘R). Leader key combinations: the image followed by the key (see above).
 - Code font for file paths, JSON fields, commands, environment variables.
 - Tables for reference material (keys, settings, fields); lists for steps and options.
 - Wrap prose at about 100 characters.
@@ -113,8 +127,9 @@ default") and a link to `layouts/keyboard-navigation.md`.
   (`../layouts/window-composition.md#a-tab-can-hold-a-layout`).
 - Link the first mention of a concept that has its own page; don't repeat the explanation.
 - After editing, check that every link and anchor resolves — a short script that walks
-  `docs/user/**/*.md`, resolves each `](…)` relative to its file, and matches anchors against the
-  target's headings (lowercased, punctuation removed, spaces → hyphens).
+  `docs/user/**/*.md`, resolves each `](…)` and `<img src="…">` — relative to its file, or to
+  the repository root when it starts with `/` — and matches anchors against the target's headings
+  (lowercased, punctuation removed, spaces → hyphens).
 
 ## Typography
 

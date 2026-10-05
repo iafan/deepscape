@@ -5,7 +5,7 @@ pages look and behave as they do there. Deepscape adds a few web APIs that WebKi
 embedded in an app (see [Deepscape-specific browser extensions](../apps/browser-extensions.md)).
 
 To open a browser tab, press **⌘T** for a new tab and then **B**. To open a new window with a
-browser tab, press **Leader B** — the leader key (⌥ Esc by default) followed by B; see [Spatial keyboard
+browser tab, press **<img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> B** — the leader key (⌥ Esc by default) followed by B; see [Spatial keyboard
 navigation and resizing](../layouts/keyboard-navigation.md) for how the leader key works.
 
 ## In this section

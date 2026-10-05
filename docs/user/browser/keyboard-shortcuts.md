@@ -1,12 +1,12 @@
 # Browser Keyboard Shortcuts
 
-Shortcuts written with **Leader** start with the leader key (⌥ Esc by default) — see [Spatial keyboard
+Shortcuts written with <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> start with the leader key (⌥ Esc by default) — see [Spatial keyboard
 navigation and resizing](../layouts/keyboard-navigation.md).
 
 | Shortcut | Action |
 |---|---|
 | ⌘T | New tab (then **B** for a browser) |
-| Leader B | New browser window |
+| <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> B | New browser window |
 | ⌘⇧N | New privacy window |
 | ⌘R | Reload |
 | ⌥⌘R | Reload from origin, bypassing the cache |
@@ -18,8 +18,8 @@ navigation and resizing](../layouts/keyboard-navigation.md).
 | ⌘P | Print to PDF |
 | ⌥⌘⇧V | Paste as plain text |
 | ⌘-click, middle-click | Open a link in a background tab |
-| Leader N | Letter hints for clicking links and buttons (see [Vim-like navigation](vim-like-navigation.md)) |
-| Leader / | The page’s context menu |
+| <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> N | Letter hints for clicking links and buttons (see [Vim-like navigation](vim-like-navigation.md)) |
+| <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> / | The page’s context menu |
 
 ## In the URL bar
 
