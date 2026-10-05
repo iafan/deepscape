@@ -226,6 +226,24 @@
     e.preventDefault();
   });
 
+  // Cmd+C copies the selected entry's path, relative to the root, unless text is selected on
+  // the page. WebKit enables Edit › Copy with nothing selected only when `beforecopy` is
+  // canceled; without that, Cmd+C never reaches the `copy` event.
+  function copyablePath() {
+    const item = list.selectedItem;
+    if (!item || item === PARENT || !getSelection().isCollapsed) return null;
+    return join(shown, item.name);
+  }
+  addEventListener('beforecopy', e => {
+    if (copyablePath() !== null) e.preventDefault();
+  });
+  addEventListener('copy', e => {
+    const rel = copyablePath();
+    if (rel === null) return;
+    e.clipboardData.setData('text/plain', rel);
+    e.preventDefault();
+  });
+
   const FOLDER_ICON = '<path d="M1.5 2.5a1 1 0 0 1 1-1h3.6l1.5 1.5h5.9a1 1 0 0 1 1 1v8.5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z" fill="currentColor"/>';
   const PARENT_ICON = '<path d="M13.5 8h-11M6.5 4 2.5 8l4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>';
   function icon(paths) {

@@ -38,5 +38,6 @@ The page (`web/`) is embedded into the binary, so rebuild after changing it. `di
 | `h`, ←, Backspace | Go up a folder, selecting the one you came from |
 | `r` | Reload the folder |
 | `.` | Show or hide dotfiles |
+| Cmd+C | Copy the selected entry's path, relative to the root |
 
 A click opens an entry too. The Parent folder row goes up like `h`, and the path in the header bar goes back to any folder on it.
