@@ -1,7 +1,7 @@
 # Terminal Keyboard Shortcuts
 
 Keys go straight to the program running in the terminal, except for Deepscape’s menu shortcuts
-and the leader key (􀪗, **⌥ Esc** by default). Layout commands are reached through the leader
+and the leader key (**Leader**, ⌥ Esc by default). Layout commands are reached through the leader
 key, so they don’t take keys a terminal program uses.
 
 ## Deepscape
@@ -9,7 +9,7 @@ key, so they don’t take keys a terminal program uses.
 | Shortcut | Action |
 |---|---|
 | ⌘T, then T | New terminal tab |
-| 􀪗 T | New terminal window |
+| Leader T | New terminal window |
 | ⌘C / ⌘V | Copy / paste |
 | ⌘F | Search the scrollback |
 | ⌘G / ⌘⇧G | Next / previous match |

@@ -6,7 +6,7 @@ the page gets a short label, and typing a label clicks that link. Deepscape has 
 
 ## Letter hints
 
-Hints start from the leader key (written 􀪗, ⌥ Esc by default — see [Spatial keyboard navigation
+Hints start from the leader key (written **Leader**, ⌥ Esc by default — see [Spatial keyboard navigation
 and resizing](../layouts/keyboard-navigation.md)). For example, to follow a link:
 
 1. Hold **⌥** and press **Esc**, then **N**. Every link, button and other clickable element on
@@ -36,10 +36,10 @@ to pages loaded afterwards.
 
 | Keys | Action |
 |---|---|
-| 􀪗 ] / 􀪗 [ (or 􀪗 Tab / 􀪗 ⇧Tab) | Next / previous tab |
-| 􀪗 ← → ↑ ↓ | Focus the pane or window in that direction |
-| 􀪗 ⌫ | Back to the previously focused tab |
-| 􀪗 / | The page’s context menu, as a right-click would open it |
+| Leader ] / Leader [ (or Leader Tab / Leader ⇧Tab) | Next / previous tab |
+| Leader ← → ↑ ↓ | Focus the pane or window in that direction |
+| Leader ⌫ | Back to the previously focused tab |
+| Leader / | The page’s context menu, as a right-click would open it |
 
 ## The Tab key
 

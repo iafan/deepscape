@@ -50,6 +50,6 @@ The window menu also has **Current group** and **Current tab** submenus, which r
 of whatever is focused. While you point at a split or close item in any of these menus, Deepscape
 outlines the area it would affect.
 
-Most of these commands also have keyboard shortcuts that start with the **leader key**, written
-**􀪗** (⌥ Esc by default). [Spatial keyboard navigation and resizing](keyboard-navigation.md)
+Most of these commands also have keyboard shortcuts that start with the **leader key** (⌥ Esc by
+default), written **Leader** in these docs — for example, **Leader T** opens a terminal window. [Spatial keyboard navigation and resizing](keyboard-navigation.md)
 explains how it works.

@@ -12,8 +12,13 @@ claimed those keys for its own commands, it would take them away from the progra
 
 So Deepscape puts all its layout commands behind a single combination, the **leader key**. You press
 the leader key first, and the keys that follow are read as Deepscape commands instead of being sent
-to the page or terminal. When you let go, keys go back to the program as usual. In these docs and in
-Deepscape’s menus, the leader key is written as **􀪗**: “􀪗 T” means “press the leader key, then T”.
+to the page or terminal. When you let go, keys go back to the program as usual.
+
+In these docs the leader key is written as **Leader**: “Leader T” means “press the leader key, then
+T”. Deepscape’s own menus show it as a circle with its top half filled,
+<img src="images/leader-key.svg" alt="leader key symbol" height="16">, so the File menu’s
+**New Terminal Window (<img src="images/leader-key.svg" alt="leader key symbol" height="16"> T)**
+is the same command as Leader T.
 
 ### Choosing the leader key
 
@@ -34,7 +39,7 @@ The rest of this page assumes the default, ⌥ Esc.
 
 Try opening a terminal window:
 
-1. Hold **⌥** and press **Esc**. A small 􀪗 appears in the top-left corner of the screen, and the
+1. Hold **⌥** and press **Esc**. A small <img src="images/leader-key.svg" alt="leader key symbol" height="16"> appears in the top-left corner of the screen, and the
    focused window is outlined. You’re now in **command mode**.
 2. Keep holding ⌥ and press **T**. A new terminal window opens.
 3. Let go of ⌥. Command mode ends.
@@ -43,7 +48,7 @@ While you hold the modifier you can press as many command keys as you like — f
 arrows in a row to walk across panes. Releasing the modifier, or pressing **Esc**, ends command mode.
 
 If holding the modifier is awkward, use **sticky mode**: press **Esc** a second time right after the
-leader key (within 0.2 seconds). The 􀪗 indicator turns fully opaque and command mode stays on after
+leader key (within 0.2 seconds). The <img src="images/leader-key.svg" alt="leader key symbol" height="16"> indicator turns fully opaque and command mode stays on after
 you let go, so you can press command keys one at a time. Press **Esc** to leave.
 
 ## Moving focus
@@ -52,10 +57,10 @@ With command mode on, the arrow keys move focus to the nearest pane or window in
 
 | Keys | Action |
 |---|---|
-| 􀪗 ← → ↑ ↓ | Focus the nearest pane or window in that direction |
-| 􀪗 ⌫ | Go back to the previously focused tab; press again to return |
-| 􀪗 [ or 􀪗 ⇧Tab | Previous tab in the focused group |
-| 􀪗 ] or 􀪗 Tab | Next tab in the focused group |
+| Leader ← → ↑ ↓ | Focus the nearest pane or window in that direction |
+| Leader ⌫ | Go back to the previously focused tab; press again to return |
+| Leader [ or Leader ⇧Tab | Previous tab in the focused group |
+| Leader ] or Leader Tab | Next tab in the focused group |
 
 The arrows treat every pane of every window on every display as one grid. A pane in a split is a
 target just like a whole window, so the same keys take you from the left half of a split to the
@@ -103,15 +108,15 @@ The leader key also reaches the rest of Deepscape’s layout commands:
 
 | Keys | Action |
 |---|---|
-| 􀪗 \ | Split the focused tab side by side |
-| 􀪗 - | Split the focused tab stacked |
-| 􀪗 X | Close the focused group |
-| 􀪗 Enter | Pop the focused tab out into its own window |
-| 􀪗 Z / 􀪗 ⇧Z | Undo / redo a layout change |
-| 􀪗 B / 􀪗 T | New browser / terminal window |
-| 􀪗 ' | Open the window menu |
-| 􀪗 / | Open the focused content’s own context menu, as a right-click on it would |
-| 􀪗 N | Label everything clickable on the page with letter hints (see [Vim-like navigation](../browser/vim-like-navigation.md)) |
+| Leader \ | Split the focused tab side by side |
+| Leader - | Split the focused tab stacked |
+| Leader X | Close the focused group |
+| Leader Enter | Pop the focused tab out into its own window |
+| Leader Z / Leader ⇧Z | Undo / redo a layout change |
+| Leader B / Leader T | New browser / terminal window |
+| Leader ' | Open the window menu |
+| Leader / | Open the focused content’s own context menu, as a right-click on it would |
+| Leader N | Label everything clickable on the page with letter hints (see [Vim-like navigation](../browser/vim-like-navigation.md)) |
 
 Which key runs which command can be changed — see [Common keyboard
 shortcuts](../look/keyboard-shortcuts.md).

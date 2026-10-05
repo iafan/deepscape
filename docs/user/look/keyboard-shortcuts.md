@@ -5,7 +5,7 @@ Deepscape’s shortcuts come in two kinds:
 - **Standard macOS shortcuts**, such as ⌘N for a new window or ⌘F to find, work as they do in
   other apps.
 - **Leader key commands** handle everything about the layout — moving between panes, splitting,
-  resizing windows. They start with the leader key, written **􀪗** (⌥ Esc by default), so they
+  resizing windows. They start with the leader key, written **Leader** (⌥ Esc by default), so they
   don’t take keys away from web pages and terminal programs. [Spatial keyboard navigation and
   resizing](../layouts/keyboard-navigation.md) explains how the leader key works.
 

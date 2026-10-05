@@ -86,13 +86,13 @@ Use these terms consistently:
 | **split** | Groups placed side by side (**horizontal**) or stacked (**vertical**) |
 | **pane** | A group's area within a split |
 | **window menu / group menu / tab menu** | Right-click the window's top edge / an empty spot on a tab bar / a tab |
-| **leader key**, written **􀪗** | ⌥ Esc by default; "􀪗 T" = leader key, then T |
+| **leader key**, written **Leader** | ⌥ Esc by default; “Leader T” = leader key, then T. The app’s menus show it as a symbol that most fonts can’t draw, so docs use the word; only `layouts/keyboard-navigation.md` shows the symbol, as `layouts/images/leader-key.svg` |
 | **command mode** | The state after pressing the leader key |
 | **pinned tab** | A browser tab with a starting URL, or a terminal tab with a command |
 | **project** | The folder a window belongs to when opened from `.deepscape/` with `ds open` |
 | **New Tab chooser** | A blank tab offering Browser (B) / Terminal (T) |
 
-On every page, the first use of **􀪗** gets a one-line explanation ("the leader key, ⌥ Esc by
+On every page, the first use of **Leader** gets a one-line explanation ("the leader key, ⌥ Esc by
 default") and a link to `layouts/keyboard-navigation.md`.
 
 ## Formatting
@@ -101,7 +101,7 @@ default") and a link to `layouts/keyboard-navigation.md`.
 - *Italics* only for on-screen text that isn't a control (a placeholder message) or light emphasis —
   never for references to other pages.
 - Settings paths: **Settings → Browsing → Unwrap tracking URLs**. Menu paths: **Layout → Show Tree**.
-- Keys: macOS symbols ⌘ ⌥ ⌃ ⇧ ⌫, combined without spaces (⌥⌘R). Leader keys: **􀪗 Z**, **􀪗 ⇧Z**.
+- Keys: macOS symbols ⌘ ⌥ ⌃ ⇧ ⌫, combined without spaces (⌥⌘R). Leader keys: **Leader Z**, **Leader ⇧Z**.
 - Code font for file paths, JSON fields, commands, environment variables.
 - Tables for reference material (keys, settings, fields); lists for steps and options.
 - Wrap prose at about 100 characters.

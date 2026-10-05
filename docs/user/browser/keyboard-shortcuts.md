@@ -1,12 +1,12 @@
 # Browser Keyboard Shortcuts
 
-Shortcuts written with **􀪗** start with the leader key (⌥ Esc by default) — see [Spatial keyboard
+Shortcuts written with **Leader** start with the leader key (⌥ Esc by default) — see [Spatial keyboard
 navigation and resizing](../layouts/keyboard-navigation.md).
 
 | Shortcut | Action |
 |---|---|
 | ⌘T | New tab (then **B** for a browser) |
-| 􀪗 B | New browser window |
+| Leader B | New browser window |
 | ⌘⇧N | New privacy window |
 | ⌘R | Reload |
 | ⌥⌘R | Reload from origin, bypassing the cache |
@@ -18,8 +18,8 @@ navigation and resizing](../layouts/keyboard-navigation.md).
 | ⌘P | Print to PDF |
 | ⌥⌘⇧V | Paste as plain text |
 | ⌘-click, middle-click | Open a link in a background tab |
-| 􀪗 N | Letter hints for clicking links and buttons (see [Vim-like navigation](vim-like-navigation.md)) |
-| 􀪗 / | The page’s context menu |
+| Leader N | Letter hints for clicking links and buttons (see [Vim-like navigation](vim-like-navigation.md)) |
+| Leader / | The page’s context menu |
 
 ## In the URL bar
 
