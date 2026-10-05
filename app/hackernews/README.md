@@ -29,4 +29,4 @@ The pages (`web/`) are embedded into the binary, so rebuild after changing them.
 
 ## Keys (list)
 
-The list is a `<ds-nav-list>` (`docs/webapi/ui-components.md`). `j`/`k` or ↓/↑ select a story, `g`/`G` or Home/End jump to the first or last, Enter or `o` opens it, `r`, or clicking the current feed, reloads it. The last row, More, is selected and opened the same way, and loads the next page.
+The list is a `<ds-nav-list>` (`docs/webapi/ui-components.md`). `j`/`k` or ↓/↑ select a story, `g`/`G` or Home/End jump to the first or last, Enter or `o` opens it, `r`, or clicking the current feed, reloads it. A list last loaded over 10 minutes ago also refreshes by itself when it's activated — its tab selected or its pane clicked into — reloading the pages already shown and keeping the selection and the scroll position, while the stories under them are still in the feed. The last row, More, is selected and opened the same way, and loads the next page.

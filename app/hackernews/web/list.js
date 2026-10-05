@@ -1,7 +1,8 @@
 // The story list: one feed, a page at a time, in a <ds-nav-list>. Clicking a story's row (or
 // Enter on the selected one) opens its discussion and its article into the panes beside the
 // list (see hn.openDiscussion / hn.openArticle); j/k or the arrow keys move the selection; r,
-// or a click on the current feed's button, reloads.
+// or a click on the current feed's button, reloads. A list over ten minutes old refreshes in
+// place when it's activated again.
 // The last row, More, loads the next page the same way.
 (() => {
   const { cfg } = hn;
@@ -22,12 +23,32 @@
 
   let stories = [];
   let page = 0;
+  // When the list was last brought up to date (ms) — page 1 loaded, or a refresh — which
+  // `refreshIfStale` measures its age by. More appends to the list without bringing the rest up
+  // to date, so it leaves this alone.
+  let loadedAt = 0;
   // Each story's bubble, by id, for rescale and paint to reach; the rows build them.
   const bubbles = new Map();
 
+  async function fetchPage(n) {
+    const res = await fetch(`${cfg.root}api/stories?feed=${cfg.feed}&page=${n}`);
+    if (!res.ok) throw new Error((await res.text()) || res.statusText);
+    return res.json();
+  }
+
+  // Puts `stories` on screen, with More after them while `more` pages follow. The list keeps
+  // its selection on the same story wherever it moved (ds-nav-list's `value`).
+  function showStories(more) {
+    bubbles.clear();
+    list.value = more ? [...stories, MORE] : stories;
+    rescale();
+    hn.status(stories.length ? '' : 'No stories.');
+  }
+
   // Load page `next` of the feed. Page 1 replaces the list: the stories on screen dim until
   // the new ones arrive (a feed switch, a reload). Later pages (More) append to it. Only the
-  // latest load renders, so a quick run of feed switches ends on the last feed.
+  // latest load renders — `loads` counts them, shared with `refresh` — so a quick run of feed
+  // switches ends on the last feed.
   let loads = 0;
   async function loadPage(next) {
     const load = ++loads;
@@ -36,9 +57,7 @@
     else if (next > 1) moreLabel.textContent = 'Loading\u2026';   // in place of More, where it was picked
     else hn.status('Loading\u2026');
     try {
-      const res = await fetch(`${cfg.root}api/stories?feed=${cfg.feed}&page=${next}`);
-      if (!res.ok) throw new Error((await res.text()) || res.statusText);
-      const data = await res.json();
+      const data = await fetchPage(next);
       if (load !== loads) return;
       // A selection on More passes to the first story it brought in, which takes its place.
       const onMore = list.selectedItem === MORE;
@@ -46,21 +65,73 @@
         stories = [];
         list.value = [];   // a new feed starts with nothing selected
         scrollTo(0, 0);
+        loadedAt = Date.now();
       }
       page = next;
       stories.push(...data.stories);
-      bubbles.clear();
-      list.value = data.more ? [...stories, MORE] : stories;
+      showStories(data.more);
       if (onMore) list.select(stories.length - data.stories.length, { scroll: false });
-      rescale();
       loadActivity(data.stories);
-      hn.status(stories.length ? '' : 'No stories.');
     } catch (e) {
       if (load !== loads) return;
       if (moreLabel) moreLabel.textContent = 'More';
       hn.status(`Couldn\u2019t load stories: ${e.message}`);
     } finally {
       if (load === loads) list.classList.remove('stale');
+    }
+  }
+
+  // Bring the list up to date in place, for `refreshIfStale`: every page already shown loads
+  // again, so the list stays as long as it was, and the reader stays where they were —
+  // the selection on its story, and a row on screen at the same height (`anchorRows`).
+  async function refresh() {
+    const load = ++loads;
+    list.classList.add('stale');
+    try {
+      const pages = await Promise.all(Array.from({ length: page }, (_, i) => fetchPage(i + 1)));
+      if (load !== loads) return;
+      // The feed reranks between the page requests, so a story can arrive on two pages; the
+      // list keys rows by id, so it shows once.
+      const seen = new Set();
+      const anchors = anchorRows();
+      stories = pages.flatMap(p => p.stories).filter(s => !seen.has(s.id) && seen.add(s.id));
+      showStories(pages[pages.length - 1].more);
+      restoreAnchor(anchors);
+      loadedAt = Date.now();
+      loadActivity(stories);
+    } catch (e) {
+      if (load !== loads) return;
+      hn.status(`Couldn\u2019t load stories: ${e.message}`);
+    } finally {
+      if (load === loads) list.classList.remove('stale');
+    }
+  }
+
+  // The rows on screen, as candidates to hold in place across a refresh: each one's key and
+  // its top on screen, the selected row first, then the rest from the top. Rows are the
+  // list's <li>s (ds-nav-list).
+  function anchorRows() {
+    const rows = [...list.querySelectorAll(':scope > ol > li')];
+    const items = list.value;
+    const top = bar.getBoundingClientRect().bottom;
+    const onScreen = rows.filter(li => {
+      const r = li.getBoundingClientRect();
+      return r.bottom > top && r.top < innerHeight;
+    });
+    const selected = rows[list.selectedIndex];
+    if (onScreen.includes(selected)) onScreen.unshift(selected);
+    return onScreen.map(li => ({ key: list.itemKey(items[rows.indexOf(li)]), top: li.getBoundingClientRect().top }));
+  }
+
+  // Scroll so the first anchor still in the list is back at its height. With none left — every
+  // row on screen dropped out of the feed — the scroll offset stays as it was.
+  function restoreAnchor(anchors) {
+    const rows = list.querySelectorAll(':scope > ol > li');
+    for (const { key, top } of anchors) {
+      const li = rows[list.indexOfKey(key)];
+      if (!li) continue;
+      scrollBy(0, li.getBoundingClientRect().top - top);
+      return;
     }
   }
 
@@ -191,6 +262,20 @@
     }
     return true;
   };
+
+  // A list left alone over STALE_MS is out of date by the time anyone looks again, so it
+  // refreshes when it comes back into view (its tab selected) or takes focus (a click into its
+  // pane). A refresh that failed leaves `loadedAt` as it was, so the next activation tries again.
+  // One activation often reports both events, so a refresh under way absorbs the second.
+  const STALE_MS = 10 * 60 * 1000;
+  let refreshing = false;
+  function refreshIfStale() {
+    if (refreshing || document.hidden || !loadedAt || Date.now() - loadedAt <= STALE_MS) return;
+    refreshing = true;
+    refresh().finally(() => { refreshing = false; });
+  }
+  document.addEventListener('visibilitychange', refreshIfStale);
+  addEventListener('focus', refreshIfStale);
 
   // The list moves and opens with its own keys (ds-nav-list); r reloads.
   addEventListener('keydown', e => {
