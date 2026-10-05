@@ -123,3 +123,5 @@ hash -d .=$DS_PATH
 
 Prompts then show paths inside the project as `~./src` instead of the full path, and `cd ~.`
 jumps back to the project from anywhere.
+
+Next: [Pinned Tabs with Pre-configured Commands](pinned-tabs.md)

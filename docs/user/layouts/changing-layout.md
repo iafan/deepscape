@@ -80,3 +80,5 @@ menu.
 
 The window menu (right-click the window’s top edge) repeats both menus for whatever is focused, in
 its **Current group** and **Current tab** submenus.
+
+Next: [Undo, Export and Copy](undo-and-layout-files.md)

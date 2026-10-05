@@ -43,3 +43,5 @@ from your keyboard layout whether Option types special characters (ø, ∂, …)
 
 All the layout keys — moving between panes, splitting, resizing windows — work from a terminal
 just as anywhere else. See [Spatial keyboard navigation and resizing](../layouts/keyboard-navigation.md).
+
+Next: [The `ds` CLI Tool](ds-cli.md)

@@ -124,3 +124,5 @@ matching the standard behavior.
 - No extra entitlements are required: the macOS sandbox grants read access to
   files chosen via `NSOpenPanel` and write access to files chosen via
   `NSSavePanel` (powerbox), for the lifetime of the process.
+
+Next: [Notifications API](notifications-api.md)

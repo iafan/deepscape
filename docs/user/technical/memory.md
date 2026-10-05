@@ -49,3 +49,5 @@ activity icon, and a group shows the icons of everything inside it.
 If a call has audio glitches, such as a buzz over Bluetooth headphones, try **Settings → Debug →
 Downgrade microphone audio processing** (experimental), which turns off the browser’s echo
 cancellation and noise suppression for newly opened tabs.
+
+Next: [Session / Layout Config File Format](config-file-format.md)

@@ -71,3 +71,5 @@ A web page or app grows or shrinks by 10% per step; a terminal changes its font 
 
 A browser tab has two more display options — the address bar and link previews. They’re described
 in [Working in a browser](../browser/README.md).
+
+Next: [Common Keyboard Shortcuts](keyboard-shortcuts.md)

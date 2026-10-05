@@ -192,3 +192,5 @@ dsRenderSettings(container, [
   { name: 'Items', settings: [{ key: 'items', control: 'my-item-list', layout: 'stacked' }] },
 ], { values, onChange });
 ```
+
+Next: [Printing](printing.md)

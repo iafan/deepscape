@@ -63,3 +63,5 @@ matters when two copies run side by side — a stable one and a newer build, for
 The same copy-specific `ds` is what Deepscape’s terminals put in the `BROWSER` environment
 variable, so a command-line tool that opens a web page opens it as a tab in the Deepscape you’re
 working in. A `BROWSER` you set yourself takes precedence.
+
+Next: [Apps (Plugins)](../apps/README.md)

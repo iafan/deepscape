@@ -73,3 +73,5 @@ in [Session / layout config file format](../technical/config-file-format.md).
 
 **Layout → Show Tree** opens an outline of every window and the groups, splits and tabs inside it,
 with each group’s selected tab highlighted. It updates as you change the layout.
+
+Next: [Customizing the Look](../look/README.md)

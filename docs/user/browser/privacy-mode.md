@@ -28,3 +28,5 @@ A tab opened in a privacy window stays private wherever it goes:
   window.
 
 Terminal tabs work the same in a privacy window as anywhere else.
+
+Next: [Built-in Ad Blocking](ad-blocking.md)

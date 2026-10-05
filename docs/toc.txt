@@ -1,0 +1,55 @@
+# Reading order of the documentation, one page per line, as paths relative to docs/.
+# Indentation (two spaces per level) shows nesting. Each unindented entry starts a separate
+# sequence: its pages link to one another with a closing "Next:" line, and the last page of a
+# sequence has none. After changing this file, or adding or removing a page, run:
+#
+#   node scripts/docs-toc.mjs
+#
+user/README.md
+  user/layouts/README.md
+    user/layouts/window-composition.md
+    user/layouts/windows-and-desktops.md
+    user/layouts/keyboard-navigation.md
+    user/layouts/changing-layout.md
+    user/layouts/undo-and-layout-files.md
+  user/look/README.md
+    user/look/window-and-tab-rendering.md
+    user/look/keyboard-shortcuts.md
+    user/look/themes.md
+    user/look/mixed-light-and-dark.md
+    user/look/personalization.md
+  user/browser/README.md
+    user/browser/pinned-tabs.md
+    user/browser/privacy-mode.md
+    user/browser/ad-blocking.md
+    user/browser/configuration.md
+    user/browser/vim-like-navigation.md
+    user/browser/keyboard-shortcuts.md
+  user/terminal/README.md
+    user/terminal/pinned-tabs.md
+    user/terminal/configuration.md
+    user/terminal/keyboard-shortcuts.md
+    user/terminal/ds-cli.md
+  user/apps/README.md
+    user/apps/theme-and-ui.md
+    user/apps/browser-extensions.md
+    user/apps/example-apps.md
+  user/storage/README.md
+    user/storage/configuration-file.md
+    user/storage/session-file.md
+    user/storage/history-and-permissions.md
+    user/storage/session-log.md
+  user/technical/README.md
+    user/technical/processes.md
+    user/technical/memory.md
+    user/technical/config-file-format.md
+
+webapi/README.md
+  webapi/plugin-apps.md
+  webapi/file-system-access-api.md
+  webapi/notifications-api.md
+  webapi/deepscape-bridge.md
+  webapi/ui-components.md
+  webapi/printing.md
+  webapi/named-targets.md
+  webapi/owned-surfaces.md

@@ -83,3 +83,5 @@ none is open. The `ds <url>` command does the same from the command line.
 - **Camera and microphone** requests are allowed for every site; macOS still asks once for
   Deepscape itself. Tabs on a call show an activity icon and keep the screen awake.
 - **Notifications** ask for your consent per site; see [Deepscape-specific browser extensions](../apps/browser-extensions.md).
+
+Next: [Pinned Tabs with Pre-configured URLs](pinned-tabs.md)

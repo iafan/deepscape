@@ -26,3 +26,5 @@ Options come in two kinds:
 
 Each setting in Settings also shows its key, the name it’s stored under in
 `~/.deepscape/settings.json` — see [Configuration file](../storage/configuration-file.md).
+
+Next: [Window and Tab Rendering Options](window-and-tab-rendering.md)

@@ -69,3 +69,5 @@ previous session's promise.
   is watched, so external edits and edits made through this bridge stay in sync.
 - Color-change callbacks are delivered by evaluating
   `window.deepscape._onColorChange(id, hex)` back in the page.
+
+Next: [UI Components](ui-components.md)

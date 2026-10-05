@@ -39,3 +39,5 @@ window. **Inherit** (the default) uses the app style; **Light** or **Dark** give
 that style. Use it to keep terminals dark in an otherwise light app.
 
 As soon as a terminal’s tab or window has its own style, that style is used instead.
+
+Next: [Window Personalization](personalization.md)

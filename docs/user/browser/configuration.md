@@ -40,3 +40,5 @@ silently**, one per line, and Deepscape loads a matching link off-screen first. 
 an app, the app opens directly, with no page and no prompt. A matching link that doesn’t hand off
 opens as a normal tab — after **Redirect wait time** (3 seconds by default), or right away once it
 reaches an address listed in **Stop waiting when the URL contains**.
+
+Next: [Vim-like Navigation](vim-like-navigation.md)

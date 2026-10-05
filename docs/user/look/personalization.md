@@ -40,3 +40,5 @@ theme’s colors.
 
 Personalization is saved with the window, in the session and in exported layouts. Layout files
 can set it too (the `personalize` field — see [Session / layout config file format](../technical/config-file-format.md)).
+
+Next: [Working in a Browser](../browser/README.md)

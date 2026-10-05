@@ -63,3 +63,5 @@ the session log.
 
 Element-hiding and scriptlet rule changes reach a tab on its next page load; network rules
 refresh live.
+
+Next: [Browser Configuration Options](configuration.md)

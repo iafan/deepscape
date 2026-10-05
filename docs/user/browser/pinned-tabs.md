@@ -40,3 +40,5 @@ opened don’t start a web process, so restoring a session with many pinned tabs
 
 Turn **Auto-open** on for tabs that should be live right away, such as a dashboard you watch.
 Turning it off on a tab that’s already loaded leaves the page open.
+
+Next: [Privacy Mode](privacy-mode.md)

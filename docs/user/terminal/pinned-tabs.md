@@ -38,3 +38,5 @@ whenever it exits.
   disturb a shell that’s already running.
 - **Scrollback isn’t restored.** After a relaunch the terminal starts a fresh session; only its
   folder, command and settings come back.
+
+Next: [Terminal Configuration Options](configuration.md)

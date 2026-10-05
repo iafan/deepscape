@@ -77,3 +77,5 @@ When Deepscape places a window for you — from the keyboard or from a layout fi
 window by **Settings → Window Appearance → Window inset** on every side. The default, 1 pt, places
 windows edge to edge without overlapping. Larger values leave visible gaps; 0 makes the windows’
 1 pt outlines overlap.
+
+Next: [Spatial Keyboard Navigation and Resizing](keyboard-navigation.md)

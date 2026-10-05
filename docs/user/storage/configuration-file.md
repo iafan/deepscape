@@ -39,3 +39,5 @@ and listed in the session log at launch.
   keymap. It’s read at launch (see [Common keyboard shortcuts](../look/keyboard-shortcuts.md)).
 - **Terminal configuration** is generated from these settings; Ghostty’s own config files are
   never read (see [Terminal configuration options](../terminal/configuration.md)).
+
+Next: [Session File](session-file.md)

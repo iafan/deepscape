@@ -37,3 +37,5 @@ A development build of Deepscape shares `~/.deepscape/` with a regular copy but 
 settings, session, database and log, named with a `-debug` suffix (`settings-debug.json`,
 `session-debug.json`, `data-debug.db3`, `session-debug.log`). The keymap, filter lists, apps and
 wallpaper packs are shared.
+
+Next: [Configuration File](configuration-file.md)

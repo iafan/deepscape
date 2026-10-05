@@ -53,3 +53,5 @@ outlines the area it would affect.
 Most of these commands also have keyboard shortcuts that start with the **leader key** (⌥ Esc by
 default), shown as <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> — for example, **<img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> T** opens a terminal window. [Spatial keyboard navigation and resizing](keyboard-navigation.md)
 explains how it works.
+
+Next: [Window Composition](window-composition.md)

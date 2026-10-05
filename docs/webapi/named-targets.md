@@ -108,3 +108,5 @@ suspended, or that hasn't opened its page yet, opens the new one right away.
 The name is saved on the pane as `target`, and the opener's scope as `targetScope` (see
 [Configuration Files](../user/technical/config-file-format.md#surface-fields)). Deepscape writes both;
 you don't need to author them.
+
+Next: [App-Owned Surfaces](owned-surfaces.md)

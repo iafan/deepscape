@@ -51,3 +51,5 @@ Deepscape’s interface, terminals and built-in pages follow the theme directly.
 follow it too: a page that links Deepscape’s theme stylesheet picks up every color and font and
 restyles live when you change one (see [Theme and UI framework](../apps/theme-and-ui.md)). Ordinary web pages get only
 the light or dark preference.
+
+Next: [Mixed Light and Dark Themes](mixed-light-and-dark.md)

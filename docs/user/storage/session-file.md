@@ -38,3 +38,5 @@ a starting workspace. **Layout → Session → Export…** saves a copy of the c
 
 The file is read only at launch; editing it while Deepscape runs has no effect, and the next save
 overwrites it.
+
+Next: [Browser History and Permissions](history-and-permissions.md)

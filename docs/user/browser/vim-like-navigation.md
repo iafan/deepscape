@@ -55,3 +55,5 @@ Tab inside the browser tab** to let Tab move on to the next control in the windo
 
 The leader keys, including **N** for hints, come from a keymap you can replace — see [Common
 keyboard shortcuts](../look/keyboard-shortcuts.md).
+
+Next: [Browser Keyboard Shortcuts](keyboard-shortcuts.md)

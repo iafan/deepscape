@@ -23,3 +23,5 @@ the titles and addresses of pages you open, so look it over before sharing it.
   events that led to it.
 
 A development build writes `~/.deepscape/session-debug.log` instead, so the two never mix.
+
+Next: [Technical Topics](../technical/README.md)

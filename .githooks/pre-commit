@@ -1,0 +1,18 @@
+#!/bin/sh
+#
+# Blocks a commit that leaves the documentation's reading order out of sync with its pages: a page
+# missing from docs/toc.txt, a TOC entry without a file, or a stale closing "Next:" line. Runs only
+# when the commit touches docs/ or the script itself. To fix, update docs/toc.txt and run
+# `node scripts/docs-toc.mjs`.
+#
+# Enabled once per clone with: git config core.hooksPath .githooks
+
+if git diff --cached --name-only | grep -qE '^(docs/|scripts/docs-toc\.mjs$)'; then
+  if ! node scripts/docs-toc.mjs --check; then
+    echo >&2
+    echo "pre-commit: docs reading order is out of date — update docs/toc.txt, run" >&2
+    echo "  node scripts/docs-toc.mjs" >&2
+    echo "and stage the result." >&2
+    exit 1
+  fi
+fi

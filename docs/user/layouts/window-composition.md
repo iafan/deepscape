@@ -84,3 +84,5 @@ returns the window to the shape it had before.
 To keep groups and windows open when their last tab closes, turn on **Settings → Tab Management →
 Keep the window open on last tab close**. Closing a group’s last tab then leaves a New Tab in its
 place; closing that New Tab removes the group, or closes the window if it was the only one.
+
+Next: [Multiple Windows and Desktops](windows-and-desktops.md)

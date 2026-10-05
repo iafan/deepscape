@@ -11,6 +11,7 @@ docs/user/<section>/README.md  section overview + "In this section" list of its 
 docs/user/<section>/<page>.md  one topic per page
 docs/skill.md                  agent guide; symlinked as ~/.claude/skills/deepscape/SKILL.md — edit in place, never move
 docs/webapi/                   developer reference (plugin apps, web APIs) the user pages point to
+docs/toc.txt                   reading order of every page in user/ and webapi/
 ```
 
 Sections: `layouts`, `look`, `browser`, `terminal`, `apps`, `storage`, `technical`.
@@ -19,6 +20,27 @@ Sections: `layouts`, `look`, `browser`, `terminal`, `apps`, `storage`, `technica
 - The top `docs/user/README.md` lists only sections, each with a one-line description. The pages of
   a section are listed only in that section's README, under `## In this section`.
 - A new page is added to its section's "In this section" list.
+
+## Reading order and "Next:" links
+
+`docs/toc.txt` lists every page under `docs/user/` and `docs/webapi/` in reading order, indented to
+show nesting. Each page ends with a `Next: [Title](link)` paragraph pointing at the following page;
+the last page of each top-level sequence has none. These lines are generated — never write or edit
+them by hand.
+
+Whenever pages are added, removed, renamed or reordered:
+
+1. Update `docs/toc.txt`.
+2. Run `node scripts/docs-toc.mjs`. It reports pages missing from the TOC and TOC entries without
+   a file, and rewrites every "Next:" line. `--check` only reports, and exits non-zero if anything
+   is out of date.
+
+A pre-commit hook (`.githooks/pre-commit`, enabled per clone with `git config core.hooksPath
+.githooks`) runs the `--check` when a commit touches `docs/`, and blocks the commit until the TOC and
+the "Next:" lines are in sync.
+
+Write new pages without a "Next:" line; the script adds it. Keep a page's `# ` heading accurate —
+it's the title the previous page's "Next:" link shows.
 
 ## Verify against the code, not the old docs
 
@@ -142,7 +164,8 @@ commands keep plain ASCII.
 - Every claim checked against the code (see above); mismatches reported to the user.
 - Concepts in order: problem → concept → setup/default → example → details → reference.
 - No marketing language, no "not X, it's Y".
-- New pages listed in their section README.
+- New pages listed in their section README and in `docs/toc.txt`, and `node scripts/docs-toc.mjs`
+  run with no problems reported.
 - Links and anchors verified.
 - If behavior changed in code, the matching page in `docs/user/` (and `docs/skill.md`, if it
   concerns configs or `ds`) is updated in the same change.

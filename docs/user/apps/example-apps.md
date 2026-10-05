@@ -74,3 +74,5 @@ back to the saved ones.
 A pack’s page exposes `window.LiveWallpaper` with `activate(id)`, `setTime(minutes, { ease })`,
 `setAuto()` and `getState()`, and reads optional `scene` and `time` query parameters for its first
 frame. It must lay out at any size, including zero width or height.
+
+Next: [Stored Session and Settings](../storage/README.md)

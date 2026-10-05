@@ -34,3 +34,5 @@ executable is restarted automatically and its tabs refreshed.
   what happened, and reloads when you open it.
 - The session log records memory-pressure warnings and WebKit helper processes being restarted (see
   [Session log](../storage/session-log.md)), which helps explain a freeze after the fact.
+
+Next: [Memory-based Alerts and Suspension](memory.md)

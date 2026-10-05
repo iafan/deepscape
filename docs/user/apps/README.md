@@ -81,3 +81,5 @@ Apps written in Go can use `app/pluginkit` from the Deepscape repository, which 
 protocol. The complete reference — manifest fields, editable properties, events, wallpaper mode,
 hot reload and custom Find — is in [Plugin Apps](../../webapi/plugin-apps.md), and [Example apps](example-apps.md)
 lists working apps to start from.
+
+Next: [Theme and UI Framework](theme-and-ui.md)

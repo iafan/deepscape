@@ -118,3 +118,5 @@ The leader key also reaches the rest of Deepscape’s layout commands:
 
 Which key runs which command can be changed — see [Common keyboard
 shortcuts](../look/keyboard-shortcuts.md).
+
+Next: [Changing the Layout](changing-layout.md)

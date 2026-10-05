@@ -73,3 +73,5 @@ mono — and the page reads it as `var(--deepscape-font-<value>)`, so it follows
 
 The full component reference, with every attribute and event, is in [UI
 Components](../../webapi/ui-components.md).
+
+Next: [Deepscape-specific Browser Extensions](browser-extensions.md)

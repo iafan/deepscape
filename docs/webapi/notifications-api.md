@@ -131,3 +131,5 @@ if (Notification.permission === 'granted') {
 - Per-origin grants live in a single `permissions` table (keyed by origin + feature) in
   the shared `~/.deepscape/data.db3`, so other per-origin permissions can adopt the same
   store later.
+
+Next: [Deepscape Bridge (`window.deepscape`)](deepscape-bridge.md)

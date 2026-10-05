@@ -47,3 +47,5 @@ These need no code from a page, but make Deepscape behave differently from a pla
   can’t see or tamper with them.
 
 The developer reference for each API is in [Web API Extensions](../../webapi/README.md).
+
+Next: [Example Apps](example-apps.md)

@@ -101,3 +101,5 @@ When `~/.deepscape/keyboard.json` exists, it replaces the built-in keymap entire
 with it key by key — so start from a full copy. An entry naming a command Deepscape doesn’t know is
 skipped and noted in the [session log](../storage/session-log.md); the rest of the keymap still
 loads. Delete the file to go back to the built-in keymap.
+
+Next: [Theme Support](themes.md)

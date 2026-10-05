@@ -37,3 +37,5 @@ Deepscape sets a few environment variables in each terminal — `TERM_HOST` and 
 and `DS_PATH`, `DS_FOLDER_ID` and `DS_PORT_BASE` in a project window. They’re described in
 [Environment variables](README.md#environment-variables). Everything else comes from your shell’s
 own startup files.
+
+Next: [Terminal Keyboard Shortcuts](keyboard-shortcuts.md)

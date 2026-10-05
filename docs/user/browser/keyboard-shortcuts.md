@@ -37,3 +37,5 @@ A pinned tab waiting to open, or a suspended tab, shows a card in place of the p
 
 On a New Tab chooser, **B** makes a browser, **T** a terminal, **⌘O** loads a layout file and **⌘V**
 pastes a layout.
+
+Next: [Working in the Terminal Emulator](../terminal/README.md)

@@ -19,3 +19,5 @@ terminal or a plugin app, and tabs can be split, nested and arranged across all 
 - [Technical topics](technical/README.md) — processes, memory and suspension, the layout file
   format, and software updates.
 - [Skill guide](../skill.md) — the guide AI agents use to configure Deepscape workspaces.
+
+Next: [Working with Layouts](layouts/README.md)

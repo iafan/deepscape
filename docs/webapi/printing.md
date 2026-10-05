@@ -46,3 +46,5 @@ instead of the frame — rather than crashing.
 // A "Print receipt" button:
 document.getElementById('print').addEventListener('click', () => window.print());
 ```
+
+Next: [Named Targets](named-targets.md)
