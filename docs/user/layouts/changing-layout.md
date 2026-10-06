@@ -66,7 +66,9 @@ with everything inside it, and a copy of a loaded web page opens at the same add
 
 ## Resizing and closing
 
-Drag the divider between two groups to resize them. Divider positions are saved with the session.
+Drag the divider between two groups to resize them. Hold **Shift** while dragging to snap the divider
+to a quarter, third, half, two thirds or three quarters of the split. Divider positions are saved
+with the session.
 
 **Close Group** on the group menu closes the group with its tabs, and the groups beside it take its
 space. From the keyboard, **<img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> X** closes the focused group.

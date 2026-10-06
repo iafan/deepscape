@@ -70,6 +70,11 @@ struct RatioSplitView<Child: View>: View {
 
     private let dividerThickness: CGFloat = 4
     private let minFraction: CGFloat = 0.05
+    /// Fractions of the split (see `snappedDelta`) a Shift-drag pulls a divider to.
+    private let snapFractions: [Double] = [0.25, 1.0 / 3, 0.5, 2.0 / 3, 0.75]
+    /// How close, in points, the divider must come to a snap fraction to be pulled onto it,
+    /// so it still moves freely between them.
+    private let snapDistance: CGFloat = 20
 
     @State private var dragStartRatios: [Double]?
 
@@ -112,12 +117,15 @@ struct RatioSplitView<Child: View>: View {
             thickness: dividerThickness,
             colorScheme: colorScheme,
             coordinateSpace: .named(spaceName),
-            onChanged: { translation in
+            onChanged: { translation, snapping in
                 let start = dragStartRatios ?? node.ratios
                 if dragStartRatios == nil { dragStartRatios = start }
                 guard available > 0 else { return }
                 let t = horizontal ? translation.width : translation.height
                 var delta = Double(t / available)
+                if snapping {
+                    delta = snappedDelta(delta, start: start, index: index, available: available)
+                }
                 // Clamp so neither neighbor shrinks below the minimum.
                 let minF = Double(minFraction)
                 delta = max(delta, minF - start[index])
@@ -140,6 +148,20 @@ struct RatioSplitView<Child: View>: View {
         // divider away from the band publishes too and is simply clipped out by the overlay.
         .titleBarInteractive(cornerRadius: 0)
     }
+
+    /// Adjusts a drag `delta` so the divider at `index` lands on the nearest snap fraction
+    /// within `snapDistance`. Fractions are of the panes' combined length (the container
+    /// minus its dividers), so snapping every divider of a split to thirds yields exactly
+    /// equal panes.
+    private func snappedDelta(_ delta: Double, start: [Double], index: Int, available: CGFloat) -> Double {
+        let position = start[...index].reduce(0, +) + delta
+        let tolerance = Double(snapDistance / available)
+        guard let target = snapFractions
+            .filter({ abs($0 - position) <= tolerance })
+            .min(by: { abs($0 - position) < abs($1 - position) })
+        else { return delta }
+        return delta + target - position
+    }
 }
 
 /// A thin draggable resize handle shared by split panes and the vertical tab
@@ -161,11 +183,36 @@ struct PaneDivider: View {
     /// top-level group's gradient background) shows through continuously.
     var transparentBackground: Bool = false
     let coordinateSpace: CoordinateSpace
-    let onChanged: (_ translation: CGSize) -> Void
+    /// Reports the drag translation and whether Shift is held, which asks the caller to
+    /// snap. It fires again with the last translation when Shift is pressed or released
+    /// mid-drag, so the divider snaps or unsnaps without waiting for the pointer to move.
+    let onChanged: (_ translation: CGSize, _ snapping: Bool) -> Void
     let onEnded: () -> Void
 
     @State private var hovered = false
     @State private var dragging = false
+    /// The latest drag translation, replayed when Shift changes without the pointer moving.
+    @State private var lastTranslation: CGSize = .zero
+    /// The `.flagsChanged` monitor installed for the length of a drag (see `onChanged`).
+    @State private var flagsMonitor: Any?
+
+    private func startWatchingShift() {
+        guard flagsMonitor == nil else { return }
+        var shiftHeld = NSEvent.modifierFlags.contains(.shift)
+        flagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event in
+            let shift = event.modifierFlags.contains(.shift)
+            if shift != shiftHeld {
+                shiftHeld = shift
+                onChanged(lastTranslation, shift)
+            }
+            return event
+        }
+    }
+
+    private func stopWatchingShift() {
+        if let flagsMonitor { NSEvent.removeMonitor(flagsMonitor) }
+        flagsMonitor = nil
+    }
 
     /// A 2px line down the middle of the divider that fades out over the last 24px at
     /// each end, in the given color.
@@ -206,13 +253,18 @@ struct PaneDivider: View {
                 DragGesture(minimumDistance: 1, coordinateSpace: coordinateSpace)
                     .onChanged { value in
                         dragging = true
-                        onChanged(value.translation)
+                        lastTranslation = value.translation
+                        startWatchingShift()
+                        onChanged(value.translation, NSEvent.modifierFlags.contains(.shift))
                     }
                     .onEnded { _ in
                         dragging = false
+                        stopWatchingShift()
                         onEnded()
                     }
             )
+            // A pane closed mid-drag never ends its gesture, which would leak the Shift monitor.
+            .onDisappear { stopWatchingShift() }
     }
 }
 
@@ -468,7 +520,7 @@ struct PaneView: View, ThemeResolvingHost {
             colorScheme: toolbarColorScheme,
             transparentBackground: hasPersonalization,
             coordinateSpace: .named(paneSpaceName),
-            onChanged: { translation in
+            onChanged: { translation, _ in
                 let start = dragStartWidth ?? group.toolbarWidth
                 if dragStartWidth == nil { dragStartWidth = start }
                 // Left sidebar grows as the divider moves right; right sidebar the reverse.
