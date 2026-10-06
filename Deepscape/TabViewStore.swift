@@ -225,6 +225,7 @@ class TabViewStore {
             if host.content == nil, let page = makeWebPage(for: tab, surface: surface, projectDir: projectDir) {
                 reg.wake(surface.id)
                 host.setContent(page)
+                applyZoom(surface)
                 built = true
             }
             host.hideCard()
@@ -287,6 +288,8 @@ class TabViewStore {
             reg.removeView(for: key)
             return
         }
+
+        applyZoom(surface)
 
         // Same app type, config changed — update in-place.
         switch surface.app {
@@ -399,48 +402,19 @@ class TabViewStore {
 
     // MARK: - Zoom
 
-    func zoomIn(for tab: Tab) {
-        guard case .surface(let surface) = tab.pane else { return }
+    /// Put a surface's zoom factor (`Surface.zoom`) on its live view. Run on every sync of the
+    /// tab and when a web page is built for it; a terminal applies it itself once its Ghostty
+    /// surface exists (`TerminalContainer.zoom`).
+    private func applyZoom(_ surface: Surface) {
         switch surface.app {
         case .new, .detachedPlaceholder:
             break
         case .browser, .plugin:
-            guard let coordinator = reg.coordinators[surface.id],
-                  let webView = coordinator.wkWebView else { return }
-            webView.pageZoom = min(webView.pageZoom + 0.1, 5.0)
+            guard let webView = reg.coordinators[surface.id]?.wkWebView,
+                  webView.pageZoom != surface.zoom else { return }
+            webView.pageZoom = surface.zoom
         case .terminal:
-            guard let container = reg.terminal(for: surface.id) else { return }
-            container.sendBindingAction("increase_font_size:1")
-        }
-    }
-
-    func zoomOut(for tab: Tab) {
-        guard case .surface(let surface) = tab.pane else { return }
-        switch surface.app {
-        case .new, .detachedPlaceholder:
-            break
-        case .browser, .plugin:
-            guard let coordinator = reg.coordinators[surface.id],
-                  let webView = coordinator.wkWebView else { return }
-            webView.pageZoom = max(webView.pageZoom - 0.1, 0.3)
-        case .terminal:
-            guard let container = reg.terminal(for: surface.id) else { return }
-            container.sendBindingAction("decrease_font_size:1")
-        }
-    }
-
-    func resetZoom(for tab: Tab) {
-        guard case .surface(let surface) = tab.pane else { return }
-        switch surface.app {
-        case .new, .detachedPlaceholder:
-            break
-        case .browser, .plugin:
-            guard let coordinator = reg.coordinators[surface.id],
-                  let webView = coordinator.wkWebView else { return }
-            webView.pageZoom = 1.0
-        case .terminal:
-            guard let container = reg.terminal(for: surface.id) else { return }
-            container.sendBindingAction("reset_font_size")
+            reg.terminal(for: surface.id)?.zoom = surface.zoom
         }
     }
 
@@ -649,6 +623,7 @@ class TabViewStore {
         case .terminal:
             let host = TerminalHostView()
             host.terminal.logID = String(surfaceID.uuidString.prefix(4))
+            host.terminal.zoom = surface.zoom
             let spec = Self.terminalLaunchSpec(surface, projectDir: projectDir)
             DispatchQueue.main.async {
                 host.launch(spec)

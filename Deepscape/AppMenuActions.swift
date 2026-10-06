@@ -106,9 +106,9 @@ final class AppMenuActions: NSObject, NSMenuItemValidation, NSMenuDelegate {
         controller.recycleTab(id: tabID)
     }
 
-    @objc func zoomIn(_ sender: Any?) { keyController()?.zoomCommand = ZoomCommand(kind: .zoomIn) }
-    @objc func zoomOut(_ sender: Any?) { keyController()?.zoomCommand = ZoomCommand(kind: .zoomOut) }
-    @objc func actualSize(_ sender: Any?) { keyController()?.zoomCommand = ZoomCommand(kind: .reset) }
+    @objc func zoomIn(_ sender: Any?) { keyController()?.zoomSelectedTab(.zoomIn) }
+    @objc func zoomOut(_ sender: Any?) { keyController()?.zoomSelectedTab(.zoomOut) }
+    @objc func actualSize(_ sender: Any?) { keyController()?.zoomSelectedTab(.reset) }
 
     // MARK: - Find (Edit menu)
 

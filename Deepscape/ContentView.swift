@@ -66,14 +66,6 @@ struct ContentView: View, ThemeResolvingHost {
                 guard let command, let tab = selectedTab else { return }
                 find.handle(command, selectedTab: tab)
             }
-            .onChange(of: windowController.zoomCommand) { _, command in
-                guard let command, let tab = selectedTab else { return }
-                switch command.kind {
-                case .zoomIn: tabViewStore.zoomIn(for: tab)
-                case .zoomOut: tabViewStore.zoomOut(for: tab)
-                case .reset: tabViewStore.resetZoom(for: tab)
-                }
-            }
             .onAppear {
                 find.configure(windowController: windowController, store: tabViewStore)
                 installMonitors()

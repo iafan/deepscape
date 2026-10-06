@@ -68,6 +68,25 @@ final class TerminalContainer: NSView {
         applyThemeToSurface()
     }
 
+    /// The font size as a multiple of the configured one (`Surface.zoom`). Set before the
+    /// surface exists, it is applied once it's created.
+    var zoom: Double = 1 {
+        didSet { if zoom != oldValue { applyZoom() } }
+    }
+
+    /// Size the live surface's font to `zoom`, at a whole point size (`TerminalZoom`).
+    /// Ghostty's `set_font_size` marks the size as user-adjusted, which a config reload keeps,
+    /// so a zoomed terminal re-runs this after one (`TerminalApp.reloadConfig`) to follow a
+    /// changed base font size; `reset_font_size` lets reloads drive the size again.
+    func applyZoom() {
+        guard surface != nil, let size = TerminalZoom.fontSize(for: zoom) else { return }
+        if zoom == 1 {
+            sendBindingAction("reset_font_size")
+        } else {
+            sendBindingAction("set_font_size:\(size)")
+        }
+    }
+
     /// Push the current theme variant's config onto the live surface.
     func applyThemeToSurface() {
         guard let surface, let variant = themeVariant,
@@ -298,6 +317,7 @@ final class TerminalContainer: NSView {
         // register so the theme can be re-applied after a settings reload.
         TerminalApp.shared.registerContainer(self)
         applyThemeToSurface()
+        if zoom != 1 { applyZoom() }
 
         onRunningChanged?(true)
     }

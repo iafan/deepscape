@@ -309,6 +309,7 @@ extension WindowController {
             detachLinkID: detachLinkID,
             targetScope: surface.targetScope,
             target: surface.target,
+            zoom: surface.zoom == 1 ? nil : surface.zoom,
             content: content
         )
     }

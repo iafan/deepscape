@@ -234,6 +234,15 @@ extension WindowController {
         tabViewStore?.reloadView(for: tab, projectDir: initialDir, fromOrigin: true)
     }
 
+    /// Zoom the active pane's selected tab. Only the model changes here; the tab's sync puts
+    /// the new factor on its live view (`TabViewStore.applyZoom`).
+    func zoomSelectedTab(_ step: ZoomStep) {
+        let group = activeGroup
+        guard let i = group.tabs.firstIndex(where: { $0.id == group.selectedTabID }),
+              let app = group.tabs[i].surface?.app, app.isZoomable else { return }
+        group.tabs[i].updateSurface { $0.zoom = step.applied(to: $0.zoom, for: app) }
+    }
+
     func recycleTab(id tabID: UUID, in group: TabGroup) {
         guard let tab = group.tabs.first(where: { $0.id == tabID }) else { return }
         group.selectedTabID = tabID

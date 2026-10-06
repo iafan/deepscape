@@ -312,6 +312,9 @@ final class TerminalApp {
         loadThemeConfigs()
         for container in liveContainers.allObjects {
             container.applyThemeToSurface()
+            // A zoomed terminal's font size survives the reload as is; re-size it against
+            // the base size, which may have changed (`TerminalContainer.applyZoom`).
+            if container.zoom != 1 { container.applyZoom() }
         }
     }
 

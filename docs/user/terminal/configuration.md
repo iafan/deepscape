@@ -29,7 +29,7 @@ Right-click a terminal tab:
 - **Style** — Light, Dark or Inherit for this terminal alone.
 
 **View → Zoom In / Zoom Out / Actual Size** (⌘= / ⌘- / ⌘0) change the focused terminal’s font size
-without touching the setting.
+without touching the setting. The tab keeps its zoom across restarts.
 
 ## Environment
 

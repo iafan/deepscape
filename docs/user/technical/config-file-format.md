@@ -122,6 +122,7 @@ Since a group’s children can be any node, a tab can hold a whole layout of its
 | `currentDir` | terminal | Where the shell was; written by Deepscape on save |
 | `sendSequence` | terminal | Keystrokes to send once the terminal starts (see below) |
 | `args` | plugin app | The app’s settings, as string key/value pairs. Values of path settings resolve against the config’s folder |
+| `zoom` | browser, terminal, plugin app | The tab’s zoom factor — `1` is actual size, `1.2` is 120%. A terminal scales its font size. Written by Deepscape on save when you’ve zoomed the tab |
 
 Deepscape also writes `target`, `targetScope` and `detachLinkID` to keep named panes and popped-out
 tabs linked; they aren’t meant to be written by hand.

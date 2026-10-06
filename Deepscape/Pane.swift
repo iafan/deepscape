@@ -57,6 +57,8 @@ indirect enum PaneConfig: Codable, Equatable {
         var targetScope: String?
         /// The pane's name as a link target (see `Surface.target`).
         var target: NamedTarget?
+        /// The content's zoom factor (see `Surface.zoom`). Written only when not 1.
+        var zoom: Double?
         /// The kind-specific state. The one place a config's kind is decided.
         var content: Content
 
@@ -109,12 +111,13 @@ indirect enum PaneConfig: Codable, Equatable {
         private enum CodingKeys: String, CodingKey {
             case title, autoTitle, kind, initialUrl, currentUrl, command, currentDir,
                  initialDir, autorun, autoOpen, sendSequence, injectScripts, id, args, style,
-                 detachLinkID, targetScope, target
+                 detachLinkID, targetScope, target, zoom
         }
 
         init(title: String? = nil, autoTitle: Bool? = nil, id: String? = nil,
              args: [String: String]? = nil, style: String? = nil, detachLinkID: String? = nil,
-             targetScope: String? = nil, target: NamedTarget? = nil, content: Content) {
+             targetScope: String? = nil, target: NamedTarget? = nil, zoom: Double? = nil,
+             content: Content) {
             self.title = title
             self.autoTitle = autoTitle
             self.id = id
@@ -123,6 +126,7 @@ indirect enum PaneConfig: Codable, Equatable {
             self.detachLinkID = detachLinkID
             self.targetScope = targetScope
             self.target = target
+            self.zoom = zoom
             self.content = content
         }
 
@@ -144,6 +148,7 @@ indirect enum PaneConfig: Codable, Equatable {
             detachLinkID = try container.decodeIfPresent(String.self, forKey: .detachLinkID)
             targetScope = try container.decodeIfPresent(String.self, forKey: .targetScope)
             target = try container.decodeIfPresent(NamedTarget.self, forKey: .target)
+            zoom = try container.decodeIfPresent(Double.self, forKey: .zoom)
 
             // Dispatch on `kind` (defaulting to browser when omitted); each kind reads only
             // its own fields, so the field list can't drift between kinds.
@@ -207,6 +212,7 @@ indirect enum PaneConfig: Codable, Equatable {
             try container.encodeIfPresent(detachLinkID, forKey: .detachLinkID)
             try container.encodeIfPresent(targetScope, forKey: .targetScope)
             try container.encodeIfPresent(target, forKey: .target)
+            try container.encodeIfPresent(zoom, forKey: .zoom)
         }
 
         static func parseURL(_ string: String) -> URL {

@@ -38,6 +38,10 @@ struct Surface: Equatable, Identifiable {
     /// This pane's name as a link target, when an opener created it. Surface-level
     /// rather than per kind, so it survives the pane switching between browser and app.
     var target: NamedTarget?
+    /// The content's zoom factor (1 = actual size): a web page's page zoom, or a terminal's font
+    /// size as a multiple of the configured one. Surface-level because browser, app and
+    /// terminal surfaces all zoom; inert on the kinds that don't. See `ZoomStep`.
+    var zoom: Double = 1
     /// The kind-specific state. The one place a surface's kind is decided.
     var content: Content
 
@@ -113,6 +117,7 @@ struct Surface: Equatable, Identifiable {
         self.args = config.args ?? [:]
         self.targetScope = config.targetScope
         self.target = config.target
+        self.zoom = config.zoom ?? 1
         switch config.content {
         case .new:
             self.content = .new
