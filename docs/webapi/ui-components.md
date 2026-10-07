@@ -16,6 +16,9 @@ installed Deepscape, so a page always gets the version that ships with it. Eleme
 attributes and events are only ever added, never renamed or removed. A page that wants a
 component newer than the installed Deepscape can check `customElements.get(name)`.
 
+Open `deepscape://design-system` in a browser tab to see every component in the current
+theme, with the events each one sends.
+
 ## Controls
 
 Each control holds a value and works the same way:
@@ -122,6 +125,29 @@ dsEl('div', { class: 'story' },
   page's scroll padding follows the bar's height, so anything scrolled into view stops below
   the bar instead of under it: a `<ds-nav-list>`'s selected row, a focused field, a
   `#fragment` link, a Find match. Style its padding, border and layout as you like.
+
+## Mockups
+
+These elements draw macOS chrome in the page, for designing a window or showing one off:
+
+```html
+<ds-bg-grid for="about"></ds-bg-grid>
+
+<ds-window id="about" width="320" height="420" modal>
+  <ds-squircle size="96" src="icon.png"></ds-squircle>
+  …
+</ds-window>
+```
+
+- `<ds-window caption width height modal>` — a window: a title bar with traffic lights and
+  an optional centered `caption`, over a body that holds the element's content as a
+  column. `modal` leaves only the close light lit, as on a dialog. `width` and `height`
+  are in px; without them the window fits its content.
+- `<ds-squircle size color src>` — the rounded-square shape of a macOS app icon, `size` px
+  wide (80 by default), filled with `color` or clipping the image at `src`.
+- `<ds-bg-grid for>` — a drafting grid fixed behind the page, with lines every 20px and
+  stronger ones every 100px, drawn in the theme's text color. `for` names an element whose
+  edges the lines run along, so it sits square on the grid.
 
 ## Settings pages from a schema
 

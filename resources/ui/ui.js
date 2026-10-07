@@ -10,6 +10,9 @@
 // builds itself once: moving it in the document (reordering a list, say) keeps its state.
 // See docs/webapi/ui-components.md.
 
+// The superellipse of a macOS app icon in a unit box, as a CSS mask for ds-squircle.
+const _squircleMask = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'%3E%3Cpath d='M1 .5.9997.4107.9986.3674.9969.333.9945.3035.9914.2772.9876.2534.9831.2315.9779.2112.972.1923.9654.1747.958.1581.95.1426.9411.1281.9316.1145.9213.1017.9102.0898.8983.0787.8855.0684.8719.0589.8574.05.8419.042.8253.0346.8077.028.7888.0221.7685.0169.7466.0124.7228.0086.6965.0055.667.0031.6326.0014.5893.0003.5 0 .4107.0003.3674.0014.333.0031.3035.0055.2772.0086.2534.0124.2315.0169.2112.0221.1923.028.1747.0346.1581.042.1426.05.1281.0589.1145.0684.1017.0787.0898.0898.0787.1017.0684.1145.0589.1281.05.1426.042.1581.0346.1747.028.1923.0221.2112.0169.2315.0124.2534.0086.2772.0055.3035.0031.333.0014.3674.0003.4107 0 .5.0003.5893.0014.6326.0031.667.0055.6965.0086.7228.0124.7466.0169.7685.0221.7888.028.8077.0346.8253.042.8419.05.8574.0589.8719.0684.8855.0787.8983.0898.9102.1017.9213.1145.9316.1281.9411.1426.95.1581.958.1747.9654.1923.972.2112.9779.2315.9831.2534.9876.2772.9914.3035.9945.333.9969.3674.9986.4107.9997.5 1 .5893.9997.6326.9986.667.9969.6965.9945.7228.9914.7466.9876.7685.9831.7888.9779.8077.972.8253.9654.8419.958.8574.95.8719.9411.8855.9316.8983.9213.9102.9102.9213.8983.9316.8855.9411.8719.95.8574.958.8419.9654.8253.972.8077.9779.7888.9831.7685.9876.7466.9914.7228.9945.6965.9969.667.9986.6326.9997.5893Z'/%3E%3C/svg%3E")`;
+
 // Component styles — scoped by tag name
 const _styles = document.createElement('style');
 _styles.textContent = `
@@ -441,6 +444,79 @@ _styles.textContent = `
     font-size: 13px;
   }
   ds-empty[visible] { display: block; }
+
+  /* ds-squircle */
+  ds-squircle {
+    display: block;
+    flex-shrink: 0;
+    width: 80px;
+    height: 80px;
+    -webkit-mask: ${_squircleMask} center / 100% 100% no-repeat;
+    mask: ${_squircleMask} center / 100% 100% no-repeat;
+  }
+  ds-squircle > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+  /* ds-bg-grid — major lines every 100px over minor ones every 20px; background-position
+     (set by the element) moves both, since 100 is a multiple of 20. */
+  ds-bg-grid {
+    --minor: color-mix(in srgb, var(--deepscape-fg) 3%, transparent);
+    --major: color-mix(in srgb, var(--deepscape-fg) 6%, transparent);
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      linear-gradient(to right, var(--major) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--major) 1px, transparent 1px),
+      linear-gradient(to right, var(--minor) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--minor) 1px, transparent 1px);
+    background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
+  }
+
+  /* ds-window */
+  ds-window {
+    --ds-window-border: color-mix(in srgb, var(--deepscape-fg) 14%, var(--deepscape-bg));
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    overflow: hidden;
+    border: 1px solid var(--ds-window-border);
+    border-radius: 10px;
+    background: var(--deepscape-bg);
+    color: var(--deepscape-fg);
+    font-family: var(--deepscape-font-regular);
+    box-shadow: 0 30px 100px rgba(0, 0, 0, 0.25), 0 10px 40px rgba(0, 0, 0, 0.15);
+  }
+  ds-window > .titlebar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    height: 32px;
+    padding: 0 12px;
+    background: color-mix(in srgb, var(--deepscape-fg) 4%, var(--deepscape-bg));
+    border-bottom: 1px solid var(--ds-window-border);
+  }
+  ds-window[modal] > .titlebar { background: none; border-bottom: none; }
+  ds-window > .titlebar > .lights { display: flex; gap: 8px; }
+  ds-window > .titlebar > .lights > span { width: 14px; height: 14px; border-radius: 50%; }
+  ds-window > .titlebar > .lights > .close { background: #ff5f57; }
+  ds-window > .titlebar > .lights > .minimize { background: #febc2e; }
+  ds-window > .titlebar > .lights > .zoom { background: #28c840; }
+  ds-window[modal] > .titlebar > .lights > :not(.close) {
+    background: color-mix(in srgb, var(--deepscape-fg) 25%, var(--deepscape-bg));
+  }
+  ds-window > .titlebar > .caption {
+    position: absolute;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--deepscape-text-secondary);
+    pointer-events: none;
+  }
+  ds-window > .body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 `;
 document.head.appendChild(_styles);
 
@@ -1216,3 +1292,86 @@ class DsEmpty extends HTMLElement {
   }
 }
 customElements.define('ds-empty', DsEmpty);
+
+// --- <ds-squircle> ---
+
+// The rounded-square shape of a macOS app icon, `size` px wide (80 by default), filled with
+// `color` or clipping the image at `src`.
+class DsSquircle extends HTMLElement {
+  static observedAttributes = ['size', 'color', 'src'];
+
+  attributeChangedCallback(name, old, value) {
+    if (name === 'size') {
+      this.style.width = this.style.height = value ? `${value}px` : '';
+    } else if (name === 'color') {
+      this.style.background = value ?? '';
+    } else if (value) {
+      if (!this._img) this._img = this.appendChild(document.createElement('img'));
+      this._img.src = value;
+    } else {
+      this._img?.remove();
+      this._img = null;
+    }
+  }
+}
+customElements.define('ds-squircle', DsSquircle);
+
+// --- <ds-bg-grid> ---
+
+// A drafting grid fixed behind the page. With `for`, its lines run along the edges of the
+// element with that id, so a mockup sits square on the grid wherever the layout puts it.
+class DsBgGrid extends HTMLElement {
+  connectedCallback() {
+    this._align = () => {
+      const target = document.getElementById(this.getAttribute('for'));
+      if (!target) return;
+      const rect = target.getBoundingClientRect();
+      this.style.backgroundPosition = `${Math.round(rect.left)}px ${Math.round(rect.top)}px`;
+    };
+    // The target moves when the window or anything laid out around it changes size.
+    this._observer = new ResizeObserver(this._align);
+    this._observer.observe(document.documentElement);
+    window.addEventListener('resize', this._align);
+    requestAnimationFrame(this._align);
+  }
+
+  disconnectedCallback() {
+    this._observer.disconnect();
+    window.removeEventListener('resize', this._align);
+  }
+}
+customElements.define('ds-bg-grid', DsBgGrid);
+
+// --- <ds-window> ---
+
+// A macOS window drawn in the page, for mockups: a title bar with traffic lights and an
+// optional centered `caption`, over a body holding the element's content. `modal` leaves
+// only the close light lit, as on a dialog. `width` and `height` are in px; without them
+// the window fits its content.
+class DsWindow extends HTMLElement {
+  static observedAttributes = ['width', 'height', 'caption'];
+
+  connectedCallback() {
+    if (this._body) return;
+    this._caption = dsEl('span', { class: 'caption' });
+    this._body = dsEl('div', { class: 'body' }, ...this.childNodes);
+    this.append(
+      dsEl('div', { class: 'titlebar' },
+        dsEl('span', { class: 'lights' },
+          dsEl('span', { class: 'close' }),
+          dsEl('span', { class: 'minimize' }),
+          dsEl('span', { class: 'zoom' })),
+        this._caption),
+      this._body);
+    this._caption.textContent = this.getAttribute('caption') ?? '';
+  }
+
+  attributeChangedCallback(name, old, value) {
+    if (name === 'caption') {
+      if (this._caption) this._caption.textContent = value ?? '';
+    } else {
+      this.style[name] = value ? `${value}px` : '';
+    }
+  }
+}
+customElements.define('ds-window', DsWindow);

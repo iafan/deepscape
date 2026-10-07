@@ -6,6 +6,7 @@
 <title>Theme Preview</title>
 <link rel="stylesheet" href="deepscape://theme.css">
 <link rel="stylesheet" href="deepscape://default.css">
+<script src="deepscape://ui/ui.js"></script>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { display: flex; min-height: 100vh; }
@@ -15,35 +16,7 @@
     padding: 0 32px 32px;
   }
 
-  /* Terminal window chrome */
-  .term-window {
-    border-radius: 10px;
-    overflow: hidden;
-    background: var(--deepscape-bg);
-    border: 1px solid color-mix(in srgb, var(--deepscape-bg) 90%, var(--deepscape-fg));
-    box-shadow: 0 30px 100px rgba(0, 0, 0, 0.25), 0 10px 40px rgba(0, 0, 0, 0.15);
-    margin-top: 0.5em;
-  }
-  .term-titlebar {
-    display: flex;
-    align-items: center;
-    height: 32px;
-    padding: 0 12px;
-    background: var(--deepscape-bg);
-    border-bottom: 1px solid color-mix(in srgb, var(--deepscape-bg) 90%, var(--deepscape-fg));
-  }
-  .term-dots {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-  .term-dots span {
-    width: 12px; height: 12px;
-    border-radius: 50%;
-  }
-  .term-dots .d-close { background: #ff5f57; }
-  .term-dots .d-min   { background: #febc2e; }
-  .term-dots .d-max   { background: #28c840; }
+  .pane ds-window { margin-top: 0.5em; }
 
   /* Terminal content */
   .terminal {
@@ -113,14 +86,7 @@
 <span class="s-pun">}</span>
 </pre>
   <h3>Terminal</h3>
-  <div class="term-window">
-    <div class="term-titlebar">
-      <div class="term-dots">
-        <span class="d-close"></span>
-        <span class="d-min"></span>
-        <span class="d-max"></span>
-      </div>
-    </div>
+  <ds-window>
     <pre class="terminal"><span class="ansi-0">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-1">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-2">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-3">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-4">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-5">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-6">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-7">&#x2588;&#x2588;&#x2588;</span>
 <span class="ansi-8">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-9">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-10">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-11">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-12">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-13">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-14">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-15">&#x2588;&#x2588;&#x2588;</span>
 
@@ -136,7 +102,7 @@
 <span class="ansi-5">87</span>:    log.<span class="ansi-14">Fatal</span>(<span class="ansi-3">"fatal error: server"</span>, err)
 
 <span class="ansi-2">user</span> <span class="ansi-4">~/projects/app</span> <span class="ansi-5">main</span> $ cat src/m<span class="t-cursor">a</span>in.go</pre>
-  </div>
+  </ds-window>
   <h3>Search highlights</h3>
   <p>
     The parser walks each <span class="match">node</span> in the tree,
@@ -178,14 +144,7 @@
 <span class="s-pun">}</span>
 </pre>
   <h3>Terminal</h3>
-  <div class="term-window">
-    <div class="term-titlebar">
-      <div class="term-dots">
-        <span class="d-close"></span>
-        <span class="d-min"></span>
-        <span class="d-max"></span>
-      </div>
-    </div>
+  <ds-window>
     <pre class="terminal"><span class="ansi-0">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-1">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-2">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-3">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-4">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-5">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-6">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-7">&#x2588;&#x2588;&#x2588;</span>
 <span class="ansi-8">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-9">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-10">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-11">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-12">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-13">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-14">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-15">&#x2588;&#x2588;&#x2588;</span>
 
@@ -201,7 +160,7 @@
 <span class="ansi-5">87</span>:    log.<span class="ansi-14">Fatal</span>(<span class="ansi-3">"fatal error: server"</span>, err)
 
 <span class="ansi-2">user</span> <span class="ansi-4">~/projects/app</span> <span class="ansi-5">main</span> $ cat src/m<span class="t-cursor">a</span>in.go</pre>
-  </div>
+  </ds-window>
   <h3>Search highlights</h3>
   <p>
     The parser walks each <span class="match">node</span> in the tree,

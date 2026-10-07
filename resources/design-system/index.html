@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Design System</title>
+<link rel="stylesheet" href="deepscape://theme.css">
+<link rel="stylesheet" href="deepscape://default.css">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  ds-sticky-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 32px;
+    border-bottom: 1px solid color-mix(in srgb, var(--deepscape-fg) 12%, var(--deepscape-bg));
+  }
+  ds-sticky-header h1 { margin: 0; font-size: 15px; }
+  ds-sticky-header ds-save-state { margin-left: auto; font-family: var(--deepscape-font-mono); }
+
+  .tags { font-family: var(--deepscape-font-mono); font-size: 11px; color: var(--deepscape-text-secondary); }
+  .gallery { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px; padding: 8px 0 24px; }
+  .gallery.center { align-items: center; }
+
+  ds-nav-list { max-height: 220px; overflow: auto; border: 1px solid color-mix(in srgb, var(--deepscape-fg) 12%, var(--deepscape-bg)); border-radius: 6px; }
+  ds-nav-list .domain { margin-left: 8px; font-size: 11px; color: var(--ds-nav-muted); }
+
+  .about { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; flex: 1; padding: 24px; text-align: center; }
+  .about .name { font-size: 18px; font-weight: 600; }
+  .about .version { font-size: 11px; color: var(--deepscape-text-secondary); }
+
+  .schema-window > .body { overflow: auto; }
+  .schema-window ds-settings { padding: 16px 20px; }
+</style>
+<script src="deepscape://ui/ui.js"></script>
+<script src="deepscape://ui/settings.js"></script>
+</head>
+<body>
+
+<ds-bg-grid for="settings-window"></ds-bg-grid>
+
+<ds-sticky-header>
+  <h1>Design System</h1>
+  <span class="tags">deepscape://ui/ui.js</span>
+  <ds-save-state id="log">Edit a control to see its change event</ds-save-state>
+</ds-sticky-header>
+
+<ds-settings>
+
+  <ds-section label="Controls" description="Each control has a &lt;code&gt;value&lt;/code&gt; and reports an edit with a &lt;code&gt;change&lt;/code&gt; event, shown in the bar above.">
+    <ds-row label="ds-toggle" description="boolean"><ds-toggle checked></ds-toggle></ds-row>
+    <ds-row label="ds-number" description="min 0, max 200, unit px"><ds-number value="42" min="0" max="200" unit="px"></ds-number></ds-row>
+    <ds-row label="ds-number decimals" description="decimals 2"><ds-number value="1.25" decimals="2"></ds-number></ds-row>
+    <ds-row label="ds-slider" description="reports while dragged"><ds-slider value="60" min="0" max="100" step="5" unit="%"></ds-slider></ds-row>
+    <ds-row label="ds-picker" description="options as JSON">
+      <ds-picker value="dark" options='[{"value":"light","label":"Light"},{"value":"dark","label":"Dark"},{"value":"system","label":"System"}]'></ds-picker>
+    </ds-row>
+    <ds-row label="ds-text" description="reported on commit"><ds-text placeholder="Placeholder"></ds-text></ds-row>
+    <ds-row label="ds-color" description="#rrggbb"><ds-color value="#4f8cff"></ds-color></ds-row>
+    <ds-row label="ds-color-pair" description="a color per theme"><ds-color-pair light="#1a1a1a" dark="#f0f0f0"></ds-color-pair></ds-row>
+    <ds-row class="stacked" label="ds-textarea" description="ds-row class=&quot;stacked&quot;: the control under the label">
+      <ds-textarea placeholder="One entry per line" value="first&#10;second"></ds-textarea>
+    </ds-row>
+  </ds-section>
+
+  <ds-section label="Rows" description="&lt;code&gt;ds-row&lt;/code&gt; states.">
+    <ds-row label="With a key" description="the key line settings pages show with showKeys" key="appearance.example"><ds-toggle></ds-toggle></ds-row>
+    <ds-row label="With a notice" description="a notice follows the control's value" notice="This option takes effect after a restart."><ds-toggle checked></ds-toggle></ds-row>
+    <ds-row dimmed label="Dimmed" description="a row whose dependsOn setting is off"><ds-toggle></ds-toggle></ds-row>
+  </ds-section>
+
+  <ds-section label="Buttons and status">
+    <ds-row label="ds-button" description="default and variant=&quot;quiet&quot;">
+      <ds-button id="saved-button">Save</ds-button>
+      <ds-button id="error-button" variant="quiet">Fail</ds-button>
+    </ds-row>
+    <ds-row label="ds-save-state" description="show(text) or show(text, { error: true })"><ds-save-state id="save-state">Saved</ds-save-state></ds-row>
+    <ds-row class="stacked" label="ds-empty" description="the &ldquo;nothing matches&rdquo; message, with the visible attribute">
+      <ds-empty visible></ds-empty>
+    </ds-row>
+  </ds-section>
+
+  <ds-section label="ds-list" description="Drag a handle, or focus it and press ↑ ↓; the × removes an item.">
+    <ds-row class="stacked">
+      <ds-list id="list" item-label="station">
+        <div class="row"><ds-text id="list-add" placeholder="Add a station and press Return"></ds-text></div>
+      </ds-list>
+    </ds-row>
+  </ds-section>
+
+  <ds-section label="ds-nav-list and ds-search" description="Type to filter. Click or press Enter on a row to open it; j/k and ↑/↓ move while the list has focus.">
+    <ds-search></ds-search>
+    <ds-nav-list id="nav"></ds-nav-list>
+  </ds-section>
+
+  <ds-section label="Mockups" description="&lt;code&gt;ds-window&lt;/code&gt;, &lt;code&gt;ds-squircle&lt;/code&gt; and the &lt;code&gt;ds-bg-grid&lt;/code&gt; behind this page, aligned to the Settings window.">
+    <div class="gallery center">
+      <ds-squircle size="32" color="var(--deepscape-terminal-red)"></ds-squircle>
+      <ds-squircle size="48" color="var(--deepscape-terminal-green)"></ds-squircle>
+      <ds-squircle size="64" color="var(--deepscape-link)"></ds-squircle>
+      <ds-squircle size="80" color="linear-gradient(135deg, var(--deepscape-terminal-magenta), var(--deepscape-terminal-blue))"></ds-squircle>
+    </div>
+    <div class="gallery">
+      <ds-window id="settings-window" class="schema-window" caption="Settings" width="420" height="320">
+        <ds-settings id="schema"></ds-settings>
+      </ds-window>
+      <ds-window modal width="240" height="320">
+        <div class="about">
+          <ds-squircle size="96" color="linear-gradient(160deg, var(--deepscape-link), var(--deepscape-terminal-cyan))"></ds-squircle>
+          <div class="name">Deepscape</div>
+          <div class="version">ds-window modal</div>
+        </div>
+      </ds-window>
+      <ds-window caption="Fits its content">
+        <div class="about">No width or height</div>
+      </ds-window>
+    </div>
+  </ds-section>
+
+</ds-settings>
+
+<script>
+const log = document.getElementById('log');
+
+// Controls' change events don't bubble, so each control gets its own listener.
+for (const control of document.querySelectorAll('ds-toggle, ds-number, ds-slider, ds-picker, ds-text:not(#list-add), ds-textarea, ds-color, ds-color-pair')) {
+  control.addEventListener('change', (e) => {
+    if (e.target !== control) return;
+    log.show(`<${control.localName}> change → ${JSON.stringify(e.detail)}`);
+  });
+}
+
+// ds-button / ds-save-state
+const saveState = document.getElementById('save-state');
+document.getElementById('saved-button').addEventListener('click', () => saveState.show(`Saved at ${new Date().toLocaleTimeString()}`));
+document.getElementById('error-button').addEventListener('click', () => saveState.show('Couldn\u2019t save: the disk is full', { error: true }));
+
+// ds-list
+const list = document.getElementById('list');
+list.value = ['Radio Paradise', 'SomaFM Groove Salad', 'KEXP'];
+list.addEventListener('change', (e) => {
+  if (e.target === list) log.show(`<ds-list> change → ${JSON.stringify(e.detail)}`);
+});
+const listAdd = document.getElementById('list-add');
+listAdd.addEventListener('change', () => {
+  if (!listAdd.value.trim()) return;
+  list.value = [...list.value, listAdd.value.trim()];
+  listAdd.value = '';
+});
+
+// ds-nav-list + ds-search, rows built with dsEl
+const stories = [
+  { id: 1, title: 'A tour of the WebKit layout engine', url: 'https://webkit.org' },
+  { id: 2, title: 'Designing with superellipses', url: 'https://example.com/squircles' },
+  { id: 3, title: 'Terminal emulators and the GPU', url: 'https://ghostty.org' },
+  { id: 4, title: 'Custom elements in the light DOM', url: 'https://developer.mozilla.org' },
+  { id: 5, title: 'Color mixing in CSS', url: 'https://www.w3.org' },
+  { id: 6, title: 'Keyboard-first navigation patterns', url: 'https://example.com/keys' },
+  { id: 7, title: 'Signing and notarizing a Mac app', url: 'https://developer.apple.com' },
+];
+const nav = document.getElementById('nav');
+nav.itemKey = (story) => story.id;
+nav.renderItem = (story) => dsEl('span', {},
+  story.title,
+  dsEl('span', { class: 'domain' }, new URL(story.url).host));
+nav.value = stories;
+nav.addEventListener('open', (e) => {
+  nav.current = e.detail.item.id;
+  log.show(`<ds-nav-list> open → ${e.detail.item.title}`);
+});
+document.querySelector('ds-search').addEventListener('search', (e) => {
+  const q = e.detail.toLowerCase();
+  nav.value = stories.filter((s) => s.title.toLowerCase().includes(q));
+});
+
+// dsRenderSettings, inside the Settings window mockup
+dsRenderSettings(document.getElementById('schema'), [
+  { name: 'Playback', settings: [
+    { key: 'volume', name: 'Volume', control: 'slider', min: 0, max: 100, unit: '%', default: 80 },
+    { key: 'autoplay', name: 'Autoplay', control: 'toggle', default: true },
+    { key: 'crossfade', name: 'Crossfade', description: 'Only while Autoplay is on', control: 'integer', min: 0, max: 12, unit: 's', default: 4, dependsOn: 'autoplay' },
+    { key: 'quality', name: 'Quality', control: 'picker', default: 'high', options: [
+      { value: 'low', label: 'Low' },
+      { value: 'high', label: 'High', notice: 'Uses more bandwidth.' },
+    ] },
+  ] },
+], {
+  onChange: (key, value) => log.show(`dsRenderSettings onChange → ${key}: ${JSON.stringify(value)}`),
+});
+</script>
+</body>
+</html>
