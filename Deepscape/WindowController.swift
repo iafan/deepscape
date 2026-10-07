@@ -112,15 +112,15 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         }
     }
 
-    /// The pane at `point` (window coordinates), for focus-follows-click (ContentView's mouse
-    /// monitor). Prefers the deepest visible leaf containing the point (their frames are
-    /// current); `last` picks the deepest, so a point inside an in-tab split resolves to the
-    /// actual sub-pane, not the outer container. If no leaf matches, the point is a container's
-    /// own chrome (its tab bar/sidebar) *only* when it falls outside that container's content
-    /// region — the content area belongs to descendant leaves, so it must never resolve to the
-    /// ancestor, even when a descendant leaf's frame hasn't been measured yet (a nested
-    /// single-tab group can report a zero frame). Guarding on the content region keeps a point
-    /// on a leaf's own strip from being misattributed to its parent container.
+    /// The pane at `point` (window coordinates), for focus-follows-click
+    /// (`paneClickWillDispatch`). Prefers the deepest visible leaf containing the point (their
+    /// frames are current); `last` picks the deepest, so a point inside an in-tab split
+    /// resolves to the actual sub-pane, not the outer container. If no leaf matches, the point
+    /// is a container's own chrome (its tab bar/sidebar) *only* when it falls outside that
+    /// container's content region — the content area belongs to descendant leaves, so it must
+    /// never resolve to the ancestor, even when a descendant leaf's frame hasn't been measured
+    /// yet (a nested single-tab group can report a zero frame). Guarding on the content region
+    /// keeps a point on a leaf's own strip from being misattributed to its parent container.
     func pane(at point: NSPoint) -> TabGroup? {
         visibleLeafGroups.last(where: { $0.frameInWindow.contains(point) })
             ?? visibleContainerGroups.last(where: {
@@ -135,7 +135,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// This keeps a background page from taking focus by itself: a script focusing a field on
     /// load makes WebKit request first responder, which would move focus — and, through
     /// `firstResponderDidChange`, the active pane — away from the pane the user is in. Every deliberate focus change activates its pane first (a
-    /// click via ContentView's mouse monitor, `activatePane` for keyboard navigation), so it
+    /// click via `DeepscapeWindow.sendEvent`, `activatePane` for keyboard navigation), so it
     /// passes. A refused page keeps its focused element, which gets focus when its pane is
     /// next activated. Called by `DeepscapeWindow.makeFirstResponder`.
     func admitsFirstResponder(_ view: NSView) -> Bool {
@@ -532,11 +532,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main
         ) { [weak self] _ in
             self?.isWindowFocused = true
-            // Drive keyboard focus from the active pane rather than whatever AppKit's
-            // key-view loop picks. Matters on session restore, where the pane tree is
-            // built before the window is key, so no pane claims focus and AppKit would
-            // otherwise first-respond an arbitrary (e.g. the last) pane.
-            self?.focusActivePaneSurface()
+            self?.windowDidBecomeKeyFocusActivePane()
         }
         let resignKey = NotificationCenter.default.addObserver(
             forName: NSWindow.didResignKeyNotification, object: window, queue: .main

@@ -12,7 +12,6 @@ struct ContentView: View, ThemeResolvingHost {
     @State private var tabViewStore = TabViewStore()
     @State private var find = FindCoordinator()
     @State private var escapeMonitor: Any?
-    @State private var mouseFocusMonitor: Any?
 
     private var selectedTab: Tab? {
         windowController.tabs.first { $0.id == windowController.selectedTabID }
@@ -87,35 +86,11 @@ struct ContentView: View, ThemeResolvingHost {
             wc.findCommand = FindCommand(kind: .dismiss)
             return nil
         }
-        // Focus-follows-click: clicking anywhere in a pane makes it the active pane,
-        // so panes behave like independent windows. `locationInWindow` and each
-        // pane's `frameInWindow` share the window's base coordinate system.
-        mouseFocusMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak windowController] event in
-            guard let wc = windowController, event.window === wc.window else { return event }
-            if let target = wc.pane(at: event.locationInWindow), target.id != wc.activeGroupID {
-                // Activate *and* move keyboard focus into the clicked pane, so a click on
-                // a pane's tab bar (not its content) still takes focus off the previously
-                // focused pane's surface. Focus moves only once the click has been handled,
-                // and only if the click didn't place it itself — a click on the pane's URL bar
-                // focuses the field, which the surface must not then take back.
-                let responderBefore = wc.window?.firstResponder
-                wc.activeGroupID = target.id
-                DispatchQueue.main.async { [weak wc] in
-                    guard let wc, wc.activeGroupID == target.id,
-                          wc.window?.firstResponder === responderBefore else { return }
-                    wc.focusActivePaneSurface()
-                }
-            }
-            return event
-        }
     }
 
     private func removeMonitors() {
-        for monitor in [escapeMonitor, mouseFocusMonitor].compactMap({ $0 }) {
-            NSEvent.removeMonitor(monitor)
-        }
+        if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
         escapeMonitor = nil
-        mouseFocusMonitor = nil
     }
 
     @ViewBuilder private var findBarOverlay: some View {

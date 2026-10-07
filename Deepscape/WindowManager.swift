@@ -219,7 +219,8 @@ class WindowManager {
 }
 
 /// NSWindow subclass that routes Cmd+W (performClose:) to close the current
-/// tab instead of the window. Closing a populated last tab replaces it with a
+/// tab instead of the window, and drives keyboard focus between panes (focus-follows-click,
+/// and which views may take focus). Closing a populated last tab replaces it with a
 /// fresh New Tab (the window stays open); a second Cmd+W — now on that lone New
 /// Tab — closes the window, matching the standard "close last tab, then window".
 class DeepscapeWindow: NSWindow {
@@ -248,7 +249,7 @@ class DeepscapeWindow: NSWindow {
     // (`WindowController.admitsFirstResponder`), and where the active pane follows keyboard
     // focus instead of only mouse clicks.
     override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
-        let controller = WindowController.allControllers.first(where: { $0.window === self })
+        if !admitsFocusChangeDuringClick(to: responder) { return false }
         if let view = responder as? NSView, let controller, !controller.admitsFirstResponder(view) {
             return false
         }
@@ -259,9 +260,55 @@ class DeepscapeWindow: NSWindow {
         return changed
     }
 
+    /// The view a mouse-down being dispatched landed on; nil between clicks.
+    private var clickedView: NSView?
+
+    private var controller: WindowController? {
+        WindowController.allControllers.first(where: { $0.window === self })
+    }
+
+    // Focus-follows-click. `super.sendEvent` returns only once the clicked view has handled the
+    // mouse-down — for a text field, after its field editor's tracking loop ends on mouse-up —
+    // so the pane is activated before the click (`paneClickWillDispatch`) and focus settled
+    // once it's handled (`paneClickDidDispatch`).
+    override func sendEvent(_ event: NSEvent) {
+        guard event.type == .leftMouseDown, let controller else { return super.sendEvent(event) }
+        let focusBefore = focusedElement
+        let outerClickedView = clickedView
+        clickedView = contentView?.superview?.hitTest(event.locationInWindow)
+        let switchedPane = controller.paneClickWillDispatch(event, onto: clickedView)
+        super.sendEvent(event)
+        clickedView = outerClickedView
+        controller.paneClickDidDispatch(switchedPane: switchedPane,
+                                        clickMovedFocus: focusedElement !== focusBefore)
+    }
+
+    /// The element holding keyboard focus. Every text field edits through the window's one
+    /// shared field editor, so for a field it's the field itself (the editor's delegate) —
+    /// focus moving from one URL bar to another leaves the first responder unchanged.
+    private var focusedElement: AnyObject? {
+        if let editor = firstResponder as? NSTextView, editor.isFieldEditor { return editor.delegate }
+        return firstResponder
+    }
+
+    /// Whether `responder` may take focus while a click is being dispatched. A click on a text
+    /// field runs its field editor's mouse-tracking loop, and work that runs inside that loop
+    /// (a page script focusing itself, a deferred focus change) could move focus elsewhere —
+    /// which tears the editor down while AppKit still tracks it, and the loop then spins
+    /// forever. So while a click on the focused field is in progress, focus stays within the
+    /// clicked view.
+    private func admitsFocusChangeDuringClick(to responder: NSResponder?) -> Bool {
+        guard let clickedView, let editor = firstResponder as? NSTextView, editor.isFieldEditor,
+              editor.isDescendant(of: clickedView) else { return true }
+        if let view = responder as? NSView, view === editor || view.isDescendant(of: clickedView) {
+            return true
+        }
+        sessionLog("DeepscapeWindow: refused first responder for \(responder.map { String(describing: type(of: $0)) } ?? "nil") — a click on the focused text field is in progress")
+        return false
+    }
+
     override func performClose(_ sender: Any?) {
-        guard let controller = WindowController.allControllers.first(where: { $0.window === self }),
-              let tabID = controller.selectedTabID else { return }
+        guard let controller, let tabID = controller.selectedTabID else { return }
         // Cmd+W always closes the current tab. closeTab handles the tail cases itself:
         // closing the last content tab drops back to a New Tab, and closing that New Tab
         // (the last tab) closes the window.
