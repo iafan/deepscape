@@ -95,8 +95,16 @@ struct ContentView: View, ThemeResolvingHost {
             if let target = wc.pane(at: event.locationInWindow), target.id != wc.activeGroupID {
                 // Activate *and* move keyboard focus into the clicked pane, so a click on
                 // a pane's tab bar (not its content) still takes focus off the previously
-                // focused pane's surface.
-                wc.activatePane(target)
+                // focused pane's surface. Focus moves only once the click has been handled,
+                // and only if the click didn't place it itself — a click on the pane's URL bar
+                // focuses the field, which the surface must not then take back.
+                let responderBefore = wc.window?.firstResponder
+                wc.activeGroupID = target.id
+                DispatchQueue.main.async { [weak wc] in
+                    guard let wc, wc.activeGroupID == target.id,
+                          wc.window?.firstResponder === responderBefore else { return }
+                    wc.focusActivePaneSurface()
+                }
             }
             return event
         }
