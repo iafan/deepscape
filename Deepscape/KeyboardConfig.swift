@@ -40,6 +40,8 @@ private struct CommandMeta: Decodable {
     let navigation: Bool?
     /// Invoking the command drops leader mode (e.g. opening a menu). Default false.
     let exitsCommandMode: Bool?
+    /// The command runs while the target window has a sheet up (see `KeyCommand`). Default false.
+    let allowedWithSheet: Bool?
 }
 
 private struct LayerConfig: Decodable {
@@ -151,6 +153,7 @@ enum KeyboardConfig {
             commands[id] = KeyCommand(id: id,
                                       isNavigation: meta?.navigation ?? false,
                                       exitsCommandMode: meta?.exitsCommandMode ?? false,
+                                      allowedWithSheet: meta?.allowedWithSheet ?? false,
                                       handler: handler)
         }
         for id in (file.commands ?? [:]).keys where handlers[id] == nil {

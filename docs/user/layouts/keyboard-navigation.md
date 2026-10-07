@@ -65,6 +65,12 @@ target just like a whole window, so the same keys take you from the left half of
 window beside it, or to a window on another display. Helper windows such as **Show Tree** and
 **About** are part of the grid too.
 
+While a dialog such as **Edit…** is open on a window, that dialog is the window's only target: the
+arrows land on it, and its window's panes are skipped until you close it. You can still navigate
+away to other windows and come back to the dialog. While the dialog is focused, only navigation,
+window resizing and opening a new window work; leader commands that act on tabs and panes, such as
+closing a group or splitting, do nothing until it closes.
+
 Navigation remembers where you came from: going right and then left returns you to the pane you
 started in, even if another pane sits closer to the left.
 

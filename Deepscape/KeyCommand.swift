@@ -23,17 +23,22 @@ import AppKit
 ///   up (it isn't a one-shot that dismisses the overlay). Non-navigation commands hide the
 ///   highlight when invoked.
 /// - `exitsCommandMode`: invoking it drops leader mode (e.g. opening a context menu).
+/// - `allowedWithSheet`: the command runs while the target window has a sheet up. Others are
+///   skipped then, since they act on the panes and tabs the sheet blocks (closing the group
+///   whose tab an Edit… sheet is editing, say).
 struct KeyCommand {
     let id: String
     let isNavigation: Bool
     let exitsCommandMode: Bool
+    let allowedWithSheet: Bool
     let handler: (WindowController) -> Void
 
     init(id: String, isNavigation: Bool = false, exitsCommandMode: Bool = false,
-         handler: @escaping (WindowController) -> Void) {
+         allowedWithSheet: Bool = false, handler: @escaping (WindowController) -> Void) {
         self.id = id
         self.isNavigation = isNavigation
         self.exitsCommandMode = exitsCommandMode
+        self.allowedWithSheet = allowedWithSheet
         self.handler = handler
     }
 }

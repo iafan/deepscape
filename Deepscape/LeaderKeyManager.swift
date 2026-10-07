@@ -117,17 +117,17 @@ class LeaderKeyManager {
 
     // MARK: - Pane targets (panes navigate like windows)
 
-    /// A navigable pane: a leaf tab group with its on-screen frame. A non-split
-    /// window contributes one target (≈ the window); a split window contributes one
-    /// per pane.
-    /// A navigable rectangle: either a leaf tab group inside a WindowController, or a
-    /// standalone auxiliary window (Layout Tree, About, …) that opts in via
-    /// `registerAuxiliaryWindow`. Both participate in spatial navigation identically —
-    /// only pane-specific behavior (activating a pane, the multi-pane overlay) is gated
-    /// on the `.pane` case.
+    /// A navigable rectangle with its on-screen frame: either a leaf tab group inside a
+    /// WindowController — one per pane, so a non-split window contributes one target
+    /// (≈ the window) — or a window navigated as a whole: a standalone auxiliary window
+    /// (Layout Tree, About, …) that opts in via `registerAuxiliaryWindow`, or a sheet. Both
+    /// kinds participate in spatial navigation identically — only pane-specific behavior
+    /// (activating a pane, the multi-pane overlay) is gated on the `.pane` case.
     struct PaneTarget {
         enum Kind {
             case pane(controller: WindowController, group: TabGroup)
+            /// A window navigated as a whole. A sheet takes its parent's place: while it's up
+            /// the parent's panes can't take focus, so the sheet is that window's only target.
             case auxiliary(window: NSWindow)
         }
         let kind: Kind
@@ -175,8 +175,33 @@ class LeaderKeyManager {
         auxiliaryWindows.add(window)
     }
 
+    /// The window that holds focus for `window`: its frontmost attached sheet (a sheet can
+    /// itself carry a sheet), or `window` itself when none is up.
+    static func frontmostSheet(of window: NSWindow) -> NSWindow {
+        var front = window
+        while let sheet = front.attachedSheet { front = sheet }
+        return front
+    }
+
+    /// The window `window` is attached to as a sheet (through any chain of sheets), or
+    /// `window` itself when it isn't one. The inverse of `frontmostSheet(of:)`.
+    static func sheetRoot(of window: NSWindow) -> NSWindow {
+        var root = window
+        while let parent = root.sheetParent { root = parent }
+        return root
+    }
+
+    /// The WindowController owning `window`, resolving a sheet to the window it's attached
+    /// to — so a leader command run while a sheet is key acts on the sheet's window rather
+    /// than an arbitrary one.
+    static func controller(owning window: NSWindow) -> WindowController? {
+        let root = sheetRoot(of: window)
+        return WindowController.allControllers.first { $0.window === root }
+    }
+
     /// All navigable targets across all visible windows on the active space: leaf panes
-    /// of focusable WindowControllers, plus registered auxiliary windows.
+    /// of focusable WindowControllers, plus registered auxiliary windows. A window with a
+    /// sheet up contributes the sheet alone (see `PaneTarget.Kind.auxiliary`).
     func paneTargets() -> [PaneTarget] {
         var targets: [PaneTarget] = []
         for controller in WindowController.allControllers {
@@ -185,6 +210,11 @@ class LeaderKeyManager {
                   window.isOnActiveSpace,
                   !window.isMiniaturized,
                   window.isVisible else { continue }
+            if window.attachedSheet != nil {
+                let sheet = Self.frontmostSheet(of: window)
+                targets.append(PaneTarget(kind: .auxiliary(window: sheet), frame: sheet.frame))
+                continue
+            }
             for group in controller.visibleLeafGroups {
                 // Convert the pane's window-relative frame to screen coords using the
                 // window's CURRENT position, so it's correct even after a window move.
@@ -196,15 +226,17 @@ class LeaderKeyManager {
         }
         for window in auxiliaryWindows.allObjects {
             guard window.isOnActiveSpace, !window.isMiniaturized, window.isVisible else { continue }
-            targets.append(PaneTarget(kind: .auxiliary(window: window), frame: window.frame))
+            let front = Self.frontmostSheet(of: window)
+            targets.append(PaneTarget(kind: .auxiliary(window: front), frame: front.frame))
         }
         return targets
     }
 
     /// The target the user is currently in: the active pane of the key WindowController,
-    /// or the key auxiliary window.
+    /// or the key auxiliary window or sheet.
     func currentPaneTarget() -> PaneTarget? {
-        guard let window = NSApp.keyWindow else { return nil }
+        guard let keyWindow = NSApp.keyWindow else { return nil }
+        let window = Self.frontmostSheet(of: keyWindow)
         let targets = paneTargets()
         if let controller = WindowController.allControllers.first(where: { $0.window === window }) {
             let group = controller.activeGroup
@@ -220,9 +252,7 @@ class LeaderKeyManager {
     /// the window border as usual.
     func focusPaneTarget(_ target: PaneTarget) {
         guard let window = target.window else { return }
-        if window !== NSApp.keyWindow {
-            window.makeKeyAndOrderFront(nil)
-        }
+        if window !== NSApp.keyWindow { bringToFront(window) }
         // Pane-specific: activate the pane and remember it for `\` toggle. Aux windows
         // have no panes — raising the window (above) is the whole focus action.
         if case .pane(let controller, let group) = target.kind {
@@ -234,6 +264,16 @@ class LeaderKeyManager {
         }
         lastFocusedWindow = window
         showHighlight(for: target)
+    }
+
+    /// Raise `window` and make it key — or, when a sheet is up on it, raise it and hand its
+    /// frontmost sheet key, since the sheet blocks the window. A sheet passed in directly
+    /// raises its parent, as a sheet moves with the window it's attached to.
+    func bringToFront(_ window: NSWindow) {
+        let root = Self.sheetRoot(of: window)
+        root.makeKeyAndOrderFront(nil)
+        let sheet = Self.frontmostSheet(of: root)
+        if sheet !== root { sheet.makeKey() }
     }
 
     /// Show the navigation highlight for a pane target — a border around the active PANE in a
@@ -487,6 +527,13 @@ class LeaderKeyManager {
     /// highlight, command-mode-exiting ones drop leader mode, and a one-shot command with
     /// the leader modifier already released ends the session.
     private func execute(_ command: KeyCommand, leaderHeld: Bool) {
+        // A sheet blocks its window's panes, so a command acting on them is skipped — treated
+        // like an unmapped key, leaving leader mode and its highlight as they were.
+        if !command.allowedWithSheet, let window = lastFocusedWindow,
+           window.sheetParent != nil || window.attachedSheet != nil {
+            sessionLog("LeaderKeyManager: skipped \(command.id) — a sheet is up")
+            return
+        }
         if !command.isNavigation { hideAllHighlights() }
         if command.exitsCommandMode { deactivate() }
         if let controller = targetController() {
@@ -536,7 +583,7 @@ class LeaderKeyManager {
 
     private func deactivate() {
         if let current = lastFocusedWindow,
-           let controller = WindowController.allControllers.first(where: { $0.window === current }),
+           let controller = Self.controller(owning: current),
            controller.focusable,
            controller !== toggleCurrent {
             togglePrevious = toggleCurrent
@@ -547,7 +594,7 @@ class LeaderKeyManager {
         // leaving focus on, so subsequent direct focus changes there are tracked. The
         // no-op-if-unchanged guard means re-recording the already-focused tab is harmless.
         if let current = lastFocusedWindow,
-           let controller = WindowController.allControllers.first(where: { $0.window === current }),
+           let controller = Self.controller(owning: current),
            controller.focusable {
             focusHistory.track(controller)
         }
@@ -577,16 +624,16 @@ class LeaderKeyManager {
               window.isOnActiveSpace,
               window.isVisible,
               !window.isMiniaturized else { return }
-        window.makeKeyAndOrderFront(nil)
+        bringToFront(window)
         togglePrevious = toggleCurrent
         toggleCurrent = previous
-        updateFocusedWindow(window)
+        updateFocusedWindow(Self.frontmostSheet(of: window))
         sessionLog("LeaderKeyManager: toggled to window \(window.windowNumber)")
     }
 
     private func targetController() -> WindowController? {
         if let window = lastFocusedWindow,
-           let controller = WindowController.allControllers.first(where: { $0.window === window }) {
+           let controller = Self.controller(owning: window) {
             return controller
         }
         return WindowController.allControllers.first

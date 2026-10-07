@@ -8,7 +8,7 @@
 //  revealing its pane, raising its window, and drawing the highlight.
 //
 
-import Foundation
+import AppKit
 
 extension LeaderKeyManager {
     func registerFocusHistoryCommands() {
@@ -27,6 +27,14 @@ extension LeaderKeyManager {
         guard let prev = focusHistory.previousTabID,
               let (controller, group) = locateTab(prev) else {
             toggleToPreviousWindow()
+            return
+        }
+        // A sheet up on that window blocks its panes, so land on the sheet instead.
+        if let window = controller.window, window.attachedSheet != nil {
+            let sheet = Self.frontmostSheet(of: window)
+            if let target = paneTargets().first(where: { $0.window === sheet }) {
+                focusPaneTarget(target)
+            }
             return
         }
         controller.revealGroup(group, selectTab: prev)

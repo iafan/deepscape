@@ -240,6 +240,13 @@ private final class WindowResizeController {
 }
 
 extension LeaderKeyManager {
+    /// The window a resize acts on: the current target's window, or — when that target is a
+    /// sheet — the window it's attached to, since a sheet sizes to its content and rides
+    /// along with its parent.
+    func resizeTargetWindow() -> NSWindow? {
+        currentPaneTarget()?.window.map(Self.sheetRoot(of:))
+    }
+
     func registerWindowResizeCommands() {
         // The controller is retained by these closures for the app's lifetime — the gesture
         // state lives here, not on LeaderKeyManager.
@@ -247,7 +254,7 @@ extension LeaderKeyManager {
 
         func registerResize(_ id: String, _ direction: ResizeDirection) {
             registerCommand(id) { [weak self] _ in
-                guard let window = self?.currentPaneTarget()?.window else { return }
+                guard let window = self?.resizeTargetWindow() else { return }
                 resizer.cycle(direction, window: window)
             }
         }
@@ -260,14 +267,14 @@ extension LeaderKeyManager {
         // committing through the same path as the edges.
         for number in 1...WindowResizeController.maxDisplays {
             registerCommand("window.resize.display\(number)") { [weak self] _ in
-                guard let window = self?.currentPaneTarget()?.window else { return }
+                guard let window = self?.resizeTargetWindow() else { return }
                 resizer.moveToDisplay(number, window: window)
             }
         }
 
         // The layer's `enter`: frame the window as it stands the moment shift goes down.
         registerCommand("window.resize.showCurrent") { [weak self] _ in
-            guard let window = self?.currentPaneTarget()?.window else { return }
+            guard let window = self?.resizeTargetWindow() else { return }
             resizer.showCurrent(window: window)
         }
 
@@ -275,7 +282,7 @@ extension LeaderKeyManager {
         // the same pending/commit path as the edges — shift-release applies, leader-drop cancels.
         func registerCorner(_ id: String, _ corner: ResizeCorner) {
             registerCommand(id) { [weak self] _ in
-                guard let window = self?.currentPaneTarget()?.window else { return }
+                guard let window = self?.resizeTargetWindow() else { return }
                 resizer.frameCorner(corner, window: window)
             }
         }
@@ -286,7 +293,7 @@ extension LeaderKeyManager {
 
         // Fill the whole screen (inset-honoring). Stages and commits through the same path.
         registerCommand("window.resize.full") { [weak self] _ in
-            guard let window = self?.currentPaneTarget()?.window else { return }
+            guard let window = self?.resizeTargetWindow() else { return }
             resizer.frameFull(window: window)
         }
 
