@@ -5,7 +5,7 @@
         {
             "key": "file",
             "label": "File",
-            "type": "path",
+            "type": "file",
             "required": true,
             "placeholder": "notes.md",
             "help": "Markdown file to edit"

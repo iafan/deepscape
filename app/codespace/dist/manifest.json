@@ -5,7 +5,7 @@
         {
             "key": "file",
             "label": "Graph file",
-            "type": "path",
+            "type": "file",
             "required": true,
             "help": "The JSON graph data to show"
         }

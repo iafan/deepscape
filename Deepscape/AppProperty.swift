@@ -7,8 +7,8 @@
 //  from and written back to the surface's `args`. Kept free of any app/manager
 //  dependency so the sheet stays buildable in the DeepscapePreview target.
 //
-//  A `path`-typed property is also what marks an arg key as a filesystem path, which
-//  Deepscape resolves relative to the config at load (see `PluginManager.pathKeys`).
+//  A `file`- or `folder`-typed property is also what marks an arg key as a filesystem path,
+//  which Deepscape resolves relative to the config at load (see `PluginManager.pathKeys`).
 //
 //  An app that declares `dynamicProperties` refines its properties at runtime: it answers
 //  `GET properties?<args>` with a `Patch` per property it updates (an enum's choices, say),
@@ -100,7 +100,10 @@ struct AppProperty: Codable, Equatable, Identifiable {
 
     enum PropertyType: String, Codable {
         case string
-        case path
+        /// A filesystem path to a file; the dialog's Choose… button picks files only.
+        case file
+        /// A filesystem path to a folder; the dialog's Choose… button picks folders only.
+        case folder
         case bool
         case number
         case `enum`
@@ -112,6 +115,10 @@ struct AppProperty: Codable, Equatable, Identifiable {
         case rgbaColor
         /// One of the theme's fonts (`themeFonts`), picked from a fixed list.
         case font
+
+        /// Whether the value is a filesystem path, resolved against its config and
+        /// tilde-expanded when typed.
+        var isPath: Bool { self == .file || self == .folder }
     }
 
     /// One choice of an `.enum`, from the manifest's `options` or its app's runtime

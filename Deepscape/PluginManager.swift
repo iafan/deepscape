@@ -207,7 +207,7 @@ class PluginManager {
     /// config resolves relative to its own directory (see `WindowConfig.resolveForConfigFile`).
     func pathKeys(appName: String, projectDir: String?) -> [String] {
         guard let reg = resolveApp(name: appName, projectDir: projectDir) else { return [] }
-        return reg.properties.filter { $0.type == .path }.map(\.key)
+        return reg.properties.filter { $0.type.isPath }.map(\.key)
     }
 
     /// The user-editable arguments an app declares, driving the tab Edit dialog. Empty for an

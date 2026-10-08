@@ -5,7 +5,7 @@
         {
             "key": "path",
             "label": "Project folder",
-            "type": "path",
+            "type": "folder",
             "help": "The folder the project and git widgets report on"
         },
         {

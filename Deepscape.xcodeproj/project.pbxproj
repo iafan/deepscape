@@ -78,6 +78,7 @@
 				HintBadgesView.swift,
 				MessageSheet.swift,
 				NoticePanel.swift,
+				PathField.swift,
 				PlaceholderPanel.swift,
 				ProcessMonitorView.swift,
 				RGBAColor.swift,

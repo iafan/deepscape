@@ -22,7 +22,7 @@ Per-project apps (under `<project>/.deepscape/apps/`) override global apps with 
     "name": "preview",
     "command": "./ds-preview",
     "properties": [
-        { "key": "file", "label": "File", "type": "path", "required": true, "placeholder": "README.md" },
+        { "key": "file", "label": "File", "type": "file", "required": true, "placeholder": "README.md" },
         { "key": "watch", "label": "Watch globs", "type": "string", "placeholder": "ui/*.js" }
     ]
 }
@@ -32,7 +32,7 @@ Per-project apps (under `<project>/.deepscape/apps/`) override global apps with 
 |-------------------|---------------|-------------|
 | `name`            | string        | App name (must match the directory name) |
 | `command`         | string        | Path to the executable, relative to the manifest directory |
-| `properties`      | Property[]    | User-editable arguments (see [Editable Properties](#editable-properties)). A `path`-typed property also marks its key for path resolution. |
+| `properties`      | Property[]    | User-editable arguments (see [Editable Properties](#editable-properties)). A `file`- or `folder`-typed property also marks its key for path resolution. |
 | `dynamicProperties` | bool        | The running app refines `properties` at runtime (see [Runtime properties](#runtime-properties)). Defaults to false. |
 | `wallpaperMode`   | bool          | The app can run as a window's toolbar wallpaper (see [Running as a wallpaper](#running-as-a-wallpaper)). Defaults to false. |
 | `surfaces`        | object        | The app's page can own browser panes and script them (see [App-Owned Surfaces](owned-surfaces.md)). |
@@ -42,14 +42,14 @@ Per-project apps (under `<project>/.deepscape/apps/`) override global apps with 
 Each entry in `properties` declares one argument a user can edit from a tab's **Edit…** dialog. The dialog renders a field per property, seeded from the tab's current `args` (or the property's `default`), and writes the edited values back to `args`, which reach the app as the `args` stdin event (see [Applying new arguments](#applying-new-arguments)).
 
 ```json
-{ "key": "file", "label": "File", "type": "path", "required": true, "placeholder": "README.md", "help": "File to render" }
+{ "key": "file", "label": "File", "type": "file", "required": true, "placeholder": "README.md", "help": "File to render" }
 ```
 
 | Field         | Type     | Description |
 |---------------|----------|-------------|
 | `key`         | string   | The `args` key this property reads and writes. |
 | `label`       | string   | Field label; defaults to `key`. |
-| `type`        | string   | `string` (default), `path`, `bool`, `number`, `enum`, `time`, `rgbColor`, `rgbaColor`, or `font`. |
+| `type`        | string   | `string` (default), `file`, `folder`, `bool`, `number`, `enum`, `time`, `rgbColor`, `rgbaColor`, or `font`. |
 | `default`     | string   | Seed value when the tab has no value for `key` yet. |
 | `placeholder` | string   | Placeholder shown while the field is empty. |
 | `options`     | object[] | Choices for an `enum` field, each `{ "value": …, "label": … }`: the stored value and the text shown for it. Omit them to have the app supply the choices (see [Runtime properties](#runtime-properties)). |
@@ -64,7 +64,7 @@ A `font` property holds one of the theme's fonts, picked from a list: `accent`, 
 
 A value an `enum`'s choices don't include shows as a blank choice and is kept unless another is picked.
 
-A `path` property is the single declaration that its arg is a filesystem path: in a config, Deepscape resolves its value relative to the config directory unless it is absolute or starts with `~` (the home folder), and a value typed into the Edit dialog expands a leading `~` too. An app with no `properties` edits the title only.
+A `file` or `folder` property is the single declaration that its arg is a filesystem path. The dialog shows it as a text field with a **Choose…** button, which opens an Open panel — files only for `file`, folders only for `folder` — and fills in the absolute path picked. In a config, Deepscape resolves its value relative to the config directory unless it is absolute or starts with `~` (the home folder), and a value typed into the Edit dialog expands a leading `~` too. An app with no `properties` edits the title only.
 
 ### Runtime properties
 

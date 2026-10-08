@@ -5,7 +5,7 @@
         {
             "key": "root",
             "label": "Folder",
-            "type": "path",
+            "type": "folder",
             "placeholder": "~/Documents",
             "help": "The folder to browse; defaults to the project folder"
         },

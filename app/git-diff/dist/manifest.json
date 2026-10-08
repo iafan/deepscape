@@ -5,7 +5,7 @@
         {
             "key": "path",
             "label": "Repository folder",
-            "type": "path",
+            "type": "folder",
             "required": true,
             "help": "The git repository whose changes the list shows"
         }

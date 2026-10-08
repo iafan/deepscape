@@ -5,7 +5,7 @@
         {
             "key": "file",
             "label": "File",
-            "type": "path",
+            "type": "file",
             "required": true,
             "placeholder": "README.md",
             "help": "Any file: Markdown and HTML render, source is highlighted, images and PDFs show as is"

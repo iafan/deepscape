@@ -128,7 +128,9 @@ struct TabEditSheet: View {
             case let .terminal(_, defaultDirectory, currentDirectory, _, _):
                 fieldRow(label: "Initial working directory:",
                          link: currentDirectory.isEmpty || dirText == currentDirectory ? nil : ("Use current directory", { dirText = currentDirectory })) {
-                    TextField(currentDirectory.isEmpty ? defaultDirectory : currentDirectory, text: $dirText)
+                    let shownDirectory = currentDirectory.isEmpty ? defaultDirectory : currentDirectory
+                    PathField(placeholder: shownDirectory, text: $dirText, kind: .folder,
+                              fallbackDirectory: shownDirectory)
                 }
                 fieldRow(label: "Command:", link: nil) {
                     TextField("", text: $commandText)
@@ -241,7 +243,7 @@ struct TabEditSheet: View {
         mode: .plugin(
             app: "notes",
             properties: [
-                AppProperty(key: "file", label: "File", type: .path, placeholder: "notes.md",
+                AppProperty(key: "file", label: "File", type: .file, placeholder: "notes.md",
                             required: true, help: "Markdown file to edit"),
                 AppProperty(key: "watch", label: "Watch globs", type: .string,
                             placeholder: "ui/*.js"),

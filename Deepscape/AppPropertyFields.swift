@@ -63,7 +63,7 @@ struct AppPropertyFields: View {
         for property in properties {
             let raw = (values[property.key] ?? "").trimmingCharacters(in: .whitespaces)
             if property.required == true && raw.isEmpty { return nil }
-            let value = property.type == .path && raw.hasPrefix("~")
+            let value = property.type.isPath && raw.hasPrefix("~")
                 ? (raw as NSString).expandingTildeInPath : raw
             if !value.isEmpty { args[property.key] = value }
         }
@@ -127,7 +127,14 @@ struct AppPropertyFields: View {
                 helpText(property)
             }
 
-        case .string, .path, .number:
+        case .file, .folder:
+            EditFieldRow(label: property.displayLabel + ":") {
+                PathField(placeholder: property.placeholder ?? "", text: binding(for: property.key),
+                          kind: property.type == .folder ? .folder : .file)
+                helpText(property)
+            }
+
+        case .string, .number:
             EditFieldRow(label: property.displayLabel + ":") {
                 TextField(property.placeholder ?? "", text: binding(for: property.key))
                 helpText(property)
