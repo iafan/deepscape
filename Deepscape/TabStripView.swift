@@ -167,6 +167,7 @@ struct TabStripView: View {
                     tab.isCloseable ? i : nil
                 }),
                 alwaysShowCloseButtons: settings.alwaysShowTabCloseButtons.boolValue,
+                tintCloseableTabs: settings.tintNonPinnedTabs.boolValue,
                 onClose: onClose,
                 onStatusClick: onNavigateToSurface,
                 contentInset: contentInset

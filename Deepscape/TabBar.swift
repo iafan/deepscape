@@ -94,6 +94,11 @@ struct TabBar: View {
     /// Shows every closeable tab's X at all times instead of only on hover or selection, so
     /// the tabs that can be closed (the non-pinned ones) stand apart from the pinned ones.
     var alwaysShowCloseButtons: Bool = false
+    /// Tints each non-selected closeable tab's label and X halfway toward `selectionColor`,
+    /// setting the non-pinned tabs apart. A selected tab keeps its usual color: its pill is
+    /// often filled with the selection color, which a half-selection-colored label would barely
+    /// stand out from — and the selection already sets that tab apart.
+    var tintCloseableTabs: Bool = false
     /// Pressing a tab's close (X) button. Receives the tab index; `nil` disables closing
     /// even for `closeableTabs` (they then render no X).
     var onClose: ((Int) -> Void)? = nil
@@ -259,6 +264,9 @@ struct TabBar: View {
                     ? (activeButtonTextColor ?? highlightFgColor ?? headingColor)
                     : (inactiveButtonTextColor ?? fgColor.opacity(0.7))
                 let showsClose = onClose != nil && closeableTabs.contains(index)
+                let labelColor = tintCloseableTabs && closeableTabs.contains(index) && !isSelected
+                    ? tabFg.mix(with: selectionColor, by: 0.5)
+                    : tabFg
                 // Concentric with the pill's trailing cap: the round X shares the cap's
                 // center, so its gap to the top, bottom, and trailing edges is equal. The
                 // cap radius is the pill's half-height (`pillRadius`); the disc is a fixed
@@ -295,6 +303,7 @@ struct TabBar: View {
                                             .fixedSize()
                                     }
                                 }
+                                .foregroundStyle(labelColor)
                                 .truncationTooltip(title, font: labelFont, style: tipStyle)
                             case .image(let name):
                                 Image(systemName: name)
@@ -324,7 +333,7 @@ struct TabBar: View {
                             closeButton(
                                 index: index,
                                 diameter: closeDiameter,
-                                color: tabFg,
+                                color: labelColor,
                                 visible: alwaysShowCloseButtons || isSelected || hoveredIndex == index
                             )
                             .padding(.trailing, closeMargin)
@@ -803,11 +812,6 @@ private struct AttentionOutline: View {
     }
 }
 
-/// The round close (X) affordance on a closeable tab: an `xmark` centered in a circle whose
-/// fill is transparent at rest, a faint wash of `color` on hover, and a stronger wash while
-/// pressed. Owns its own hover state; the pressed state comes from the button style. In real
-/// strips the tab-drag overlay lets clicks on this button fall through (see
-/// `TabDragAreaView.hitTest`), so its hover/press feedback and action fire normally.
 private struct TabBarPreview: View {
     /// The previewed appearance. `mixed` uses the dark scheme but paints the window
     /// with a diagonal blue→purple gradient instead of a flat surface.
@@ -897,6 +901,7 @@ private struct TabBarPreview: View {
     @State private var animateSelection = true
     @State private var showPrivacyBadge = true
     @State private var showStatusIcons = false
+    @State private var tintCloseableTabs = true
 
     /// The previewed tabs with the current toggles applied — the privacy badge and the
     /// trailing status glyphs. The surface ids are throwaway (the preview never navigates);
@@ -934,6 +939,7 @@ private struct TabBarPreview: View {
                         onSelect: { selectedIndices[style] = $0 },
                         accentedIndex: style == .large ? 2 : nil,
                         closeableTabs: [0, 2],
+                        tintCloseableTabs: tintCloseableTabs,
                         onClose: { _ in }
                     )
                     // TabBar fills its space and scrolls internally; give it a height in the preview.
@@ -964,6 +970,9 @@ private struct TabBarPreview: View {
                 .toggleStyle(.checkbox)
                 .fixedSize()
             Toggle("Show status icons", isOn: $showStatusIcons)
+                .toggleStyle(.checkbox)
+                .fixedSize()
+            Toggle("Tint closeable tabs", isOn: $tintCloseableTabs)
                 .toggleStyle(.checkbox)
                 .fixedSize()
         }

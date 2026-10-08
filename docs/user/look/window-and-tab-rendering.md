@@ -55,6 +55,7 @@ with a starting URL or command (see
 | Animate tab selection | The highlight slides from the old tab to the new one |
 | Animate highlighted tabs | A tab asking for attention — after a notification, for example — has a light sweep along its outline every few seconds |
 | Always show close buttons | Every tab that isn’t pinned shows its close button (×), so you can see which tabs can be closed; when off, the × appears only on hover or on the selected tab |
+| Tint tabs that aren’t pinned | The title and close button (×) of every tab that isn’t pinned are drawn in a color halfway between their usual color and the selection color; the selected tab keeps its usual color, since its highlight already sets it apart |
 
 ## Panes
 

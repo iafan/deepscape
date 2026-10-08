@@ -97,7 +97,14 @@
       {
         "key": "alwaysShowTabCloseButtons",
         "name": "Always show close buttons",
-        "description": "When enabled, every tab that isn't pinned shows its close (X) button at all times. When off, the X appears only on hover or on the selected tab.",
+        "description": "When enabled, every tab that isn’t pinned shows its close (X) button at all times. When off, the X appears only on hover or on the selected tab.",
+        "control": "toggle",
+        "default": true
+      },
+      {
+        "key": "tintNonPinnedTabs",
+        "name": "Tint tabs that aren’t pinned",
+        "description": "When enabled, the title and close (X) button of every tab that isn’t pinned are tinted toward the selection color.",
         "control": "toggle",
         "default": true
       }
