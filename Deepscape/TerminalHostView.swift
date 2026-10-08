@@ -24,6 +24,12 @@ final class TerminalHostView: SurfaceHostView {
     /// subviews.
     private lazy var statusBubble = PaneStatusBubble(host: self)
 
+    /// Keyboard hint navigation over the terminal's links (leader `n`). Its badges live here
+    /// too, for the same reason as the status bubble.
+    private(set) lazy var hintController = TerminalHintController(host: self)
+    /// The size hints were last laid out at, so only a real resize relabels them.
+    private var laidOutSize: NSSize = .zero
+
     override init() {
         super.init()
         setContent(terminal)
@@ -32,6 +38,7 @@ final class TerminalHostView: SurfaceHostView {
             if !running { self?.statusBubble.show(nil) }
         }
         terminal.onLinkHover = { [weak self] url in self?.showLinkHover(url) }
+        terminal.onViewportChange = { [weak self] in self?.hintController.viewportDidChange() }
         // On process exit an interactive shell or autorun command restarts; a manual command
         // tears down, which brings its card back (via onRunningChanged).
         terminal.onSurfaceClosed = { [weak self] in
@@ -65,6 +72,10 @@ final class TerminalHostView: SurfaceHostView {
     override func layout() {
         super.layout()
         statusBubble.layout()
+        if bounds.size != laidOutSize {
+            laidOutSize = bounds.size
+            hintController.viewportDidChange()
+        }
     }
 
     /// Show a hovered link's address, under the same setting and display rules as a browser

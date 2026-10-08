@@ -136,7 +136,7 @@ by default”) and a link to `layouts/keyboard-navigation.md`.
 - **Bold** for UI labels exactly as shown (menu items, buttons, settings) and for keys in prose.
 - *Italics* only for on-screen text that isn't a control (a placeholder message) or light emphasis —
   never for references to other pages.
-- Settings paths: **Settings → Browsing → Unwrap tracking URLs**. Menu paths: **Layout → Show Tree**.
+- Settings paths: **Settings → Browser → Unwrap tracking URLs**. Menu paths: **Layout → Show Tree**.
 - Keys: macOS symbols ⌘ ⌥ ⌃ ⇧ ⌫, combined without spaces (⌥⌘R). Leader key combinations: the image followed by the key (see above).
 - Code font for file paths, JSON fields, commands, environment variables.
 - Tables for reference material (keys, settings, fields); lists for steps and options.

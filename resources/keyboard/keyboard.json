@@ -50,7 +50,7 @@
         "minus": { "command": "split.vertical", "description": "Split the active tab's content stacked (top/bottom)." },
         "backslash": { "command": "split.horizontal", "description": "Split the active tab's content side by side (left/right)." },
         "x": { "command": "group.close", "description": "Close the active group." },
-        "n": { "command": "hint.enter", "description": "Label every clickable target in the active browser tab with a letter hint." },
+        "n": { "command": "hint.enter", "description": "Label every clickable target in the active browser tab, or every link in the active terminal, with a letter hint." },
         "z": { "command": "layout.undo", "description": "Undo the last layout change." },
         "backspace": { "command": "focus.togglePrevious", "description": "Toggle between the two most recently focused panes." },
         "left": { "command": "nav.left", "description": "Focus the nearest window or pane to the left." },
@@ -104,7 +104,7 @@
         "n": { "command": "hint.toggleOff", "description": "Dismiss the hints without activating anything." }
       },
       "keydown": {
-        "shift": { "layer": "hintShift", "description": "Hold while typing a link's final hint letter to open it in a new tab." }
+        "shift": { "layer": "hintShift", "description": "Hold while typing a link's final hint letter to open it in a new tab (a browser tab) or copy its address (a terminal)." }
       },
       "capture": { "command": "hint.key", "description": "Type a hint's letters to activate its target." },
       "cancel": { "command": "hint.exit", "description": "Remove the hints when leader mode ends." }
@@ -115,7 +115,7 @@
         "backspace": { "command": "hint.back", "description": "Delete the last typed hint letter." },
         "n": { "command": "hint.toggleOff", "description": "Dismiss the hints without activating anything." }
       },
-      "capture": { "command": "hint.key.newTab", "description": "Type a hint's letters to activate its target, opening a link in a new tab." }
+      "capture": { "command": "hint.key.newTab", "description": "Type a hint's letters to activate its target, opening a link in a new tab (a browser tab) or copying its address (a terminal)." }
     }
   }
 }

@@ -7,7 +7,7 @@
 //  exist only to bounce the browser to a custom app scheme (slack:, zoommtg:, …); opening
 //  them as a tab flashes a throwaway web page and then a "open in <app>?" prompt.
 //
-//  A link whose URL contains any user-configured substring (Settings → Browsing → "Open app
+//  A link whose URL contains any user-configured substring (Settings → Browser → "Open app
 //  links silently") is instead loaded in a throwaway, detached browser surface — a `WKWebView`
 //  in no window at all, which keeps running its navigation and scripts just as a closed tab's
 //  web view does before it's reaped (that's why closed tabs must have their media explicitly

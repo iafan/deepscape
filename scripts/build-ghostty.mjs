@@ -34,6 +34,8 @@ const extSymbols = [
   "_ghostty_deepscape_experimental",
   "_ghostty_deepscape_renderer_health",
   "_ghostty_deepscape_set_osc8_hover",
+  "_ghostty_deepscape_viewport_links",
+  "_ghostty_deepscape_viewport_links_free",
 ];
 
 const env = { ...process.env, DEVELOPER_DIR: "/Applications/Xcode.app/Contents/Developer" };

@@ -178,11 +178,16 @@ final class SurfaceRegistry {
 
     // MARK: - Routing
 
-    /// The Ghostty terminal of a terminal surface — the one place that knows it sits inside
-    /// the registered `TerminalHostView`. nil for any other kind of surface.
+    /// The Ghostty terminal of a terminal surface. nil for any other kind of surface.
     func terminal(for surfaceID: UUID?) -> TerminalContainer? {
+        terminalHost(for: surfaceID)?.terminal
+    }
+
+    /// A terminal surface's registered view — the one place that knows a terminal surface is
+    /// registered as a `TerminalHostView`. nil for any other kind of surface.
+    private func terminalHost(for surfaceID: UUID?) -> TerminalHostView? {
         guard let surfaceID else { return nil }
-        return (views[surfaceID] as? TerminalHostView)?.terminal
+        return views[surfaceID] as? TerminalHostView
     }
 
     /// The surface whose registered view is `view` or one of its ancestors — the surface that
@@ -543,11 +548,12 @@ final class SurfaceRegistry {
         coordinators[surfaceID]?.wkWebView ?? appPages[surfaceID]?.coordinator.wkWebView
     }
 
-    /// The hint-navigation coordinator of a browser surface, for the leader `n` command to drive
-    /// (see HintNavigationController). Plugin surfaces are excluded — only browser tabs carry the
-    /// hint content script and its per-tab coordinator.
-    func hintController(forSurface surfaceID: UUID) -> HintNavigationController? {
-        coordinators[surfaceID]?.hintController
+    /// The hint navigator of a surface, for the leader `n` command to drive (see `HintNavigating`):
+    /// a browser tab's `HintNavigationController` or a terminal's `TerminalHintController`. Plugin
+    /// surfaces are excluded, as they carry neither the hint content script nor its per-tab
+    /// coordinator.
+    func hintController(forSurface surfaceID: UUID) -> (any HintNavigating)? {
+        coordinators[surfaceID]?.hintController ?? terminalHost(for: surfaceID)?.hintController
     }
 
     /// Destroy surfaces whose reap deadline has passed. Called after every GC/close (so a

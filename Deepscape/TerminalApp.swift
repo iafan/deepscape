@@ -173,22 +173,30 @@ final class TerminalApp {
                     }
                     return true
 
+                case GHOSTTY_ACTION_SCROLLBAR:
+                    DispatchQueue.main.async {
+                        container.onViewportChange?()
+                    }
+                    // Observed only; Deepscape draws no scrollbar of its own.
+                    return false
+
                 case GHOSTTY_ACTION_OPEN_URL:
                     let open = action.action.open_url
                     guard let ptr = open.url else { return false }
                     let value = String(
                         decoding: UnsafeRawBufferPointer(start: ptr, count: Int(open.len)),
                         as: UTF8.self)
-                    // A URL detected in the output: web links are opened here, anything
-                    // else (a file path) falls through to libghostty's own `open`.
-                    guard open.kind == GHOSTTY_ACTION_OPEN_URL_KIND_OSC8 else {
-                        return container.openDetectedLink(value)
-                    }
+                    let isHyperlink = open.kind == GHOSTTY_ACTION_OPEN_URL_KIND_OSC8
                     DispatchQueue.main.async {
-                        container.openHyperlink(value)
+                        if isHyperlink {
+                            container.openHyperlink(value)
+                        } else {
+                            container.openDetectedLink(value)
+                        }
                     }
-                    // Always handled: returning false would hand the target back to
-                    // the core, which refuses OSC 8 on macOS.
+                    // Always handled: returning false would hand the target back to the
+                    // core, which refuses OSC 8 on macOS and runs `/usr/bin/open` on a
+                    // detected link, bypassing `target(forDetected:)`.
                     return true
 
                 default:

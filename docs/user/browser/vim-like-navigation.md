@@ -29,8 +29,20 @@ click handler or a button, link or menu role, and anything the page styles with 
 which catches buttons built from plain `<div>`s. Controls inside embedded frames are included.
 Scrolling hides the hints while you move and relabels what’s visible once you stop.
 
-Turn the feature off with **Settings → Browsing → Keyboard hint navigation**; the change applies
-to pages loaded afterwards.
+### In a terminal
+
+The same keys label the links in a terminal: web addresses, file paths and the hyperlinks programs
+print. Typing a label opens the link just as ⌘-click would — a web page in a new browser tab, a
+file or folder in its default app. **Hold ⇧** on the last letter to copy the link’s address (or the
+file’s full path) instead.
+
+A relative path is looked up from the shell’s current folder, and only paths that name an
+existing file or folder get a label. Hints work in full-screen programs that capture the mouse,
+too. Scrolling, new output or resizing the pane hides the hints and relabels once the screen
+settles.
+
+Turn the feature off with **Settings → Navigation → Keyboard hint navigation**; in a browser tab the
+change applies to pages loaded afterwards, in a terminal right away.
 
 ## Moving around without the mouse
 
@@ -44,11 +56,11 @@ to pages loaded afterwards.
 ## The Tab key
 
 By default, **Tab** in a browser tab visits only form fields, and **⌥Tab** reaches links and
-buttons as well — as in Safari. Turn on **Settings → Browsing → Press Tab to highlight each item**
+buttons as well — as in Safari. Turn on **Settings → Browser → Press Tab to highlight each item**
 to make Tab visit everything, as in Chrome.
 
 Tab and ⇧Tab also stay inside the tab: past the page’s last item, focus moves to the URL bar (when
-it’s shown) and then wraps back to the start of the page. Turn off **Settings → Browsing → Keep
+it’s shown) and then wraps back to the start of the page. Turn off **Settings → Browser → Keep
 Tab inside the browser tab** to let Tab move on to the next control in the window instead.
 
 ## Remapping

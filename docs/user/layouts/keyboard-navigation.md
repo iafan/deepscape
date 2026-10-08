@@ -49,6 +49,9 @@ If holding the modifier is awkward, use **sticky mode**: press **Esc** a second 
 leader key (within 0.2 seconds). The <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> indicator turns fully opaque and command mode stays on after
 you let go, so you can press command keys one at a time. Press **Esc** to leave.
 
+Switching to another app — or a command that opens something in one, such as a file in Finder —
+also ends command mode, sticky or not.
+
 ## Moving focus
 
 With command mode on, the arrow keys move focus to the nearest pane or window in that direction:

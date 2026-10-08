@@ -63,6 +63,49 @@ ghostty_deepscape_renderer_health(ghostty_surface_t);
 // App-wide; off by default.
 GHOSTTY_API void ghostty_deepscape_set_osc8_hover(bool enabled);
 
+// Every link visible in a surface's viewport, for keyboard hint navigation:
+// OSC 8 hyperlinks (target URI) and matches of the configured `link` regexes
+// (matched text), regardless of modifiers or mouse capture. A regex match
+// overlapping an OSC 8 link or an earlier match is left out.
+
+typedef enum {
+  GHOSTTY_DEEPSCAPE_LINK_OSC8 = 0,
+  GHOSTTY_DEEPSCAPE_LINK_REGEX = 1,
+} ghostty_deepscape_link_kind_e;
+
+// One link. Cells are viewport coordinates, inclusive, in reading order: a
+// soft-wrapped link ends on a later row than it starts.
+typedef struct {
+  uint32_t start_col;
+  uint32_t start_row;
+  uint32_t end_col;
+  uint32_t end_row;
+  uint32_t kind;  // ghostty_deepscape_link_kind_e
+  const char* url;
+  uintptr_t url_len;
+} ghostty_deepscape_link_s;
+
+// The links and the grid geometry to place them, in points: the cell at
+// (col, row) has its top-left at (origin_x + col * cell_width,
+// origin_y + row * cell_height) within the surface view.
+typedef struct {
+  ghostty_deepscape_link_s* links;
+  uintptr_t len;
+  double cell_width;
+  double cell_height;
+  double origin_x;
+  double origin_y;
+  void* _arena;  // owns every allocation; released by the free call
+} ghostty_deepscape_links_s;
+
+// Collect the viewport's links (empty on failure). Call from the main thread;
+// it takes the surface's renderer lock briefly.
+GHOSTTY_API ghostty_deepscape_links_s
+ghostty_deepscape_viewport_links(ghostty_surface_t);
+
+// Release a list returned by ghostty_deepscape_viewport_links.
+GHOSTTY_API void ghostty_deepscape_viewport_links_free(ghostty_deepscape_links_s*);
+
 #ifdef __cplusplus
 }
 #endif

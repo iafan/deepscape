@@ -383,6 +383,17 @@ class LeaderKeyManager {
             // moves are recorded explicitly instead — this observer is gated on !isActive.)
             self.focusHistory.track(controller)
         }
+        // Leader mode ends when Deepscape stops being the active app — a command that hands off
+        // to another app (a hint opening a file in Finder), or ⌘Tab mid-gesture. The key monitors
+        // above are local, so the leader key's release, Esc and every other exit would go to the
+        // other app and leave command mode stuck on.
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            guard let self, self.isActive else { return }
+            sessionLog("LeaderKeyManager: app resigned active")
+            self.deactivate()
+        }
         // Bind to whatever window is already key at startup, so the first tab is tracked
         // before any focus change occurs.
         if let window = NSApp.keyWindow,

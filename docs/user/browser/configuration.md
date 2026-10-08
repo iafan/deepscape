@@ -35,7 +35,7 @@ and permissions](../storage/history-and-permissions.md)).
 ## Opening app links silently
 
 Some web links exist only to bounce you to an app: they load a throwaway page that then asks to
-open, say, Slack or Zoom. List their address patterns in **Settings → Browsing → Open app links
+open, say, Slack or Zoom. List their address patterns in **Settings → Browser → Open app links
 silently**, one per line, and Deepscape loads a matching link off-screen first. If it hands off to
 an app, the app opens directly, with no page and no prompt. A matching link that doesn’t hand off
 opens as a normal tab — after **Redirect wait time** (3 seconds by default), or right away once it

@@ -33,6 +33,9 @@ final class TerminalContainer: NSView {
     /// with the experimental `terminal.hoverLinksInPrograms`, an OSC 8 link on a plain hover
     /// in a program that captures the mouse.
     var onLinkHover: ((_ url: String?) -> Void)?
+    /// Fired when the visible rows move — a scroll, or output pushing the screen up — so
+    /// anything drawn over particular cells (hint badges) knows it no longer lines up.
+    var onViewportChange: (() -> Void)?
     /// Fired when the live surface appears (true) or is torn down (false). Lets
     /// `TerminalHostView` show its "click to run" card while a manual command hasn't started.
     var onRunningChanged: ((Bool) -> Void)?

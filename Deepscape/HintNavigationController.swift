@@ -9,8 +9,8 @@
 //    - It's the `hintNav` message handler. Each frame posts `register` at load, so this learns
 //      the frame's `WKFrameInfo` (kept in a `FrameRegistry`); frames also post `scroll`.
 //    - On `enter`, it fans `collect` out to every frame (main + registered subframes), sums the
-//      counts, generates one globally prefix-free label set, hands each frame its slice via
-//      `paint`, and reports the total so the leader layer knows whether to stay up.
+//      counts, generates one globally prefix-free label set (`HintLabels`), hands each frame its
+//      slice via `paint`, and reports the total so the leader layer knows whether to stay up.
 //    - On each typed letter it holds the buffer (matching is global), broadcasts `type`, and when
 //      exactly one hint survives across all frames tells that frame to `activate`.
 //    - On any frame's scroll it hides every overlay and, once scrolling stills, re-collects and
@@ -18,26 +18,25 @@
 //
 //  Everything is driven with `evaluateJavaScript(in: frame, in: HintNavigation.world)`, so
 //  coordination never touches the page world (see HintNavigation's header). `LeaderKeyManager`
-//  drives this via `enter`/`type`/`backspace`/`exit` and gets the `onActivate` callback when a
-//  target is clicked, to pop the hint layer.
+//  drives this through `HintNavigating` — `enter`/`type`/`backspace`/`exit` — and gets the
+//  `onActivate` callback when a target is clicked, to pop the hint layer. A terminal's
+//  counterpart is `TerminalHintController`.
 //
 
 import WebKit
 
-final class HintNavigationController: NSObject, WKScriptMessageHandler {
+final class HintNavigationController: NSObject, WKScriptMessageHandler, HintNavigating {
     /// The tab's web view. Weak — the coordinator owns both.
     var webView: WKWebView? {
         get { registry.webView }
         set { registry.webView = newValue }
     }
 
-    /// Called when a target is activated, so the leader layer can pop back to its base. Set by
-    /// `LeaderKeyManager+HintNavigation` on each `enter`.
     var onActivate: (() -> Void)?
 
-    /// Called instead of a same-tab click when a link is activated with the new-tab modifier held
-    /// (the `hintShift` layer): the resolved absolute URL to open in a new tab. Set alongside
-    /// `onActivate`. Only links carry a URL here — a non-link target still fires a normal click.
+    /// A browser tab's alternate action: a link activated with the `hintShift` layer engaged
+    /// opens here, in a new tab, instead of by a same-tab click. Only links carry a URL — a
+    /// non-link target still fires a normal click.
     var onOpenInNewTab: ((URL) -> Void)?
 
     /// The tab's frames, learned from their `register` messages. Cleared on main-frame
@@ -145,12 +144,11 @@ final class HintNavigationController: NSObject, WKScriptMessageHandler {
 
     /// Feed one typed letter (serialized — see `pendingOps`). Filters every frame's hints against
     /// the extended buffer; on an invalid key the buffer is left unchanged (visuals reverted), and
-    /// once a single hint survives globally its frame activates it. `newTab` carries the modifier
-    /// state of *this* keystroke (the `hintShift` layer) so the label-completing letter decides
-    /// whether a link opens in a new tab — held with the queue, since activation is async.
-    func type(_ letter: String, newTab: Bool) {
+    /// once a single hint survives globally its frame activates it. `alternate` opens a link in a
+    /// new tab — held with the queue, since activation is async.
+    func type(_ letter: String, alternate: Bool) {
         guard active else { return }
-        pendingOps.append(.type(letter, newTab))
+        pendingOps.append(.type(letter, alternate))
         processNextInput()
     }
 
@@ -299,7 +297,7 @@ final class HintNavigationController: NSObject, WKScriptMessageHandler {
                 completion?(0)
                 return
             }
-            let labels = Self.hintStrings(total)
+            let labels = HintLabels.generate(total)
             var offset = 0
             for (idx, frame) in liveFrames.enumerated() {
                 let n = liveCounts[idx]
@@ -367,24 +365,5 @@ final class HintNavigationController: NSObject, WKScriptMessageHandler {
         guard let data = try? JSONEncoder().encode(value),
               let json = String(data: data, encoding: .utf8) else { return "\"\"" }
         return json
-    }
-
-    /// The prefix-free label set for `count` targets. Native allocates labels globally because it
-    /// is the only party that sees every frame's count. Breadth-first over a home-row-biased
-    /// alphabet, dropping every string used as a parent, then reversing each: the reverse is what
-    /// makes the set prefix-free under left-to-right typing — a multi-char label's shared leading
-    /// char is one consumed as a parent (so its single-char form isn't in the set), so `f` and `sf`
-    /// coexist but `f` and `fs` never do, and a single-letter label fires the instant it's typed.
-    static func hintStrings(_ count: Int) -> [String] {
-        guard count > 0 else { return [] }
-        let alphabet = Array("sadfjklewcmpgh")
-        var out: [String] = [""]
-        var offset = 0
-        while out.count - offset < count || out.count == 1 {
-            let parent = out[offset]
-            offset += 1
-            for ch in alphabet { out.append(String(ch) + parent) }
-        }
-        return out[offset ..< offset + count].map { String($0.reversed()) }.sorted()
     }
 }

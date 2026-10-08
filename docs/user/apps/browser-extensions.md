@@ -42,7 +42,7 @@ These need no code from a page, but make Deepscape behave differently from a pla
 
 - Plain `http://` addresses are tried over https first, falling back quietly (see [Working in a
   browser](../browser/README.md)).
-- Known tracking redirectors are skipped (**Settings → Browsing → Unwrap tracking URLs**).
+- Known tracking redirectors are skipped (**Settings → Browser → Unwrap tracking URLs**).
 - Ad blocking’s element hiding and the letter hints run in an isolated script world, so pages
   can’t see or tamper with them.
 

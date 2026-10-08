@@ -55,8 +55,16 @@ themselves. Hold **⌘⇧** to take the mouse back: links are underlined again a
 With **Settings → Terminal → Highlight links in full-screen programs** (experimental) on, pointing
 at a link in such a program shows its address without holding any keys.
 
-A link to anything other than a web page — an email address, a local file, another app’s link —
-shows its full address and asks before opening.
+A hyperlink a program prints can show different text from where it leads, so one to anything other
+than a web page — an email address, a local file, another app’s link — shows its full address and
+asks before opening. Addresses and file paths that appear as plain text in the output open right
+away: a file or folder in its default app, a relative path looked up from the shell’s current
+folder.
+
+To open a link without the mouse, press <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> **N**: every URL, file path and hyperlink
+on screen gets a letter label, and typing a label opens that link as ⌘-click would. Hold **⇧**
+on the last letter to copy the link’s address instead. This works in full-screen programs too.
+See [Vim-like navigation](../browser/vim-like-navigation.md#in-a-terminal).
 
 ## Clipboard safety
 

@@ -60,13 +60,13 @@ the wait again.
   naming the link and offering **Open** or **Cancel**.
 
 Some services wrap every outgoing link in a redirector that records the click.
-**Settings → Browsing → Unwrap tracking URLs** (on by default) goes straight to the real
+**Settings → Browser → Unwrap tracking URLs** (on by default) goes straight to the real
 destination for known wrappers, such as Google’s `google.com/url?q=…` links.
 
 ## Link previews
 
 Pointing at a link shows its address in a small bar at the bottom-left of the pane, like the status
-bar in other browsers. Turn this off with **Settings → Browsing → Show link address on hover**.
+bar in other browsers. Turn this off with **Settings → Browser → Show link address on hover**.
 
 ## Making Deepscape your browser
 

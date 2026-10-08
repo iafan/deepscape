@@ -2,12 +2,13 @@
 //  LeaderKeyManager+HintNavigation.swift
 //  Deepscape
 //
-//  Keyboard hint navigation (leader `n`): the active browser tab's frames paint letter labels on
-//  their clickable targets, and the letters typed next (leader key still held) are forwarded to
-//  the page until a label is uniquely matched and its target clicked. The DOM/overlay side lives
-//  in the injected `window.__dsHints` script (HintNavigation); the cross-frame coordination lives
-//  in the per-tab `HintNavigationController`. This side is only the leader-layer glue: the command
-//  and capture handlers resolve the active tab's controller and drive it. Mirrors the other
+//  Keyboard hint navigation (leader `n`): the active surface paints letter labels on its targets,
+//  and the letters typed next (leader key still held) are forwarded to it until a label is uniquely
+//  matched and its target activated. Finding, painting and activating targets belong to the
+//  surface's `HintNavigating` conformer (`HintNavigationController` for a browser tab,
+//  `TerminalHintController` for a terminal). This side is only the leader-layer glue: the command
+//  and capture handlers resolve the active surface's hint navigator and drive it, whatever kind of
+//  surface it is. Mirrors the other
 //  `LeaderKeyManager+<Feature>` extensions, each owning its own commands and logic.
 //
 
@@ -15,9 +16,9 @@ import AppKit
 
 extension LeaderKeyManager {
     func registerHintNavigationCommands() {
-        // `n` on the leader layer: paint the hints (across all frames), then switch into the modal
-        // `hint` layer so the letters typed next are captured. A non-browser surface or a page with
-        // no targets anywhere is a no-op (the layer is popped straight back off).
+        // `n` on the leader layer: paint the hints, then switch into the modal `hint` layer so the
+        // letters typed next are captured. A surface without hint navigation, or one with no
+        // targets, is a no-op (the layer is popped straight back off).
         registerCommand("hint.enter") { [weak self] controller in
             guard let self,
                   AppSettings.shared.keyboardHintNavigation.boolValue,
@@ -27,8 +28,9 @@ extension LeaderKeyManager {
             // A click is the gesture's end: pop the hint layer back to the leader base. Leader mode
             // itself ends on its own terms (leader key released / Esc), like every other layer.
             hint.onActivate = { [weak self] in self?.popTopLayer() }
-            // Shift held on the label-completing letter (the `hintShift` layer) opens a link in a
-            // new foreground tab next to the current one, inheriting its profile/inject scripts.
+            // Shift held on the label-completing letter (the `hintShift` layer) picks the surface's
+            // alternate action; for one that opens the link in a new tab, it's a foreground tab next
+            // to the current one, inheriting its profile/inject scripts.
             hint.onOpenInNewTab = { [weak controller] url in
                 controller?.openURLInNewTab(url, fromSurface: surfaceID, background: false)
             }
@@ -42,48 +44,48 @@ extension LeaderKeyManager {
             self?.hintController(for: controller)?.backspace()
         }
 
-        // `n` again inside the hint layer toggles the session back off: tear down every frame's
-        // overlay and pop to the leader base (leader mode itself stays up), so the key that opened
-        // hints on the leader layer also closes them. Mirrors the click path's `popTopLayer`. `n` is
-        // safe as the toggle key because it is not in the hint alphabet
-        // (`HintNavigationController.hintStrings` uses `sadfjklewcmpgh`), so it never labels a target.
+        // `n` again inside the hint layer toggles the session back off: remove the labels and pop
+        // to the leader base (leader mode itself stays up), so the key that opened hints on the
+        // leader layer also closes them. Mirrors the click path's `popTopLayer`. `n` is safe as the
+        // toggle key because it is not in `HintLabels.alphabet`, so it never labels a target.
         registerCommand("hint.toggleOff") { [weak self] controller in
             self?.hintController(for: controller)?.exit()
             self?.popTopLayer()
         }
 
-        // The hint layer's `cancel`: end the session and remove every frame's overlay when leader
-        // mode ends (Esc, leader key released).
+        // The hint layer's `cancel`: end the session and remove the labels when leader mode ends
+        // (Esc, leader key released).
         registerCommand("hint.exit") { [weak self] controller in
             self?.hintController(for: controller)?.exit()
         }
 
         // The hint layer's modal capture: every key the layer doesn't otherwise bind. A letter is
-        // forwarded to the controller; anything else is ignored (swallowed, keeping the layer modal).
+        // forwarded to the surface; anything else is ignored (swallowed, keeping the layer modal).
         // `hint.key.newTab` is the same forward from the momentary `hintShift` layer (shift held),
-        // which stamps the keystroke so a link it completes opens in a new tab. Shift is modelled as
-        // a QMK-style hold-layer rather than a queried flag, so any key could play this role.
+        // which stamps the keystroke so the target it completes takes the surface's alternate
+        // action. Shift is modelled as a QMK-style hold-layer rather than a queried flag, so any
+        // key could play this role.
         registerCapture("hint.key") { [weak self] controller, key in
-            self?.forwardHintLetter(key, in: controller, newTab: false)
+            self?.forwardHintLetter(key, in: controller, alternate: false)
         }
         registerCapture("hint.key.newTab") { [weak self] controller, key in
-            self?.forwardHintLetter(key, in: controller, newTab: true)
+            self?.forwardHintLetter(key, in: controller, alternate: true)
         }
     }
 
-    /// Forward a captured key to the active tab's hint controller as a typed letter, tagging it with
-    /// whether the new-tab modifier layer is engaged. Non-letter keys are ignored (swallowed),
+    /// Forward a captured key to the active surface's hint navigator as a typed letter, tagging it
+    /// with whether the alternate-action layer is engaged. Non-letter keys are ignored (swallowed),
     /// keeping the hint layer modal. Shared by the plain and `hintShift` captures.
-    private func forwardHintLetter(_ key: KeyID, in controller: WindowController, newTab: Bool) {
+    private func forwardHintLetter(_ key: KeyID, in controller: WindowController, alternate: Bool) {
         guard case let .code(code) = key,
               let letter = Self.letter(forKeyCode: code) else { return }
-        hintController(for: controller)?.type(letter, newTab: newTab)
+        hintController(for: controller)?.type(letter, alternate: alternate)
     }
 
     // MARK: - Helpers
 
-    /// The hint-navigation controller of the controller's active tab, if it's a browser surface.
-    private func hintController(for controller: WindowController) -> HintNavigationController? {
+    /// The hint navigator of the controller's active surface, if that surface offers hints.
+    private func hintController(for controller: WindowController) -> (any HintNavigating)? {
         guard let surfaceID = controller.selectedSurfaceID else { return nil }
         return SurfaceRegistry.shared.hintController(forSurface: surfaceID)
     }

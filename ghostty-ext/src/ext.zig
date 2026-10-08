@@ -19,6 +19,7 @@ const Config = @import("../config.zig").Config;
 const EmbeddedSurface = @import("../apprt/embedded.zig").Surface;
 const renderer_health = @import("renderer_health.zig");
 const osc8_hover = @import("osc8_hover.zig");
+const viewport_links = @import("viewport_links.zig");
 
 const log = std.log.scoped(.deepscape_ext);
 
@@ -56,6 +57,21 @@ export fn ghostty_deepscape_experimental() [*:0]const u8 {
 /// captures the mouse (see osc8_hover.zig). Off until Deepscape turns it on.
 export fn ghostty_deepscape_set_osc8_hover(enabled: bool) void {
     osc8_hover.setEnabled(enabled);
+}
+
+/// Every link visible in the surface's viewport, with the grid geometry to
+/// place them (see viewport_links.zig). Release it with
+/// `ghostty_deepscape_viewport_links_free`; on failure the list is empty.
+export fn ghostty_deepscape_viewport_links(surface: *EmbeddedSurface) viewport_links.List {
+    const scale = surface.getContentScale() catch return viewport_links.empty;
+    return viewport_links.collect(&surface.core_surface, scale.x, scale.y) catch |err| {
+        log.err("error collecting viewport links err={}", .{err});
+        return viewport_links.empty;
+    };
+}
+
+export fn ghostty_deepscape_viewport_links_free(list: *viewport_links.List) void {
+    viewport_links.free(list);
 }
 
 /// A snapshot of a surface's renderer health; mirrors

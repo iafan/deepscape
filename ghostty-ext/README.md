@@ -33,6 +33,14 @@ checkout stays pristine upstream.
   link (upstream leans on a modifier release for that), and lifts the renderer's modifier
   check for it.
 
+- `ghostty_deepscape_viewport_links` / `ghostty_deepscape_viewport_links_free` — every link
+  visible in a surface's viewport, for Deepscape's keyboard hint navigation: OSC 8 hyperlinks
+  (runs of cells sharing a URI, joined across soft wraps) and matches of the configured `link`
+  regexes over the viewport text, each with its start/end cells, plus the grid geometry in
+  points to place them. Modifiers and mouse capture are ignored. Backed by
+  `src/viewport_links.zig`; no patch — it reads the screen, `DerivedConfig.links` and the
+  surface size directly.
+
 ## Behavior patches
 
 Patches that change upstream behavior without adding an export:
@@ -73,9 +81,17 @@ backtick-quoted path at the start of each bullet below and flags changes to it:
   without modifiers (`0003-…`)
 - `src/renderer/Thread.zig` — patched to stamp each mailbox drain (`0002-…`); `Thread.mailbox`
 - `src/datastruct/blocking_queue.zig` — the mailbox's `len` and `data` fields, read unlocked
-- `src/apprt/embedded.zig` — `Surface.core_surface`
-- `src/Surface.zig` — `renderer`, `renderer_thread`; patched in `cursorPosCallback` and
-  `mouseRefreshLinks`, beside `linkAtPos` (`0003-experimental-osc8-hover.patch`)
+- `src/apprt/embedded.zig` — `Surface.core_surface`, `Surface.getContentScale`
+- `src/Surface.zig` — `renderer`, `renderer_thread`, `renderer_state`, `size`,
+  `config.links`/`link_osc8`; patched in `cursorPosCallback` and `mouseRefreshLinks`, beside
+  `linkAtPos` (`0003-experimental-osc8-hover.patch`)
+- `src/terminal/PageList.zig` — viewport `pin`, `getTopLeft`/`getBottomRight`, `pointFromPin`,
+  `Pin.cells`, `Pin.rowAndCell` (`viewport_links.zig`)
+- `src/terminal/page.zig` — `Row.wrap`/`Row.hyperlink`, `Cell.hyperlink`/`Cell.wide`,
+  `Page.lookupHyperlink`, `hyperlink_set` (`viewport_links.zig`)
+- `src/terminal/Screen.zig` — `selectionStringMap` (`viewport_links.zig`)
+- `src/terminal/StringMap.zig` — `searchIterator`, `Match.offset`/`region`/`selection`
+  (`viewport_links.zig`)
 - `src/termio/Exec.zig` — patched to prepend `GHOSTTY_BIN_DIR` to `PATH` (`0004-bin-dir-first.patch`)
 - `src/shell-integration/bash/ghostty.bash` — patched `path` feature (`0004-…`)
 - `src/shell-integration/zsh/ghostty-integration` — patched `path` feature (`0004-…`)

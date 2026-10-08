@@ -17,6 +17,8 @@ struct DeepscapePreviewApp: App {
                     .tabItem { Text("Tab Edit") }
                 ProcessMonitorPreview()
                     .tabItem { Text("Processes") }
+                HintBadgesPreview()
+                    .tabItem { Text("Hint Badges") }
             }
         }
     }

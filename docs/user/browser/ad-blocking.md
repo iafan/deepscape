@@ -40,7 +40,7 @@ their rules. With the folder missing or empty, ad blocking is off.
 
 ## Turning it on and off
 
-**Settings → Browsing → Block ads and trackers** (on by default) switches blocking for every
+**Settings → Browser → Block ads and trackers** (on by default) switches blocking for every
 browser tab. Changing it doesn’t reload your tabs: each open tab shows a small notice offering
 **Reload**, which you can also dismiss. Any reload applies the new setting to that tab, and new
 pages always use the current one.
