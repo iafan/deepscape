@@ -37,3 +37,10 @@ protocol HintNavigating: AnyObject {
     /// Remove every label and end the session (Esc / leader key released / `n` again).
     func exit()
 }
+
+extension HintNavigating {
+    /// How long a surface's content must stay still after it moves — a scroll, new output, a
+    /// resize — before its targets are collected and labelled again. The badges hide as soon as
+    /// it moves, since they no longer line up with their targets.
+    static var settleInterval: TimeInterval { 0.2 }
+}

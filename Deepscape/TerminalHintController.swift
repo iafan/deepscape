@@ -39,10 +39,6 @@ final class TerminalHintController: HintNavigating {
     /// Pending "viewport stilled" recompute.
     private var settleTimer: Timer?
 
-    /// Quiet period after the viewport last moved before hints are recomputed; matches
-    /// `HintNavigationController.stillInterval`.
-    private static let stillInterval: TimeInterval = 0.2
-
     init(host: TerminalHostView) {
         self.host = host
     }
@@ -99,7 +95,7 @@ final class TerminalHintController: HintNavigating {
         badges = []
         render()
         settleTimer?.invalidate()
-        settleTimer = Timer.scheduledTimer(withTimeInterval: Self.stillInterval,
+        settleTimer = Timer.scheduledTimer(withTimeInterval: Self.settleInterval,
                                            repeats: false) { [weak self] _ in
             guard let self, self.active else { return }
             self.settleTimer = nil

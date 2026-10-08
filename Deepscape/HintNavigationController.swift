@@ -57,9 +57,6 @@ final class HintNavigationController: NSObject, WKScriptMessageHandler, HintNavi
     private var pendingOps: [InputOp] = []
     private var processingInput = false
 
-    /// Quiet period after the last scroll before hints are recomputed.
-    private static let stillInterval: TimeInterval = 0.2
-
     // MARK: - Message handler (frames → native)
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -242,7 +239,7 @@ final class HintNavigationController: NSObject, WKScriptMessageHandler, HintNavi
         pendingOps.removeAll()
         for frame in allFrames() { eval("window.__dsHints && window.__dsHints.hide()", in: frame) }
         settleTimer?.invalidate()
-        settleTimer = Timer.scheduledTimer(withTimeInterval: Self.stillInterval, repeats: false) { [weak self] _ in
+        settleTimer = Timer.scheduledTimer(withTimeInterval: Self.settleInterval, repeats: false) { [weak self] _ in
             self?.recompute(nil)
         }
     }
