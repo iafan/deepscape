@@ -68,7 +68,7 @@ final class AppMenuActions: NSObject, NSMenuItemValidation, NSMenuDelegate {
     // MARK: - File menu
 
     @objc func newWindow(_ sender: Any?) {
-        WindowManager.shared.createWindow()
+        WindowManager.shared.createNewWindow()
         NSApp.activate(ignoringOtherApps: true)
     }
 

@@ -26,7 +26,7 @@ class ConfigFileHandler {
                 existing.window?.makeKeyAndOrderFront(nil)
             } else {
                 sessionLog("ConfigFileHandler: no windows loaded, no existing windows, creating blank window")
-                WindowManager.shared.createWindow()
+                WindowManager.shared.createNewWindow()
             }
         } else {
             WindowManager.shared.open(windows)

@@ -75,9 +75,7 @@ class WindowManager {
         window.setFrameAutosaveName("")
         windowController.install(on: window)
 
-        let resolvedConfig = config ?? WindowConfig(scene: .group(.init(children: [
-            .surface(.placeholder(.new))
-        ])))
+        let resolvedConfig = config ?? singleTabConfig(.new)
         if let install {
             // Restore from a layout snapshot: install synchronously (no `apply`, whose async
             // scene reconcile would clobber it); the deferred block below applies the frame.
@@ -167,9 +165,7 @@ class WindowManager {
     /// construct the same scene instead of hand-rolling the config tree.
     func createBrowserWindow(url: URL? = nil, title: String? = nil, profile: Profile? = nil,
                              matchingFrame: NSRect? = nil) {
-        let config = WindowConfig(scene: .group(.init(children: [
-            .surface(.placeholder(.browser(.init(currentUrl: url)), title: title))
-        ])))
+        let config = singleTabConfig(.browser(.init(currentUrl: url)), title: title)
         // When opening from an existing window (e.g. "Open Link in New Window"), match its
         // size and cascade slightly so the new window doesn't perfectly occlude the source.
         createWindow(config: config, frame: matchingFrame.map(cascadedFrame), profile: profile)
@@ -199,11 +195,28 @@ class WindowManager {
     }
 
     func createTerminalWindow() {
-        let config = WindowConfig(scene: .group(.init(children: [
-            .surface(.placeholder(.terminal(.init())))
-        ])))
-        createWindow(config: config)
+        createWindow(config: singleTabConfig(.terminal(.init())))
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// Open a plain new window — ⌘N, and the blank window the app falls back to when none is on
+    /// screen — starting on the tab chosen in **Settings → Tab Management → New windows open
+    /// with**: a browser, a terminal, or ("Ask each time") the New Tab page offering both.
+    func createNewWindow() {
+        let content: PaneConfig.SurfaceConfig.Content
+        switch AppSettings.shared.newWindowTab.stringValue {
+        case "terminal": content = .terminal(.init())
+        case "ask": content = .new
+        default: content = .browser(.init())
+        }
+        createWindow(config: singleTabConfig(content))
+    }
+
+    /// A window scene of one group holding one app-built starting tab — the shape shared by
+    /// every fresh window (`createNewWindow`, `createBrowserWindow`, `createTerminalWindow`).
+    private func singleTabConfig(_ content: PaneConfig.SurfaceConfig.Content,
+                                 title: String? = nil) -> WindowConfig {
+        WindowConfig(scene: .group(.init(children: [.surface(.placeholder(content, title: title))])))
     }
 
     /// Recreate a window closed (or detached-away) since a layout snapshot, restoring its

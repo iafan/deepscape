@@ -87,7 +87,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 pending.forEach { WindowManager.shared.createBrowserWindow(url: $0, title: $0.host) }
                 // Fall back to a blank window only when nothing else produced one.
                 if !restored && pending.isEmpty {
-                    WindowManager.shared.createWindow()
+                    WindowManager.shared.createNewWindow()
                 }
             }
             self.didFinishLaunching = true
@@ -220,7 +220,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
         } else {
             sessionLog("AppDelegate: no visible window on current Space, creating new window")
-            WindowManager.shared.createWindow()
+            WindowManager.shared.createNewWindow()
         }
 
         return false

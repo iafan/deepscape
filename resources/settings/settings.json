@@ -197,6 +197,27 @@
     "name": "Tab Management",
     "settings": [
       {
+        "key": "newWindowTab",
+        "name": "New windows open with",
+        "description": "Choose what opens when you press ⌘N for a new window — a browser tab, a terminal, or a page that lets you pick one or the other.",
+        "control": "picker",
+        "default": "browser",
+        "options": [
+          {
+            "label": "Browser",
+            "value": "browser"
+          },
+          {
+            "label": "Terminal",
+            "value": "terminal"
+          },
+          {
+            "label": "Ask each time",
+            "value": "ask"
+          }
+        ]
+      },
+      {
         "key": "replaceLastTabWithNewTab",
         "name": "Keep the window open on last tab close",
         "description": "When you close the last tab, keep the window open with a fresh New Tab instead of closing the window. Closing that New Tab still closes the window.",
