@@ -87,10 +87,13 @@ struct TabBar: View {
     var onBackgroundRightClick: ((NSView, NSEvent) -> Void)? = nil
     var accentedIndex: Int? = nil
 
-    /// Indices of tabs that show a trailing close (X) button — visible on hover, and
-    /// always visible while the tab is selected. Non-closeable tabs get no X and reserve
-    /// no room for one. Empty by default (previews / hosts that opt out).
+    /// Indices of tabs that show a trailing close (X) button — visible on hover and while
+    /// the tab is selected, or always with `alwaysShowCloseButtons`. Non-closeable tabs get
+    /// no X and reserve no room for one. Empty by default (previews / hosts that opt out).
     var closeableTabs: Set<Int> = []
+    /// Shows every closeable tab's X at all times instead of only on hover or selection, so
+    /// the tabs that can be closed (the non-pinned ones) stand apart from the pinned ones.
+    var alwaysShowCloseButtons: Bool = false
     /// Pressing a tab's close (X) button. Receives the tab index; `nil` disables closing
     /// even for `closeableTabs` (they then render no X).
     var onClose: ((Int) -> Void)? = nil
@@ -313,15 +316,16 @@ struct TabBar: View {
                             }
                         }
                         // The X is always laid out for a closeable tab (space reserved) but
-                        // only shown on hover or while selected, so its appearance never
-                        // shifts the tabs. Its own trailing padding — not the pill's
-                        // horizontal padding — sets the gap to the cap, keeping it concentric.
+                        // shown only on hover, while selected, or with `alwaysShowCloseButtons`,
+                        // so its appearance never shifts the tabs. Its own trailing padding — not
+                        // the pill's horizontal padding — sets the gap to the cap, keeping it
+                        // concentric.
                         if showsClose {
                             closeButton(
                                 index: index,
                                 diameter: closeDiameter,
                                 color: tabFg,
-                                visible: isSelected || hoveredIndex == index
+                                visible: alwaysShowCloseButtons || isSelected || hoveredIndex == index
                             )
                             .padding(.trailing, closeMargin)
                         }

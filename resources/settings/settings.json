@@ -93,6 +93,13 @@
         "description": "When enabled, tabs that need attention get a light-flick that sweeps their outline periodically. When off, the outline stays static.",
         "control": "toggle",
         "default": true
+      },
+      {
+        "key": "alwaysShowTabCloseButtons",
+        "name": "Always show close buttons",
+        "description": "When enabled, every tab that isn't pinned shows its close (X) button at all times. When off, the X appears only on hover or on the selected tab.",
+        "control": "toggle",
+        "default": true
       }
     ]
   },

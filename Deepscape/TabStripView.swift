@@ -166,6 +166,7 @@ struct TabStripView: View {
                 closeableTabs: onClose == nil ? [] : Set(tabs.enumerated().compactMap { i, tab in
                     tab.isCloseable ? i : nil
                 }),
+                alwaysShowCloseButtons: settings.alwaysShowTabCloseButtons.boolValue,
                 onClose: onClose,
                 onStatusClick: onNavigateToSurface,
                 contentInset: contentInset

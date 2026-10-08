@@ -43,7 +43,10 @@ With both the tab bar and the window buttons hidden, a window shows only its con
 video or a status display. You can still switch tabs: the window menu (right-click the top edge)
 lists the window’s tabs at the top while its tab bar is hidden.
 
-**Settings → Toolbar Appearance** also has these options, all on by default:
+**Settings → Toolbar Appearance** also has these options, all on by default. A pinned tab is one
+with a starting URL or command (see
+[Pinned Tabs with Pre-configured URLs](../browser/pinned-tabs.md) and
+[Pinned Tabs with Pre-configured Commands](../terminal/pinned-tabs.md)).
 
 | Setting | When on |
 |---|---|
@@ -51,6 +54,7 @@ lists the window’s tabs at the top while its tab bar is hidden.
 | Highlight active tab in focused window | The selected tab in the focused window is drawn in a color instead of plain white |
 | Animate tab selection | The highlight slides from the old tab to the new one |
 | Animate highlighted tabs | A tab asking for attention — after a notification, for example — has a light sweep along its outline every few seconds |
+| Always show close buttons | Every tab that isn’t pinned shows its close button (×), so you can see which tabs can be closed; when off, the × appears only on hover or on the selected tab |
 
 ## Panes
 

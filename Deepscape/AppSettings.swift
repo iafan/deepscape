@@ -21,6 +21,7 @@ class AppSettings {
     let highlightActiveTab = Setting(key: "highlightActiveTab")
     let animateTabSelection = Setting(key: "animateTabSelection")
     let animateHighlightedTabs = Setting(key: "animateHighlightedTabs")
+    let alwaysShowTabCloseButtons = Setting(key: "alwaysShowTabCloseButtons")
     let windowInset = Setting(key: "windowInset")
     let topEdgeGlow = Setting(key: "topEdgeGlow")
     let leaderKeyModifier = Setting(key: "leaderKeyModifier")
