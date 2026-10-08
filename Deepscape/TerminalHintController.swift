@@ -28,7 +28,7 @@ final class TerminalHintController: HintNavigating {
     var onOpenInNewTab: ((URL) -> Void)?
 
     private weak var host: TerminalHostView?
-    private var overlay: HintBadgesHostingView?
+    private var overlay: PassthroughHostingView<HintBadgesView>?
 
     /// The labelled targets, in the order of `badges`.
     private var targets: [(label: String, target: TerminalLinkTarget)] = []
@@ -152,7 +152,7 @@ final class TerminalHintController: HintNavigating {
         if let overlay {
             overlay.rootView = view
         } else {
-            let overlay = HintBadgesHostingView(rootView: view)
+            let overlay = PassthroughHostingView(rootView: view)
             // Badges are placed in the terminal's own coordinates; the window's title-bar safe
             // area would push every one of them down by its height.
             overlay.safeAreaRegions = []
@@ -161,9 +161,4 @@ final class TerminalHintController: HintNavigating {
             self.overlay = overlay
         }
     }
-}
-
-/// Hosts the badges without taking mouse events, so the terminal beneath stays clickable.
-private final class HintBadgesHostingView: NSHostingView<HintBadgesView> {
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }

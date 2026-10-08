@@ -57,12 +57,6 @@ extension PaneTooltip {
     static let widenAnimation: Animation = .easeOut(duration: 0.3)
 }
 
-/// Hosts the view-covering `PaneTooltip` without taking mouse events, so content under the
-/// transparent host (and under the bubble itself) stays hoverable and clickable.
-final class PaneTooltipHostingView: NSHostingView<PaneTooltip> {
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-}
-
 // MARK: - Preview
 
 /// Toggles the bubble between a compact and a full-width cap with `widenAnimation`, to watch a

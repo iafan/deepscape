@@ -22,7 +22,7 @@ final class PaneStatusBubble {
     /// The view the bubble floats over. Its covering host is transparent and takes no events,
     /// so the content beneath stays visible and interactive.
     private weak var host: NSView?
-    private var overlay: PaneTooltipHostingView?
+    private var overlay: PassthroughHostingView<PaneTooltip>?
     /// The shown bubble's text and style; updated in place so width changes can animate.
     private var model: PaneTooltipModel?
 
@@ -98,7 +98,7 @@ final class PaneStatusBubble {
             return
         }
         let model = PaneTooltipModel(text: text, style: style())
-        let overlay = PaneTooltipHostingView(rootView: PaneTooltip(model: model))
+        let overlay = PassthroughHostingView(rootView: PaneTooltip(model: model))
         overlay.frame = host.bounds
         host.addSubview(overlay)   // topmost when shown; a cover the host adds later wins
         self.overlay = overlay
