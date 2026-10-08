@@ -10,6 +10,9 @@ class SettingsStore {
 
     private var dict: [String: Any] = [:]
     private var defaults: [String: Any] = [:]
+    /// Each picker's option values, in schema order — what `repairInvalidChoices` checks a
+    /// stored value against.
+    private var choices: [String: [String]] = [:]
     private let fileURL: URL
     private let dirPath: String
     private let watcher = FSEventWatcher()
@@ -82,6 +85,39 @@ class SettingsStore {
         }
     }
 
+    // MARK: - Choices
+
+    /// Registers each picker's option values (schema order, top option first) and repairs any
+    /// stored value that isn't one of them.
+    func registerChoices(_ newChoices: [String: [String]]) {
+        choices.merge(newChoices) { _, new in new }
+        repairInvalidChoices()
+    }
+
+    /// Replaces a picker's stored value that matches none of its options — a value from a
+    /// removed option, or a hand edit — with the top option, so the settings page never shows
+    /// a blank drop-down. Returns whether anything changed.
+    @discardableResult
+    private func repairInvalidChoices() -> Bool {
+        var repaired = false
+        for (key, options) in choices {
+            guard let top = options.first, let stored = dict[key],
+                  !options.contains(where: { Self.matches(stored, option: $0) }) else { continue }
+            sessionLog("SettingsStore: \(key) = \(stored) is not an option, resetting to \(top)")
+            dict[key] = top
+            repaired = true
+        }
+        return repaired
+    }
+
+    /// Whether a stored value selects `option`: the same string, or the same number — a
+    /// numeric option ("60") may be hand-edited into settings.json as a bare JSON number.
+    private static func matches(_ stored: Any, option: String) -> Bool {
+        if let s = stored as? String { return s == option }
+        guard let n = number(stored), let o = Double(option) else { return false }
+        return n == o
+    }
+
     // MARK: - File I/O
 
     func load() {
@@ -132,6 +168,7 @@ class SettingsStore {
                 dict[key] = value
             }
         }
+        if repairInvalidChoices() { save() }
         ResourceServer.invalidateTemplateCache()
         onExternalChange?()
     }

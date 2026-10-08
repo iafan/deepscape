@@ -121,6 +121,7 @@ class AppSettings {
         // Load defaults from the settings schema (covers all settings including
         // color-pairs and typography that have no Swift-side Setting mapping)
         var defaults: [String: Any] = [:]
+        var choices: [String: [String]] = [:]
         var knownKeys = Set<String>()
         if let schemaURL = Bundle.main.resourceURL?
             .appendingPathComponent("resources/settings/settings.json"),
@@ -147,11 +148,16 @@ class AppSettings {
                         defaults[key] = defaultValue
                         knownKeys.insert(key)
                     }
+
+                    if let options = entry["options"] as? [[String: Any]] {
+                        choices[key] = options.compactMap { $0["value"] as? String }
+                    }
                 }
             }
         }
 
         store.registerDefaults(defaults)
+        store.registerChoices(choices)
 
         // Log any unrecognized keys from the JSON file
         store.reportUnknownKeys(knownKeys: knownKeys)

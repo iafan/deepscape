@@ -26,9 +26,12 @@ The file is watched: save it and Deepscape applies the change right away, as if 
 in Settings. A key you delete goes back to its default. Settings writes the file back with every
 known key filled in and sorted, so it doubles as a list of everything you can set.
 
-Keys
-Deepscape doesn’t recognize — left over from an older version, or mistyped — are kept in the file
-and listed in the session log at launch.
+A setting chosen from a list (a drop-down in Settings) only takes one of that list’s values. If the
+file holds anything else — a mistyped value, or an option a newer version removed — Deepscape
+replaces it with the first option in the list, and notes the change in the session log.
+
+Keys Deepscape doesn’t recognize — left over from an older version, or mistyped — are kept in the
+file and listed in the session log at launch.
 
 ## Not stored here
 
