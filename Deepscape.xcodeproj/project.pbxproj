@@ -74,6 +74,7 @@
 				FocusGrabber.swift,
 				Debouncer.swift,
 				FSEventWatcher.swift,
+				HintBadgeView.swift,
 				HintBadgesView.swift,
 				MessageSheet.swift,
 				NoticePanel.swift,

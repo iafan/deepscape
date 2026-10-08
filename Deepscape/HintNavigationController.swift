@@ -251,7 +251,7 @@ final class HintNavigationController: NSObject, WKScriptMessageHandler, HintNavi
     /// and paint. Prunes subframes whose `collect` fails (navigated away). `completion` gets the
     /// total, or 0 when nothing is hintable anywhere (overlays are cleared in that case).
     private func recompute(_ completion: ((Int) -> Void)?) {
-        let opts = badgeStyleJSON()
+        let opts = HintBadgeTheme(for: webView).json
         let frames = allFrames()
         var counts = [Int](repeating: 0, count: frames.count)
         var ids = [String?](repeating: nil, count: frames.count)
@@ -335,24 +335,6 @@ final class HintNavigationController: NSObject, WKScriptMessageHandler, HintNavi
 
     private func eval(_ js: String, in frame: WKFrameInfo?, _ completion: ((Any?, Bool) -> Void)? = nil) {
         registry.eval(js, in: frame, completion)
-    }
-
-    /// The hint badges' style, `{bg,fg,font,fontSize}`, as a JS object literal: the find-match
-    /// colors (`MatchColors`), the regular UI font, and a size 0.75× the body size.
-    /// JSON-encoded so the font stack's quotes can't break the embedding.
-    private func badgeStyleJSON() -> String {
-        let colors = MatchColors(for: webView)
-        let store = SettingsStore.shared
-        let baseSize = store.integer(forKey: "typography.fontSizeRegular")
-        let style: [String: Any] = [
-            "bg": colors.bg,
-            "fg": colors.fg,
-            "font": store.string(forKey: "typography.fontRegular"),
-            "fontSize": max(1, Int((Double(baseSize) * 0.75).rounded())),
-        ]
-        guard let data = try? JSONSerialization.data(withJSONObject: style),
-              let json = String(data: data, encoding: .utf8) else { return "{}" }
-        return json
     }
 
     private static func jsonArray(_ values: [String]) -> String {

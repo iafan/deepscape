@@ -22,7 +22,7 @@
   var FRAME_ID = Math.random().toString(36).slice(2) + "-" + Date.now().toString(36);
 
   // Badge style, `{bg, fg, font, fontSize}`, supplied by native with every `collect` from the
-  // tab's resolved theme (`HintNavigationController.badgeStyleJSON`).
+  // tab's resolved theme (`HintBadgeTheme.json`).
   var theme = null;
 
   var HINT_NUDGE = 3;     // px a badge is offset up-left of its target's corner

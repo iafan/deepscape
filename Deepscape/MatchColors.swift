@@ -5,8 +5,8 @@
 //  The theme's search-match colors (`colors.matchFg`, `colors.matchBg`,
 //  `colors.matchActiveBg`) for a view's resolved light/dark appearance, as bare `#`+hex
 //  CSS literals, for the overlays that mark matches: find's match boxes
-//  (`TabViewStore+Find`) and hint navigation's badges — a page's (`HintNavigationController`)
-//  and a terminal's (`TerminalHintController`, parsed back through `RGBAColor`).
+//  (`TabViewStore+Find`) and hint navigation's badges (`HintBadgeTheme`), whether a page draws
+//  them or a terminal does natively.
 //  `TabContentContainerView` keeps `webView.appearance` in sync with the content theme, so the
 //  appearance picks the variant the page itself is shown in.
 //

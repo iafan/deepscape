@@ -2,11 +2,11 @@
 //  HintBadgesView.swift
 //  Deepscape
 //
-//  The letter badges of keyboard hint navigation, drawn natively over a surface that can't
-//  host an injected overlay (a terminal; `TerminalHintController`). Mirrors the badges the
-//  browser's content script draws (`resources/injected-scripts/hint-navigation/script.js`):
-//  find-match colors, bold uppercase letters, the typed prefix faded, and badges that no
-//  longer match the typed letters hidden.
+//  The letter badges of keyboard hint navigation, placed natively over a surface that can't
+//  host an injected overlay (a terminal; `TerminalHintController`). Positions each
+//  `HintBadgeView` at its target and hides those that no longer match the typed letters, as the
+//  browser's content script does with its own badges
+//  (`resources/injected-scripts/hint-navigation/script.js`).
 //
 
 import SwiftUI
@@ -16,12 +16,6 @@ struct HintBadge: Identifiable {
     let label: String
     /// The top-left of the badge's target, in the overlay's (flipped) coordinates.
     let anchor: CGPoint
-}
-
-struct HintBadgeStyle {
-    var background: Color
-    var foreground: Color
-    var font: Font
 }
 
 struct HintBadgesView: View {
@@ -38,25 +32,12 @@ struct HintBadgesView: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             ForEach(badges.filter { $0.label.hasPrefix(typed) }) { badge in
-                label(badge.label)
+                HintBadgeView(label: badge.label, typedCount: typed.count, style: style)
                     .offset(x: max(Self.inset, badge.anchor.x - Self.nudge),
                             y: max(Self.inset, badge.anchor.y - Self.nudge))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .allowsHitTesting(false)
-    }
-
-    private func label(_ label: String) -> some View {
-        let done = String(label.prefix(typed.count)).uppercased()
-        let rest = String(label.dropFirst(typed.count)).uppercased()
-        return (Text(done).foregroundColor(style.foreground.opacity(0.4))
-                + Text(rest).foregroundColor(style.foreground))
-            .font(style.font)
-            .fixedSize()
-            .padding(.horizontal, 4)
-            .padding(.vertical, 1)
-            .background(RoundedRectangle(cornerRadius: 3).fill(style.background))
-            .shadow(color: .black.opacity(0.4), radius: 1.5, y: 1)
     }
 }

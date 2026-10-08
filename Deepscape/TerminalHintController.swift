@@ -14,9 +14,9 @@
 //      would (`TerminalContainer.open`), or with the alternate action (Shift) its address is
 //      copied instead.
 //    - When the viewport moves (scrolling, new output, a resize) the badges hide and, once it
-//      stills, the links are collected and labelled afresh — mirrors the browser's `handleMotion`.
-//      Each label holds the target captured when it was drawn, so a label that output has
-//      shifted away from its text still opens what it was drawn on.
+//      stills, the links are collected and labelled afresh — mirrors the browser's
+//      `handleMotion`. Each label holds the target captured when it was drawn, so a label that
+//      output has shifted away from its text still opens what it was drawn on.
 //
 
 import AppKit
@@ -99,7 +99,8 @@ final class TerminalHintController: HintNavigating {
         badges = []
         render()
         settleTimer?.invalidate()
-        settleTimer = Timer.scheduledTimer(withTimeInterval: Self.stillInterval, repeats: false) { [weak self] _ in
+        settleTimer = Timer.scheduledTimer(withTimeInterval: Self.stillInterval,
+                                           repeats: false) { [weak self] _ in
             guard let self, self.active else { return }
             self.settleTimer = nil
             self.recompute()
@@ -150,7 +151,8 @@ final class TerminalHintController: HintNavigating {
             overlay = nil
             return
         }
-        let view = HintBadgesView(badges: badges, typed: buffer, style: style(for: host))
+        let view = HintBadgesView(badges: badges, typed: buffer,
+                                  style: HintBadgeTheme(for: host).style)
         if let overlay {
             overlay.rootView = view
         } else {
@@ -162,19 +164,6 @@ final class TerminalHintController: HintNavigating {
             host.addSubview(overlay)   // above the terminal and its status bubble
             self.overlay = overlay
         }
-    }
-
-    /// The browser badges' look (`HintNavigationController.badgeStyleJSON`): find-match colors
-    /// for the host's appearance and the regular UI font, bold, at 0.75× its size.
-    private func style(for host: NSView) -> HintBadgeStyle {
-        let colors = MatchColors(for: host)
-        let store = SettingsStore.shared
-        let size = max(1, (Double(store.integer(forKey: "typography.fontSizeRegular")) * 0.75).rounded())
-        return HintBadgeStyle(
-            background: RGBAColor(hex: colors.bg)?.color ?? .yellow,
-            foreground: RGBAColor(hex: colors.fg)?.color ?? .black,
-            font: ThemeFont.resolve(stack: store.string(forKey: "typography.fontRegular"),
-                                    size: CGFloat(size), weight: .bold, design: .default))
     }
 }
 
