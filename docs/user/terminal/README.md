@@ -59,7 +59,8 @@ A hyperlink a program prints can show different text from where it leads, so one
 than a web page — an email address, a local file, another app’s link — shows its full address and
 asks before opening. Addresses and file paths that appear as plain text in the output open right
 away: a file or folder in its default app, a relative path looked up from the shell’s current
-folder.
+folder. A path followed by a line number, as compilers and `grep -n` print it (`main.swift:12` or
+`main.swift:12:5`), opens the file.
 
 To open a link without the mouse, press <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> **N**: every URL, file path and hyperlink
 on screen gets a letter label, and typing a label opens that link as ⌘-click would. Hold **⇧**

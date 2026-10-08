@@ -63,15 +63,29 @@ extension TerminalContainer {
     /// naming no existing file. A path resolves as libghostty resolves a clicked one
     /// (`Surface.resolvePathForOpening`): a relative path against the shell's working directory.
     /// `~/` also expands to the home folder. A clicked path arrives already resolved when it
-    /// exists, and resolves the same way here.
+    /// exists, and resolves the same way here. A location in a file — `path:line` or
+    /// `path:line:column`, as compilers, linters and grep print them — opens the file itself.
     func target(forDetected text: String) -> TerminalLinkTarget? {
         let url = URL(string: text)
         if let url, LinkRouter.isWeb(url) { return .web(url) }
-        // A path has no scheme: `/abs`, `./rel`, `~/x`, `dir/file.ext`.
-        guard let url, url.scheme != nil else {
-            return Self.existingFile(text, relativeTo: currentPwd).map(TerminalLinkTarget.file)
+        // Files come before the scheme case: `main.swift:12` also parses as a URL whose scheme
+        // is `main.swift`.
+        if let file = Self.existingFile(text, relativeTo: currentPwd)
+            ?? Self.existingFile(Self.droppingLineSuffix(text), relativeTo: currentPwd) {
+            return .file(file)
         }
+        // A path has no scheme (`/abs`, `./rel`, `~/x`, `dir/file.ext`), so one that names no
+        // file leads nowhere.
+        guard let url, url.scheme != nil else { return nil }
         return .other(url)
+    }
+
+    /// `text` without a trailing `:line` or `:line:column`, or unchanged when it has none.
+    static func droppingLineSuffix(_ text: String) -> String {
+        guard let range = text.range(of: #":\d+(:\d+)?$"#, options: .regularExpression) else {
+            return text
+        }
+        return String(text[..<range.lowerBound])
     }
 
     /// Open a resolved link: an OSC 8 target under `openHyperlink`'s rules, a web URL in a
