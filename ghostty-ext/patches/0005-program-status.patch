@@ -1,0 +1,31 @@
+diff --git a/src/termio/stream_handler.zig b/src/termio/stream_handler.zig
+index bc4f27ddc..a9c48a06b 100644
+--- a/src/termio/stream_handler.zig
++++ b/src/termio/stream_handler.zig
+@@ -348,6 +348,8 @@ pub const StreamHandler = struct {
+             .report_pwd => try self.reportPwd(value.url),
+             .show_desktop_notification => try self.showDesktopNotification(value.title, value.body),
+             .progress_report => self.progressReport(value),
++            // Deepscape (program-status): the embedding app receives OSC 7501.
++            .program_status => @import("../deepscape/program_status.zig").handle(self, value),
+             .start_hyperlink => try self.startHyperlink(value.uri, value.id),
+             .clipboard_contents => try self.clipboardContents(value.kind, value.data),
+             .semantic_prompt => try self.semanticPrompt(value),
+@@ -388,7 +390,6 @@ pub const StreamHandler = struct {
+             .title_pop,
+             .kitty_dnd,
+             .osc_unknown,
+-            .program_status,
+             => {},
+         }
+     }
+@@ -927,6 +928,9 @@ pub const StreamHandler = struct {
+ 
+         // Clear the progress bar
+         self.progressReport(.{ .state = .remove });
++
++        // Deepscape (program-status): a full reset removes every record.
++        @import("../deepscape/program_status.zig").fullReset(self);
+     }
+ 
+     /// Record a Kitty clipboard protocol session grant so future

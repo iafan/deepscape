@@ -106,6 +106,60 @@ ghostty_deepscape_viewport_links(ghostty_surface_t);
 // Release a list returned by ghostty_deepscape_viewport_links.
 GHOSTTY_API void ghostty_deepscape_viewport_links_free(ghostty_deepscape_links_s*);
 
+// Program status reports (OSC 7501): a program says what it is doing — idle,
+// working, done, blocked on the user, or failed. Every valid report reaches the
+// callback unfiltered; keeping one record per id and applying the protocol's
+// lifetime rules is up to the app. Values match libghostty-vt's
+// GhosttyProgramStatusState and GhosttyProgramStatusKind.
+
+typedef enum {
+  GHOSTTY_DEEPSCAPE_PROGRAM_STATUS_IDLE = 0,
+  GHOSTTY_DEEPSCAPE_PROGRAM_STATUS_WORKING = 1,
+  GHOSTTY_DEEPSCAPE_PROGRAM_STATUS_DONE = 2,
+  GHOSTTY_DEEPSCAPE_PROGRAM_STATUS_BLOCKED = 3,
+  GHOSTTY_DEEPSCAPE_PROGRAM_STATUS_ERROR = 4,
+  // Remove the record with this id and every record beneath it; with an empty
+  // id, every record. A full reset (RIS) sends one with an empty id.
+  GHOSTTY_DEEPSCAPE_PROGRAM_STATUS_CLEAR = 5,
+} ghostty_deepscape_program_status_state_e;
+
+// What a blocked program needs from the user.
+typedef enum {
+  // Not blocked, not said, or a kind this version doesn't know.
+  GHOSTTY_DEEPSCAPE_PROGRAM_STATUS_KIND_NONE = 0,
+  GHOSTTY_DEEPSCAPE_PROGRAM_STATUS_KIND_PERMISSION = 1,
+  GHOSTTY_DEEPSCAPE_PROGRAM_STATUS_KIND_QUESTION = 2,
+  GHOSTTY_DEEPSCAPE_PROGRAM_STATUS_KIND_AUTH = 3,
+} ghostty_deepscape_program_status_kind_e;
+
+// One report. Strings are UTF-8, not NUL-terminated, and empty (len 0) when
+// the program didn't send them; title and message are decoded from base64 and
+// hold no control characters, but are still untrusted program text.
+typedef struct {
+  uint32_t state;   // ghostty_deepscape_program_status_state_e
+  uint32_t kind;    // ghostty_deepscape_program_status_kind_e
+  int8_t progress;  // 0-100 for working/blocked; -1 when absent
+  const char* id;   // the record; empty for the program itself
+  uintptr_t id_len;
+  const char* app;  // a stable machine-matchable name, e.g. "cargo"
+  uintptr_t app_len;
+  const char* title;
+  uintptr_t title_len;
+  const char* message;
+  uintptr_t message_len;
+} ghostty_deepscape_program_status_s;
+
+// Runs on the surface's IO thread with its terminal locked: copy what you keep
+// (the strings live only for the call) and don't call back into the surface.
+typedef void (*ghostty_deepscape_program_status_cb)(
+    ghostty_surface_t, const ghostty_deepscape_program_status_s*);
+
+// Set the app-wide report callback. While it is set, the terminal also answers
+// a program's support query (OSC 7501 ; ?); NULL ignores reports and leaves the
+// query unanswered, so programs see the protocol as unsupported.
+GHOSTTY_API void ghostty_deepscape_set_program_status_cb(
+    ghostty_deepscape_program_status_cb);
+
 #ifdef __cplusplus
 }
 #endif

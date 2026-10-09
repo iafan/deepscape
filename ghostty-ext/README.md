@@ -41,6 +41,16 @@ checkout stays pristine upstream.
   `src/viewport_links.zig`; no patch — it reads the screen, `DerivedConfig.links` and the
   surface size directly.
 
+- `ghostty_deepscape_set_program_status_cb` — every program status report (OSC 7501) from every
+  surface, unfiltered: each state, including `clear`, with id, kind, progress, app and decoded
+  title/message. While the callback is set, the terminal also answers a program's support query
+  (`OSC 7501 ; ?`), and a full reset (RIS) reports a `clear` without an id, as libghostty-vt does.
+  The callback runs on the surface's IO thread with the terminal locked. libghostty-vt has this
+  protocol, but the termio stream handler behind `ghostty.h` drops it; `src/program_status.zig` and
+  `patches/0005-program-status.patch` route it to the callback. Drop both once upstream adds an
+  embedded action for it. Deepscape notifies on blocked/done/error
+  (`TerminalContainer+ProgramStatus.swift`).
+
 ## Behavior patches
 
 Patches that change upstream behavior without adding an export:
@@ -92,6 +102,11 @@ backtick-quoted path at the start of each bullet below and flags changes to it:
 - `src/terminal/Screen.zig` — `selectionStringMap` (`viewport_links.zig`)
 - `src/terminal/StringMap.zig` — `searchIterator`, `Match.offset`/`region`/`selection`
   (`viewport_links.zig`)
+- `src/termio/stream_handler.zig` — patched to hand `.program_status` to
+  `deepscape/program_status.zig` and report a `clear` on full reset (`0005-program-status.patch`);
+  `surface_mailbox`, `termio_mailbox`, `renderer_state`, `termio_messaged`
+- `src/terminal/osc/parsers/program_status.zig` — `Report.readOption`/`writeText`, the
+  `max_title_bytes`/`max_msg_bytes` limits
 - `src/termio/Exec.zig` — patched to prepend `GHOSTTY_BIN_DIR` to `PATH` (`0004-bin-dir-first.patch`)
 - `src/shell-integration/bash/ghostty.bash` — patched `path` feature (`0004-…`)
 - `src/shell-integration/zsh/ghostty-integration` — patched `path` feature (`0004-…`)

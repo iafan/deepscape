@@ -45,6 +45,7 @@ final class TerminalApp {
             sessionLog("TerminalApp: ghostty_init failed")
             return
         }
+        ProgramStatusReport.install()
 
         guard let cfg = Self.makeConfig(variant: GhosttyConfigSync.baseVariant) else {
             sessionLog("TerminalApp: building the base config failed")

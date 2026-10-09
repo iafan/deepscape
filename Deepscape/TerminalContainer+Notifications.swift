@@ -39,10 +39,16 @@ extension TerminalContainer {
         }
         // Terminal tabs carry no title of what ran, and the system banner shows only the
         // notification's own text, so the directory is what tells terminals apart.
-        if let pwd = currentPwd {
-            details.append("in \((pwd as NSString).abbreviatingWithTildeInPath)")
+        if let pwd = notificationPwd {
+            details.append("in \(pwd)")
         }
         onNotification?(title, details.joined(separator: ", ") + ".")
+    }
+
+    /// The shell's current folder as a notification shows it, `~`-abbreviated; nil before the
+    /// shell has reported one. Shared by `notifyCommandFinished` and `notifyProgramStatus`.
+    var notificationPwd: String? {
+        currentPwd.map { ($0 as NSString).abbreviatingWithTildeInPath }
     }
 
     /// A command's duration as "1h 2m 5s" / "45s", the largest units first.

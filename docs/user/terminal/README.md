@@ -44,6 +44,15 @@ nothing to add to your shell’s startup files. These features depend on it:
 
 Other shells, and commands that aren’t shells, work normally without these.
 
+## Program status notifications
+
+Programs that support the **program status protocol** (OSC 7501) — build tools, deploy scripts,
+coding agents — can tell the terminal what they’re doing. When one reports that it **needs you**
+(permission to go ahead, an answer to a question, or a sign-in), that it’s **done**, or that it
+**failed**, you get a notification with the program’s own message. Notifications follow the same
+rules as other terminal notifications: a terminal you’re already looking at doesn’t interrupt
+you unless **Notify even when the tab is active** is on in the notification settings.
+
 ## Links
 
 Hold **⌘** and point at a URL in the output to underline it and see its address; **⌘-click**

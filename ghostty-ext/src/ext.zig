@@ -6,11 +6,12 @@
 //! which is what makes the `export fn`s below part of the library.
 //!
 //! Stick to Ghostty's public (`pub`) Zig APIs here so the overlay needs as few
-//! patches to upstream as possible; the experimental exports are the
-//! exception: renderer-health reads state that
-//! `0002-experimental-renderer-health.patch` adds, and osc8-hover sets a
-//! switch `0003-experimental-osc8-hover.patch` reads. Declarations for every
-//! export live in `ghostty-ext/include/ghostty_deepscape.h`.
+//! patches to upstream as possible. The exceptions are exports backed by a
+//! patch: renderer-health reads state that
+//! `0002-experimental-renderer-health.patch` adds, osc8-hover sets a switch
+//! `0003-experimental-osc8-hover.patch` reads, and program-status sets the
+//! callback `0005-program-status.patch` calls. Declarations for every export
+//! live in `ghostty-ext/include/ghostty_deepscape.h`.
 
 const std = @import("std");
 const global = @import("../global.zig");
@@ -20,6 +21,7 @@ const EmbeddedSurface = @import("../apprt/embedded.zig").Surface;
 const renderer_health = @import("renderer_health.zig");
 const osc8_hover = @import("osc8_hover.zig");
 const viewport_links = @import("viewport_links.zig");
+const program_status = @import("program_status.zig");
 
 const log = std.log.scoped(.deepscape_ext);
 
@@ -57,6 +59,13 @@ export fn ghostty_deepscape_experimental() [*:0]const u8 {
 /// captures the mouse (see osc8_hover.zig). Off until Deepscape turns it on.
 export fn ghostty_deepscape_set_osc8_hover(enabled: bool) void {
     osc8_hover.setEnabled(enabled);
+}
+
+/// Receive every program status report (OSC 7501) from every surface, and
+/// answer programs' support query while set (see program_status.zig). Null
+/// stops both.
+export fn ghostty_deepscape_set_program_status_cb(cb: ?program_status.Callback) void {
+    program_status.setCallback(cb);
 }
 
 /// Every link visible in the surface's viewport, with the grid geometry to
