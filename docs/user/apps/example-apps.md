@@ -45,6 +45,7 @@ These can also fill a window’s tab bar background (**Personalize… → Wallpa
 |---|---|
 | `codespace` | A 3D graph of the types in a source file and how they relate |
 | `surfaces-demo` | App-owned panes: opening hidden browser panes, scripting them and logging their events |
+| `event-listener` | A live log of Deepscape’s events — notifications, web page dialogs, terminal programs’ status — each with its details |
 
 ## What each one demonstrates
 
@@ -58,6 +59,7 @@ These can also fill a window’s tab bar background (**Personalize… → Wallpa
   wallpapers in its Edit dialog.
 - **App-owned panes** — `radio` and `surfaces-demo`.
 - **A bundled frontend build** — `preview`, `notes` and `codespace` embed a compiled frontend.
+- **Host events** — `event-listener` subscribes to every event type in its manifest.
 
 ## Live wallpaper packs
 

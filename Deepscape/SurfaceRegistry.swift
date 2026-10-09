@@ -225,6 +225,17 @@ final class SurfaceRegistry {
         host.tabViewStore?.onTabNotification?(surfaceID, title, body, transient, web, options)
     }
 
+    /// Post a surface's event to the `EventBus`, attributed to the tab that currently hosts it
+    /// (see `deliverNotification`), for subscribers such as plugin apps (`PluginManager`). It
+    /// isn't persisted, so it never rings the tab.
+    func postEvent(surfaceID: UUID, type: String, payload: [String: String]) {
+        var payload = payload
+        payload["surfaceID"] = surfaceID.uuidString
+        EventBus.shared.post(type: type,
+                             sourceTabID: hostController(forSurface: surfaceID)?.tabID(forSurface: surfaceID),
+                             payload: payload, persist: false)
+    }
+
     /// Deliver a JS-dialog attention cue to the window that currently hosts the surface (which
     /// may differ from the one that created it), mirroring `deliverNotification`'s routing. The
     /// host rings the owning tab unless it's the tab in view. Dropped if no window references it.

@@ -634,6 +634,10 @@ class TabViewStore {
             host.terminal.onNotification = { notifTitle, body in
                 SurfaceRegistry.shared.deliverNotification(surfaceID: surfaceID, title: notifTitle, body: body, transient: true)
             }
+            host.terminal.onProgramStatus = { report in
+                SurfaceRegistry.shared.postEvent(surfaceID: surfaceID, type: "programStatus",
+                                                 payload: report.eventPayload)
+            }
             return host
         }
     }

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Event Listener</title>
+<link rel="stylesheet" href="deepscape://theme.css">
+<link rel="stylesheet" href="deepscape://default.css">
+<link rel="stylesheet" href="{{.Root}}static/events.css">
+</head>
+<body>
+
+<p class="empty" id="empty">No events yet. Deepscape’s events show up here as they happen.</p>
+<main id="log"></main>
+
+<script>window.EVENTS = {{.Config}};</script>
+<script src="{{.Root}}static/events.js"></script>
+</body>
+</html>

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 // Hooks are an app's handlers for the stdin events Deepscape sends.
@@ -20,6 +21,9 @@ type Hooks struct {
 	// OnArgs runs when a tab's args change. Nil sends `ArgsChanged`, which
 	// suits a page built from its args at load.
 	OnArgs func(tab string, args map[string]string)
+	// OnHostEvent runs for each Deepscape event of a type the app's manifest
+	// lists in `events` (the stdin `host` event).
+	OnHostEvent func(HostEvent)
 	// OnExit runs once Deepscape has gone, before the HTTP server shuts down,
 	// to release what the app holds beyond its sessions (e.g. file watchers).
 	OnExit func()
@@ -66,6 +70,17 @@ func Run(setup func(token string) (http.Handler, Hooks)) {
 	os.Exit(0)
 }
 
+// HostEvent is an event inside Deepscape, such as a notification or a
+// terminal program's status, sent to apps that subscribed to its type.
+type HostEvent struct {
+	Type string `json:"type"`
+	// SourceTab is the Deepscape tab the event came from; empty when it came
+	// from none. It is Deepscape's tab, not one of the app's own.
+	SourceTab string            `json:"sourceTab"`
+	Payload   map[string]string `json:"payload"`
+	Time      time.Time         `json:"time"`
+}
+
 // stdinEvent is one line Deepscape writes to the app's stdin.
 type stdinEvent struct {
 	Event string            `json:"event"`
@@ -83,8 +98,9 @@ func readEvents(hooks Hooks) {
 	scanner := bufio.NewScanner(os.Stdin)
 	scanner.Buffer(make([]byte, 64<<10), maxEventSize)
 	for scanner.Scan() {
+		line := scanner.Bytes()
 		var ev stdinEvent
-		if json.Unmarshal(scanner.Bytes(), &ev) != nil {
+		if json.Unmarshal(line, &ev) != nil {
 			continue
 		}
 		switch ev.Event {
@@ -97,6 +113,11 @@ func readEvents(hooks Hooks) {
 				hooks.OnArgs(ev.Tab, ev.Args)
 			} else {
 				ArgsChanged(ev.Tab, ev.Args)
+			}
+		case "host":
+			var host HostEvent
+			if hooks.OnHostEvent != nil && json.Unmarshal(line, &host) == nil {
+				hooks.OnHostEvent(host)
 			}
 		}
 	}

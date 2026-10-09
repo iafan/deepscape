@@ -3,10 +3,16 @@
 //  Deepscape
 //
 
+import Combine
 import Foundation
 
 class PluginManager {
     static let shared = PluginManager()
+
+    private init() {
+        hostEventSubscription = EventBus.shared.published
+            .sink { [weak self] event in self?.forwardHostEvent(event) }
+    }
 
     // MARK: - Types
 
@@ -22,6 +28,8 @@ class PluginManager {
         var wallpaperMode: Bool?
         /// Lets the app's page own browser panes and script them (see `OwnedPanes`).
         var surfaces: AppSurfaces?
+        /// The `EventBus` event types the app receives as the stdin `host` event; `*` for all.
+        var events: [String]?
     }
 
     struct AppRegistration {
@@ -32,6 +40,12 @@ class PluginManager {
         var dynamicProperties = false
         var wallpaperMode = false
         var surfaces: AppSurfaces?
+        var events: [String] = []
+
+        /// Whether the app subscribed to events of `type` (see `AppManifest.events`).
+        func receives(_ type: String) -> Bool {
+            events.contains("*") || events.contains(type)
+        }
     }
 
     enum PluginError: Error, LocalizedError {
@@ -67,6 +81,9 @@ class PluginManager {
 
     /// Running managed instances, keyed by resolved command path
     private var instances: [String: ManagedInstance] = [:]
+
+    /// Feeds `EventBus` events to the apps that subscribed to them (`forwardHostEvent`).
+    private var hostEventSubscription: AnyCancellable?
 
     /// Resolution cache: avoids re-reading manifests from disk on resolveBaseURL.
     /// Maps "(appName):(projectDir)" → resolved command path (instance key).
@@ -300,7 +317,8 @@ class PluginManager {
                                properties: manifest.properties ?? [],
                                dynamicProperties: manifest.dynamicProperties ?? false,
                                wallpaperMode: manifest.wallpaperMode ?? false,
-                               surfaces: manifest.surfaces)
+                               surfaces: manifest.surfaces,
+                               events: manifest.events ?? [])
     }
 
     // MARK: - Process Management
@@ -598,12 +616,39 @@ class PluginManager {
         writeStdin(["event": "args", "tab": surfaceID.uuidString.lowercased(), "args": args], key: key)
     }
 
-    private func writeStdin(_ message: [String: Any], key: String) {
+    // MARK: - Host Events
+
+    /// Send an `EventBus` event to every running app subscribed to its type (the stdin `host`
+    /// event). An app that isn't running misses it: apps run only while a tab of theirs is open.
+    private func forwardHostEvent(_ event: Event) {
+        var message: [String: Any] = [
+            "event": "host",
+            "type": event.type,
+            "payload": event.payload,
+            "time": Self.hostEventTimeFormatter.string(from: event.timestamp),
+        ]
+        if let tab = event.sourceTabID {
+            message["sourceTab"] = tab.uuidString.lowercased()
+        }
+        for (key, instance) in instances where instance.registration.receives(event.type) {
+            guard case .ready = instance.status else { continue }
+            // `EventBus.post` already logs the event.
+            writeStdin(message, key: key, log: false)
+        }
+    }
+
+    private static let hostEventTimeFormatter: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
+
+    private func writeStdin(_ message: [String: Any], key: String, log: Bool = true) {
         guard let instance = instances[key],
               let pipe = instance.process.standardInput as? Pipe else { return }
         if let data = try? JSONSerialization.data(withJSONObject: message),
            let line = String(data: data, encoding: .utf8) {
-            sessionLog("PluginManager: stdin to \(key): \(line)")
+            if log { sessionLog("PluginManager: stdin to \(key): \(line)") }
             pipe.fileHandleForWriting.write(Data((line + "\n").utf8))
         }
     }

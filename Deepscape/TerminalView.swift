@@ -28,6 +28,8 @@ final class TerminalContainer: NSView {
     var surface: ghostty_surface_t?
     var onSurfaceClosed: (() -> Void)?
     var onNotification: ((_ title: String, _ body: String) -> Void)?
+    /// Every program status report (OSC 7501) from this terminal, for the `EventBus`.
+    var onProgramStatus: ((ProgramStatusReport) -> Void)?
     /// Fired with the address of the link under the pointer, and nil when the pointer leaves
     /// it. libghostty detects links while ⌘ is held, as that's when they're clickable — and,
     /// with the experimental `terminal.hoverLinksInPrograms`, an OSC 8 link on a plain hover

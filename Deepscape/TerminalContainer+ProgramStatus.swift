@@ -5,7 +5,8 @@
 //  Notifying when a program in a terminal reports that it's blocked on the user, done or
 //  failed, through the program status protocol (OSC 7501). The overlay
 //  (ghostty-ext/src/program_status.zig) hands over every report unfiltered; Deepscape keeps no
-//  records and acts only on the states worth interrupting for.
+//  records, notifies only on the states worth interrupting for, and posts every report to the
+//  `EventBus` (`onProgramStatus`) for plugin apps that subscribe.
 //
 
 import Foundation
@@ -31,9 +32,10 @@ struct ProgramStatusReport {
         message = Self.displayText(Self.string(report.message, report.message_len))
     }
 
-    /// Route every surface's reports to its container's `notifyProgramStatus`. Call once,
-    /// after `ghostty_init`; setting the callback is also what makes libghostty answer a
-    /// program's support query, so programs only report once this is in place.
+    /// Route every surface's reports to its container: each one to `onProgramStatus`, and those
+    /// worth a notification through `notifyProgramStatus`. Call once, after `ghostty_init`;
+    /// setting the callback is also what makes libghostty answer a program's support query, so
+    /// programs only report once this is in place.
     static func install() {
         ghostty_deepscape_set_program_status_cb { surface, report in
             guard let surface, let report,
@@ -45,10 +47,41 @@ struct ProgramStatusReport {
             let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
             let copy = ProgramStatusReport(report.pointee)
             DispatchQueue.main.async {
+                container.onProgramStatus?(copy)
                 container.notifyProgramStatus(copy)
             }
         }
     }
+
+    /// The report as an `EventBus` payload: the state and kind by their protocol names, and
+    /// only the values the program sent.
+    var eventPayload: [String: String] {
+        var payload = ["state": Self.stateNames[Int(state.rawValue)] ?? "unknown"]
+        let values = [
+            "kind": Self.kindNames[Int(kind.rawValue)] ?? "",
+            "progress": progress >= 0 ? String(progress) : "",
+            "id": id, "app": app, "title": title, "message": message,
+        ]
+        for (key, value) in values where !value.isEmpty {
+            payload[key] = value
+        }
+        return payload
+    }
+
+    private static let stateNames: [Int: String] = [
+        Int(GHOSTTY_DEEPSCAPE_PROGRAM_STATUS_IDLE.rawValue): "idle",
+        Int(GHOSTTY_DEEPSCAPE_PROGRAM_STATUS_WORKING.rawValue): "working",
+        Int(GHOSTTY_DEEPSCAPE_PROGRAM_STATUS_DONE.rawValue): "done",
+        Int(GHOSTTY_DEEPSCAPE_PROGRAM_STATUS_BLOCKED.rawValue): "blocked",
+        Int(GHOSTTY_DEEPSCAPE_PROGRAM_STATUS_ERROR.rawValue): "error",
+        Int(GHOSTTY_DEEPSCAPE_PROGRAM_STATUS_CLEAR.rawValue): "clear",
+    ]
+
+    private static let kindNames: [Int: String] = [
+        Int(GHOSTTY_DEEPSCAPE_PROGRAM_STATUS_KIND_PERMISSION.rawValue): "permission",
+        Int(GHOSTTY_DEEPSCAPE_PROGRAM_STATUS_KIND_QUESTION.rawValue): "question",
+        Int(GHOSTTY_DEEPSCAPE_PROGRAM_STATUS_KIND_AUTH.rawValue): "auth",
+    ]
 
     private static func string(_ ptr: UnsafePointer<CChar>?, _ len: UInt) -> String {
         guard let ptr, len > 0 else { return "" }

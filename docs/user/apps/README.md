@@ -75,7 +75,8 @@ An app is any executable that:
    `/<token>/`, and prints `{"status":"ready"}` once listening;
 2. serves each tab at `/<token>/<tab-id>/?<args>`, using relative paths for its resources;
 3. reads newline-delimited JSON events on stdin — `close` when a tab closes and `args` when a
-   tab’s settings change — and exits when stdin closes.
+   tab’s settings change — and exits when stdin closes. An app can also subscribe to events
+   inside Deepscape, such as notifications and terminal programs’ status, in its manifest.
 
 Apps written in Go can use `app/pluginkit` from the Deepscape repository, which handles the whole
 protocol. The complete reference — manifest fields, editable properties, events, wallpaper mode,

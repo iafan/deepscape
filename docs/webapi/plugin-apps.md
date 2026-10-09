@@ -36,6 +36,7 @@ Per-project apps (under `<project>/.deepscape/apps/`) override global apps with 
 | `dynamicProperties` | bool        | The running app refines `properties` at runtime (see [Runtime properties](#runtime-properties)). Defaults to false. |
 | `wallpaperMode`   | bool          | The app can run as a window's toolbar wallpaper (see [Running as a wallpaper](#running-as-a-wallpaper)). Defaults to false. |
 | `surfaces`        | object        | The app's page can own browser panes and script them (see [App-Owned Surfaces](owned-surfaces.md)). |
+| `events`          | string[]      | Deepscape event types the app receives as the stdin `host` event, or `["*"]` for all (see [Host events](#host-events)). Defaults to none. |
 
 ### Editable Properties
 
@@ -125,10 +126,29 @@ Deepscape writes newline-delimited JSON events to the app's stdin:
 |---------|-------------|
 | `close` | A tab was closed or suspended. The `tab` field contains the tab UUID. The app should clean up the corresponding session. A suspended tab that's opened again gets a fresh page load with its current args, so an app that derives its per-tab state from the args loses nothing. |
 | `args`  | A tab's arguments changed — edited in its **Edit…** dialog or a config file, or saved by the app (see Stdout Events). `args` holds the complete new set. Every app must handle it: see [Applying new arguments](#applying-new-arguments). |
+| `host`  | Something happened in Deepscape, of a type the manifest's `events` lists — see [Host events](#host-events). |
 
 ```json
 {"event":"args","tab":"abc-123","args":{"key":"value"}}
 ```
+
+### Host events
+
+An app that lists event types in its manifest's `events` (or `"*"` for all) receives each such event as it happens, wherever it comes from — any tab, any window:
+
+```json
+{"event":"host","type":"programStatus","sourceTab":"2047bb3e-…","time":"2026-10-09T00:46:01.349Z","payload":{"state":"blocked","kind":"question","app":"claude-code","message":"…","surfaceID":"946A3A88-…"}}
+```
+
+`sourceTab` is the Deepscape tab the event came from (absent when there is none) — not one of the app's own tabs. `time` is when it happened, in ISO 8601 with milliseconds. `payload` holds strings only, and leaves out values that weren't given. Events are delivered only while the app runs, which is while one of its tabs is open; there is no replay of earlier ones.
+
+| Type            | When | Payload |
+|-----------------|------|---------|
+| `notification`  | A notification reached a tab — from a terminal, a web page or Deepscape itself. One the notification settings suppress (from the tab in view) isn't sent. | `title`, `body`, `surfaceID`, and when given, `tag` and `category`; for a web `Notification`, also `notificationId` and, when given, `icon` and `silent`. |
+| `dialog`        | A web page opened an `alert`, `confirm` or `prompt` in a tab other than the one in view. | — |
+| `programStatus` | A terminal program sent a program status report (OSC 7501). Every report is sent, whatever its state. | `state` (`idle`, `working`, `done`, `blocked`, `error`, `clear`), `surfaceID`, and when sent: `kind` (`permission`, `question`, `auth`), `progress` (0–100), `id`, `app`, `title`, `message`. |
+
+In Go, `pluginkit.Hooks.OnHostEvent` receives them as `pluginkit.HostEvent`. `app/event-listener` subscribes to every type and shows them as a log.
 
 ### Applying new arguments
 
