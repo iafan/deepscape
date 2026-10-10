@@ -175,8 +175,12 @@ class PluginManager {
             }
         }
 
-        try await waitForReady(key: key)
+        // Watched from launch rather than once this caller sees it ready: a caller
+        // cancelled while waiting (its page reloading) never gets there, yet the
+        // instance comes up and serves other callers — and would never reload on a
+        // rebuild. A change while it's still starting is ignored (`restartInstance`).
         startWatchingBinary(key: key)
+        try await waitForReady(key: key)
         return baseURL(port: port, token: token)
     }
 
