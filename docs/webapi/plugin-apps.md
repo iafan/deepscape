@@ -146,7 +146,7 @@ An app that lists event types in its manifest's `events` (or `"*"` for all) rece
 |-----------------|------|---------|
 | `notification`  | A notification reached a tab — from a terminal, a web page or Deepscape itself. One the notification settings suppress (from the tab in view) isn't sent. | `title`, `body`, `surfaceID`, and when given, `tag` and `category`; for a web `Notification`, also `notificationId` and, when given, `icon` and `silent`. |
 | `dialog`        | A web page opened an `alert`, `confirm` or `prompt` in a tab other than the one in view. | — |
-| `programStatus` | A terminal program sent a program status report (OSC 7501). Every report is sent, whatever its state. | `state` (`idle`, `working`, `done`, `blocked`, `error`, `clear`), `surfaceID`, and when sent: `kind` (`permission`, `question`, `auth`), `progress` (0–100), `id`, `app`, `title`, `message`. |
+| `programStatus` | A terminal program sent a program status report (OSC 7501). Every report is sent, whatever its state. | `state` (`idle`, `working`, `done`, `blocked`, `error`, `clear`), `surfaceID`, `pwd` (the terminal’s working directory, when known), and when sent: `kind` (`permission`, `question`, `auth`), `progress` (0–100), `id`, `app`, `title`, `message`. |
 
 In Go, `pluginkit.Hooks.OnHostEvent` receives them as `pluginkit.HostEvent`. `app/event-listener` subscribes to every type and shows them as a log.
 

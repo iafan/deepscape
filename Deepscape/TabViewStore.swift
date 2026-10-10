@@ -634,9 +634,13 @@ class TabViewStore {
             host.terminal.onNotification = { notifTitle, body in
                 SurfaceRegistry.shared.deliverNotification(surfaceID: surfaceID, title: notifTitle, body: body, transient: true)
             }
-            host.terminal.onProgramStatus = { report in
+            host.terminal.onProgramStatus = { [weak terminal = host.terminal] report in
+                var payload = report.eventPayload
+                // The shell's folder says which project the program works on, which the
+                // report itself doesn't.
+                if let pwd = terminal?.currentPwd { payload["pwd"] = pwd }
                 SurfaceRegistry.shared.postEvent(surfaceID: surfaceID, type: "programStatus",
-                                                 payload: report.eventPayload)
+                                                 payload: payload)
             }
             return host
         }
