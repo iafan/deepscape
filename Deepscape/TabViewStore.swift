@@ -123,10 +123,7 @@ class TabViewStore {
             break
 
         case .browser:
-            guard let coordinator = reg.coordinators[surface.id],
-                  coordinator.wkWebView != nil else { return }
-            if fromOrigin { coordinator.reloadFromOrigin() } else { coordinator.reload() }
-            sessionLog("TabViewStore: \(fromOrigin ? "reloaded-from-origin" : "reloaded") browser tab \(tab.title)")
+            reloadWebView(for: surface.id, kind: "browser", title: tab.title, fromOrigin: fromOrigin)
 
         case .terminal:
             guard let container = reg.terminal(for: surface.id) else { return }
@@ -135,11 +132,30 @@ class TabViewStore {
             sessionLog("TabViewStore: reloaded terminal tab \(tab.title)")
 
         case .plugin:
-            guard let coordinator = reg.coordinators[surface.id],
-                  coordinator.wkWebView != nil else { return }
-            if fromOrigin { coordinator.reloadFromOrigin() } else { coordinator.reload() }
-            sessionLog("TabViewStore: \(fromOrigin ? "reloaded-from-origin" : "reloaded") plugin tab \(tab.title)")
+            reloadWebView(for: surface.id, kind: "plugin", title: tab.title, fromOrigin: fromOrigin)
         }
+    }
+
+    /// Reload a web-backed surface, logging whether a load actually started — a reload with
+    /// nothing committed and nothing to retry is a no-op, and the trace should say so.
+    private func reloadWebView(for surfaceID: UUID, kind: String, title: String, fromOrigin: Bool) {
+        guard let coordinator = reg.coordinators[surfaceID],
+              coordinator.wkWebView != nil else { return }
+        let started = fromOrigin ? coordinator.reloadFromOrigin() : coordinator.reload()
+        let verb = fromOrigin ? "reloaded-from-origin" : "reloaded"
+        sessionLog("TabViewStore: \(started ? verb : "nothing to reload for") \(kind) tab \(title)")
+    }
+
+    /// Stop a web-backed tab's in-flight load (View → Stop Loading).
+    func stopLoading(for tab: Tab) {
+        guard case .surface(let surface) = tab.pane else { return }
+        reg.coordinators[surface.id]?.stopLoading()
+    }
+
+    /// Whether a web-backed tab has a load in flight (enables View → Stop Loading).
+    func isLoading(_ tab: Tab) -> Bool {
+        guard case .surface(let surface) = tab.pane else { return false }
+        return reg.coordinators[surface.id]?.wkWebView?.isLoading == true
     }
 
     /// Recycle a web-backed tab (browser or app): tear its `WKWebView` (and web content

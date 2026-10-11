@@ -212,6 +212,7 @@ enum AppMenuBuilder {
              key: "r", modifiers: [.command, .option], in: menu)
         item("Recycle Tab", #selector(AppMenuActions.recycleTab(_:)),
              key: "r", modifiers: [.command, .control], in: menu)
+        item("Stop Loading", #selector(AppMenuActions.stopLoading(_:)), key: ".", in: menu)
         menu.addItem(.separator())
         item("Zoom In", #selector(AppMenuActions.zoomIn(_:)), key: "=", in: menu)
         item("Zoom Out", #selector(AppMenuActions.zoomOut(_:)), key: "-", in: menu)

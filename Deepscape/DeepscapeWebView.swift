@@ -9,6 +9,9 @@
 //  link menu is open — so a `createWebViewWith` that fires then is the user's explicit
 //  request, which the coordinator turns into a real new window instead of a tab.
 //
+//  It also takes the keys and menu actions that act on the page as a whole: Esc stops a load
+//  (`keyDown`) and File → Print… prints it (`printDocument`).
+//
 
 import WebKit
 import AppKit
@@ -51,6 +54,22 @@ final class DeepscapeWebView: WKWebView {
         let work = DispatchWorkItem { [weak self] in self?.onLinkContextMenu?(false) }
         clearWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: work)
+    }
+
+    /// Called when Esc should stop the page's load; the coordinator wires it to `stopLoading`.
+    var onStopLoading: (() -> Void)?
+
+    /// Esc stops a load in flight, as in Safari and Chrome, and is consumed so the page doesn't
+    /// also act on it. With nothing loading it goes to the page as usual. Modified Esc passes
+    /// through — ⌥Esc is the leader key.
+    override func keyDown(with event: NSEvent) {
+        let isPlainEscape = event.keyCode == 53
+            && event.modifierFlags.isDisjoint(with: [.command, .control, .option, .shift])
+        if isPlainEscape, isLoading, let onStopLoading {
+            onStopLoading()
+            return
+        }
+        super.keyDown(with: event)
     }
 
     /// File → Print… (⌘P). The menu item targets First Responder with AppKit's standard

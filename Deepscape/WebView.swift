@@ -327,6 +327,7 @@ enum WebView {
         webView.onLinkContextMenu = { [weak coordinator] open in
             coordinator?.contextMenuCanOpenWindow = open
         }
+        webView.onStopLoading = { [weak coordinator] in coordinator?.stopLoading() }
         webView.isInspectable = true
         webView.customUserAgent = customUserAgent
         webView.setValue(false, forKey: "drawsBackground")
@@ -528,11 +529,15 @@ enum WebView {
         /// other. Add a case, give it a priority, and call `setStatus` to reuse the overlay.
         enum StatusSource: CaseIterable {
             case linkHover
+            /// A load waiting on its first response (see `isLoadStalled`).
+            case loadStall
 
-            /// Higher wins when several slots are set at once.
+            /// Higher wins when several slots are set at once. Hovering a link outranks the
+            /// standing stall line, which shows again once the pointer leaves the link.
             var priority: Int {
                 switch self {
-                case .linkHover: return 0
+                case .loadStall: return 0
+                case .linkHover: return 1
                 }
             }
         }
@@ -572,6 +577,22 @@ enum WebView {
         /// the page underneath before a repeated failure. Both the error overlay's Reload and
         /// the URL bar's reload go through `reload()`, so both get this gate.
         var onRetryStarted: (() -> Void)?
+
+        /// The main-frame load that hasn't committed, as its navigation and URL — a reload's
+        /// target while it's set (see WebView+LoadState.swift). The navigation is nil once the
+        /// user stopped it, leaving just the URL to retry.
+        var uncommittedLoad: (navigation: WKNavigation?, url: URL?)?
+        /// Set by `stopLoading` until the stopped load reports its cancellation, so that
+        /// cancellation keeps the load's URL as the retry target.
+        var stopRequested = false
+        /// The pending check that flips `isLoadStalled`, re-armed per load and redirect.
+        var stallWork: DispatchWorkItem?
+        /// True while the uncommitted load has waited `loadStallDelay` with no response; the
+        /// container shows a "still connecting" notice offering retry and stop.
+        var isLoadStalled = false {
+            didSet { onLoadStallChanged?() }
+        }
+        var onLoadStallChanged: (() -> Void)?
 
         /// Open `url` in a new tab instead of the current web view. Installed for tab surfaces
         /// (`TabViewStore.wireWebSurface`); when set, it handles `target="_blank"` and
@@ -692,7 +713,9 @@ enum WebView {
         var displayURL: URL? {
             if let failing = navigationError?.failingURL { return failing }
             if urlStaleAfterProvisionalFailure { return committedURL ?? wkWebView?.url }
-            return wkWebView?.url ?? committedURL
+            // A load stopped before any page committed can leave `url` nil; it's still where
+            // the tab was headed, and what reload retries.
+            return wkWebView?.url ?? committedURL ?? uncommittedLoad?.url
         }
 
         /// Whether a URL bar's Back control should be enabled. A provisional failure never
@@ -855,6 +878,7 @@ enum WebView {
             // letting the URL bar follow the new load) and refresh the bar.
             urlStaleAfterProvisionalFailure = false
             pendingForwardURL = nil
+            noteLoadStarted(navigation, url: webView.url)
             if navigationError != nil {
                 navigationError = nil  // didSet refreshes the bar
             } else {
@@ -865,6 +889,7 @@ enum WebView {
         func webView(_ webView: WKWebView,
                       didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
             sessionLog("WebView: server redirect → \(Coordinator.redactedURL(webView.url))")
+            noteLoadRedirected(navigation, url: webView.url)
         }
 
         func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
@@ -872,6 +897,7 @@ enum WebView {
             // The reliable record of where the page actually is (see committedURL). Also drives
             // the URL bar back to this URL once a provisional error over it is dismissed.
             committedURL = webView.url
+            noteLoadCommitted()
             // A committed document carries no hovered link yet; drop the previous page's.
             setStatus(nil, from: .linkHover)
             // The new document tree makes the old frame handles stale; drop them (and end any
@@ -912,6 +938,7 @@ enum WebView {
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
                       withError error: Error) {
+            noteLoadEnded(navigation, error: error)
             reportNavigationError(error, webView: webView, isProvisional: true)
         }
 
@@ -1334,38 +1361,6 @@ enum WebView {
             // falls back to `committedURL` once this error is dismissed.
             urlStaleAfterProvisionalFailure = isProvisional
             navigationError = NavigationError(message: message, detail: displayURL, isProvisional: isProvisional, failingURL: failingURL)
-        }
-
-        /// Reload the browser tab. If the current page failed to load, the failing
-        /// URL is re-issued directly (a plain `reload()` can't recover it, since no
-        /// page committed); otherwise the committed page is reloaded normally.
-        func reload() {
-            guard let webView = wkWebView else { return }
-            let retryURL = navigationError?.failingURL
-            // Retrying a failed load: keep the current view hidden until the retry commits, so
-            // clearing the error below doesn't flash the page underneath before a repeated
-            // failure. Fire before clearing the error (which reveals that page).
-            if retryURL != nil { onRetryStarted?() }
-            navigationError = nil
-            if let retryURL {
-                webView.load(URLRequest(url: retryURL))
-            } else {
-                webView.reload()
-            }
-        }
-
-        /// Reload bypassing the cache (Safari's "Reload From Origin"): re-fetch the main
-        /// document and every subresource from the network, ignoring cached validators.
-        func reloadFromOrigin() {
-            guard let webView = wkWebView else { return }
-            // A failed load has nothing cached to bypass; retry the failing URL like reload().
-            if let retryURL = navigationError?.failingURL {
-                onRetryStarted?()
-                navigationError = nil
-                webView.load(URLRequest(url: retryURL))
-                return
-            }
-            webView.reloadFromOrigin()
         }
     }
 }

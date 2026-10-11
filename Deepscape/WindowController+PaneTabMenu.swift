@@ -234,6 +234,11 @@ extension WindowController {
         tabViewStore?.reloadView(for: tab, projectDir: initialDir, fromOrigin: true)
     }
 
+    func stopLoadingTab(id tabID: UUID, in group: TabGroup) {
+        guard let tab = group.tabs.first(where: { $0.id == tabID }) else { return }
+        tabViewStore?.stopLoading(for: tab)
+    }
+
     /// Zoom the active pane's selected tab. Only the model changes here; the tab's sync puts
     /// the new factor on its live view (`TabViewStore.applyZoom`).
     func zoomSelectedTab(_ step: ZoomStep) {

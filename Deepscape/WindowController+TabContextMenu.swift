@@ -23,6 +23,16 @@ extension WindowController {
         recycleTab(id: tabID, in: activeGroup)
     }
 
+    func stopLoadingTab(id tabID: UUID) {
+        stopLoadingTab(id: tabID, in: activeGroup)
+    }
+
+    /// Whether the active pane's selected tab is a web view with a load in flight.
+    var selectedTabIsLoading: Bool {
+        guard let tab = activeGroup.tabs.first(where: { $0.id == selectedTabID }) else { return false }
+        return tabViewStore?.isLoading(tab) == true
+    }
+
     func suspendTab(id tabID: UUID) {
         suspendTab(id: tabID, in: activeGroup)
     }

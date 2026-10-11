@@ -11,6 +11,7 @@ navigation and resizing](../layouts/keyboard-navigation.md).
 | ⌘R | Reload |
 | ⌥⌘R | Reload from origin, bypassing the cache |
 | ⌃⌘R | Recycle — reload in a fresh process, keeping scroll position, form input and history |
+| Esc, ⌘. | Stop loading |
 | ⌘F | Find on the page |
 | ⌘G / ⌘⇧G | Next / previous match |
 | ⌘E | Find the selected text |

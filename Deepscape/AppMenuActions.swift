@@ -106,6 +106,11 @@ final class AppMenuActions: NSObject, NSMenuItemValidation, NSMenuDelegate {
         controller.recycleTab(id: tabID)
     }
 
+    @objc func stopLoading(_ sender: Any?) {
+        guard let controller = keyController(), let tabID = controller.selectedTabID else { return }
+        controller.stopLoadingTab(id: tabID)
+    }
+
     @objc func zoomIn(_ sender: Any?) { keyController()?.zoomSelectedTab(.zoomIn) }
     @objc func zoomOut(_ sender: Any?) { keyController()?.zoomSelectedTab(.zoomOut) }
     @objc func actualSize(_ sender: Any?) { keyController()?.zoomSelectedTab(.reset) }
@@ -180,6 +185,8 @@ final class AppMenuActions: NSObject, NSMenuItemValidation, NSMenuDelegate {
         switch action {
         case #selector(layoutUndo(_:)): return AppLayoutHistory.shared.canUndo
         case #selector(layoutRedo(_:)): return AppLayoutHistory.shared.canRedo
+        // Enabled only mid-load, so ⌘. otherwise reaches the focused view (a terminal's own use).
+        case #selector(stopLoading(_:)): return keyController()?.selectedTabIsLoading == true
         default:
             break
         }

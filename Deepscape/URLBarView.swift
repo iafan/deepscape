@@ -2,8 +2,9 @@
 //  URLBarView.swift
 //  Deepscape
 //
-//  The in-content browser URL bar: back / forward / reload buttons plus an address
-//  field, shown above a browser tab's web view when toggled on from the tab menu.
+//  The in-content browser URL bar: back / forward / reload (stop while loading) buttons plus an
+//  address field and a load-progress line, shown above a browser tab's web view when toggled on
+//  from the tab menu.
 //
 //  Split in two, per the usual dumb/business split:
 //  - `URLBarView` is presentational: it takes every color and piece of state it draws
@@ -25,9 +26,13 @@ struct URLBarView: View {
     var urlString: String
     var canGoBack: Bool
     var canGoForward: Bool
-    /// Whether there's a loaded page to reload; false disables the reload button (e.g. on
+    /// Whether there's a page or a load to reload; false disables the reload button (e.g. on
     /// the start pane, before any URL has loaded).
     var canReload: Bool
+    /// While a load is in flight the reload button becomes Stop and the progress line shows.
+    var isLoading: Bool = false
+    /// The load's estimated progress, 0...1.
+    var progress: Double = 0
     /// The resolved theme for this bar's context (already honors window / tab overrides).
     /// All colors below are read from it, so the bar never picks a scheme of its own.
     var theme: ThemeContext
@@ -48,6 +53,7 @@ struct URLBarView: View {
     var onBack: () -> Void
     var onForward: () -> Void
     var onReload: () -> Void
+    var onStop: () -> Void = {}
     var onHome: () -> Void
     /// Navigate to the submitted address. Returns whether it was accepted: the field gives up
     /// focus only on success, so input that goes nowhere stays in the field to be corrected
@@ -180,7 +186,11 @@ struct URLBarView: View {
             }
             navButton("chevron.left", enabled: canGoBack, action: onBack)
             navButton("chevron.right", enabled: canGoForward, action: onForward)
-            navButton("arrow.clockwise", enabled: canReload, action: onReload)
+            if isLoading {
+                navButton("xmark", enabled: true, action: onStop)
+            } else {
+                navButton("arrow.clockwise", enabled: canReload, action: onReload)
+            }
 
             TextField("Search or enter URL", text: $editText)
                 .textFieldStyle(.plain)
@@ -273,9 +283,27 @@ struct URLBarView: View {
         .padding(.trailing, 6)
         .padding(.vertical, 6)
         .background(theme.bg)
+        .overlay(alignment: .bottomLeading) { progressLine }
         // Match system-adaptive colors we don't set explicitly (most visibly the
         // TextField placeholder) to the resolved theme, not the window's OS appearance.
         .themed(theme)
+    }
+
+    /// A hairline along the bar's bottom edge, filled to the load's progress. WebKit reports a
+    /// small head start as soon as a load begins, so a load stalled before any response still
+    /// shows as a short, unmoving line rather than nothing.
+    private var progressLine: some View {
+        GeometryReader { geo in
+            Rectangle()
+                .fill(theme.color("colors.selectionBg"))
+                .frame(width: geo.size.width * max(0, min(1, progress)), height: 2)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .animation(.easeOut(duration: 0.2), value: progress)
+        }
+        .frame(height: 2)
+        .opacity(isLoading ? 1 : 0)
+        .animation(.easeOut(duration: 0.25), value: isLoading)
+        .allowsHitTesting(false)
     }
 
     private func navButton(_ systemName: String, enabled: Bool, action: @escaping () -> Void) -> some View {
@@ -453,7 +481,9 @@ struct BrowserURLBar: View {
             urlString: nav.urlString,
             canGoBack: nav.canGoBack,
             canGoForward: nav.canGoForward,
-            canReload: !nav.urlString.isEmpty,
+            canReload: nav.canReload,
+            isLoading: nav.isLoading,
+            progress: nav.progress,
             theme: theme,
             canGoHome: initialURL != nil,
             homeEnabled: homeEnabled,
@@ -473,6 +503,7 @@ struct BrowserURLBar: View {
                     nav.reload()
                 }
             },
+            onStop: { nav.stop() },
             onHome: { if let initialURL { nav.loadURL(initialURL) } },
             onSubmit: { submit($0) },
             onDeleteSuggestion: { URLHistoryStore.shared.removeEntry(url: $0.url) },
@@ -510,6 +541,7 @@ struct BrowserURLBar: View {
         } else {
             onCreateSurface(resolution.url)
         }
+        nav.focusPage()
         return true
     }
 }
@@ -522,6 +554,9 @@ final class BrowserNavState: ObservableObject {
     @Published var urlString: String = ""
     @Published var canGoBack: Bool = false
     @Published var canGoForward: Bool = false
+    @Published var canReload: Bool = false
+    @Published var isLoading: Bool = false
+    @Published var progress: Double = 0
     /// Bumped when Tab leaves the page for the address field. Feeds `URLBarView.focusRequest`.
     @Published var addressFocusRequest = 0
 
@@ -530,6 +565,9 @@ final class BrowserNavState: ObservableObject {
     private var observations: [NSKeyValueObservation] = []
     /// Bounded retry while the web view isn't ready yet (created a beat after we appear).
     private var retriesLeft = 0
+    /// Set when an address is submitted before a web view exists (a fresh tab), so the page
+    /// takes focus once its web view is bound (see `focusPage`).
+    private var focusPageOnBind = false
 
     /// (Re)attach to the surface's live web view. Called on appear and whenever the
     /// surface identity or its stored URL changes; a no-op once bound to the same view.
@@ -569,9 +607,15 @@ final class BrowserNavState: ObservableObject {
         // failing URL in place and restores the committed one when its error is dismissed.
         refresh()
         coordinator.onDisplayURLChanged = { [weak self] _ in self?.refresh() }
+        if focusPageOnBind {
+            focusPageOnBind = false
+            focusPage()
+        }
         observations = [
             webView.observe(\.canGoBack, options: [.new]) { [weak self] _, _ in self?.refresh() },
             webView.observe(\.canGoForward, options: [.new]) { [weak self] _, _ in self?.refresh() },
+            webView.observe(\.isLoading, options: [.new]) { [weak self] _, _ in self?.refresh() },
+            webView.observe(\.estimatedProgress, options: [.new]) { [weak self] _, _ in self?.refresh() },
         ]
     }
 
@@ -582,6 +626,9 @@ final class BrowserNavState: ObservableObject {
         urlString = coordinator.displayURL?.absoluteString ?? ""
         canGoBack = coordinator.canNavigateBack
         canGoForward = coordinator.canNavigateForward
+        canReload = coordinator.canReload
+        isLoading = webView?.isLoading ?? false
+        progress = webView?.estimatedProgress ?? 0
     }
 
     /// Unregister from the coordinator when the bar leaves the screen, so Tab off the page wraps
@@ -593,6 +640,21 @@ final class BrowserNavState: ObservableObject {
 
     func requestAddressFocus() { addressFocusRequest += 1 }
 
+    /// Move keyboard focus into the page after an address is submitted, as Safari and Chrome do.
+    /// The field resigns on submit; without this, focus lands on no view, so keys meant for the
+    /// page — Esc to stop the load — go nowhere until the page is clicked. Deferred a turn so it
+    /// lands after SwiftUI applies the field's resignation.
+    func focusPage() {
+        guard let webView else {
+            focusPageOnBind = true
+            return
+        }
+        DispatchQueue.main.async { [weak webView] in
+            guard let webView, let window = webView.window else { return }
+            window.makeFirstResponder(webView)
+        }
+    }
+
     /// Move focus from the address field into the page, at its first (`forward`) or last element.
     func enterPage(forward: Bool) { coordinator?.enterPage(forward: forward) }
 
@@ -603,6 +665,7 @@ final class BrowserNavState: ObservableObject {
     func goForward() { coordinator?.navigateForward() }
     func reload() { coordinator?.reload() }
     func reloadFromOrigin() { coordinator?.reloadFromOrigin() }
+    func stop() { coordinator?.stopLoading() }
 
     /// Load a known URL in place (e.g. the Home button's initial URL, or a resolved
     /// address) — no input resolution. Goes through `loadUserRequested` so it's treated as an

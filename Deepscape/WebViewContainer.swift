@@ -26,6 +26,8 @@ import WebKit
 ///   during live resize from triggering additional layout passes.
 class WebViewContainer: NSView {
     private var errorOverlay: NSView?
+    /// The "still connecting" cover over a stalled load with no page committed beneath it.
+    private var stallOverlay: NSView?
     private var authOverlay: NSView?
     private var _blockingOverlay: PaneBlockingOverlay?
     /// This pane's blocking overlay: shows a modal SwiftUI overlay over the web view and blocks its
@@ -65,6 +67,9 @@ class WebViewContainer: NSView {
             // hidden until it commits, so clearing the error doesn't flash the stale page.
             coordinator?.onRetryStarted = { [weak self] in
                 self?.awaitingCommit = true
+            }
+            coordinator?.onLoadStallChanged = { [weak self] in
+                self?.updateStallNotice()
             }
             coordinator?.onStatusChanged = { [weak self] in
                 guard let self else { return }
@@ -141,19 +146,22 @@ class WebViewContainer: NSView {
         effectiveAppearance.colorScheme
     }
 
-    /// The web view is hidden whenever a full-cover overlay is showing.
+    /// The web view is hidden whenever a full-cover overlay is showing. The stall cover is the
+    /// exception: it sits over a blank tab, and the web view stays unhidden beneath it so it
+    /// keeps keyboard focus — Esc there stops the load (`DeepscapeWebView.keyDown`).
     private func syncWebViewVisibility() {
         coordinator?.wkWebView?.isHidden = errorOverlay != nil || authOverlay != nil || awaitingCommit
     }
 
-    func showError(message: String, detail: String?, buttons: [PlaceholderButton] = []) {
-        errorOverlay?.removeFromSuperview()
+    /// A full-pane `PlaceholderMessage` cover, added on top of the web view.
+    private func addMessageCover(systemImage: String, text: String, detail: String?,
+                                 buttons: [PlaceholderButton]) -> NSView {
         let theme = ThemeContext(scheme: colorScheme)
         let hosting = NSHostingView(rootView:
             PlaceholderPanel(bgColor: theme.bg) {
                 PlaceholderMessage(
-                    systemImage: "exclamationmark.triangle",
-                    text: message,
+                    systemImage: systemImage,
+                    text: text,
                     detail: detail,
                     buttons: buttons,
                     fgColor: theme.fg
@@ -162,7 +170,13 @@ class WebViewContainer: NSView {
         )
         addSubview(hosting)
         hosting.frame = bounds
-        errorOverlay = hosting
+        return hosting
+    }
+
+    func showError(message: String, detail: String?, buttons: [PlaceholderButton] = []) {
+        errorOverlay?.removeFromSuperview()
+        errorOverlay = addMessageCover(systemImage: "exclamationmark.triangle", text: message,
+                                       detail: detail, buttons: buttons)
         syncWebViewVisibility()
     }
 
@@ -201,6 +215,37 @@ class WebViewContainer: NSView {
         }
 
         showError(message: error.message, detail: error.detail, buttons: buttons)
+    }
+
+    // MARK: - Stall Notice
+
+    /// Call out a load that has waited `loadStallDelay` with no response, offering retry and
+    /// stop — otherwise a hung load looks like an empty page until the 60 s request timeout.
+    /// Over a blank tab (nothing committed) it's a cover with buttons; over a page that's still
+    /// showing, a status-bar line, so the page stays usable while the new one is awaited.
+    private func updateStallNotice() {
+        stallOverlay?.removeFromSuperview()
+        stallOverlay = nil
+        guard let coordinator, coordinator.isLoadStalled else {
+            coordinator?.setStatus(nil, from: .loadStall)
+            syncWebViewVisibility()
+            return
+        }
+        let host = coordinator.retryURL?.host() ?? "the server"
+        if coordinator.committedURL == nil {
+            stallOverlay = addMessageCover(
+                systemImage: "hourglass",
+                text: "Still connecting…",
+                detail: host,
+                buttons: [
+                    PlaceholderButton(title: "Retry") { [weak self] in self?.coordinator?.reload() },
+                    PlaceholderButton(title: "Stop") { [weak self] in self?.coordinator?.stopLoading() },
+                ]
+            )
+        } else {
+            coordinator.setStatus("Still connecting to \(host)… ⌘R retries, Esc stops", from: .loadStall)
+        }
+        syncWebViewVisibility()
     }
 
     // MARK: - Auth Overlay
