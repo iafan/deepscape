@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Tower</title>
+<link rel="stylesheet" href="deepscape://theme.css">
+<link rel="stylesheet" href="{{.Root}}static/tower.css">
+</head>
+<body>
+
+<canvas id="scene"></canvas>
+<canvas id="captions"></canvas>
+<p class="hint" id="hint" hidden>Nobody lives here yet. Each terminal tab whose program reports its status — a coding agent, say — moves into a floor of its own.</p>
+<div class="card" id="card" hidden></div>
+
+<script>window.TOWER = {{.Config}};</script>
+<script type="module" src="{{.Root}}static/js/main.js"></script>
+</body>
+</html>

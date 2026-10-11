@@ -1,0 +1,27 @@
+{
+    "name": "agent-tower",
+    "command": "./ds-agent-tower",
+    "wallpaperMode": true,
+    "events": ["programStatus"],
+    "properties": [
+        {
+            "key": "lighting",
+            "label": "Lighting",
+            "type": "enum",
+            "options": [
+                { "value": "clock", "label": "Time of day" },
+                { "value": "theme", "label": "Follow the window’s theme" },
+                { "value": "day", "label": "Always day" },
+                { "value": "night", "label": "Always night" }
+            ],
+            "default": "clock"
+        },
+        {
+            "key": "demo",
+            "label": "Demo tenants",
+            "type": "bool",
+            "default": "false",
+            "help": "Adds a few make-believe agents that change what they do every so often"
+        }
+    ]
+}

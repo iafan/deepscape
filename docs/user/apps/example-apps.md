@@ -38,6 +38,7 @@ These can also fill a window’s tab bar background (**Personalize… → Wallpa
 | `live-wallpapers` | Scenes drawn by the time of day, from wallpaper packs (see below) | **Pack**, **Wallpaper**, follow the clock or a fixed **Time** |
 | `calendar` | The current month with today highlighted | **Week starts on** |
 | `banner` | A line of text turned to read up the page’s left edge | **Text**, **Font**, **Size**, offsets and colors |
+| `agent-tower` | A pixel-art tower where each tab whose terminal program reports its status — a coding agent, say — gets a floor, and its agent types, thinks, waves for your answer, celebrates, sulks, sleeps and works out there; lit by the time of day, with weather and seasons | **Lighting**, **Demo tenants** |
 
 ## For developers
 
@@ -54,12 +55,13 @@ These can also fill a window’s tab bar background (**Personalize… → Wallpa
 - **The navigable list** — `file-browser`, `git-diff` and `hackernews` build their lists with
   `<ds-nav-list>`.
 - **Theme only** — `calendar` styles itself entirely with `theme.css` and `default.css`.
-- **Wallpaper mode** — `live-wallpapers`, `calendar` and `banner`.
+- **Wallpaper mode** — `live-wallpapers`, `calendar`, `banner` and `agent-tower`.
 - **Settings supplied at run time** — `live-wallpapers` lists the installed packs and their
   wallpapers in its Edit dialog.
 - **App-owned panes** — `radio` and `surfaces-demo`.
 - **A bundled frontend build** — `preview`, `notes` and `codespace` embed a compiled frontend.
-- **Host events** — `event-listener` subscribes to every event type in its manifest.
+- **Host events** — `event-listener` subscribes to every event type in its manifest;
+  `agent-tower` only to terminal programs’ status (`programStatus`).
 
 ## Live wallpaper packs
 

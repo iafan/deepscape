@@ -1,0 +1,53 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #0a0e27;
+}
+
+/* The scene is drawn at a few device pixels per art pixel (see layout.js);
+   the canvas may run a fraction of an art pixel past the page's edges. */
+#scene {
+  position: absolute;
+  left: 0;
+  top: 0;
+  image-rendering: pixelated;
+}
+
+/* What working programs say, drawn over the scene (see captions.js). */
+#captions {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+.hint, .card {
+  position: absolute;
+  font: 12px/1.4 var(--deepscape-font-regular, -apple-system, sans-serif);
+  color: #f4ecd8;
+  background: rgba(16, 18, 40, 0.86);
+  border: 2px solid #f4ecd8;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.45);
+  padding: 6px 10px;
+}
+
+.hint {
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(420px, calc(100% - 48px));
+  text-align: center;
+}
+
+/* The floor under the pointer: who lives there and what they're up to. */
+.card {
+  pointer-events: none;
+  max-width: 320px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.card b { color: #ffd479; }
+.card .muted { opacity: 0.7; }
+
+[hidden] { display: none !important; }
