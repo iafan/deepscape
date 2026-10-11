@@ -70,8 +70,11 @@ extension TerminalContainer {
         if let url, LinkRouter.isWeb(url) { return .web(url) }
         // Files come before the scheme case: `main.swift:12` also parses as a URL whose scheme
         // is `main.swift`.
-        if let file = Self.existingFile(text, relativeTo: currentPwd)
-            ?? Self.existingFile(Self.droppingLineSuffix(text), relativeTo: currentPwd) {
+        // libghostty's path regex keeps a sentence's closing punctuation (`see ~/notes.txt.`),
+        // which its URL branch drops, so each form is also tried without it.
+        let trimmed = Self.droppingTrailingPunctuation(text)
+        let candidates = [text, Self.droppingLineSuffix(text), trimmed, Self.droppingLineSuffix(trimmed)]
+        if let file = candidates.lazy.compactMap({ Self.existingFile($0, relativeTo: self.currentPwd) }).first {
             return .file(file)
         }
         // A path has no scheme (`/abs`, `./rel`, `~/x`, `dir/file.ext`), so one that names no
@@ -83,6 +86,14 @@ extension TerminalContainer {
     /// `text` without a trailing `:line` or `:line:column`, or unchanged when it has none.
     static func droppingLineSuffix(_ text: String) -> String {
         guard let range = text.range(of: #":\d+(:\d+)?$"#, options: .regularExpression) else {
+            return text
+        }
+        return String(text[..<range.lowerBound])
+    }
+
+    /// `text` without trailing `.`, `,`, `;` or `:`, or unchanged when it has none.
+    static func droppingTrailingPunctuation(_ text: String) -> String {
+        guard let range = text.range(of: #"[.,;:]+$"#, options: .regularExpression) else {
             return text
         }
         return String(text[..<range.lowerBound])

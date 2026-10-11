@@ -38,8 +38,9 @@ file’s full path) instead.
 
 A relative path is looked up from the shell’s current folder, and only paths that name an
 existing file or folder get a label. A path followed by a line number (`main.swift:12`) opens the
-file. Hints work in full-screen programs that capture the mouse, too. Scrolling, new output or
-resizing the pane hides the hints and relabels once the screen settles.
+file, and so does a path that ends a sentence (`see ~/notes.txt.`). Hints work in full-screen
+programs that capture the mouse, too. Scrolling, new output or resizing the pane hides the hints
+and relabels once the screen settles.
 
 Turn the feature off with **Settings → Navigation → Keyboard hint navigation**; in a browser tab the
 change applies to pages loaded afterwards, in a terminal right away.

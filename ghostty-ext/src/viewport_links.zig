@@ -8,9 +8,9 @@
 //!   - OSC 8 hyperlinks: runs of cells carrying the same URI, joined across a
 //!     soft wrap. The URI is the link's target, whatever its visible text.
 //!   - Matches of the configured `link` regexes (`link-url` among them) over
-//!     the viewport's text, the way the renderer's `link.Set.renderCellMap`
-//!     scans it. A match overlapping an OSC 8 link, or an earlier match, is
-//!     dropped, since that text already has a link.
+//!     the viewport's text, line by line as `Surface.linkAtPos` searches it.
+//!     A match overlapping an OSC 8 link, or an earlier match, is dropped,
+//!     since that text already has a link.
 //!
 //! Modifiers and mouse capture are ignored: a hint opens the link natively,
 //! so it works in a program that has taken the mouse too.
@@ -87,7 +87,7 @@ pub fn collect(core: *CoreSurface, content_scale_x: f64, content_scale_y: f64) !
         defer taken.deinit(gpa);
 
         if (core.config.link_osc8) try collectOsc8(alloc, screen, cols, rows, &links, &taken);
-        try collectRegex(alloc, gpa, core, screen, cols, &links, &taken);
+        try collectRegex(alloc, gpa, core, screen, cols, rows, &links, &taken);
     }
 
     return .{
@@ -186,25 +186,63 @@ fn extend(link: *Link, x: u32, y: u32, cols: u32, taken: *std.DynamicBitSetUnman
     taken.set(y * cols + x);
 }
 
-/// Matches of the surface's `open` link regexes over the viewport text, which
-/// soft-wrapped rows join into one line. Requires the renderer state mutex.
+/// Matches of the surface's `open` link regexes over the viewport text, one
+/// line at a time — a soft-wrapped run of rows is one line — as
+/// `Surface.linkAtPos` searches. Each search has a fixed backtracking budget
+/// (`StringMap.SearchIterator`) and an overrun ends the iteration silently;
+/// searched as one string, a screenful of link-free prose between two links
+/// exhausts it and every link below is lost. Requires the renderer state
+/// mutex.
 fn collectRegex(
     alloc: Allocator,
     gpa: Allocator,
     core: *CoreSurface,
     screen: *terminal.Screen,
     cols: u32,
+    rows: u32,
     links: *std.ArrayList(Link),
     taken: *std.DynamicBitSetUnmanaged,
 ) !void {
     if (core.config.links.len == 0) return;
-    const tl = screen.pages.getTopLeft(.viewport);
-    const br = screen.pages.getBottomRight(.viewport) orelse return;
+    var y: u32 = 0;
+    while (y < rows) {
+        const first_row = y;
+        while (y + 1 < rows) : (y += 1) {
+            const pin = screen.pages.pin(.{ .viewport = .{ .x = 0, .y = y } }) orelse break;
+            if (!pin.rowAndCell().row.wrap) break;
+        }
+        const last_row = y;
+        y += 1;
+
+        const start = screen.pages.pin(.{ .viewport = .{ .x = 0, .y = first_row } }) orelse continue;
+        const end = screen.pages.pin(.{ .viewport = .{ .x = @intCast(cols - 1), .y = last_row } }) orelse continue;
+        try collectRegexInLine(alloc, gpa, core, screen, cols, start, end, links, taken);
+    }
+}
+
+/// The regex matches in one line, from `start_pin` to `end_pin`.
+fn collectRegexInLine(
+    alloc: Allocator,
+    gpa: Allocator,
+    core: *CoreSurface,
+    screen: *terminal.Screen,
+    cols: u32,
+    start_pin: terminal.Pin,
+    end_pin: terminal.Pin,
+    links: *std.ArrayList(Link),
+    taken: *std.DynamicBitSetUnmanaged,
+) !void {
     const strmap = try screen.selectionStringMap(gpa, .{
-        .sel = terminal.Selection.init(tl, br, false),
+        .sel = terminal.Selection.init(start_pin, end_pin, false),
         .trim = false,
     });
     defer strmap.deinit(gpa);
+
+    // Every branch of the URL regex (`config/url.zig`) needs a `:` (a
+    // scheme) or a `/` (a path), so a line with neither can't match. It's
+    // the only `link` regex, since upstream's `link` option can't be set;
+    // skipping such lines roughly halves the scan of a screen of prose.
+    if (std.mem.indexOfAny(u8, strmap.string, "/:") == null) return;
 
     for (core.config.links) |link| {
         if (link.action != .open) continue;
