@@ -57,7 +57,8 @@ final class TerminalContainer: NSView {
         return pid > 0 && pid <= UInt64(Int32.max) ? pid_t(pid) : nil
     }
 
-    /// The spec used to start (or re-start) this terminal. Set by `launch`.
+    /// The spec used to start (or re-start) this terminal. Set by `launch` and
+    /// `updateLaunchSpec`.
     private var launchSpec: TerminalLaunchSpec?
 
     /// This terminal's resolved theme variant ("light"/"dark"), from its tab's content
@@ -217,6 +218,11 @@ final class TerminalContainer: NSView {
         if spec.command == nil || spec.autorun {
             start()
         }
+    }
+
+    /// Replace the stored spec without touching a live surface — the next `start` uses it.
+    func updateLaunchSpec(_ spec: TerminalLaunchSpec) {
+        launchSpec = spec
     }
 
     /// Create the surface for the stored spec and run its send sequence. Triggered on the

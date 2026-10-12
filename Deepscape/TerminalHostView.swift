@@ -56,6 +56,14 @@ final class TerminalHostView: SurfaceHostView {
         syncCard()
     }
 
+    /// Replace the spec of a running terminal without restarting it — the counterpart of
+    /// `launch` for a live surface. Its next start (the process exiting, or Reload) uses
+    /// `spec`, and a manual command brings the card back on exit instead of restarting.
+    func updateLaunchSpec(_ spec: TerminalLaunchSpec) {
+        manualCommand = spec.autorun ? nil : spec.command
+        terminal.updateLaunchSpec(spec)
+    }
+
     /// Start the waiting manual command — the card's click, double-click, or Enter.
     func run() {
         guard !terminal.hasSurface else { return }

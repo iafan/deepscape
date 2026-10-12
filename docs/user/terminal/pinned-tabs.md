@@ -34,8 +34,12 @@ whenever it exits.
 - **No close button.** A terminal with a command (or a title you gave it) shows no ✕ on hover, so
   a stray click can’t stop your server. **Close Tab** on its menu still closes it.
 - **It remembers where it was.** A restored terminal reopens in the folder its shell was last in —
-  unless it has an initial working directory, which always wins. Editing the directory doesn’t
-  disturb a shell that’s already running.
+  unless it has an initial working directory, which always wins.
+- **Edits apply to the next start.** Changing the command, directory or auto-run of a running
+  terminal leaves whatever it runs alone — if you started `claude` by hand in a shell, you can
+  give the tab the command `claude` without stopping it. The new settings take over when the
+  tab’s shell or command exits, or when you choose **Reload**. A tab waiting at its run card
+  picks them up right away.
 - **Scrollback isn’t restored.** After a relaunch the terminal starts a fresh session; only its
   folder, command and settings come back.
 

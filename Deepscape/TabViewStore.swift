@@ -327,24 +327,27 @@ class TabViewStore {
             }
 
         case .terminal:
-            // A command/autorun change relaunches (a running shell is torn down and
-            // restarted). An initial-directory change affects only new sessions, so it
-            // re-arms the spec when the terminal is still idle (a manual command's run
-            // card, not yet started) and otherwise leaves a running shell untouched.
+            // Command, autorun and initial directory describe how the terminal *starts*, so
+            // an edit never tears down a running one — whatever it runs (a program the user
+            // started by hand) keeps going, and the new spec takes effect on its next start:
+            // its shell or command exiting, or Reload. An idle terminal (a manual command's
+            // run card) has nothing to lose, so it re-launches now: an autorun command
+            // starts, a manual one re-arms the card.
             if let host = reg.views[key] as? TerminalHostView {
-                let relaunch = oldSurface.terminal?.command != surface.terminal?.command
+                guard oldSurface.terminal?.command != surface.terminal?.command
                     || oldSurface.terminal?.autorun != surface.terminal?.autorun
-                let rearmIdle = oldSurface.terminal?.initialDir != surface.terminal?.initialDir
-                    && !host.terminal.hasSurface
-                guard relaunch || rearmIdle else { break }
-                sessionLog("TabViewStore: relaunching terminal surface for \(tab.title)")
-                host.terminal.destroySurface()
-                // Runs now for an interactive shell / autorun command, or waits behind the
-                // run card for a manual one.
-                host.launch(Self.terminalLaunchSpec(surface, projectDir: projectDir))
-                // Only steal focus for a real relaunch; re-arming an idle run card
-                // shouldn't pull focus to the card.
-                if relaunch { focusView(for: key) }
+                    || oldSurface.terminal?.initialDir != surface.terminal?.initialDir else { break }
+                let spec = Self.terminalLaunchSpec(surface, projectDir: projectDir)
+                if host.terminal.hasSurface {
+                    sessionLog("TabViewStore: updated launch spec of running terminal \(tab.title)")
+                    host.updateLaunchSpec(spec)
+                } else {
+                    sessionLog("TabViewStore: relaunching idle terminal \(tab.title)")
+                    host.launch(spec)
+                    // Focus only a terminal that started; re-arming the run card shouldn't
+                    // pull focus to the card.
+                    if host.terminal.hasSurface { focusView(for: key) }
+                }
             }
 
         case .plugin:
