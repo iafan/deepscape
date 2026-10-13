@@ -52,7 +52,8 @@ class FocusGrabberView: NSView {
 /// `isFocused` transitions to true. SwiftUI's `TextField` places the caret at the click
 /// point (or end) on focus; this reaches the window's field editor once focus has settled
 /// and selects its whole contents, so focusing the URL bar highlights the address ready to
-/// be overtyped (matching a browser's address bar).
+/// be overtyped (matching a browser's address bar). A focusing click that drags out a
+/// selection, or a double-click that selects a word, keeps that selection.
 struct SelectAllOnFocus: NSViewRepresentable {
     var isFocused: Bool
     /// Bumping this re-selects the whole contents while the field stays focused (e.g. the
@@ -69,7 +70,7 @@ struct SelectAllOnFocus: NSViewRepresentable {
         let coordinator = context.coordinator
         if selectAllRequest != coordinator.lastRequest {
             coordinator.lastRequest = selectAllRequest
-            if isFocused { coordinator.selectAllWhenSettled(anchor: nsView) }
+            if isFocused { coordinator.selectAllWhenSettled(anchor: nsView, keepingUserSelection: false) }
         }
         // Only act on the rising edge (unfocused → focused), not on every re-render while
         // the field stays focused, so we don't clobber a selection the user is adjusting.
@@ -78,7 +79,7 @@ struct SelectAllOnFocus: NSViewRepresentable {
             return
         }
         coordinator.wasFocused = isFocused
-        coordinator.selectAllWhenSettled(anchor: nsView)
+        coordinator.selectAllWhenSettled(anchor: nsView, keepingUserSelection: true)
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -95,14 +96,19 @@ struct SelectAllOnFocus: NSViewRepresentable {
         /// early. Scheduling in `.default` mode instead does not run until the tracking loop
         /// exits, so our selection is applied last and sticks. For keyboard/programmatic focus
         /// there's no tracking loop and it simply runs on the next default-mode pass.
-        func selectAllWhenSettled(anchor: NSView?) {
+        ///
+        /// `keepingUserSelection` leaves a non-empty selection alone: once the tracking loop
+        /// exits, a plain click has left only a caret, while a drag or a double-click has left
+        /// the range the user chose, which select-all would otherwise replace on mouse-up.
+        func selectAllWhenSettled(anchor: NSView?, keepingUserSelection: Bool) {
             RunLoop.main.perform(inModes: [.default]) {
-                Coordinator.selectAll(in: anchor)
+                Coordinator.selectAll(in: anchor, keepingUserSelection: keepingUserSelection)
             }
         }
 
-        private static func selectAll(in anchor: NSView?) {
+        private static func selectAll(in anchor: NSView?, keepingUserSelection: Bool) {
             guard let editor = anchor?.window?.firstResponder as? NSText else { return }
+            if keepingUserSelection, editor.selectedRange.length > 0 { return }
             editor.selectAll(nil)
         }
     }
