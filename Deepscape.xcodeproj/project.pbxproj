@@ -87,6 +87,7 @@
 				TabBar.swift,
 				TabEditSheet.swift,
 				TabTypeSelectorPane.swift,
+				TabWidthStabilizer.swift,
 				TimeOfDayPicker.swift,
 				Tooltip.swift,
 				"Tooltip+PaneHost.swift",

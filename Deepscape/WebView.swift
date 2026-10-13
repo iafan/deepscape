@@ -689,6 +689,10 @@ enum WebView {
         var onDisplayURLChanged: ((URL?) -> Void)?
         private var titleObservation: NSKeyValueObservation?
         private var urlObservation: NSKeyValueObservation?
+        /// Coalesces the page's title/URL changes into one `onAutoTitle` once they've been quiet
+        /// for half a second, so a redirect chain ("Loading…", "Sign in…", "Redirecting…") relabels
+        /// its tab once, with the title it lands on, instead of flickering through every hop.
+        private let autoTitleDebouncer = Debouncer(delay: 0.5)
 
         /// The URL of the last committed page, captured at `didCommit`. `wkWebView.url` is not
         /// a reliable "where the page is": after a provisional failure it stays pointed at the
@@ -781,7 +785,7 @@ enum WebView {
         func observeAutoTitle() {
             guard let webView = wkWebView else { return }
             titleObservation = webView.observe(\.title, options: [.new]) { [weak self] _, _ in
-                self?.fireAutoTitle()
+                self?.scheduleAutoTitle()
             }
             urlObservation = webView.observe(\.url, options: [.new]) { [weak self] wv, _ in
                 guard let self else { return }
@@ -790,7 +794,7 @@ enum WebView {
                 // any synthetic forward entry is superseded by this actual browser navigation.
                 self.urlStaleAfterProvisionalFailure = false
                 self.pendingForwardURL = nil
-                self.fireAutoTitle()
+                self.scheduleAutoTitle()
                 // Skip about:blank: it's not a real destination, and WKWebView reports it while
                 // the web view is torn down (e.g. on suspend). Feeding it to onLiveURLChanged
                 // would spuriously reveal the URL bar.
@@ -827,6 +831,15 @@ enum WebView {
             return nil
         }
 
+        /// Relays the auto-title once the page has stopped changing it (`autoTitleDebouncer`),
+        /// reading it afresh at that point so the tab gets the title the page settled on.
+        private func scheduleAutoTitle() {
+            autoTitleDebouncer.debounce(key: "autoTitle") { [weak self] in self?.fireAutoTitle() }
+        }
+
+        /// Relays the current auto-title at once — for the initial seed and an explicit re-emit,
+        /// which answer a one-off request rather than a stream of page changes. A debounced relay
+        /// still pending afterwards re-sends the same current title, which applies as a no-op.
         private func fireAutoTitle() {
             guard let title = currentAutoTitle else { return }
             onAutoTitle?(title)

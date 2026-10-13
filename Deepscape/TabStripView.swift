@@ -136,7 +136,7 @@ struct TabStripView: View {
                     let badge: (any TabBar.TabBadge)? = (tab.surface?.app == .browser && tab.surface?.profileKind == .privacy)
                         ? PrivacyBadge() : nil
                     return .init(content: .text(tab.displayTitle), leadingBadge: badge,
-                                 trailingStatuses: mediaStatuses(tab))
+                                 trailingStatuses: mediaStatuses(tab), id: tab.id)
                 },
                 selectedIndex: tabs.firstIndex { $0.id == selectedTabID },
                 highlightBgColor: highlightActive ? theme.color("colors.selectionBg") : nil,

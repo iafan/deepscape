@@ -35,6 +35,10 @@ struct TabBar: View {
         /// close button (e.g. mic/camera/audio activity). Empty for none; multiple show side by
         /// side in order. Clicking one navigates to `surfaceID` (see `TabBar.onStatusClick`).
         var trailingStatuses: [StatusIcon] = []
+        /// A stable identity for the tab (the app passes its `Tab.id`), so per-tab state such
+        /// as a held pill width follows the tab when tabs are reordered or closed. `nil` falls
+        /// back to the tab's position.
+        var id: UUID? = nil
     }
 
     /// A small, clickable status glyph on a tab: an SF Symbol plus the surface a click should
@@ -246,6 +250,26 @@ struct TabBar: View {
             : AnyShape(Capsule())
     }
 
+    /// Holds horizontal pills at a steady width while their status glyphs churn.
+    @StateObject private var widthStabilizer = TabWidthStabilizer()
+
+    /// The key a tab's per-tab state (its held width) is filed under: its `id`, else its index.
+    private static func itemKey(_ item: Item, index: Int) -> AnyHashable {
+        item.id.map(AnyHashable.init) ?? AnyHashable(index)
+    }
+
+    /// What a tab's label shows, which `TabWidthStabilizer` resizes for at once (unlike glyphs).
+    private static func caption(_ item: Item) -> String {
+        switch item.content {
+        case .text(let title): title
+        case .image(let systemName): systemName
+        }
+    }
+
+    private var itemKeys: Set<AnyHashable> {
+        Set(items.enumerated().map { Self.itemKey($1, index: $0) })
+    }
+
     @Namespace private var highlight
     @State private var animationsEnabled = false
 
@@ -274,6 +298,7 @@ struct TabBar: View {
                 let capRadius = pillRadius
                 let closeDiameter = Self.closeButtonDiameter(for: style)
                 let closeMargin = max(capRadius - closeDiameter / 2, 0)
+                let itemKey = Self.itemKey(item, index: index)
                 Button(action: {
                     onSelect(index)
                 }) {
@@ -297,10 +322,15 @@ struct TabBar: View {
                                     } else {
                                         // A horizontal pill hugs its content, so truncate the
                                         // string to the point cap rather than bounding the frame.
+                                        // Within a pill held or animating at another width
+                                        // (`heldTabWidth`) the label is clipped, not re-truncated,
+                                        // while the glyphs and X keep to the trailing cap.
                                         let nsFont = NSFont.systemFont(ofSize: fontSize, weight: .light)
-                                        Text(Self.truncatedToWidth(title, maxWidth: Self.maxHorizontalLabelWidth, font: nsFont))
-                                            .lineLimit(1)
-                                            .fixedSize()
+                                        ClippedTabLabelLayout {
+                                            Text(Self.truncatedToWidth(title, maxWidth: Self.maxHorizontalLabelWidth, font: nsFont))
+                                                .lineLimit(1)
+                                        }
+                                        .clipped()
                                     }
                                 }
                                 .foregroundStyle(labelColor)
@@ -345,6 +375,15 @@ struct TabBar: View {
                     .padding(.trailing, showsClose ? 0 : horizontalPadding)
                     .padding(.vertical, verticalPadding)
                     .frame(maxWidth: axis == .vertical ? .infinity : nil, alignment: .leading)
+                    // A sidebar row is sized by the sidebar, so only a horizontal pill holds its width.
+                    .modifier(HeldTabWidthIf(
+                        enabled: !axisIsVertical,
+                        width: widthStabilizer.heldWidths[itemKey],
+                        caption: Self.caption(item),
+                        onContentChange: { widthStabilizer.reportNaturalWidth($0, caption: $1, for: itemKey) }
+                    ))
+                    // Each tab resizes with its own, distance-timed animation.
+                    .animation(widthStabilizer.resizeAnimations[itemKey], value: widthStabilizer.heldWidths[itemKey])
                     .contentShape(Rectangle())
                     .matchedGeometryEffect(id: index, in: highlight, isSource: true)
                 }
@@ -534,6 +573,12 @@ struct TabBar: View {
         // whatever height the strip is given. Vertical strips size to their width
         // and fill the available height, so they impose no minimum here.
         .frame(minHeight: axisIsVertical ? nil : Self.intrinsicHeight(for: style) + contentInset * 2)
+        // Anywhere over the strip defers pending width settles, so tabs hold still while the
+        // user aims at one (or at its X).
+        .onHover { widthStabilizer.setPointerInside($0) }
+        .onChange(of: itemKeys) { widthStabilizer.retain($1) }
+        // A style switch resizes every tab on purpose; apply it at once instead of holding.
+        .onChange(of: style) { widthStabilizer.reset() }
         .onAppear { DispatchQueue.main.async { animationsEnabled = true } }
     }
 
@@ -670,6 +715,22 @@ struct TabBar: View {
             }
         }
         onBackgroundRightClick?(view, event)
+    }
+}
+
+/// Applies `heldTabWidth` only when `enabled`, so the vertical sidebar keeps its plain layout.
+private struct HeldTabWidthIf: ViewModifier {
+    let enabled: Bool
+    let width: CGFloat?
+    let caption: String
+    let onContentChange: (_ naturalWidth: CGFloat, _ caption: String) -> Void
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.heldTabWidth(width, caption: caption, onContentChange: onContentChange)
+        } else {
+            content
+        }
     }
 }
 
