@@ -253,9 +253,23 @@ struct TabBar: View {
     /// Holds horizontal pills at a steady width while their status glyphs churn.
     @StateObject private var widthStabilizer = TabWidthStabilizer()
 
-    /// The key a tab's per-tab state (its held width) is filed under: its `id`, else its index.
+    /// The key a tab's view identity and per-tab state (its held width) are filed under: its
+    /// `id`, else its index.
     private static func itemKey(_ item: Item, index: Int) -> AnyHashable {
         item.id.map(AnyHashable.init) ?? AnyHashable(index)
+    }
+
+    /// A tab with its position and `itemKey`, so the strip's `ForEach` identifies each tab view
+    /// by the tab rather than its slot. Keyed by slot, closing a tab would hand every later slot
+    /// its right neighbor, and each `HeldWidthLayout` would animate to that neighbor's width.
+    private struct KeyedItem: Identifiable {
+        let index: Int
+        let item: Item
+        let id: AnyHashable
+    }
+
+    private var keyedItems: [KeyedItem] {
+        items.enumerated().map { KeyedItem(index: $0, item: $1, id: Self.itemKey($1, index: $0)) }
     }
 
     /// What a tab's label shows, which `TabWidthStabilizer` resizes for at once (unlike glyphs).
@@ -267,7 +281,7 @@ struct TabBar: View {
     }
 
     private var itemKeys: Set<AnyHashable> {
-        Set(items.enumerated().map { Self.itemKey($1, index: $0) })
+        Set(keyedItems.map(\.id))
     }
 
     @Namespace private var highlight
@@ -279,7 +293,9 @@ struct TabBar: View {
             ? AnyLayout(VStackLayout(spacing: 1))
             : AnyLayout(HStackLayout(spacing: 1))
         let strip = layout {
-            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+            ForEach(keyedItems) { keyed in
+                let index = keyed.index
+                let item = keyed.item
                 let isSelected = index == selectedIndex
                 // A notified tab's body fill is shrunk so the attention ring's inner gap
                 // is a real see-through hole (showing the panel below), not painted over.
@@ -298,7 +314,7 @@ struct TabBar: View {
                 let capRadius = pillRadius
                 let closeDiameter = Self.closeButtonDiameter(for: style)
                 let closeMargin = max(capRadius - closeDiameter / 2, 0)
-                let itemKey = Self.itemKey(item, index: index)
+                let itemKey = keyed.id
                 Button(action: {
                     onSelect(index)
                 }) {
