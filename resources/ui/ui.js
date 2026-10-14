@@ -29,7 +29,9 @@ _styles.textContent = `
 
   /* ds-search */
   ds-search {
-    display: block;
+    display: flex;
+    align-items: center;
+    gap: 12px;
     position: sticky;
     top: 0;
     z-index: 10;
@@ -48,6 +50,7 @@ _styles.textContent = `
     pointer-events: none;
   }
   ds-search .field {
+    flex: 1;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -76,6 +79,24 @@ _styles.textContent = `
     outline: none;
   }
   ds-search input::placeholder { color: var(--deepscape-text-secondary); }
+  ds-search .filter {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    font-size: 12px;
+    color: var(--deepscape-text-secondary);
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+  }
+  /* An inline toggle sits on the text baseline with descender space below it, which lifts it
+     above the field's center line. */
+  ds-search .filter ds-toggle { display: flex; }
+  /* Flex centers a text's line box, whose leading and whole-pixel ascent/descent put the
+     letters a fraction of a pixel off its middle. Trimmed to cap height above and the
+     baseline below, the box is the capitals themselves, so they center on the toggle. */
+  ds-search .filter span { display: block; text-box: trim-both cap alphabetic; }
 
   /* ds-section */
   ds-section { display: flex; flex-direction: column; gap: 10px; }
@@ -612,6 +633,9 @@ function dsSafeHTML(html) {
 class DsSearch extends HTMLElement {
   connectedCallback() {
     if (this._input) return;
+    // Content placed inside the element (e.g. a filter toggle) sits beside the field, in the
+    // same sticky bar, so it stays reachable while the list scrolls.
+    const extras = [...this.childNodes];
     this.innerHTML = `
       <div class="field">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -621,6 +645,7 @@ class DsSearch extends HTMLElement {
         <input type="text" placeholder="Search" autocomplete="off">
       </div>
     `;
+    this.append(...extras);
     this._input = this.querySelector('input');
     this._input.addEventListener('input', () => {
       this.dispatchEvent(new CustomEvent('search', { detail: this._input.value }));

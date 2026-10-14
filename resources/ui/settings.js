@@ -8,7 +8,7 @@
 //   const form = dsRenderSettings(container, schema, {
 //     values,                  // current values by key; a key missing takes its default
 //     onChange(key, value) {}, // each edit, as it happens
-//     search,                  // true adds a search field filtering the rows
+//     search,                  // true adds a search field and a changed-only toggle
 //     showKeys,                // true shows each setting's key under its name
 //   });
 //   form.values                // live values by key
@@ -250,9 +250,38 @@ function dsRenderSettings(container, schema, options = {}) {
     const field = document.createElement('ds-search');
     field.setAttribute('autofocus', '');
     const empty = document.createElement('ds-empty');
-    field.addEventListener('search', (e) => {
-      const visible = _dsFilter(e.detail, rows, sections);
+
+    // "Show changed only" lists the rows that differ from their defaults at the moment it's
+    // switched on, and keeps that list while it stays on, so a row reset to its default stays
+    // in place instead of vanishing mid-review. Switching it off and on again takes a fresh
+    // snapshot.
+    const changedToggle = document.createElement('ds-toggle');
+    const changedFilter = document.createElement('label');
+    changedFilter.className = 'filter';
+    const changedLabel = document.createElement('span');
+    changedLabel.textContent = 'Show changed only';
+    changedFilter.append(changedToggle, changedLabel);
+    field.appendChild(changedFilter);
+
+    let query = '';
+    let changedKeys = null; // the snapshot while the filter is on
+    const applyFilter = () => {
+      const include = changedKeys ? (row) => changedKeys.has(row.setting.key) : undefined;
+      const visible = _dsFilter(query, rows, sections, include);
+      empty.textContent = changedKeys && changedKeys.size === 0
+        ? 'No settings differ from their defaults'
+        : 'No matching settings';
       empty.toggleAttribute('visible', !visible);
+    };
+    field.addEventListener('search', (e) => {
+      query = e.detail;
+      applyFilter();
+    });
+    changedToggle.addEventListener('change', (e) => {
+      changedKeys = e.detail
+        ? new Set(rows.filter((r) => r.el.hasAttribute('modified')).map((r) => r.setting.key))
+        : null;
+      applyFilter();
     });
     container.append(field, list, empty);
   } else {
@@ -273,14 +302,14 @@ function dsRenderSettings(container, schema, options = {}) {
   };
 }
 
-// Shows the rows whose text holds every word of `query` in order, and the sections with any
-// such row. Returns whether any row is shown.
-function _dsFilter(query, rows, sections) {
+// Shows the rows whose text holds every word of `query` in order and that `include` accepts,
+// and the sections with any such row. Returns whether any row is shown.
+function _dsFilter(query, rows, sections, include = () => true) {
   const raw = query.toLowerCase().trim();
   const tokens = raw ? raw.split(/\s+/) : [];
   let anyVisible = false;
   for (const row of rows) {
-    const match = tokens.length === 0 || _dsMatchesTokens(row.searchText, tokens);
+    const match = include(row) && (tokens.length === 0 || _dsMatchesTokens(row.searchText, tokens));
     row.el.toggleAttribute('hidden', !match);
     if (match) anyVisible = true;
   }

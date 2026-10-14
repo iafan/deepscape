@@ -120,7 +120,8 @@ dsEl('div', { class: 'story' },
 - `<ds-button variant="quiet">` — a button labeled by its content.
 - `<ds-save-state>` — a status line. Call `show(text)`, or
   `show(text, { error: true })` to show it in red.
-- `<ds-search>`, `<ds-empty>` — a search field and the "nothing matches" message.
+- `<ds-search>`, `<ds-empty>` — a search field and the "nothing matches" message. Content
+  placed inside `<ds-search>` sits beside the field, in the same sticky bar.
 - `<ds-sticky-header>` — a bar that stays over the top of the page while it scrolls. The
   page's scroll padding follows the bar's height, so anything scrolled into view stops below
   the bar instead of under it: a `<ds-nav-list>`'s selected row, a focused field, a
@@ -186,7 +187,8 @@ Each setting has these fields:
 
 - `values` — the current values by key. A missing key takes its `default`.
 - `onChange(key, value)` — called on every edit.
-- `search: true` — adds a search field that filters the rows.
+- `search: true` — adds a search field that filters the rows, with a **Show changed only**
+  toggle beside it.
 - `showKeys: true` — shows each setting's key under its name.
 
 **Return value.** The call returns:
