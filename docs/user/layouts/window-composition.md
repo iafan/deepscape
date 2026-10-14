@@ -73,8 +73,8 @@ A tab that holds a layout is labeled like any other tab; **Edit…** on it chang
 ## Closing things
 
 - Closing a tab selects the tab to its left.
-- Closing the last tab in a group leaves a New Tab in its place. Closing that New Tab removes the
-  group, and the groups beside it take its space — or closes the window if it was the only group.
+- Closing the last tab in a group removes the group, and the groups beside it take its space — or
+  closes the window if it was the only group.
 - **Close Group** on the group menu closes a group with all its tabs. It isn’t available while the
   window has only one group.
 - A group that is a tab’s whole layout has no groups beside it to take its space. Closing its last
@@ -83,7 +83,8 @@ A tab that holds a layout is labeled like any other tab; **Edit…** on it chang
 A split left with a single group disappears, so splitting a group and then closing the new half
 returns the window to the shape it had before.
 
-To remove a group or close the window as soon as its last tab closes, turn off **Settings → Tab
-Management → Keep the window open on last tab close**.
+To leave a New Tab in the group’s place when its last tab closes, turn on **Settings → Tab
+Management → Keep the window open on last tab close** (off by default). Closing that New Tab then
+removes the group, or closes the window if it was the only group.
 
 Next: [Multiple Windows and Desktops](windows-and-desktops.md)

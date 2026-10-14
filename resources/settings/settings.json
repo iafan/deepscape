@@ -236,7 +236,7 @@
         "name": "Keep the window open on last tab close",
         "description": "When you close the last tab, keep the window open with a fresh New Tab instead of closing the window. Closing that New Tab still closes the window.",
         "control": "toggle",
-        "default": true
+        "default": false
       }
     ]
   },
@@ -666,7 +666,7 @@
         "suffixes": ["light", "dark"],
         "default": [
           "#37352f",
-          "#e6e1dc"
+          "#c6c1bd"
         ]
       },
       {
@@ -797,7 +797,7 @@
         "suffixes": ["light", "dark"],
         "default": [
           "#41a1d9",
-          "#3685b4"
+          "#41a1d9"
         ]
       },
       {

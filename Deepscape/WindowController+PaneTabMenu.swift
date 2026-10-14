@@ -750,10 +750,10 @@ extension WindowController {
         group.tabs.remove(at: index)
         if group.tabs.isEmpty {
             // Closing the last content tab drops back to a fresh New Tab when "keep the window
-            // open on last tab close" is on (the default); that New Tab can then be closed to
-            // close the window. With the setting off — or when closing a New Tab itself, which
-            // never spawns a replacement — the empty group collapses (a split pane) or, if it
-            // was the only pane, the window closes. A group that is a container tab's own pane
+            // open on last tab close" is on; that New Tab can then be closed to close the
+            // window. With the setting off — or when closing a New Tab itself, which never
+            // spawns a replacement — the empty group collapses (a split pane) or, if it was the
+            // only pane, the window closes. A group that is a container tab's own pane
             // always goes through `closeGroup`, which turns that tab into a New Tab — a New Tab
             // inside the group would leave a group level wrapping nothing but the chooser.
             let keepOpen = replacingLastTab && !closing.isNewTab
