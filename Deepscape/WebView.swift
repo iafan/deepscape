@@ -1312,6 +1312,28 @@ enum WebView {
             return true
         }
 
+        /// Errors WebKit reports through the navigation-failure callbacks that aren't failures
+        /// the user should see as an error banner:
+        /// - -999 (`NSURLErrorCancelled`): one navigation superseded another (a link clicked
+        ///   mid-load, back/forward). It also fires for a load cancelled and never replaced (a
+        ///   failed redirect, an aborted auth challenge, a content-rule block).
+        /// - WebKitErrorDomain 102 (`WebKitErrorFrameLoadInterruptedByPolicyChange`): the
+        ///   response was turned into a download, which `DownloadManager` handles.
+        /// - WebKitErrorDomain 204 (`WebKitErrorPlugInWillHandleLoad`): a bare media URL opened
+        ///   as a page, whose `<video>` element fetches the file itself, so WebKit cancels the
+        ///   document's own load of it — often seconds into playback. Its description, "Plug-in
+        ///   handled load", would otherwise replace a playing video with an error banner.
+        private static func isBenignNavigationError(_ error: NSError) -> Bool {
+            switch (error.domain, error.code) {
+            case (NSURLErrorDomain, NSURLErrorCancelled),
+                 ("WebKitErrorDomain", 102),
+                 ("WebKitErrorDomain", 204):
+                return true
+            default:
+                return false
+            }
+        }
+
         private func reportNavigationError(_ error: Error, webView: WKWebView, isProvisional: Bool) {
             let nsError = error as NSError
             let failingURL = nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL
@@ -1322,25 +1344,12 @@ enum WebView {
             if let pending = pendingUpgrade, failingURL == pending.url {
                 cancelUpgradeTimeout()
             }
-            // -999 (NSURLErrorCancelled) fires whenever one navigation supersedes another
-            // (e.g. clicking a link while a page is still loading, or going back/forward),
-            // which is benign — so it never surfaces as a user-visible error banner. But it
-            // ALSO fires when a load is cancelled and never replaced (a redirect that fails,
-            // an aborted auth challenge, or a content-rule block), which looks identical to
-            // "the URL silently didn't load." Log it either way so the cause is diagnosable.
-            if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled {
-                let cancelledURL = (nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.absoluteString
-                    ?? webView.url?.absoluteString ?? "unknown"
-                sessionLog("WebView: navigation cancelled (-999, no error shown) – \(cancelledURL)")
-                return
-            }
-
-            // When a response is turned into a download, WebKit interrupts the frame
-            // load and reports "Frame load interrupted by policy change"
-            // (WebKitErrorDomain 102 / WebKitErrorFrameLoadInterruptedByPolicyChange).
-            // The download is already handled by DownloadManager, so this is benign —
-            // never surface it as an error banner.
-            if nsError.domain == "WebKitErrorDomain" && nsError.code == 102 {
+            // A benign error can still hide a real cause — a -999 also fires for a load cancelled
+            // and never replaced, which looks like "the URL silently didn't load" — so it's
+            // logged even though no banner is shown.
+            if Self.isBenignNavigationError(nsError) {
+                sessionLog("WebView: benign navigation error (\(nsError.domain) \(nsError.code), "
+                    + "no error shown) – \(Self.redactedURL(failingURL))")
                 return
             }
 
@@ -1352,9 +1361,9 @@ enum WebView {
             if isProvisional, fallBackFromUpgrade(failingURL, in: webView, reason: "unreachable") {
                 return
             }
-            // A genuine, surfaced failure (not the benign -999 supersede or a download, both
-            // returned above, nor the HTTPS-upgrade fallback just continued): this navigation is
-            // over without committing, so drop any explicit intent it carried.
+            // A genuine, surfaced failure (not a benign error, returned above, nor the
+            // HTTPS-upgrade fallback just continued): this navigation is over without
+            // committing, so drop any explicit intent it carried.
             clearNavigationIntent()
             let displayURL: String
             let message: String
