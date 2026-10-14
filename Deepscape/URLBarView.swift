@@ -77,8 +77,12 @@ struct URLBarView: View {
     /// Recomputed whenever the text or focus changes; empty when the popup is hidden.
     @State private var suggestions: [URLHistoryEntry] = []
     @State private var selectedIndex: Int?
-    /// Set when Esc reverts `editText`, so the resulting text change doesn't reopen the
-    /// popup on the restored URL (see `revertToCurrentURL`).
+    /// What the user typed, held while the field previews an arrowed-to suggestion's URL in
+    /// its place. The popup stays matched against it, and arrowing back out of the list (or
+    /// Esc) puts it back. Nil while the field shows the user's own text.
+    @State private var typedText: String?
+    /// Set when `editText` is changed programmatically (see `setTextSilently`), so the
+    /// resulting change isn't taken for an edit that re-queries the popup.
     @State private var suppressNextRefresh = false
     /// Bumped to re-select the whole field while it stays focused (see `SelectAllOnFocus`).
     @State private var selectAllRequest = 0
@@ -86,6 +90,9 @@ struct URLBarView: View {
     private let suggestionLimit = 8
     /// The character AppKit reports for Shift-Tab (NSBackTabCharacter).
     private static let backtab = KeyEquivalent("\u{19}")
+    /// Modifiers that turn ↑/↓ into caret movement / selection. Arrow keys also carry
+    /// `.numericPad` and `.function`, so "no modifiers" can't be tested with `isEmpty`.
+    private static let caretModifiers: EventModifiers = [.shift, .option, .command, .control]
 
     var body: some View {
         ObstructionReader { insets in
@@ -113,9 +120,6 @@ struct URLBarView: View {
             return
         }
         suggestions = historyProvider.suggestions(for: query, limit: suggestionLimit)
-        // Keep the highlight in range; default to no highlight so Return submits the typed
-        // text unless the user has explicitly arrowed into the list.
-        if let i = selectedIndex, i >= suggestions.count { selectedIndex = nil }
     }
 
     /// Move the keyboard highlight by `delta`, wrapping through a "nothing selected" state
@@ -129,6 +133,35 @@ struct URLBarView: View {
             let next = i + delta
             selectedIndex = (next < 0 || next >= suggestions.count) ? nil : next
         }
+        previewSelection()
+    }
+
+    /// Show the keyboard-highlighted suggestion's URL in the field, or the user's typed text
+    /// when nothing is highlighted. Only keyboard moves call this — a hover highlights a row
+    /// without touching the text, so passing the mouse over the list doesn't rewrite it.
+    private func previewSelection() {
+        if let i = selectedIndex, suggestions.indices.contains(i) {
+            if typedText == nil { typedText = editText }
+            setTextSilently(suggestions[i].url.absoluteString)
+        } else {
+            restoreTypedText()
+        }
+    }
+
+    /// Put back the text a suggestion preview replaced, if one is showing.
+    private func restoreTypedText() {
+        guard let typedText else { return }
+        self.typedText = nil
+        setTextSilently(typedText)
+    }
+
+    /// Change the field's text without the change counting as an edit (which would re-query
+    /// the popup and drop the highlight). Skips an unchanged value: no change event would fire
+    /// to consume `suppressNextRefresh`, which would then swallow the next real keystroke.
+    private func setTextSilently(_ text: String) {
+        guard editText != text else { return }
+        suppressNextRefresh = true
+        editText = text
     }
 
     /// Forget the highlighted suggestion: remove it from history and drop it from the list,
@@ -138,6 +171,7 @@ struct URLBarView: View {
         onDeleteSuggestion(suggestions[i])
         suggestions.remove(at: i)
         selectedIndex = suggestions.isEmpty ? nil : min(i, suggestions.count - 1)
+        previewSelection()
     }
 
     /// Commit: if a suggestion is highlighted, navigate to it; otherwise submit the typed
@@ -161,13 +195,17 @@ struct URLBarView: View {
         isFocused = false
     }
 
-    /// Esc: discard whatever was typed, restore the page's current URL and highlight it,
-    /// so the user can start over (matching a browser's address bar). The field keeps focus.
-    private func revertToCurrentURL() {
-        if editText != urlString {
-            suppressNextRefresh = true
-            editText = urlString
+    /// Esc: while a suggestion is highlighted, step back out of the list to the typed text
+    /// (the popup stays open). Otherwise discard whatever was typed, restore the page's
+    /// current URL and highlight it, so the user can start over (matching a browser's address
+    /// bar). The field keeps focus.
+    private func handleEscape() {
+        if showSuggestions, selectedIndex != nil {
+            selectedIndex = nil
+            restoreTypedText()
+            return
         }
+        setTextSilently(urlString)
         dismissSuggestions()
         selectAllRequest += 1
     }
@@ -175,6 +213,7 @@ struct URLBarView: View {
     private func dismissSuggestions() {
         suggestions = []
         selectedIndex = nil
+        typedText = nil
     }
 
     /// The bar itself. `leadingInset` clears the traffic lights when this bar sits at the
@@ -226,7 +265,10 @@ struct URLBarView: View {
                         fg: theme.fg,
                         bg: theme.bg,
                         onHover: { selectedIndex = $0 },
-                        onSelect: { choose($0) }
+                        onSelect: { choose($0) },
+                        // A click in the text places the caret or starts a selection, so it
+                        // closes the popup like the caret keys (see the ← / → handler).
+                        onFieldMouseDown: { dismissSuggestions() }
                     )
                 )
                 // Collapse a pasted multi-line value to its first non-empty line so a URL
@@ -242,6 +284,11 @@ struct URLBarView: View {
                     if suppressNextRefresh {
                         suppressNextRefresh = false
                     } else {
+                        // A user edit — including one to a previewed suggestion's URL — makes
+                        // the field's text the query, so there's no typed text to go back to,
+                        // and the highlight is dropped so Return submits what was edited.
+                        typedText = nil
+                        selectedIndex = nil
                         refreshSuggestions()
                     }
                 }
@@ -253,18 +300,27 @@ struct URLBarView: View {
                     if focused { onFocus() } else { dismissSuggestions() }
                 }
                 .onChange(of: focusRequest) { _, _ in isFocused = true }
-                // Keyboard-drive the popup: arrows move the highlight. Esc reverts the field to
-                // the current URL (closing the popup). Return is handled by onSubmit → commit().
-                .onKeyPress(.upArrow) {
+                // Keyboard-drive the popup: plain ↑/↓ move the highlight, previewing its URL in
+                // the field. Esc steps out of the list, or else reverts the field to the current
+                // URL (closing the popup). Return is handled by onSubmit → commit().
+                .onKeyPress(keys: [.upArrow, .downArrow]) { press in
                     guard showSuggestions else { return .ignored }
-                    moveSelection(-1); return .handled
+                    // A modified ↑/↓ (Shift to select, ⌘/⌥ to jump) is caret movement within the
+                    // text, which the popup would otherwise swallow.
+                    guard press.modifiers.isDisjoint(with: Self.caretModifiers) else {
+                        dismissSuggestions(); return .ignored
+                    }
+                    moveSelection(press.key == .upArrow ? -1 : 1); return .handled
                 }
-                .onKeyPress(.downArrow) {
-                    guard showSuggestions else { return .ignored }
-                    moveSelection(1); return .handled
+                // Moving the caret means the user is working on the text itself: close the popup
+                // and let the key move the caret as usual. Once closed, plain ↑/↓ also fall
+                // through, jumping to the start / end of the text.
+                .onKeyPress(keys: [.leftArrow, .rightArrow, .home, .end]) { _ in
+                    if showSuggestions { dismissSuggestions() }
+                    return .ignored
                 }
                 .onKeyPress(.escape) {
-                    revertToCurrentURL(); return .handled
+                    handleEscape(); return .handled
                 }
                 // Shift-Tab can arrive as the backtab character rather than Tab + Shift.
                 .onKeyPress(keys: [.tab, Self.backtab]) { press in
@@ -333,6 +389,8 @@ private struct SuggestionsAnchor: NSViewRepresentable {
     var bg: Color
     var onHover: (Int) -> Void
     var onSelect: (URLHistoryEntry) -> Void
+    /// A mouse-down landed on the field while the popup is showing.
+    var onFieldMouseDown: () -> Void
 
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
@@ -348,6 +406,7 @@ private struct SuggestionsAnchor: NSViewRepresentable {
         c.bg = bg
         c.onHover = onHover
         c.onSelect = onSelect
+        c.onFieldMouseDown = onFieldMouseDown
         // Defer so the field has a settled frame (and window) this render pass.
         DispatchQueue.main.async { c.sync(visible: isVisible) }
     }
@@ -367,9 +426,13 @@ private struct SuggestionsAnchor: NSViewRepresentable {
         var bg: Color = .white
         var onHover: (Int) -> Void = { _ in }
         var onSelect: (URLHistoryEntry) -> Void = { _ in }
+        var onFieldMouseDown: () -> Void = {}
 
         private var panel: NSPanel?
         private var host: NSHostingController<URLSuggestionsView>?
+        /// Watches for mouse-downs on the field while the panel is shown. A local monitor only
+        /// observes the click, leaving caret placement and drag selection to the field editor.
+        private var mouseMonitor: Any?
 
         /// Show + position the panel (rebuilding its content), or hide it.
         func sync(visible: Bool) {
@@ -395,6 +458,26 @@ private struct SuggestionsAnchor: NSViewRepresentable {
                 window.addChildWindow(panel!, ordered: .above)
             }
             panel?.orderFront(nil)
+            installMouseMonitor()
+        }
+
+        private func installMouseMonitor() {
+            guard mouseMonitor == nil else { return }
+            mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+                // The anchor fills the field's background, so its bounds are the field's pill.
+                if let self, let anchor = self.anchor, event.window === anchor.window,
+                   anchor.bounds.contains(anchor.convert(event.locationInWindow, from: nil)) {
+                    // Deferred so the click reaches the field editor before the state change.
+                    DispatchQueue.main.async { self.onFieldMouseDown() }
+                }
+                return event
+            }
+        }
+
+        private func removeMouseMonitor() {
+            guard let mouseMonitor else { return }
+            NSEvent.removeMonitor(mouseMonitor)
+            self.mouseMonitor = nil
         }
 
         private func ensurePanel(parent: NSWindow) -> NSHostingController<URLSuggestionsView> {
@@ -432,6 +515,7 @@ private struct SuggestionsAnchor: NSViewRepresentable {
         }
 
         private func hide() {
+            removeMouseMonitor()
             guard let panel else { return }
             panel.parent?.removeChildWindow(panel)
             panel.orderOut(nil)

@@ -36,7 +36,11 @@ which open over http, since local development servers rarely use TLS.
 
 As you type, the bar suggests pages you’ve visited before. Several words in any order each match
 the start of any part of a page’s address or title, and the pages you visit most rise to the top.
-Use ↑ and ↓ to pick one and Return to go there, or Esc to put the current address back.
+Use ↑ and ↓ to pick one — the bar shows its address while the list stays matched to what you
+typed — and Return to go there. Moving back above the list, or pressing Esc, brings back your
+text; editing a suggestion’s address makes it your new search. With nothing highlighted, Esc
+puts the current address back. Moving the cursor (← →, or ↑ ↓ with ⇧, ⌘ or ⌥) or clicking in the
+text closes the suggestions, so ↑ and ↓ work on the text again.
 Forward-delete (fn-Delete) on a suggestion forgets that page.
 
 History counts only pages you go to yourself — by typing, picking a suggestion, following a link

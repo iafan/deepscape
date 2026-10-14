@@ -27,8 +27,8 @@ navigation and resizing](../layouts/keyboard-navigation.md).
 | Key | Action |
 |---|---|
 | Return | Go to the address, search, or chosen suggestion |
-| ↑ / ↓ | Move through suggestions |
-| Esc | Put the current address back |
+| ↑ / ↓ | Move through suggestions, showing each one’s address |
+| Esc | Leave the suggestions and bring back your text; with none highlighted, put the current address back |
 | fn-Delete | Forget the highlighted suggestion |
 
 ## On a card
