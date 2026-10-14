@@ -53,6 +53,78 @@ function _dsWithPlaceholder(el, s) {
   return el;
 }
 
+// A row's "Default: …" label, read off the schema's `default` so it can't drift from the value
+// a key actually falls back to. Shown in the control's own terms: a picker's option label, a
+// toggle's On/Off, a number with its unit, a color as a swatch beside its hex. Returns null
+// when there's nothing worth stating — no default, an empty one, or a custom control whose
+// value only it knows how to present.
+function _dsDefaultContent(s) {
+  const d = s.default;
+  if (d == null || d === '' || !_dsControls[s.control]) return null;
+  switch (s.control) {
+    case 'toggle':
+      return document.createTextNode(d ? 'On' : 'Off');
+    case 'picker': {
+      const option = (s.options || []).find((o) => o.value === d);
+      return document.createTextNode(option ? option.label : String(d));
+    }
+    case 'integer':
+    case 'number':
+    case 'slider':
+      return document.createTextNode(_dsWithUnit(d, s.unit));
+    case 'color':
+      return _dsSwatch(d);
+    case 'color-pair': {
+      if (!Array.isArray(d)) return null;
+      const [light, dark] = _dsSuffixes(s);
+      const out = document.createDocumentFragment();
+      out.append(_dsSwatch(d[0]), ` ${light}, `, _dsSwatch(d[1]), ` ${dark}`);
+      return out;
+    }
+    default:
+      return document.createTextNode(String(d));
+  }
+}
+
+// A color pair stores its two colors under `<key>.<suffix>`, and is edited as one value.
+function _dsSuffixes(s) {
+  return s.suffixes || ['light', 'dark'];
+}
+
+// The value a setting takes when nothing is stored, in the shape its control edits.
+function _dsDefaultValue(s) {
+  if (s.control !== 'color-pair') return s.default;
+  const d = s.default || [];
+  return { light: d[0], dark: d[1] };
+}
+
+// Whether `value` is the schema's default, compared as the stored strings would be — a
+// picker's "60" against a number 60 is the same choice, and a color's hex ignores case.
+function _dsIsDefault(s, value) {
+  const color = s.control === 'color' || s.control === 'color-pair';
+  const norm = (x) => (color ? String(x ?? '').toLowerCase() : String(x ?? ''));
+  const d = _dsDefaultValue(s);
+  if (s.control === 'color-pair') {
+    return norm(value?.light) === norm(d.light) && norm(value?.dark) === norm(d.dark);
+  }
+  return norm(value) === norm(d);
+}
+
+// A symbol unit hugs its number (95%, 1.5×); a word unit is spaced off it (3 s, 5 GB).
+function _dsWithUnit(value, unit) {
+  if (!unit) return String(value);
+  return /^[%×°]$/.test(unit) ? `${value}${unit}` : `${value} ${unit}`;
+}
+
+function _dsSwatch(color) {
+  const out = document.createDocumentFragment();
+  const chip = document.createElement('span');
+  chip.className = 'swatch';
+  chip.style.background = color;
+  out.append(chip, color);
+  return out;
+}
+
 // A custom control is a custom element: the renderer sets its `setting` (the schema entry)
 // and `value`, and takes each `change` CustomEvent it dispatches as the key's new value. It
 // must be defined first, so those properties reach the element's class rather than shadowing
@@ -69,27 +141,25 @@ function _dsCustomControl(setting) {
 
 function dsRenderSettings(container, schema, options = {}) {
   const { values = {}, onChange = () => {}, search = false, showKeys = false } = options;
-  // The values as edited, so a setting dims its dependents the moment its toggle changes.
+  // The values as edited, so dimming and default labels follow each edit as it happens.
   const live = {};
   const controls = new Map();
   const rows = [];
   const sections = [];
 
-  // A color pair stores its two colors under `<key>.<suffix>`, and is edited as one value.
-  const suffixesOf = (s) => s.suffixes || ['light', 'dark'];
   function valueOf(s) {
-    if (s.control !== 'color-pair') return values[s.key] ?? s.default;
-    const [light, dark] = suffixesOf(s);
-    const defaults = s.default || [];
+    const d = _dsDefaultValue(s);
+    if (s.control !== 'color-pair') return values[s.key] ?? d;
+    const [light, dark] = _dsSuffixes(s);
     return {
-      light: values[`${s.key}.${light}`] ?? defaults[0],
-      dark: values[`${s.key}.${dark}`] ?? defaults[1],
+      light: values[`${s.key}.${light}`] ?? d.light,
+      dark: values[`${s.key}.${dark}`] ?? d.dark,
     };
   }
   function report(s, value) {
     live[s.key] = value;
     if (s.control === 'color-pair') {
-      const [light, dark] = suffixesOf(s);
+      const [light, dark] = _dsSuffixes(s);
       onChange(`${s.key}.${light}`, value.light);
       onChange(`${s.key}.${dark}`, value.dark);
     } else {
@@ -97,11 +167,15 @@ function dsRenderSettings(container, schema, options = {}) {
     }
   }
 
-  // Dim any row whose `dependsOn` prerequisite is currently falsy.
-  function refreshDimming() {
+  // Dim any row whose `dependsOn` prerequisite is currently falsy, and mark a row
+  // `modified` while its value differs from the default, which shows its default label.
+  function refreshRows() {
     for (const row of rows) {
       const dep = row.setting.dependsOn;
       if (dep) row.el.toggleAttribute('dimmed', !live[dep]);
+      if (row.el.defaultContent) {
+        row.el.toggleAttribute('modified', !_dsIsDefault(row.setting, live[row.setting.key]));
+      }
     }
   }
 
@@ -123,6 +197,7 @@ function dsRenderSettings(container, schema, options = {}) {
       const row = document.createElement('ds-row');
       if (setting.name) row.setAttribute('label', setting.name);
       if (setting.description) row.setAttribute('description', setting.description);
+      row.defaultContent = _dsDefaultContent(setting);
       if (showKeys) row.setAttribute('key', setting.key);
       // A full-width control stacks its row's label above it.
       const stacked = setting.layout === 'stacked' || setting.control === 'textarea';
@@ -135,7 +210,16 @@ function dsRenderSettings(container, schema, options = {}) {
       control.addEventListener('change', (e) => {
         if (e.target !== control) return;
         report(setting, e.detail);
-        refreshDimming();
+        refreshRows();
+      });
+
+      // Clicking the row's default label restores the default. It goes through the
+      // control's own `change`, so it's saved and refreshes the row (dimming, label,
+      // notice) exactly as an edit would.
+      row.addEventListener('reset', () => {
+        const value = _dsDefaultValue(setting);
+        control.value = value;
+        control.dispatchEvent(new CustomEvent('change', { detail: value }));
       });
 
       // A picker option may carry a `notice` (safe HTML) shown under the row while that
@@ -174,7 +258,7 @@ function dsRenderSettings(container, schema, options = {}) {
   } else {
     container.append(list);
   }
-  refreshDimming();
+  refreshRows();
 
   return {
     values: live,
@@ -184,7 +268,7 @@ function dsRenderSettings(container, schema, options = {}) {
       if (!control) return;
       control.value = value;
       live[key] = value;
-      refreshDimming();
+      refreshRows();
     },
   };
 }

@@ -48,7 +48,7 @@
       {
         "key": "toolbarStyle",
         "name": "Default style",
-        "description": "The toolbar style used for new windows",
+        "description": "The toolbar style used for new windows.",
         "control": "picker",
         "default": "large",
         "options": [
@@ -135,7 +135,7 @@
       {
         "key": "defaultWindowX",
         "name": "X",
-        "description": "Horizontal position of new windows",
+        "description": "Horizontal position of new windows.",
         "control": "integer",
         "default": 25,
         "unit": "%"
@@ -143,7 +143,7 @@
       {
         "key": "defaultWindowY",
         "name": "Y",
-        "description": "Vertical position of new windows",
+        "description": "Vertical position of new windows.",
         "control": "integer",
         "default": 25,
         "unit": "%"
@@ -151,7 +151,7 @@
       {
         "key": "defaultWindowWidth",
         "name": "Width",
-        "description": "Default width of new windows",
+        "description": "Width of new windows.",
         "control": "integer",
         "default": 50,
         "unit": "%"
@@ -159,7 +159,7 @@
       {
         "key": "defaultWindowHeight",
         "name": "Height",
-        "description": "Default height of new windows",
+        "description": "Height of new windows.",
         "control": "integer",
         "default": 50,
         "unit": "%"
@@ -172,7 +172,7 @@
       {
         "key": "windowInset",
         "name": "Window inset",
-        "description": "Shrinks each positioned window by this many points on all sides, applied to both keyboard-driven window resizing and automatic window arrangements from config files.\nThe default of 1 pt gives flush tiling. Setting to 0 will cause a slight overlap because windows have a 1 pt outline.",
+        "description": "Shrinks each positioned window by this many points on all sides, applied to both keyboard-driven window resizing and automatic window arrangements from config files.\n1 pt gives flush tiling. Setting to 0 will cause a slight overlap because windows have a 1 pt outline.",
         "control": "integer",
         "default": 1,
         "unit": "pt"
@@ -340,7 +340,7 @@
       {
         "key": "terminal.scrollbackLimit",
         "name": "Scrollback limit",
-        "description": "How much history each terminal keeps before dropping its oldest lines. Memory is used only as the history grows. Default: 50 MB. Applies to new terminal tabs only.",
+        "description": "How much history each terminal keeps before dropping its oldest lines. Memory is used only as the history grows. Applies to new terminal tabs only.",
         "control": "picker",
         "default": "50000000",
         "options": [
@@ -361,7 +361,7 @@
       {
         "key": "terminal.trackpadScrollSpeed",
         "name": "Trackpad scroll speed",
-        "description": "How far a terminal scrolls for each trackpad swipe. Default: 1×.",
+        "description": "How far a terminal scrolls for each trackpad swipe.",
         "control": "picker",
         "default": "1",
         "options": [
@@ -386,7 +386,7 @@
       {
         "key": "terminal.wheelScrollSpeed",
         "name": "Mouse wheel scroll speed",
-        "description": "How many lines a terminal scrolls for each notch of a mouse wheel. Default: 3 lines.",
+        "description": "How many lines a terminal scrolls for each notch of a mouse wheel.",
         "control": "picker",
         "default": "3",
         "options": [
@@ -524,7 +524,7 @@
       {
         "key": "terminal.notifyOnCommandFinishAfter",
         "name": "Only for commands running at least",
-        "description": "How long a command must run before its finish is worth a notification. Default: 1 min.",
+        "description": "How long a command must run before its finish is worth a notification.",
         "control": "picker",
         "default": "60",
         "dependsOn": "terminal.notifyOnCommandFinish",
@@ -635,12 +635,12 @@
       {
         "key": "zoomSize",
         "name": "Size",
-        "description": "Percentage of the screen. Default: 95%. Range: 60–100%.",
+        "description": "Size of the detached window as a percentage of the screen, from 60% to 100%.",
         "control": "integer",
         "default": 95,
         "unit": "%",
-        "minValue": 60,
-        "maxValue": 100
+        "min": 60,
+        "max": 100
       }
     ]
   },

@@ -172,7 +172,10 @@ Each setting has these fields:
 - `key` and `control` are required. Built-in controls: `toggle`, `integer`, `number`,
   `slider`, `picker`, `text`, `textarea`, `color`, `color-pair`.
 - `name`, `description` and `default` are optional. A description may use simple HTML:
-  links, emphasis, code, lists.
+  links, emphasis, code, lists. While a built-in control's value differs from its `default`,
+  its row shows a “Default: On” label (a picker's option label, a number with its unit) beside
+  the key; clicking it restores the default. A description doesn't repeat the default, and
+  ends with a period.
 - `options` lists a picker's choices. An option's `notice` is shown under the row while
   that option is selected.
 - `min`, `max`, `step`, `unit` and `placeholder` apply to the matching controls.

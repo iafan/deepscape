@@ -7,7 +7,8 @@ colors, fonts — can be adjusted, or for tab bars and window buttons, hidden en
 Options come in two kinds:
 
 - **App-wide options** are in **Settings** (⌘,). Settings is a single page with a search field at
-  the top: type part of a setting’s name to find it. Changes apply as soon as you make them.
+  the top: type part of a setting’s name to find it. Changes apply as soon as you make them. A
+  changed setting shows its default in a **Default:** label; click the label to restore it.
 - **Per-window and per-tab options** are in context menus — right-click a window’s top edge, a
   tab bar or a tab. They apply to that one window or tab.
 

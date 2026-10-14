@@ -134,6 +134,35 @@ _styles.textContent = `
     white-space: pre-line;
   }
   ds-row > .notice[hidden] { display: none; }
+  ds-row .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+  ds-row .default {
+    font-size: 10px;
+    line-height: 1.4;
+    color: var(--deepscape-text-secondary);
+    padding: 0 5px;
+    border: 1px solid color-mix(in srgb, var(--deepscape-bg) 80%, var(--deepscape-fg));
+    border-radius: 4px;
+    background: none;
+    font-family: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  ds-row .default:hover {
+    color: var(--deepscape-fg);
+    border-color: color-mix(in srgb, var(--deepscape-bg) 55%, var(--deepscape-fg));
+  }
+  ds-row:not([modified]) .default { display: none; }
+  /* A meta line holding only the hidden default would still take the info column's gap. */
+  ds-row:not([modified]) .meta:not(:has(.key)) { display: none; }
+  ds-row .default .swatch {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin-right: 3px;
+    border-radius: 50%;
+    outline: 1px solid color-mix(in srgb, var(--deepscape-bg) 70%, var(--deepscape-fg));
+    vertical-align: -1px;
+  }
   ds-row .key { font-family: var(--deepscape-font-mono); font-size: 10px; color: var(--deepscape-text-secondary); opacity: 0.6; }
   ds-row > .control { flex-shrink: 0; }
 
@@ -667,11 +696,31 @@ class DsRow extends HTMLElement {
         info.appendChild(descEl);
       }
 
-      if (keyText) {
-        const key = document.createElement('div');
-        key.className = 'key';
-        key.textContent = keyText;
-        info.appendChild(key);
+      // The key and the default share a line under the description. The default label shows
+      // only while the row is `modified` (its value differs from the default), so an
+      // untouched setting stays uncluttered. `defaultContent` is a node, not an attribute,
+      // since a color default carries a styled swatch that dsSafeHTML would strip (see
+      // `_dsDefaultContent` in settings.js).
+      if (keyText || this.defaultContent) {
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        if (keyText) {
+          const key = document.createElement('span');
+          key.className = 'key';
+          key.textContent = keyText;
+          meta.appendChild(key);
+        }
+        if (this.defaultContent) {
+          // A click asks the owner to restore the default (`dsRenderSettings` handles it).
+          const def = document.createElement('button');
+          def.type = 'button';
+          def.className = 'default';
+          def.title = 'Reset to default';
+          def.append('Default: ', this.defaultContent);
+          def.addEventListener('click', () => this.dispatchEvent(new CustomEvent('reset')));
+          meta.appendChild(def);
+        }
+        info.appendChild(meta);
       }
       this.appendChild(info);
     }
