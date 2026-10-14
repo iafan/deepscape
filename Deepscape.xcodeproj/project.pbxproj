@@ -86,6 +86,7 @@
 				StartPane.swift,
 				TabBar.swift,
 				TabEditSheet.swift,
+				TabPresenceAnimator.swift,
 				TabTypeSelectorPane.swift,
 				TabWidthStabilizer.swift,
 				TimeOfDayPicker.swift,

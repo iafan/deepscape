@@ -253,23 +253,23 @@ struct TabBar: View {
     /// Holds horizontal pills at a steady width while their status glyphs churn.
     @StateObject private var widthStabilizer = TabWidthStabilizer()
 
+    /// Grows new pills in from zero width and keeps closed ones in the strip while they collapse.
+    @StateObject private var presenceAnimator = TabPresenceAnimator()
+
     /// The key a tab's view identity and per-tab state (its held width) are filed under: its
     /// `id`, else its index.
-    private static func itemKey(_ item: Item, index: Int) -> AnyHashable {
+    static func itemKey(_ item: Item, index: Int) -> AnyHashable {
         item.id.map(AnyHashable.init) ?? AnyHashable(index)
     }
 
-    /// A tab with its position and `itemKey`, so the strip's `ForEach` identifies each tab view
-    /// by the tab rather than its slot. Keyed by slot, closing a tab would hand every later slot
+    /// The live tabs keyed by `itemKey`, so the strip's `ForEach` identifies each tab view by
+    /// the tab rather than its slot. Keyed by slot, closing a tab would hand every later slot
     /// its right neighbor, and each `HeldWidthLayout` would animate to that neighbor's width.
-    private struct KeyedItem: Identifiable {
-        let index: Int
-        let item: Item
-        let id: AnyHashable
-    }
-
-    private var keyedItems: [KeyedItem] {
-        items.enumerated().map { KeyedItem(index: $0, item: $1, id: Self.itemKey($1, index: $0)) }
+    private var liveEntries: [TabStripEntry] {
+        items.enumerated().map {
+            TabStripEntry(id: Self.itemKey($1, index: $0), item: $1, index: $0,
+                          closeable: closeableTabs.contains($0))
+        }
     }
 
     /// What a tab's label shows, which `TabWidthStabilizer` resizes for at once (unlike glyphs).
@@ -280,10 +280,6 @@ struct TabBar: View {
         }
     }
 
-    private var itemKeys: Set<AnyHashable> {
-        Set(keyedItems.map(\.id))
-    }
-
     @Namespace private var highlight
     @State private var animationsEnabled = false
 
@@ -292,10 +288,12 @@ struct TabBar: View {
         let layout = axisIsVertical
             ? AnyLayout(VStackLayout(spacing: 1))
             : AnyLayout(HStackLayout(spacing: 1))
+        let entries = presenceAnimator.entries(for: liveEntries, animated: !axisIsVertical)
         let strip = layout {
-            ForEach(keyedItems) { keyed in
-                let index = keyed.index
-                let item = keyed.item
+            ForEach(entries) { entry in
+                // A closing tab has no index; -1 matches no selection, highlight, or hover.
+                let index = entry.index ?? -1
+                let item = entry.item
                 let isSelected = index == selectedIndex
                 // A notified tab's body fill is shrunk so the attention ring's inner gap
                 // is a real see-through hole (showing the panel below), not painted over.
@@ -303,8 +301,8 @@ struct TabBar: View {
                 let tabFg: Color = isSelected
                     ? (activeButtonTextColor ?? highlightFgColor ?? headingColor)
                     : (inactiveButtonTextColor ?? fgColor.opacity(0.7))
-                let showsClose = onClose != nil && closeableTabs.contains(index)
-                let labelColor = tintCloseableTabs && closeableTabs.contains(index) && !isSelected
+                let showsClose = onClose != nil && entry.closeable
+                let labelColor = tintCloseableTabs && entry.closeable && !isSelected
                     ? tabFg.mix(with: selectionColor, by: 0.5)
                     : tabFg
                 // Concentric with the pill's trailing cap: the round X shares the cap's
@@ -314,7 +312,7 @@ struct TabBar: View {
                 let capRadius = pillRadius
                 let closeDiameter = Self.closeButtonDiameter(for: style)
                 let closeMargin = max(capRadius - closeDiameter / 2, 0)
-                let itemKey = keyed.id
+                let itemKey = entry.id
                 Button(action: {
                     onSelect(index)
                 }) {
@@ -401,7 +399,7 @@ struct TabBar: View {
                     // Each tab resizes with its own, distance-timed animation.
                     .animation(widthStabilizer.resizeAnimations[itemKey], value: widthStabilizer.heldWidths[itemKey])
                     .contentShape(Rectangle())
-                    .matchedGeometryEffect(id: index, in: highlight, isSource: true)
+                    .matchedGeometryEffect(id: itemKey, in: highlight, isSource: true)
                 }
                 .buttonStyle(.plain)
                 .onHover { inside in
@@ -440,10 +438,12 @@ struct TabBar: View {
                         }
                     }
                 }
+                .modifier(TabPresenceModifier(closing: entry.isClosing, fraction: entry.collapsed ? 0 : 1))
             }
         }
         .background {
-            if let selectedIndex {
+            if let selectedIndex, items.indices.contains(selectedIndex) {
+                let selectedKey = Self.itemKey(items[selectedIndex], index: selectedIndex)
                 // An explicit override wins; otherwise the focused-highlight color, then
                 // the neutral fallback pill. When the selected tab is also notified, the
                 // pill is inset (padding before the geometry effect) so it shrinks within
@@ -451,8 +451,10 @@ struct TabBar: View {
                 let inset: CGFloat = highlightedTabs.contains(selectedIndex) ? Self.notificationBodyInset : 0
                 Capsule().fill(activeButtonBackgroundColor ?? highlightBgColor ?? fgColor.opacity(0.3))
                     .padding(inset)
-                    .matchedGeometryEffect(id: selectedIndex, in: highlight, isSource: false)
-                    .animation(animationsEnabled && animateSelection ? .spring(response: 0.15, dampingFraction: 0.75) : .none, value: selectedIndex)
+                    // Matched by tab, not slot: a tab closing ahead of the selection shifts its
+                    // index, yet the pill stays on it as it slides over.
+                    .matchedGeometryEffect(id: selectedKey, in: highlight, isSource: false)
+                    .animation(animationsEnabled && animateSelection ? .spring(response: 0.15, dampingFraction: 0.75) : .none, value: selectedKey)
             }
         }
         .padding(panelPadding)
@@ -592,7 +594,8 @@ struct TabBar: View {
         // Anywhere over the strip defers pending width settles, so tabs hold still while the
         // user aims at one (or at its X).
         .onHover { widthStabilizer.setPointerInside($0) }
-        .onChange(of: itemKeys) { widthStabilizer.retain($1) }
+        // Closing tabs included, so a collapsing pill keeps its held width.
+        .onChange(of: Set(entries.map(\.id))) { widthStabilizer.retain($1) }
         // A style switch resizes every tab on purpose; apply it at once instead of holding.
         .onChange(of: style) { widthStabilizer.reset() }
         .onAppear { DispatchQueue.main.async { animationsEnabled = true } }
@@ -750,7 +753,7 @@ private struct HeldTabWidthIf: ViewModifier {
     }
 }
 
-private struct TabFramePreference: PreferenceKey {
+struct TabFramePreference: PreferenceKey {
     static var defaultValue: [Int: CGRect] = [:]
     static func reduce(value: inout [Int: CGRect], nextValue: () -> [Int: CGRect]) {
         value.merge(nextValue(), uniquingKeysWith: { $1 })
@@ -761,7 +764,7 @@ private struct TabFramePreference: PreferenceKey {
 /// the close (X) and each status icon — publish so the drag overlay punches them out and their
 /// clicks fall through. A flat list of `DragStripCutout`s: each cutout carries its own shape, so
 /// the overlay only asks "is this point in a cutout", not which button it belongs to.
-private struct TabButtonCutoutPreference: PreferenceKey {
+struct TabButtonCutoutPreference: PreferenceKey {
     static var defaultValue: [DragStripCutout] = []
     static func reduce(value: inout [DragStripCutout], nextValue: () -> [DragStripCutout]) {
         value.append(contentsOf: nextValue())
