@@ -151,15 +151,22 @@ final class AppLayoutHistory: ObservableObject {
     }
 
     /// The "soft" state undo restores but that isn't itself an undoable edit: per-window
-    /// active pane + selected tabs + frame, front-to-back order, and the key window.
+    /// active pane + selected tabs + frame, auto-managed tab titles, front-to-back order, and
+    /// the key window. The titles keep the baseline current as pages relabel their tabs (which
+    /// `treeSignature` leaves out), so a tab restored by undo — its live page reused, with no
+    /// title change to relabel it — comes back with its latest title.
     private func softKey() -> String {
         let controllers = persistableControllers()
         let per = controllers.map { controller -> String in
-            let sels = controller.rootPane.allGroups
+            let groups = controller.rootPane.allGroups
+            let sels = groups
                 .map { "\($0.id.uuidString):\($0.selectedTabID?.uuidString ?? "-")" }
                 .joined(separator: ",")
+            let autoTitles = groups
+                .flatMap { $0.tabs.filter(\.autoTitle).map { "\($0.id.uuidString)=\($0.title)" } }
+                .joined(separator: ",")
             let frame = controller.window.map { NSStringFromRect($0.frame) } ?? ""
-            return "\(controller.windowID.uuidString)@\(controller.activeGroupID.uuidString);\(sels);\(frame)"
+            return "\(controller.windowID.uuidString)@\(controller.activeGroupID.uuidString);\(sels);\(autoTitles);\(frame)"
         }.joined(separator: "|")
         let keyID = controllers.first { $0.window === NSApp.keyWindow }?.windowID.uuidString ?? "-"
         return "\(per)!key=\(keyID)"

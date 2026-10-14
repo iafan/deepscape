@@ -689,6 +689,7 @@ enum WebView {
         var onDisplayURLChanged: ((URL?) -> Void)?
         private var titleObservation: NSKeyValueObservation?
         private var urlObservation: NSKeyValueObservation?
+        private var loadingObservation: NSKeyValueObservation?
         /// Coalesces the page's title/URL changes into one `onAutoTitle` once they've been quiet
         /// for half a second, so a redirect chain ("Loading…", "Sign in…", "Redirecting…") relabels
         /// its tab once, with the title it lands on, instead of flickering through every hop.
@@ -787,6 +788,11 @@ enum WebView {
             titleObservation = webView.observe(\.title, options: [.new]) { [weak self] _, _ in
                 self?.scheduleAutoTitle()
             }
+            // A page that finishes loading without a title is labeled by its URL only then (see
+            // `currentAutoTitle`), with no title or URL change to announce it.
+            loadingObservation = webView.observe(\.isLoading, options: [.new]) { [weak self] _, _ in
+                self?.scheduleAutoTitle()
+            }
             urlObservation = webView.observe(\.url, options: [.new]) { [weak self] wv, _ in
                 guard let self else { return }
                 // A real url change means `url` is current again (e.g. a same-document/pushState
@@ -822,12 +828,14 @@ enum WebView {
 
         /// The auto-title the page currently yields: its title, or the URL sans scheme. An app
         /// page yields only a real title — its URL is the app's loopback address, which means
-        /// nothing to the user — so an untitled one keeps the app's name. nil when there is no
-        /// web view / title yet.
+        /// nothing to the user — so an untitled one keeps the app's name. The URL stands in only
+        /// once loading stops: a loading page's title is still on its way, and the tab keeps the
+        /// label it has meanwhile (a restored tab's remembered title, a new tab's host) rather
+        /// than flashing to the address and back. nil when there is no web view / title yet.
         var currentAutoTitle: String? {
             guard let webView = wkWebView else { return nil }
             if let pageTitle = webView.title, !pageTitle.isEmpty { return pageTitle }
-            if !isAppPage, let url = webView.url { return Coordinator.titleSansScheme(url) }
+            if !isAppPage, !webView.isLoading, let url = webView.url { return Coordinator.titleSansScheme(url) }
             return nil
         }
 
