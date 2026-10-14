@@ -43,7 +43,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		6B33B14C2F3EDB2A00B4C3D8 /* Deepscape.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Deepscape.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		6B33B14C2F3EDB2A00B4C3D8 /* Deepscape-Debug.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Deepscape-Debug.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		6B33B1A02F3EDB2A00B4C3D8 /* ds */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = ds; sourceTree = BUILT_PRODUCTS_DIR; };
 		6BDE5C012F41000100B4C3D8 /* DeepscapePreview.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DeepscapePreview.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		6BEA68C72F5567A3007EB165 /* DeepscapeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DeepscapeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -68,14 +68,14 @@
 				BuildDescriptor.swift,
 				BuildInfo.swift,
 				CloseButton.swift,
+				Debouncer.swift,
 				DragStripCutout.swift,
 				ExternalLinkSheet.swift,
 				FindBar.swift,
 				FocusGrabber.swift,
-				Debouncer.swift,
 				FSEventWatcher.swift,
-				HintBadgeView.swift,
 				HintBadgesView.swift,
+				HintBadgeView.swift,
 				MessageSheet.swift,
 				NoticePanel.swift,
 				PathField.swift,
@@ -183,7 +183,7 @@
 		6B33B14D2F3EDB2A00B4C3D8 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				6B33B14C2F3EDB2A00B4C3D8 /* Deepscape.app */,
+				6B33B14C2F3EDB2A00B4C3D8 /* Deepscape-Debug.app */,
 				6BDE5C012F41000100B4C3D8 /* DeepscapePreview.app */,
 				6B33B1A02F3EDB2A00B4C3D8 /* ds */,
 				6BEA68C72F5567A3007EB165 /* DeepscapeTests.xctest */,
@@ -216,7 +216,7 @@
 			packageProductDependencies = (
 			);
 			productName = Deepscape;
-			productReference = 6B33B14C2F3EDB2A00B4C3D8 /* Deepscape.app */;
+			productReference = 6B33B14C2F3EDB2A00B4C3D8 /* Deepscape-Debug.app */;
 			productType = "com.apple.product-type.application";
 		};
 		6B33B1A12F3EDB2A00B4C3D8 /* ds */ = {

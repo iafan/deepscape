@@ -43,6 +43,7 @@ class AppSettings {
     let tabFocusesLinks = Setting(key: "tabFocusesLinks")
     let tabCyclesWithinTab = Setting(key: "tabCyclesWithinTab")
     let keyboardHintNavigation = Setting(key: "keyboardHintNavigation")
+    let searchEnginePrefix = Setting(key: "searchEngine.prefix")
     let silentRedirectPatterns = Setting(key: "silentRedirect.patterns")
     let silentRedirectAbortPatterns = Setting(key: "silentRedirect.abortPatterns")
     let silentRedirectTimeout = Setting(key: "silentRedirect.timeout")

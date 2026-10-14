@@ -64,18 +64,9 @@ enum InputResolver {
     }
 
     private static func search(_ query: String) -> Resolution? {
-        guard let encoded = query.addingPercentEncoding(withAllowedCharacters: queryValueAllowed),
-              let url = URL(string: "https://duckduckgo.com/?q=\(encoded)") else { return nil }
+        guard let url = SearchEngine.searchURL(for: query) else { return nil }
         return Resolution(url: url, defaultTitle: "Search: \(query)")
     }
-
-    /// Characters a query value carries literally. `&`, `=` and `+` are legal in a query but
-    /// delimit it, so a search for `c++ & rust` would reach the engine as `c  `.
-    private static let queryValueAllowed: CharacterSet = {
-        var allowed = CharacterSet.urlQueryAllowed
-        allowed.remove(charactersIn: "&=+")
-        return allowed
-    }()
 
     /// Schemes the WHATWG URL standard parses as "special" (file is resolved separately).
     private static let specialSchemes: Set<String> = ["http", "https", "ws", "wss", "ftp"]

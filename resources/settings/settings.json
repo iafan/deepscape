@@ -256,6 +256,13 @@
     "name": "Browser",
     "settings": [
       {
+        "key": "searchEngine.prefix",
+        "name": "Search engine",
+        "description": "The address searches typed into the URL bar go to — the search text is URL-encoded and added to the end.",
+        "control": "text",
+        "default": "https://duckduckgo.com/?q="
+      },
+      {
         "key": "enableAdblock",
         "name": "Block ads and trackers",
         "description": "Filter ads, trackers, and cosmetic clutter in browser tabs using built-in filter lists. Changing this shows a \"reload to apply\" notice on open tabs rather than reloading them.",

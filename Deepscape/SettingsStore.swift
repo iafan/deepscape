@@ -63,6 +63,12 @@ class SettingsStore {
         return defaults[key] as? String ?? ""
     }
 
+    /// The schema default for `key`, ignoring what's stored — the fallback for a setting whose
+    /// stored value is blank or unusable.
+    func defaultString(forKey key: String) -> String {
+        defaults[key] as? String ?? ""
+    }
+
     // MARK: - Write
 
     func set(_ value: Any, forKey key: String) {

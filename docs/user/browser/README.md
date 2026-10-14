@@ -31,8 +31,10 @@ gets a **Home** button (see [Pinned tabs](pinned-tabs.md)). Option-click reload 
 the cache.
 
 Type an address or a search and press Return. Text that isn’t an address is searched with
-DuckDuckGo. Addresses without a scheme open over https — except `localhost` and IP addresses,
-which open over http, since local development servers rarely use TLS.
+DuckDuckGo, or the engine set in **Settings → Browser → Search engine**: the address the search
+text is added to the end of, such as `https://www.google.com/search?q=`. Addresses without a
+scheme open over https — except `localhost` and IP addresses, which open over http, since local
+development servers rarely use TLS.
 
 As you type, the bar suggests pages you’ve visited before. Several words in any order each match
 the start of any part of a page’s address or title, and the pages you visit most rise to the top.

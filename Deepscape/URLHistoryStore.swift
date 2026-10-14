@@ -112,11 +112,7 @@ final class URLHistoryStore: URLHistoryProviding, URLHistoryRecording {
         guard LinkRouter.isWebScheme(url) || url.scheme?.lowercased() == "file" else {
             return false
         }
-        if let host = url.host?.lowercased(), host.contains("duckduckgo.com"),
-           url.query?.contains("q=") == true {
-            return false
-        }
-        return true
+        return !SearchEngine.isResultsPage(url)
     }
 
     // MARK: - Persistence
