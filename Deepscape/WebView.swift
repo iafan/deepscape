@@ -411,6 +411,9 @@ enum WebView {
         /// provisional failure `webView.url` is nil or still the previous page, so
         /// `webView.reload()` cannot recover the failing URL on its own.
         let failingURL: URL?
+        /// The rejected server trust when the failure is an invalid certificate, which the
+        /// user can accept to load the page anyway (see `CertificateExceptions`).
+        var certificateTrust: SecTrust? = nil
     }
 
     class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
@@ -996,8 +999,17 @@ enum WebView {
                         completionHandler(disposition, credential)
                     }
                 )
+            case NSURLAuthenticationMethodServerTrust:
+                // A certificate the user accepted on the error page ("Continue Anyway") is
+                // trusted as-is; anything else gets WebKit's normal validation.
+                if let trust = space.serverTrust,
+                   CertificateExceptions.shared.isAccepted(trust, host: space.host, port: space.port) {
+                    completionHandler(.useCredential, URLCredential(trust: trust))
+                } else {
+                    completionHandler(.performDefaultHandling, nil)
+                }
             default:
-                // Server trust and other methods use WebKit's default handling.
+                // Other methods (client certificates, …) use WebKit's default handling.
                 completionHandler(.performDefaultHandling, nil)
             }
         }
@@ -1390,7 +1402,9 @@ enum WebView {
             // though the previously-committed page is what's shown; mark it stale so displayURL
             // falls back to `committedURL` once this error is dismissed.
             urlStaleAfterProvisionalFailure = isProvisional
-            navigationError = NavigationError(message: message, detail: displayURL, isProvisional: isProvisional, failingURL: failingURL)
+            navigationError = NavigationError(message: message, detail: displayURL, isProvisional: isProvisional,
+                                              failingURL: failingURL,
+                                              certificateTrust: CertificateExceptions.overridableTrust(in: nsError))
         }
     }
 }

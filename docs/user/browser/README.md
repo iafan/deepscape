@@ -36,6 +36,11 @@ text is added to the end of, such as `https://www.google.com/search?q=`. Address
 scheme open over https — except `localhost` and IP addresses, which open over http, since local
 development servers rarely use TLS.
 
+A site whose certificate can’t be verified — self-signed, expired, or issued for another name, as
+on many routers and home servers — shows an error with **Continue Anyway**. Choosing it trusts that
+exact certificate for that address until Deepscape quits; if the site later presents a different
+certificate, the error comes back.
+
 As you type, the bar suggests pages you’ve visited before. Several words in any order each match
 the start of any part of a page’s address or title, and the pages you visit most rise to the top.
 Use ↑ and ↓ to pick one — the bar shows its address while the list stays matched to what you

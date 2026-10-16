@@ -79,6 +79,16 @@ extension WebView.Coordinator {
     @discardableResult
     func reload() -> Bool { reload(fromOrigin: false) }
 
+    /// Trust the certificate the failed load was rejected for and retry it ("Continue Anyway").
+    func acceptCertificateAndRetry() {
+        guard let trust = navigationError?.certificateTrust, let url = navigationError?.failingURL,
+              let host = url.host() else { return }
+        let port = url.port ?? 443
+        sessionLog("WebView: certificate accepted for \(host):\(port)")
+        CertificateExceptions.shared.accept(trust, host: host, port: port)
+        reload()
+    }
+
     /// Reload bypassing the cache (Safari's "Reload From Origin"): re-fetch the main document
     /// and every subresource from the network, ignoring cached validators.
     @discardableResult

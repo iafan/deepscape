@@ -198,12 +198,20 @@ class WebViewContainer: NSView {
 
         var buttons: [PlaceholderButton] = []
 
-        // Reload retries the failing URL directly (see Coordinator.reload), which clears the
-        // error and, on success, dismisses this overlay. reload() raises onRetryStarted, which
-        // keeps the web view hidden through the retry so the stale page doesn't flash.
-        buttons.append(PlaceholderButton(title: "Reload") { [weak self] in
-            self?.coordinator?.reload()
-        })
+        if error.certificateTrust != nil {
+            // An invalid certificate fails the same way on every retry, so Reload is replaced by
+            // trusting it and retrying (see Coordinator.acceptCertificateAndRetry).
+            buttons.append(PlaceholderButton(title: "Continue Anyway") { [weak self] in
+                self?.coordinator?.acceptCertificateAndRetry()
+            })
+        } else {
+            // Reload retries the failing URL directly (see Coordinator.reload), which clears the
+            // error and, on success, dismisses this overlay. reload() raises onRetryStarted, which
+            // keeps the web view hidden through the retry so the stale page doesn't flash.
+            buttons.append(PlaceholderButton(title: "Reload") { [weak self] in
+                self?.coordinator?.reload()
+            })
+        }
 
         // "Go Back" here shares the URL bar's back semantics (see Coordinator.navigateBack):
         // a provisional failure never committed, so back dismisses the error to reveal the page
