@@ -110,31 +110,36 @@ extension WindowController {
         return newGroup
     }
 
-    /// The single-tab group that `wrapGroup`'s "Wrap in Group" inserts around a container
-    /// `content` (a whole group). The wrapper leaf takes the default container title —
-    /// unlike `wrapTab`, which wraps a bare surface and moves that surface's own label down
-    /// to the leaf.
+    /// The single-tab group that "Wrap in Group" inserts around a container `content` (a
+    /// group or a split) — by `wrapGroup`, and by `wrapTab` for a tab holding a layout. The
+    /// wrapper leaf takes the default container title; a wrapped bare surface instead moves
+    /// its own label down to the leaf.
     private func groupWrapper(around content: PaneNode) -> TabGroup {
         TabGroup(tabs: [Tab(title: PaneBuilder.defaultContainerTitle, pane: content)])
     }
 
-    /// Wrap a tab's single surface into a nested group holding one tab, giving the tab its
-    /// own inner tab bar so more tabs can be added inside it. The surface (with its stable
-    /// id) moves live into the wrapper's leaf tab — the store keys the view by surface id,
-    /// so nothing reloads. Only meaningful for a surface tab. The tab-menu twin of
-    /// `wrapGroup`; both wrap their target in a new single-tab "Group".
+    /// Wrap a tab's content into a nested group holding one tab, giving the tab its own
+    /// inner tab bar so more tabs can be added inside it. A surface (with its stable id) or
+    /// a layout moves live into the wrapper's leaf tab — the store keys views by surface id,
+    /// so nothing reloads. The tab-menu twin of `wrapGroup`; both wrap their target in a new
+    /// single-tab "Group".
     func wrapTab(id tabID: UUID, in group: TabGroup) {
-        guard let index = group.tabs.firstIndex(where: { $0.id == tabID }),
-              case .surface = group.tabs[index].pane else { return }
+        guard let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
         let tab = group.tabs[index]
 
-        // The inner leaf holds the surface, so it takes the surface's own state with it
-        // (its label, URL bar, suspension) and the outer tab becomes the container holding
-        // the group. Mirrors `splitTab`, where child A adopts the surface.
-        let inner = TabGroup(tabs: [Tab(carryingSurfaceOf: tab)])
-        group.tabs[index].becomeContainer(of: .group(inner))
+        if case .surface = tab.pane {
+            // The inner leaf holds the surface, so it takes the surface's own state with it
+            // (its label, URL bar, suspension) and the outer tab becomes the container holding
+            // the group. Mirrors `splitTab`, where child A adopts the surface.
+            let inner = TabGroup(tabs: [Tab(carryingSurfaceOf: tab)])
+            group.tabs[index].becomeContainer(of: .group(inner))
+            activeGroupID = inner.id
+        } else {
+            // A container tab keeps its title and state; only its layout moves down a level.
+            // Focus stays in whichever group inside the layout had it.
+            group.tabs[index].pane = .group(groupWrapper(around: tab.pane))
+        }
 
-        activeGroupID = inner.id
         observeGroups()
         rootPaneToken = UUID()
         appliedRoot = nil

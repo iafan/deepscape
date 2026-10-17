@@ -46,7 +46,8 @@ a layout is split further from the groups inside it.
 Wrapping adds a level of tabs around something:
 
 - **Wrap in Group** on a **tab menu** gives that tab its own inner tab bar, with its current content
-  as the first inner tab. You can then add more tabs inside it.
+  as the first inner tab. You can then add more tabs inside it. This works whether the tab holds a
+  single page, terminal or app, or a layout such as a split.
 - **Wrap in Group** on a **group menu** puts the whole group inside a new tab of a new outer group.
   You can then add tabs next to it at the outer level.
 

@@ -885,27 +885,23 @@ extension WindowController {
             splitV.image = NSImage(systemSymbolName: "rectangle.split.1x2", accessibilityDescription: nil)
             menu.addItem(splitV)
 
-            // Wrap this tab's content into a nested group with one tab, giving the tab its
-            // own inner tab bar (so it can hold several tabs of its own).
-            let convert = NSMenuItem(title: "Wrap in Group", action: #selector(paneContextWrapTab(_:)), keyEquivalent: "")
-            convert.target = self
-            convert.representedObject = info(["previewArea": "content"])
-            convert.image = NSImage(systemSymbolName: "square.on.square", accessibilityDescription: nil)
-            menu.addItem(convert)
-
+            menu.addItem(paneWrapTabItem(info(["previewArea": "content"])))
             menu.addItem(.separator())
-        } else if group.tabs.count == 1 {
+        } else {
+            menu.addItem(.separator())
+            menu.addItem(paneWrapTabItem(info(["previewArea": "content"])))
+
             // Inverse of the group menu's Wrap in Group: a lone container tab replaces its
             // parent group with its own content, removing the enclosing group level. Only
             // offered here — a surface tab has no container to promote, and a multi-tab
             // group has no single content to take the group's place.
-            menu.addItem(.separator())
-
-            let unwrap = NSMenuItem(title: "Unwrap Group", action: #selector(paneContextUnwrapGroup(_:)), keyEquivalent: "")
-            unwrap.target = self
-            unwrap.representedObject = info(["previewArea": "pane"])
-            unwrap.image = NSImage(systemSymbolName: "arrow.up.forward.square", accessibilityDescription: nil)
-            menu.addItem(unwrap)
+            if group.tabs.count == 1 {
+                let unwrap = NSMenuItem(title: "Unwrap Group", action: #selector(paneContextUnwrapGroup(_:)), keyEquivalent: "")
+                unwrap.target = self
+                unwrap.representedObject = info(["previewArea": "pane"])
+                unwrap.image = NSImage(systemSymbolName: "arrow.up.forward.square", accessibilityDescription: nil)
+                menu.addItem(unwrap)
+            }
 
             menu.addItem(.separator())
         }
@@ -1093,6 +1089,17 @@ extension WindowController {
             sub.addItem(menuItem.copy() as! NSMenuItem)
         }
         item.submenu = sub
+        return item
+    }
+
+    /// The tab menu's Wrap in Group: wraps the tab's content (a surface or a layout) into a
+    /// nested group with one tab, giving the tab its own inner tab bar so it can hold several
+    /// tabs of its own. `info` is the tab item's represented object.
+    private func paneWrapTabItem(_ info: [String: Any]) -> NSMenuItem {
+        let item = NSMenuItem(title: "Wrap in Group", action: #selector(paneContextWrapTab(_:)), keyEquivalent: "")
+        item.target = self
+        item.representedObject = info
+        item.image = NSImage(systemSymbolName: "square.on.square", accessibilityDescription: nil)
         return item
     }
 
