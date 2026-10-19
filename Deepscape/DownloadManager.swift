@@ -7,46 +7,6 @@ import WebKit
 
 class DownloadManager: NSObject, WKDownloadDelegate {
 
-    // MARK: - User Scripts
-
-    /// Returns user scripts for blob download interception.
-    static func userScripts() -> [WKUserScript] {
-        let blobScript = WKUserScript(
-            source: """
-                (function() {
-                    document.addEventListener('click', function(e) {
-                        var anchor = e.target.closest('a[href^="blob:"]');
-                        if (!anchor) return;
-                        e.preventDefault();
-                        e.stopPropagation();
-                        var blobURL = anchor.href;
-                        var filename = anchor.download || 'download';
-                        fetch(blobURL)
-                            .then(function(r) { return r.blob(); })
-                            .then(function(blob) {
-                                var reader = new FileReader();
-                                reader.onload = function() {
-                                    var a = document.createElement('a');
-                                    a.href = reader.result;
-                                    a.download = filename;
-                                    document.body.appendChild(a);
-                                    a.click();
-                                    document.body.removeChild(a);
-                                };
-                                reader.readAsDataURL(blob);
-                            })
-                            .catch(function(err) {
-                                console.error('Blob download failed:', err);
-                            });
-                    }, true);
-                })();
-                """,
-            injectionTime: .atDocumentStart,
-            forMainFrameOnly: false
-        )
-        return [blobScript]
-    }
-
     // MARK: - Navigation Decision Helpers
 
     func handleNavigationAction(
@@ -94,6 +54,9 @@ class DownloadManager: NSObject, WKDownloadDelegate {
             let panel = NSSavePanel()
             panel.nameFieldStringValue = suggestedFilename
             panel.canCreateDirectories = true
+            // Show the page's full file name; with Finder's "Show all filename extensions" off,
+            // the panel hides the extension.
+            panel.isExtensionHidden = false
             guard panel.runModal() == .OK else {
                 sessionLog("DownloadManager: user cancelled save panel")
                 return nil

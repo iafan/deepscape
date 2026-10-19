@@ -102,6 +102,9 @@ class FileSystemAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
             panel.nameFieldStringValue = name
         }
         applyTypes(body, to: panel)
+        // Show the page's full suggested name; with Finder's "Show all filename extensions" off,
+        // the panel hides the extension.
+        panel.isExtensionHidden = false
 
         present(panel) { [weak self] response in
             guard let self, response == .OK, let url = panel.url else {

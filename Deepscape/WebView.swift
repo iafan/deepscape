@@ -166,9 +166,6 @@ enum WebView {
         controller.addUserScript(PrintPageSizeProbe.userScript)
         controller.addUserScript(ThemeStylesheet.userScript)
         controller.addUserScript(appPage ? NamedTargetBridge.appPageUserScript : NamedTargetBridge.userScript)
-        for script in DownloadManager.userScripts() {
-            controller.addUserScript(script)
-        }
         for scriptURL in injectScripts {
             controller.addUserScript(userScript(for: scriptURL))
         }
