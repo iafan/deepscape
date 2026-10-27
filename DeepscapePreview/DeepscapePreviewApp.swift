@@ -21,6 +21,8 @@ struct DeepscapePreviewApp: App {
                     .tabItem { Text("Hint Badges") }
                 TabWidthPreview()
                     .tabItem { Text("Tab Widths") }
+                TabUsagePreview()
+                    .tabItem { Text("Tab Usage") }
             }
         }
     }

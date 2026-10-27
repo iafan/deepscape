@@ -57,6 +57,13 @@ with a starting URL or command (see
 | Always show close buttons | Every tab that isn’t pinned shows its close button (×), so you can see which tabs can be closed; when off, the × appears only on hover or on the selected tab |
 | Tint tabs that aren’t pinned | The title and close button (×) of every tab that isn’t pinned are drawn in a color halfway between their usual color and the selection color; the selected tab keeps its usual color, since its highlight already sets it apart |
 
+**Settings → Toolbar Appearance → Highlight recently used tabs** (off by default) helps you find
+your way back to the tabs you’re working in. Each tab you’ve used in the last hour shows a dot after
+its title. The more of that hour you spent in the tab, the brighter its dot, compared with the other
+tabs in the same tab bar; the time spent in the tabs inside a group counts toward the group’s tab.
+Time only counts while Deepscape is in front and you’re at the computer, and the history starts
+afresh each time Deepscape launches.
+
 ## Panes
 
 In a split, each group’s area is called a pane. **Settings → Split Pane Appearance** has two options,

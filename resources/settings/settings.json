@@ -107,6 +107,13 @@
         "description": "When enabled, the title and close (X) button of every tab that isn’t pinned are tinted toward the selection color.",
         "control": "toggle",
         "default": true
+      },
+      {
+        "key": "highlightRecentlyUsedTabs",
+        "name": "Highlight recently used tabs",
+        "description": "When enabled, each tab shows a dot that gets brighter the more of the last hour you spent in it — counting the tabs inside a group toward the group — compared with the other tabs beside it.",
+        "control": "toggle",
+        "default": false
       }
     ]
   },

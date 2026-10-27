@@ -65,6 +65,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         DisplayChangeLogger.shared.start()
         TerminalWatchdog.shared.start()
         MemoryGuard.shared.start()
+        TabUsageTracker.shared.start()
 
         // Register Apple Event handler for warm-start URL events
         NSAppleEventManager.shared().setEventHandler(

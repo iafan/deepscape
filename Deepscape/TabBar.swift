@@ -35,6 +35,9 @@ struct TabBar: View {
         /// close button (e.g. mic/camera/audio activity). Empty for none; multiple show side by
         /// side in order. Clicking one navigates to `surfaceID` (see `TabBar.onStatusClick`).
         var trailingStatuses: [StatusIcon] = []
+        /// The tab's recent-use level (0…1) for its `TabUsageDot`, after the status glyphs.
+        /// `nil` for no dot.
+        var usage: Double? = nil
         /// A stable identity for the tab (the app passes its `Tab.id`), so per-tab state such
         /// as a held pill width follows the tab when tabs are reordered or closed. `nil` falls
         /// back to the tab's position.
@@ -361,10 +364,14 @@ struct TabBar: View {
                         // independent of the wider spacing between the label and the group.
                         // Omitted entirely when empty so the enclosing HStack adds no inter-item
                         // spacing for it — a phantom trailing gap would leave the label off-center.
-                        if !item.trailingStatuses.isEmpty {
+                        // The usage dot joins the group so it sits alongside the glyphs.
+                        if !item.trailingStatuses.isEmpty || item.usage != nil {
                             HStack(spacing: 1) {
                                 ForEach(Array(item.trailingStatuses.enumerated()), id: \.offset) { _, status in
                                     statusIcon(status, color: tabFg)
+                                }
+                                if let usage = item.usage {
+                                    TabUsageDot(level: usage, diameter: closeDiameter, color: tabFg)
                                 }
                             }
                         }
@@ -933,6 +940,10 @@ private struct TabBarPreview: View {
         [],
     ]
 
+    /// Representative usage levels per tab, applied when "Show usage dots" is on: the busiest
+    /// tab, a middling one, and one barely visited — the dot's full range.
+    static let usageLevels: [Double] = [1, 0.45, 0]
+
     /// The tab bar's selection accent and the surface it sits on — passed to every
     /// TabBar so the attention outline reads as it would in the app (selection-colored
     /// outer stroke, background-colored inner spacer).
@@ -981,11 +992,12 @@ private struct TabBarPreview: View {
     @State private var animateSelection = true
     @State private var showPrivacyBadge = true
     @State private var showStatusIcons = false
+    @State private var showUsageDots = false
     @State private var tintCloseableTabs = true
 
-    /// The previewed tabs with the current toggles applied — the privacy badge and the
-    /// trailing status glyphs. The surface ids are throwaway (the preview never navigates);
-    /// the glyphs render identically whether or not `onStatusClick` is wired.
+    /// The previewed tabs with the current toggles applied — the privacy badge, the trailing
+    /// status glyphs and the usage dots. The surface ids are throwaway (the preview never
+    /// navigates); the glyphs render identically whether or not `onStatusClick` is wired.
     private var previewItems: [TabBar.Item] {
         (showPrivacyBadge ? Self.privacyItems : Self.items).enumerated().map { index, item in
             var item = item
@@ -993,6 +1005,9 @@ private struct TabBarPreview: View {
                 item.trailingStatuses = Self.statusSets[index].map {
                     .init(symbol: $0, surfaceID: UUID())
                 }
+            }
+            if showUsageDots, index < Self.usageLevels.count {
+                item.usage = Self.usageLevels[index]
             }
             return item
         }
@@ -1050,6 +1065,9 @@ private struct TabBarPreview: View {
                 .toggleStyle(.checkbox)
                 .fixedSize()
             Toggle("Show status icons", isOn: $showStatusIcons)
+                .toggleStyle(.checkbox)
+                .fixedSize()
+            Toggle("Show usage dots", isOn: $showUsageDots)
                 .toggleStyle(.checkbox)
                 .fixedSize()
             Toggle("Tint closeable tabs", isOn: $tintCloseableTabs)

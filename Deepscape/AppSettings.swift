@@ -23,6 +23,7 @@ class AppSettings {
     let animateHighlightedTabs = Setting(key: "animateHighlightedTabs")
     let alwaysShowTabCloseButtons = Setting(key: "alwaysShowTabCloseButtons")
     let tintNonPinnedTabs = Setting(key: "tintNonPinnedTabs")
+    let highlightRecentlyUsedTabs = Setting(key: "highlightRecentlyUsedTabs")
     let windowInset = Setting(key: "windowInset")
     let topEdgeGlow = Setting(key: "topEdgeGlow")
     let leaderKeyModifier = Setting(key: "leaderKeyModifier")
@@ -173,6 +174,7 @@ class AppSettings {
                 BrowserSettingsSync.shared.settingsDidChange()
                 // Reflect a notifications-enabled toggle into the "Allow Notifications…" menu item.
                 SystemNotificationForwarder.shared.refreshAuthorization()
+                TabUsageTracker.shared.settingsDidChange()
                 for wc in WindowController.allControllers {
                     wc.objectWillChange.send()
                 }

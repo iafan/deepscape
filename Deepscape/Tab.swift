@@ -158,6 +158,11 @@ struct Tab: Identifiable, Hashable {
     /// moves), so the live view is never recreated.
     var surfaceID: UUID? { surface?.id }
 
+    /// This tab followed by every tab nested inside it, at any depth. A tab holding a layout
+    /// stands for what's inside it, so per-tab state shown on its pill — the attention ring,
+    /// media icons, usage dot — is gathered over this.
+    var subtreeTabs: [Tab] { [self] + pane.allGroups.flatMap(\.tabs) }
+
     /// A blank "New Tab" — the app chooser, with nothing loaded into it yet. Used to
     /// decide when closing the tab is pointless (it would only be replaced by another).
     var isNewTab: Bool { surface?.app == .new }

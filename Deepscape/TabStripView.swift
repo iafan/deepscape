@@ -65,6 +65,14 @@ struct TabStripView: View {
 
     @ObservedObject private var eventBus = EventBus.shared
     @ObservedObject private var mediaStore = SurfaceMediaStateStore.shared
+    @ObservedObject private var usageTracker = TabUsageTracker.shared
+
+    /// Each tab's usage-dot level, against the busiest of this strip's tabs, or all `nil` while
+    /// "Highlight recently used tabs" is off.
+    private var usageLevels: [Double?] {
+        guard AppSettings.shared.highlightRecentlyUsedTabs.boolValue else { return tabs.map { _ in nil } }
+        return TabUsageDot.levels(for: tabs.map { usageTracker.tokens(in: $0) })
+    }
 
     private var highlightedTabs: Set<Int> {
         Set(tabs.enumerated().compactMap { i, tab in
@@ -81,24 +89,15 @@ struct TabStripView: View {
     /// True if the tab has an attention cue itself, or — for a tab that hosts a
     /// nested split/group — if any of its descendant tabs does.
     private func hasNotification(_ tab: Tab) -> Bool {
-        if hasAttention(tab.id) { return true }
-        return tab.pane.allGroups.contains { group in
-            group.tabs.contains { hasAttention($0.id) }
-        }
+        tab.subtreeTabs.contains { hasAttention($0.id) }
     }
 
     /// The first surface at or beneath `tab` whose media state has the given signal on — the
     /// tab's own surface first, then its descendants (a group/split tab reflects what its hidden
-    /// children are doing), mirroring how `hasNotification` walks the subtree. `nil` if none, so
-    /// a non-nil result both means "show this icon" and names where a click should navigate.
+    /// children are doing), in `Tab.subtreeTabs` order. `nil` if none, so a non-nil result both
+    /// means "show this icon" and names where a click should navigate.
     private func firstSurface(in tab: Tab, producing signal: KeyPath<SurfaceMediaState, Bool>) -> UUID? {
-        if let sid = tab.surfaceID, mediaStore.state(for: sid)[keyPath: signal] { return sid }
-        for group in tab.pane.allGroups {
-            for child in group.tabs {
-                if let sid = child.surfaceID, mediaStore.state(for: sid)[keyPath: signal] { return sid }
-            }
-        }
-        return nil
+        tab.subtreeTabs.lazy.compactMap(\.surfaceID).first { mediaStore.state(for: $0)[keyPath: signal] }
     }
 
     /// The clickable status glyphs for a tab's media activity, in a stable order. Each carries
@@ -130,13 +129,13 @@ struct TabStripView: View {
                 tooltipPlacement: toolbarPosition.tooltipPlacement,
                 // Each item carries the full title; TabBar limits and truncates it per axis and
                 // shows the full text in a tooltip when it's clipped.
-                items: tabs.map { tab in
+                items: zip(tabs, usageLevels).map { tab, usage in
                     // A browser tab carries the privacy-mode badge when its own profile is private —
                     // per-tab, so it follows the tab when moved to another window.
                     let badge: (any TabBar.TabBadge)? = (tab.surface?.app == .browser && tab.surface?.profileKind == .privacy)
                         ? PrivacyBadge() : nil
                     return .init(content: .text(tab.displayTitle), leadingBadge: badge,
-                                 trailingStatuses: mediaStatuses(tab), id: tab.id)
+                                 trailingStatuses: mediaStatuses(tab), usage: usage, id: tab.id)
                 },
                 selectedIndex: tabs.firstIndex { $0.id == selectedTabID },
                 highlightBgColor: highlightActive ? theme.color("colors.selectionBg") : nil,
