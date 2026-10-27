@@ -30,21 +30,14 @@ struct ContentView: View, ThemeResolvingHost {
     var body: some View {
         windowContent
             .onChange(of: windowController.selectedTabID) { _, newID in
-                if let newID {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                        Self.clearTabAttention(newID)
-                    }
-                    windowController.isFindBarVisible = find.isVisible(newID)
-                } else {
-                    windowController.isFindBarVisible = false
-                }
+                windowController.isFindBarVisible = newID.map { find.isVisible($0) } ?? false
+                // Activating another pane leaves `visibleTabIDs` unchanged, so it's a separate
+                // trigger: clicking a ringed tab that was already on screen must clear it.
+                clearVisibleTabAttention()
             }
+            .onChange(of: windowController.visibleTabIDs) { _, _ in clearVisibleTabAttention() }
             .onChange(of: windowController.isWindowFocused) { _, focused in
-                if focused, let id = windowController.selectedTabID {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                        Self.clearTabAttention(id)
-                    }
-                }
+                if focused { clearVisibleTabAttention() }
             }
             .onChange(of: windowController.reloadToken) { _, _ in
                 if let tab = selectedTab {
@@ -141,11 +134,19 @@ struct ContentView: View, ThemeResolvingHost {
         }
     }
 
-    /// Clear both tab-attention event types (`EventBus.tabAttentionTypes`) for a tab that just
-    /// came into view.
-    static func clearTabAttention(_ tabID: UUID) {
-        for type in EventBus.tabAttentionTypes {
-            EventBus.shared.clear(sourceTabID: tabID, type: type)
+    /// Clear both tab-attention event types (`EventBus.tabAttentionTypes`) for every tab on
+    /// screen in this window (`visibleTabIDs`), so selecting a container tab clears the notified
+    /// tabs its layout shows.
+    /// Deferred a second so the ring is seen before it goes; the visible set and window focus
+    /// are re-read then, so a tab switched away from, or a window that lost focus, keeps its cue.
+    private func clearVisibleTabAttention() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak windowController] in
+            guard let windowController, windowController.isWindowFocused else { return }
+            for tabID in windowController.visibleTabIDs {
+                for type in EventBus.tabAttentionTypes {
+                    EventBus.shared.clear(sourceTabID: tabID, type: type)
+                }
+            }
         }
     }
 
@@ -203,8 +204,8 @@ struct ContentView: View, ThemeResolvingHost {
             // the dialog inline (and takes keyboard focus), so it needs no cue. Posted as a
             // distinct "dialog" event — the tab strip rings on it just like a notification, but
             // SystemNotificationForwarder ignores it, so an un-consented alert()/confirm()/prompt()
-            // never becomes a system banner. The ring clears when you select/focus the tab (below),
-            // by which point the deferred overlay has appeared.
+            // never becomes a system banner. The ring clears once the tab is seen
+            // (`clearVisibleTabAttention`), by which point the deferred overlay has appeared.
             let onActiveTab = windowController?.selectedSurfaceID == surfaceID
                 && windowController?.isWindowFocused == true
             guard !onActiveTab else { return }
