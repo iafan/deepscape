@@ -15,15 +15,8 @@ checkout stays pristine upstream.
 
 - `ghostty_config_load_string` — load config from an in-memory buffer (the counterpart of
   `ghostty_config_load_file`). Relative paths are not expanded.
-- `ghostty_deepscape_experimental` — the experimental patches compiled in
-  (`renderer-health,osc8-hover`), logged at launch so a session log names the build that
-  produced it.
-- `ghostty_deepscape_renderer_health` — **experimental**: a non-blocking snapshot of a
-  surface's renderer (display-link call in progress and for how long, mailbox fill, time since
-  the last mailbox drain), read by Deepscape's `TerminalWatchdog`. Backed by
-  `src/renderer_health.zig` and `patches/0002-experimental-renderer-health.patch`, which
-  brackets every `CVDisplayLink` stop/start/retarget and stamps each mailbox drain. Drop both
-  once upstream fixes the hang.
+- `ghostty_deepscape_experimental` — the experimental patches compiled in (`osc8-hover`),
+  logged at launch so a session log names the build that produced it.
 - `ghostty_deepscape_set_osc8_hover` — **experimental**: while a program captures the mouse,
   underline an OSC 8 hyperlink under the pointer and report it through `MOUSE_OVER_LINK` on a
   plain hover, which upstream does only with Shift and Cmd/Ctrl held. Clicks still go to the
@@ -86,13 +79,10 @@ backtick-quoted path at the start of each bullet below and flags changes to it:
 - `src/config/Config.zig` — `Config.loadIter`
 - `src/cli/args.zig` — `cli.args.LineIterator`
 - `src/global.zig` — `global.alloc()`
-- `src/renderer/generic.zig` — patched to add `deepscape_health` and bracket the display-link
-  calls (`0002-experimental-renderer-health.patch`), and to underline a hovered OSC 8 link
-  without modifiers (`0003-…`)
-- `src/renderer/Thread.zig` — patched to stamp each mailbox drain (`0002-…`); `Thread.mailbox`
-- `src/datastruct/blocking_queue.zig` — the mailbox's `len` and `data` fields, read unlocked
+- `src/renderer/generic.zig` — patched to underline a hovered OSC 8 link without modifiers
+  (`0003-experimental-osc8-hover.patch`)
 - `src/apprt/embedded.zig` — `Surface.core_surface`, `Surface.getContentScale`
-- `src/Surface.zig` — `renderer`, `renderer_thread`, `renderer_state`, `size`,
+- `src/Surface.zig` — `renderer_state`, `size`,
   `config.links`/`link_osc8`; patched in `cursorPosCallback` and `mouseRefreshLinks`, beside
   `linkAtPos` (`0003-experimental-osc8-hover.patch`)
 - `src/terminal/PageList.zig` — viewport `pin`, `getTopLeft`/`getBottomRight`, `pointFromPin`,

@@ -70,7 +70,7 @@ pub fn handle(handler: *StreamHandler, cmd: ProgramStatus) void {
 pub fn fullReset(handler: *StreamHandler) void {
     const cb = callback.load(.acquire) orelse return;
     cb(surface(handler), &.{
-        .state = @intCast(@intFromEnum(ProgramStatus.State.clear)),
+        .state = @intCast(@backingInt(ProgramStatus.State.clear)),
         .kind = kind_none,
         .progress = -1,
         .id = "",
@@ -99,7 +99,7 @@ fn deliver(handler: *StreamHandler, cb: Callback, report: ProgramStatus.Report) 
     const id = report.readOption(.id) orelse "";
     const app = report.readOption(.app) orelse "";
     cb(surface(handler), &.{
-        .state = @intCast(@intFromEnum(report.state)),
+        .state = @intCast(@backingInt(report.state)),
         .kind = if (report.readOption(.kind)) |k| switch (k) {
             .permission => 1,
             .question => 2,

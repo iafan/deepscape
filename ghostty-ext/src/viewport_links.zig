@@ -83,7 +83,7 @@ pub fn collect(core: *CoreSurface, content_scale_x: f64, content_scale_y: f64) !
         const rows: u32 = @intCast(screen.pages.rows);
 
         // Cells already claimed by a link, indexed `row * cols + col`.
-        var taken = try std.DynamicBitSetUnmanaged.initEmpty(gpa, cols * rows);
+        var taken = try std.bit_set.Dynamic.initEmpty(gpa, cols * rows);
         defer taken.deinit(gpa);
 
         if (core.config.link_osc8) try collectOsc8(alloc, screen, cols, rows, &links, &taken);
@@ -119,7 +119,7 @@ fn collectOsc8(
     cols: u32,
     rows: u32,
     links: *std.ArrayList(Link),
-    taken: *std.DynamicBitSetUnmanaged,
+    taken: *std.bit_set.Dynamic,
 ) !void {
     // The link the previous cell belongs to, if any.
     var run: ?usize = null;
@@ -164,7 +164,7 @@ fn collectOsc8(
                 }
             }
 
-            const url = try alloc.dupeZ(u8, uri);
+            const url = try alloc.dupeSentinel(u8, uri, 0);
             try links.append(alloc, .{
                 .start_col = x,
                 .start_row = y,
@@ -180,7 +180,7 @@ fn collectOsc8(
     }
 }
 
-fn extend(link: *Link, x: u32, y: u32, cols: u32, taken: *std.DynamicBitSetUnmanaged) void {
+fn extend(link: *Link, x: u32, y: u32, cols: u32, taken: *std.bit_set.Dynamic) void {
     link.end_col = x;
     link.end_row = y;
     taken.set(y * cols + x);
@@ -201,7 +201,7 @@ fn collectRegex(
     cols: u32,
     rows: u32,
     links: *std.ArrayList(Link),
-    taken: *std.DynamicBitSetUnmanaged,
+    taken: *std.bit_set.Dynamic,
 ) !void {
     if (core.config.links.len == 0) return;
     var y: u32 = 0;
@@ -230,7 +230,7 @@ fn collectRegexInLine(
     start_pin: terminal.Pin,
     end_pin: terminal.Pin,
     links: *std.ArrayList(Link),
-    taken: *std.DynamicBitSetUnmanaged,
+    taken: *std.bit_set.Dynamic,
 ) !void {
     const strmap = try screen.selectionStringMap(gpa, .{
         .sel = terminal.Selection.init(start_pin, end_pin, false),
@@ -269,7 +269,7 @@ fn collectRegexInLine(
 
             const from = match.offset + @as(usize, @intCast(match.region.starts()[0]));
             const to = match.offset + @as(usize, @intCast(match.region.ends()[0]));
-            const url = try alloc.dupeZ(u8, strmap.string[from..to]);
+            const url = try alloc.dupeSentinel(u8, strmap.string[from..to], 0);
             try links.append(alloc, .{
                 .start_col = start_x,
                 .start_row = start_y,

@@ -45,9 +45,6 @@ final class TerminalContainer: NSView {
     /// Whether a live terminal surface currently exists.
     var hasSurface: Bool { surface != nil }
 
-    /// Names this terminal in session-log lines (its tab's short id, as `TabViewStore` logs it).
-    var logID = "?"
-
     /// The pid of the pane's foreground process group leader — the running job, or the
     /// shell itself when idle — or nil with no live surface. The process monitor walks up
     /// from it to find the pane's root process.
@@ -307,8 +304,6 @@ final class TerminalContainer: NSView {
             return
         }
 
-        if let surface { TerminalWatchdog.shared.register(surface, label: logID) }
-
         // Send initial size
         updateSurfaceSize()
 
@@ -335,7 +330,6 @@ final class TerminalContainer: NSView {
 
     func destroySurface() {
         if let s = surface {
-            TerminalWatchdog.shared.unregister(s)
             ghostty_surface_free(s)
             surface = nil
             sessionLog("TerminalContainer: surface destroyed")
@@ -402,12 +396,10 @@ final class TerminalContainer: NSView {
     /// own macOS embedding, which does this on window/screen changes) to rebind the renderer.
     private func updateDisplayID() {
         guard let surface, let displayID = window?.screen?.displayID else { return }
-        // Skip when the display hasn't changed: set_display_id makes Ghostty's renderer
-        // retarget its CVDisplayLink and, when idle, stop it, and CVDisplayLinkStop can
-        // wedge inside CoreVideo. The renderer then stops draining its mailbox, and once
-        // that fills, this blocking push freezes the main thread. A same-window/same-screen
-        // tab reparent pushes the same id, so only pay that reconfiguration on a genuine
-        // cross-display move.
+        // Skip when the display hasn't changed: each set_display_id is a blocking push onto
+        // the renderer's mailbox plus a wakeup, and Ghostty ignores an unchanged id anyway
+        // (`DisplayLink.sync`). A same-window/same-screen tab reparent pushes the same id, so
+        // only a genuine cross-display move is worth the round trip.
         guard displayID != lastDisplayID else { return }
         lastDisplayID = displayID
         ghostty_surface_set_display_id(surface, displayID)
@@ -655,28 +647,27 @@ final class TerminalContainer: NSView {
         guard let surface else { return false }
         let pb = sender.draggingPasteboard
 
-        let text: String
-
+        // URLs and file paths are typed in: shell-escaped onto one line, they can't run
+        // anything on their own.
         // Priority 1: URL type (e.g. dragged from browser address bar)
         if let urlString = pb.string(forType: .URL), !urlString.isEmpty {
-            text = escapeForShell(urlString)
+            sendText(escapeForShell(urlString))
         }
         // Priority 2: File URLs
         else if let urls = pb.readObjects(forClasses: [NSURL.self], options: [
             .urlReadingFileURLsOnly: true
         ]) as? [NSURL], !urls.isEmpty {
-            text = urls.compactMap { $0.path }.map { escapeForShell($0) }.joined(separator: " ")
+            sendText(urls.compactMap { $0.path }.map { escapeForShell($0) }.joined(separator: " "))
         }
-        // Priority 3: Plain string — use raw (no escaping)
+        // Priority 3: Plain string, unescaped — pasted rather than typed, so a drop holding a
+        // newline asks first (paste protection, via `confirm_read_clipboard_cb`) and reaches
+        // the program as a bracketed paste instead of running line by line.
         else if let str = pb.string(forType: .string), !str.isEmpty {
-            text = str
+            str.withCString { ptr in
+                ghostty_surface_paste_text(surface, ptr, UInt(str.utf8.count))
+            }
         } else {
             return false
-        }
-
-        let cLen = UInt(text.utf8.count)
-        text.withCString { ptr in
-            ghostty_surface_text(surface, ptr, cLen)
         }
         return true
     }

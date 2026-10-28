@@ -6,9 +6,9 @@
 import AppKit
 
 /// Logs display reconfigurations, sleep/wake and session lock/unlock to the session log.
-/// CoreVideo's display link can wedge during a reconfiguration; `TerminalWatchdog` reports the wedge, and these
-/// lines are what tie it to its trigger. Each reconfiguration logs every affected display twice:
-/// once as it begins and once with the flags describing what changed.
+/// A main-thread stall `MainThreadWatchdog` reports can follow a reconfiguration; these lines are
+/// what tie it to its trigger. Each reconfiguration logs every affected display twice: once as
+/// it begins and once with the flags describing what changed.
 final class DisplayChangeLogger {
     static let shared = DisplayChangeLogger()
 

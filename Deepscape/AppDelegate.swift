@@ -63,7 +63,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         SystemNotificationForwarder.shared.start()
         SystemHealthMonitor.shared.start()
         DisplayChangeLogger.shared.start()
-        TerminalWatchdog.shared.start()
+        MainThreadWatchdog.shared.start()
         MemoryGuard.shared.start()
         TabUsageTracker.shared.start()
 

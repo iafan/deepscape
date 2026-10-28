@@ -7,18 +7,15 @@
 //!
 //! Stick to Ghostty's public (`pub`) Zig APIs here so the overlay needs as few
 //! patches to upstream as possible. The exceptions are exports backed by a
-//! patch: renderer-health reads state that
-//! `0002-experimental-renderer-health.patch` adds, osc8-hover sets a switch
-//! `0003-experimental-osc8-hover.patch` reads, and program-status sets the
-//! callback `0005-program-status.patch` calls. Declarations for every export
-//! live in `ghostty-ext/include/ghostty_deepscape.h`.
+//! patch: osc8-hover sets a switch `0003-experimental-osc8-hover.patch` reads,
+//! and program-status sets the callback `0005-program-status.patch` calls.
+//! Declarations for every export live in `ghostty-ext/include/ghostty_deepscape.h`.
 
 const std = @import("std");
 const global = @import("../global.zig");
 const cli = @import("../cli.zig");
 const Config = @import("../config.zig").Config;
 const EmbeddedSurface = @import("../apprt/embedded.zig").Surface;
-const renderer_health = @import("renderer_health.zig");
 const osc8_hover = @import("osc8_hover.zig");
 const viewport_links = @import("viewport_links.zig");
 const program_status = @import("program_status.zig");
@@ -52,7 +49,7 @@ fn loadString(self: *Config, alloc: std.mem.Allocator, data: []const u8, label: 
 /// The experimental patches compiled into this library, comma-separated, so a
 /// session log records which instrumented build produced it.
 export fn ghostty_deepscape_experimental() [*:0]const u8 {
-    return "renderer-health,osc8-hover";
+    return "osc8-hover";
 }
 
 /// EXPERIMENTAL: preview OSC 8 hyperlinks on a plain hover while a program
@@ -81,48 +78,4 @@ export fn ghostty_deepscape_viewport_links(surface: *EmbeddedSurface) viewport_l
 
 export fn ghostty_deepscape_viewport_links_free(list: *viewport_links.List) void {
     viewport_links.free(list);
-}
-
-/// A snapshot of a surface's renderer health; mirrors
-/// `ghostty_deepscape_renderer_health_s` in ghostty_deepscape.h.
-const RendererHealthC = extern struct {
-    display_link_call: u32,
-    display_link_display_id: u32,
-    display_link_call_ns: u64,
-    display_link_calls: u64,
-    display_link_slowest_ns: u64,
-    mailbox_len: u32,
-    mailbox_capacity: u32,
-    since_mailbox_drain_ns: u64,
-};
-
-/// EXPERIMENTAL: report a surface's renderer health without blocking, from any
-/// thread (see renderer_health.zig). The caller must keep the surface alive for
-/// the duration of the call.
-export fn ghostty_deepscape_renderer_health(surface: *EmbeddedSurface) RendererHealthC {
-    const core = &surface.core_surface;
-    const health = &core.renderer.deepscape_health;
-    const now = renderer_health.now();
-
-    const call = health.call.load(.acquire);
-    const idle = call == @intFromEnum(renderer_health.Call.none);
-    const started = health.call_started.load(.monotonic);
-    const last_drain = health.last_drain.load(.monotonic);
-
-    // The queue's length is guarded by its mutex, which a wedged producer may
-    // be holding while it waits; read the word unlocked instead. A torn or
-    // stale value only skews one diagnostic sample.
-    const mailbox = core.renderer_thread.mailbox;
-    const len = @atomicLoad(@TypeOf(mailbox.len), &mailbox.len, .monotonic);
-
-    return .{
-        .display_link_call = call,
-        .display_link_display_id = if (idle) 0 else health.call_display.load(.monotonic),
-        .display_link_call_ns = if (idle) 0 else now -| started,
-        .display_link_calls = health.calls.load(.monotonic),
-        .display_link_slowest_ns = health.slowest_call.load(.monotonic),
-        .mailbox_len = len,
-        .mailbox_capacity = @typeInfo(@TypeOf(mailbox.data)).array.len,
-        .since_mailbox_drain_ns = if (last_drain == 0) 0 else now -| last_drain,
-    };
 }

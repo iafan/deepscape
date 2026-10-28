@@ -32,7 +32,6 @@ const shellIntegrationDest = join(root, "resources", "ghostty", "shell-integrati
 const extSymbols = [
   "_ghostty_config_load_string",
   "_ghostty_deepscape_experimental",
-  "_ghostty_deepscape_renderer_health",
   "_ghostty_deepscape_set_osc8_hover",
   "_ghostty_deepscape_set_program_status_cb",
   "_ghostty_deepscape_viewport_links",
@@ -84,10 +83,10 @@ try {
       throw new Error(`${p} no longer applies to this ghostty revision — update the patch.`);
     }
   }
-  // -Dstrip=false keeps DWARF in the static library (ReleaseFast strips by default), so the
+  // -Dstrip=false keeps DWARF in the static library (`fast` strips by default), so the
   // Deepscape dSYM that release.sh archives resolves Ghostty's frames in hang reports instead
   // of only its nearest exported ghostty_* symbol. The shipped binary is stripped either way.
-  run("zig", ["build", "-Doptimize=ReleaseFast", "-Dstrip=false", "-Demit-xcframework=true",
+  run("zig", ["build", "-Doptimize=fast", "-Dstrip=false", "-Demit-xcframework=true",
     "-Demit-macos-app=false", "-Dxcframework-target=native"]);
 } finally {
   restoreUpstream();

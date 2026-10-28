@@ -641,7 +641,6 @@ class TabViewStore {
 
         case .terminal:
             let host = TerminalHostView()
-            host.terminal.logID = String(surfaceID.uuidString.prefix(4))
             host.terminal.zoom = surface.zoom
             let spec = Self.terminalLaunchSpec(surface, projectDir: projectDir)
             DispatchQueue.main.async {
