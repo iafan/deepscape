@@ -58,11 +58,12 @@ with a starting URL or command (see
 | Tint tabs that aren’t pinned | The title and close button (×) of every tab that isn’t pinned are drawn in a color halfway between their usual color and the selection color; the selected tab keeps its usual color, since its highlight already sets it apart |
 
 **Settings → Toolbar Appearance → Highlight recently used tabs** (off by default) helps you find
-your way back to the tabs you’re working in. Each tab you’ve used in the last hour shows a dot after
-its title. The more of that hour you spent in the tab, the brighter its dot, compared with the other
-tabs in the same tab bar; the time spent in the tabs inside a group counts toward the group’s tab.
-Time only counts while Deepscape is in front and you’re at the computer, and the history starts
-afresh each time Deepscape launches.
+your way back to the tabs you’re working in. Each tab you’ve used in the last hour shows a small
+faint circle after its title, partly traced in a solid line that shows the tab’s share of the time
+spent across its tab bar: a tab that had 95% of it is traced 95% of the way round, and the lines of
+all the tabs in a tab bar add up to one full circle. The time spent in the tabs inside a group
+counts toward the group’s tab. Time only counts while Deepscape is in front and you’re at the
+computer, and the history starts afresh each time Deepscape launches.
 
 ## Panes
 

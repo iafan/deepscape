@@ -65,13 +65,22 @@ struct TabStripView: View {
 
     @ObservedObject private var eventBus = EventBus.shared
     @ObservedObject private var mediaStore = SurfaceMediaStateStore.shared
-    @ObservedObject private var usageTracker = TabUsageTracker.shared
 
-    /// Each tab's usage-dot level, against the busiest of this strip's tabs, or all `nil` while
-    /// "Highlight recently used tabs" is off.
-    private var usageLevels: [Double?] {
-        guard AppSettings.shared.highlightRecentlyUsedTabs.boolValue else { return tabs.map { _ in nil } }
-        return TabUsageDot.levels(for: tabs.map { usageTracker.tokens(in: $0) })
+    /// Each tab's usage-indicator level by tab id, its share of this strip's tabs' total; a tab
+    /// without one shows no indicator. Held as state, not observed from `TabUsageTracker`, so a
+    /// token only redraws the strip when it changes this strip's levels — see
+    /// `refreshUsageLevels`. Keyed by id so tabs added before the next refresh just go without.
+    @State private var usageLevels: [UUID: Double] = [:]
+
+    /// Recompute `usageLevels` from a snapshot of `TabUsageTracker.counts`, assigning only on a
+    /// change so an equal result leaves the strip untouched. `counts` is empty while "Highlight
+    /// recently used tabs" is off, which leaves every level `nil`.
+    private func refreshUsageLevels(_ counts: [UUID: Int]) {
+        let levels = TabUsageIndicator.levels(for: tabs.map { TabUsageTracker.tokens(in: $0, from: counts) })
+        let byID = Dictionary(zip(tabs, levels).compactMap { tab, level in
+            level.map { (tab.id, $0) }
+        }, uniquingKeysWith: { first, _ in first })
+        if byID != usageLevels { usageLevels = byID }
     }
 
     private var highlightedTabs: Set<Int> {
@@ -129,13 +138,13 @@ struct TabStripView: View {
                 tooltipPlacement: toolbarPosition.tooltipPlacement,
                 // Each item carries the full title; TabBar limits and truncates it per axis and
                 // shows the full text in a tooltip when it's clipped.
-                items: zip(tabs, usageLevels).map { tab, usage in
+                items: tabs.map { tab in
                     // A browser tab carries the privacy-mode badge when its own profile is private —
                     // per-tab, so it follows the tab when moved to another window.
                     let badge: (any TabBar.TabBadge)? = (tab.surface?.app == .browser && tab.surface?.profileKind == .privacy)
                         ? PrivacyBadge() : nil
                     return .init(content: .text(tab.displayTitle), leadingBadge: badge,
-                                 trailingStatuses: mediaStatuses(tab), usage: usage, id: tab.id)
+                                 trailingStatuses: mediaStatuses(tab), usage: usageLevels[tab.id], id: tab.id)
                 },
                 selectedIndex: tabs.firstIndex { $0.id == selectedTabID },
                 highlightBgColor: highlightActive ? theme.color("colors.selectionBg") : nil,
@@ -177,5 +186,11 @@ struct TabStripView: View {
             paneScreenFrame: paneScreenFrame,
             visualizeDragAreas: settings.visualizeDragAreas.boolValue
         )
+        .onReceive(TabUsageTracker.shared.$counts) { refreshUsageLevels($0) }
+        // A tab added, closed or moved in or out of a nested group changes whose tokens sum
+        // into which pill, with no token recorded.
+        .onChange(of: tabs.map { $0.subtreeTabs.map(\.id) }) {
+            refreshUsageLevels(TabUsageTracker.shared.counts)
+        }
     }
 }

@@ -2,11 +2,11 @@
 //  TabUsageTracker.swift
 //  Deepscape
 //
-//  The rolling hour of attention behind the "Highlight recently used tabs" dots. While the
+//  The rolling hour of attention behind the "Highlight recently used tabs" indicators. While the
 //  setting is on, each full `span` the active tab of the focused window stays in front earns it
 //  one token; the last `capacity` tokens (an hour's worth) are kept, the oldest evicted first,
 //  so the whole budget is always allocated across the tabs used most recently. Tokens are kept
-//  per tab only; a tab's total is summed over its `Tab.subtreeTabs` on read (`tokens(in:)`),
+//  per tab only; a tab's total is summed over its `Tab.subtreeTabs` on read (`tokens(in:from:)`),
 //  like the attention ring and media icons in `TabStripView`.
 //
 //  In memory only: history starts empty on each launch.
@@ -16,7 +16,7 @@ import AppKit
 import Combine
 import CoreGraphics
 
-final class TabUsageTracker: ObservableObject {
+final class TabUsageTracker {
     static let shared = TabUsageTracker()
     private init() {}
 
@@ -33,7 +33,8 @@ final class TabUsageTracker: ObservableObject {
     /// in front over a break shouldn't take the whole budget.
     static let idleThreshold: TimeInterval = 120
 
-    /// Tokens held per tab id, derived from `ring`. A tab with none has no entry.
+    /// Tokens held per tab id, derived from `ring`. A tab with none has no entry; empty while
+    /// the setting is off. Published so each `TabStripView` can refresh its own levels.
     @Published private(set) var counts: [UUID: Int] = [:]
     /// The recorded tokens, oldest overwritten first once full; `nextSlot` is the next write.
     private var ring: [UUID] = []
@@ -64,8 +65,10 @@ final class TabUsageTracker: ObservableObject {
         }
     }
 
-    /// A tab's tokens plus those of every tab nested inside it.
-    func tokens(in tab: Tab) -> Int {
+    /// A tab's tokens plus those of every tab nested inside it, from a snapshot of `counts`.
+    /// Takes the snapshot as an argument because `$counts` delivers the new value before the
+    /// property is assigned, so a subscriber reading `counts` would see the old one.
+    static func tokens(in tab: Tab, from counts: [UUID: Int]) -> Int {
         tab.subtreeTabs.reduce(0) { $0 + counts[$1.id, default: 0] }
     }
 

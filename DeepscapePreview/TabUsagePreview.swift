@@ -2,9 +2,9 @@
 //  TabUsagePreview.swift
 //  DeepscapePreview
 //
-//  A standalone harness for the "Highlight recently used tabs" dot (`TabUsageDot`): a slider
-//  per tab sets its share of the hour's tokens, and the strip shows each dot at its level
-//  against the busiest tab, through the same `TabUsageDot.levels` the app's strip uses.
+//  A standalone harness for the "Highlight recently used tabs" indicator (`TabUsageIndicator`):
+//  a slider per tab sets its tokens, and the strip shows each indicator at its share of the
+//  strip's total, through the same `TabUsageIndicator.levels` the app's strip uses.
 //
 
 import SwiftUI
@@ -16,10 +16,10 @@ struct TabUsagePreview: View {
     private let titles = ["Project 1", "Project 2", "Notes", "Unvisited"]
 
     var body: some View {
-        let levels = TabUsageDot.levels(for: tokens.map { Int($0) })
+        let levels = TabUsageIndicator.levels(for: tokens.map { Int($0) })
         let fg: Color = scheme == .dark ? .white : Color(white: 0.15)
         VStack(alignment: .leading, spacing: 16) {
-            Text("TabUsageDot — recently used tabs").font(.headline)
+            Text("TabUsageIndicator — recently used tabs").font(.headline)
 
             Picker("Scheme", selection: $scheme) {
                 Text("Dark").tag(ColorScheme.dark)

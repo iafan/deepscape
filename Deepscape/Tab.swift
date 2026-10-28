@@ -160,7 +160,7 @@ struct Tab: Identifiable, Hashable {
 
     /// This tab followed by every tab nested inside it, at any depth. A tab holding a layout
     /// stands for what's inside it, so per-tab state shown on its pill — the attention ring,
-    /// media icons, usage dot — is gathered over this.
+    /// media icons, usage indicator — is gathered over this.
     var subtreeTabs: [Tab] { [self] + pane.allGroups.flatMap(\.tabs) }
 
     /// A blank "New Tab" — the app chooser, with nothing loaded into it yet. Used to
