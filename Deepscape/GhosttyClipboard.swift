@@ -34,7 +34,7 @@ enum GhosttyClipboard {
             ghostty_clipboard_content_s(
                 mime: cString($0.mime), data: cCopy($0.data), len: $0.data.count)
         }
-        let cAvailable: [UnsafePointer<CChar>?] = available.map { cString($0) }
+        let cAvailable: [UnsafePointer<CChar>] = available.map { cString($0) }
         cContents.withUnsafeBufferPointer { contentsPtr in
             cAvailable.withUnsafeBufferPointer { availablePtr in
                 var complete = ghostty_clipboard_complete_s(

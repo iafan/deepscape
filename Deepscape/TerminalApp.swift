@@ -70,8 +70,8 @@ final class TerminalApp {
             },
             action_cb: { app, target, action in
                 guard target.tag == GHOSTTY_TARGET_SURFACE else { return false }
-                let surface = target.target.surface
-                guard let userdata = ghostty_surface_userdata(surface) else { return false }
+                guard let surface = target.target.surface,
+                      let userdata = ghostty_surface_userdata(surface) else { return false }
 
                 // Resolve the owning container synchronously, while ghostty still holds
                 // this surface's userdata (so the container is guaranteed alive), and
@@ -93,12 +93,10 @@ final class TerminalApp {
                 case GHOSTTY_ACTION_MOUSE_OVER_LINK:
                     // An empty address means the pointer left the link.
                     let link = action.action.mouse_over_link
-                    let url = link.url.flatMap { ptr in
-                        link.len > 0
-                            ? String(decoding: UnsafeRawBufferPointer(start: ptr, count: link.len),
-                                     as: UTF8.self)
-                            : nil
-                    }
+                    let url = link.len > 0
+                        ? String(decoding: UnsafeRawBufferPointer(start: link.url, count: link.len),
+                                 as: UTF8.self)
+                        : nil
                     DispatchQueue.main.async {
                         container.onLinkHover?(url)
                     }
@@ -113,8 +111,7 @@ final class TerminalApp {
                     return true
 
                 case GHOSTTY_ACTION_PWD:
-                    guard let ptr = action.action.pwd.pwd else { return true }
-                    let pwd = String(cString: ptr)
+                    let pwd = String(cString: action.action.pwd.pwd)
                     DispatchQueue.main.async {
                         guard container.currentPwd != pwd else { return }
                         container.currentPwd = pwd
@@ -125,14 +122,9 @@ final class TerminalApp {
                     return true
 
                 case GHOSTTY_ACTION_START_SEARCH:
-                    let needle: String?
-                    if let ptr = action.action.start_search.needle {
-                        needle = String(cString: ptr)
-                    } else {
-                        needle = nil
-                    }
+                    let needle = String(cString: action.action.start_search.needle)
                     DispatchQueue.main.async {
-                        container.onSearchStart?(needle ?? "")
+                        container.onSearchStart?(needle)
                     }
                     return true
 
@@ -183,9 +175,8 @@ final class TerminalApp {
 
                 case GHOSTTY_ACTION_OPEN_URL:
                     let open = action.action.open_url
-                    guard let ptr = open.url else { return false }
                     let value = String(
-                        decoding: UnsafeRawBufferPointer(start: ptr, count: Int(open.len)),
+                        decoding: UnsafeRawBufferPointer(start: open.url, count: Int(open.len)),
                         as: UTF8.self)
                     let isHyperlink = open.kind == GHOSTTY_ACTION_OPEN_URL_KIND_OSC8
                     DispatchQueue.main.async {
@@ -207,7 +198,7 @@ final class TerminalApp {
             read_clipboard_cb: { userdata, loc, state, mimes, mimesLen, list in
                 guard let userdata else { return GHOSTTY_CLIPBOARD_READ_UNSUPPORTED }
                 let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
-                guard let surface = container.surface, let state else {
+                guard let surface = container.surface else {
                     return GHOSTTY_CLIPBOARD_READ_UNSUPPORTED
                 }
                 guard let text = NSPasteboard.general.string(forType: .string) else {
@@ -224,11 +215,7 @@ final class TerminalApp {
             confirm_read_clipboard_cb: { userdata, confirm, state, request in
                 guard let userdata else { return }
                 let container = Unmanaged<TerminalContainer>.fromOpaque(userdata).takeUnretainedValue()
-                guard let surface = container.surface, let state else { return }
-                guard let confirm else {
-                    ghostty_surface_deny_clipboard_request(surface, state)
-                    return
-                }
+                guard container.surface != nil else { return }
                 // The payload is only lent for this call, so copy it before asking.
                 let confirmation = TerminalClipboardConfirmation(confirm.pointee, request: request)
                 DispatchQueue.main.async {
@@ -236,14 +223,11 @@ final class TerminalApp {
                 }
             },
             write_clipboard_cb: { userdata, loc, content, len, confirm in
-                guard let content, len > 0 else { return }
+                guard len > 0 else { return }
                 // Write the first content entry's data to the pasteboard
-                let data = content.pointee
-                if let ptr = data.data {
-                    let str = String(cString: ptr)
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(str, forType: .string)
-                }
+                let str = String(cString: content.pointee.data)
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(str, forType: .string)
             },
             close_surface_cb: { userdata, processAlive in
                 sessionLog("TerminalApp: surface closed (processAlive=\(processAlive))")
@@ -288,8 +272,7 @@ final class TerminalApp {
         // surface every rejection.
         for i in 0..<ghostty_config_diagnostics_count(cfg) {
             let diagnostic = ghostty_config_get_diagnostic(cfg, i)
-            let message = diagnostic.message.map { String(cString: $0) } ?? "?"
-            sessionLog("TerminalApp: \(variant) config: \(message)")
+            sessionLog("TerminalApp: \(variant) config: \(String(cString: diagnostic.message))")
         }
         return cfg
     }

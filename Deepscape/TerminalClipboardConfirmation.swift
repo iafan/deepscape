@@ -25,17 +25,10 @@ struct TerminalClipboardConfirmation {
     /// so the request can be answered after the prompt is dismissed.
     init(_ confirm: ghostty_clipboard_confirm_s, request: ghostty_clipboard_request_e) {
         self.request = request
-        var contents: [(mime: String, data: Data)] = []
-        for i in 0..<confirm.contents_len {
-            guard let item = confirm.contents?[i] else { continue }
-            let mime = item.mime.map { String(cString: $0) } ?? "text/plain"
-            let data = item.data.map { Data(bytes: $0, count: item.len) } ?? Data()
-            contents.append((mime, data))
-        }
-        self.contents = contents
-        self.available = (0..<confirm.available_len).compactMap { i in
-            confirm.available?[i].map { String(cString: $0) }
-        }
+        let items = UnsafeBufferPointer(start: confirm.contents, count: confirm.contents_len)
+        self.contents = items.map { (String(cString: $0.mime), Data(bytes: $0.data, count: $0.len)) }
+        let mimes = UnsafeBufferPointer(start: confirm.available, count: confirm.available_len)
+        self.available = mimes.map { String(cString: $0) }
         self.name = confirm.name.map { String(cString: $0) }
     }
 
