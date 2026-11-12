@@ -325,6 +325,7 @@ enum WebView {
             coordinator?.contextMenuCanOpenWindow = open
         }
         webView.onStopLoading = { [weak coordinator] in coordinator?.stopLoading() }
+        webView.fileDropHandler = { [weak coordinator] in coordinator?.onOpenDroppedFiles }
         webView.isInspectable = true
         webView.customUserAgent = customUserAgent
         webView.setValue(false, forKey: "drawsBackground")
@@ -601,6 +602,12 @@ enum WebView {
         /// (middle-/command-clicks).
         var onOpenNewTab: ((_ url: URL, _ background: Bool) -> Void)?
 
+        /// Open dropped files the page itself didn't take in new tabs, where WebKit would load
+        /// the first one here or refuse the drop (see `WebView+FileDrop.swift`). Installed for
+        /// browser tabs (`TabViewStore.wireBrowserCoordinator`); nil elsewhere, where WebKit
+        /// keeps its own handling.
+        var onOpenDroppedFiles: ((_ files: [URL]) -> Void)?
+
         /// Installed on a throwaway probe surface (see `SilentRedirectProber`): when a
         /// main-frame navigation targets an external-app scheme, capture that URL here
         /// instead of prompting. Nil on real tabs, which keep the `ExternalLinkSheet` prompt.
@@ -826,16 +833,16 @@ enum WebView {
         /// already loaded (so no KVO change would otherwise fire).
         func emitAutoTitle() { fireAutoTitle() }
 
-        /// The auto-title the page currently yields: its title, or the URL sans scheme. An app
-        /// page yields only a real title — its URL is the app's loopback address, which means
-        /// nothing to the user — so an untitled one keeps the app's name. The URL stands in only
-        /// once loading stops: a loading page's title is still on its way, and the tab keeps the
-        /// label it has meanwhile (a restored tab's remembered title, a new tab's host) rather
-        /// than flashing to the address and back. nil when there is no web view / title yet.
+        /// The auto-title the page currently yields: its title, or its URL's label
+        /// (`untitledPageLabel`). An app page yields only a real title — its URL is the app's
+        /// loopback address, which means nothing to the user — so an untitled one keeps the
+        /// app's name. The URL stands in only once loading stops: a loading page's title is
+        /// still on its way, and the tab keeps the label it has meanwhile (a restored tab's
+        /// remembered title, a new tab's host) rather than flashing to the address and back. nil when there is no web view / title yet.
         var currentAutoTitle: String? {
             guard let webView = wkWebView else { return nil }
             if let pageTitle = webView.title, !pageTitle.isEmpty { return pageTitle }
-            if !isAppPage, !webView.isLoading, let url = webView.url { return Coordinator.titleSansScheme(url) }
+            if !isAppPage, !webView.isLoading, let url = webView.url { return Coordinator.untitledPageLabel(url) }
             return nil
         }
 
@@ -853,9 +860,11 @@ enum WebView {
             onAutoTitle?(title)
         }
 
-        /// A URL rendered without its scheme (e.g. `https://example.com/x` → `example.com/x`),
-        /// dropping a lone trailing slash — the fallback tab label when a page has no title.
-        static func titleSansScheme(_ url: URL) -> String {
+        /// The tab label for a page with no title: a local file's name (a PDF's full path is
+        /// mostly folders), otherwise the URL without its scheme (e.g. `https://example.com/x` →
+        /// `example.com/x`), dropping a lone trailing slash.
+        static func untitledPageLabel(_ url: URL) -> String {
+            if url.isFileURL { return url.lastPathComponent }
             var s = url.absoluteString
             if let sep = s.range(of: "://") { s = String(s[sep.upperBound...]) }
             if s.hasSuffix("/") { s.removeLast() }
@@ -1019,6 +1028,10 @@ enum WebView {
                       decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
             if navigationAction.targetFrame?.isMainFrame ?? true {
                 sessionLog("WebView: nav action (type=\(navigationAction.navigationType.rawValue)) → \(Coordinator.redactedURL(navigationAction.request.url))")
+            }
+            if openDroppedFiles(for: navigationAction, in: webView) {
+                decisionHandler(.cancel, preferences)
+                return
             }
             // A middle- or command-click asks for a background new tab.
             // buttonNumber is a bitmask, not a DOM button index: Left = 1, Right = 2,

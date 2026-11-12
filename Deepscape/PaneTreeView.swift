@@ -725,6 +725,10 @@ struct PaneView: View, ThemeResolvingHost {
                 onDropTab: { tabID, index in
                     TabDragSession.drop(tabID: tabID, into: group, at: index, in: windowController)
                 },
+                onDropFiles: { files, index in
+                    windowController.openBrowserTabs(files, in: group, at: index, from: nil,
+                                                     background: false)
+                },
                 onDetachTab: { tabID, frame in
                     TabDragSession.detach(tabID: tabID, frame: frame)
                 },

@@ -74,6 +74,15 @@ Some services wrap every outgoing link in a redirector that records the click.
 **Settings → Browser → Unwrap tracking URLs** (on by default) goes straight to the real
 destination for known wrappers, such as Google’s `google.com/url?q=…` links.
 
+## Opening files
+
+Drag a file from Finder or the desktop onto a browser tab to see it in a new tab next to that one.
+The same works on a New Tab chooser, on an error page, and on a tab bar, where the new tab lands
+at the spot you dropped it. Dropping several files opens one tab for each.
+
+When the page itself accepts files — an upload area, a file field, an editor — the drop goes to
+the page and no tab opens.
+
 ## Link previews
 
 Pointing at a link shows its address in a small bar at the bottom-left of the pane, like the status

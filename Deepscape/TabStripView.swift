@@ -57,6 +57,8 @@ struct TabStripView: View {
     var onNavigateToSurface: ((UUID) -> Void)? = nil
     /// A tab was dropped onto this strip at the given insertion index (drag-and-drop).
     var onDropTab: ((UUID, Int) -> Void)? = nil
+    /// Files were dropped onto this strip at the given insertion index — open them as tabs.
+    var onDropFiles: (([URL], Int) -> Void)? = nil
     /// A tab dragged out of this strip was dropped in empty space — detach it into a new
     /// window at the given screen frame (the detach-preview frame the drag was showing).
     var onDetachTab: ((UUID, CGRect?) -> Void)? = nil
@@ -182,6 +184,7 @@ struct TabStripView: View {
             ),
             tabIDs: tabs.map(\.id),
             onDropTab: onDropTab,
+            onDropFiles: onDropFiles,
             onDetachTab: onDetachTab,
             paneScreenFrame: paneScreenFrame,
             visualizeDragAreas: settings.visualizeDragAreas.boolValue

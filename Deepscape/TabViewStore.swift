@@ -452,6 +452,9 @@ class TabViewStore {
         coordinator.onLiveURLChanged = { url in
             SurfaceRegistry.shared.deliverLiveURL(surfaceID: surfaceID, url: url)
         }
+        coordinator.onOpenDroppedFiles = { files in
+            SurfaceRegistry.shared.openDroppedFiles(files, fromSurface: surfaceID)
+        }
         // A privacy (ephemeral) profile must leave no trace on disk, so it records no history.
         wireWebSurface(coordinator, surfaceID: surfaceID, injectScripts: injectScripts,
                        profile: profile, recordsHistory: !profile.isEphemeral)
@@ -623,6 +626,7 @@ class TabViewStore {
         case .new:
             // A blank tab shows its Browser / Terminal chooser; a pick goes through its window.
             let host = NewTabHostView()
+            reg.acceptFileDrops(on: host, surfaceID: surfaceID)
             let isPrivacy = SurfaceRegistry.shared.hostController(forSurface: surfaceID)?.isPrivacy ?? false
             host.showChooser(privacyMode: isPrivacy) { choice in
                 SurfaceRegistry.shared.hostController(forSurface: surfaceID)?
@@ -636,6 +640,7 @@ class TabViewStore {
         case .browser, .plugin:
             // The host holds the page or, while the tab awaits opening, its open card.
             let host = WebHostView()
+            if surface.app == .browser { reg.acceptFileDrops(on: host, surfaceID: surfaceID) }
             syncWebHost(host, for: tab, surface: surface, projectDir: projectDir)
             return host
 

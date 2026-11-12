@@ -292,6 +292,25 @@ final class SurfaceRegistry {
         host.tabViewStore?.onOpenNewTab?(surfaceID, url, background)
     }
 
+    /// Open dropped `files` in new browser tabs next to the source surface, in whichever window
+    /// currently hosts it, selecting the first. Dropped if no window references it.
+    func openDroppedFiles(_ files: [URL], fromSurface surfaceID: UUID) {
+        guard let host = hostController(forSurface: surfaceID) else {
+            sessionLog("SurfaceRegistry: file drop on \(surfaceID.uuidString.prefix(4)) dropped — no host window")
+            return
+        }
+        host.openFilesInNewTabs(files, fromSurface: surfaceID)
+    }
+
+    /// Make files dropped on `host` — a browser or blank tab's surface — open in new tabs
+    /// beside it. The one place a host gets its drop route, whichever path built it
+    /// (`TabViewStore.createView`, `registerLiveBrowserSurface`).
+    func acceptFileDrops(on host: SurfaceHostView, surfaceID: UUID) {
+        host.onDropFiles = { files in
+            SurfaceRegistry.shared.openDroppedFiles(files, fromSurface: surfaceID)
+        }
+    }
+
     /// Adopt a popup's already-live tab (`window.open()`) into the window hosting the opener
     /// surface — next to it as a new tab, or as its own window when the page requested an
     /// explicit size. Its surface is already registered here, so it reparents with no reload,
@@ -361,7 +380,9 @@ final class SurfaceRegistry {
     /// still find; wiring registers a coordinator itself (`TabViewStore.wireWebSurface`).
     func registerLiveBrowserSurface(_ surface: Surface, page: WebViewContainer,
                                     coordinator: WebView.Coordinator? = nil) {
-        views[surface.id] = WebHostView(page: page)
+        let host = WebHostView(page: page)
+        if surface.app == .browser { acceptFileDrops(on: host, surfaceID: surface.id) }
+        views[surface.id] = host
         if let coordinator { coordinators[surface.id] = coordinator }
         cachedSurfaces[surface.id] = surface
     }

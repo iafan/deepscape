@@ -25,6 +25,9 @@ struct DraggableTabBar: View {
     var tabIDs: [UUID]
     /// A tab was dropped onto this strip at the given insertion index — perform the move.
     var onDropTab: ((UUID, Int) -> Void)?
+    /// Files (from Finder, the desktop) were dropped onto this strip at the given insertion
+    /// index — open them there as new tabs.
+    var onDropFiles: (([URL], Int) -> Void)?
     /// A tab dragged from this strip was dropped in empty space — detach it into a new window
     /// at the given screen frame (the detach-preview frame the drag was showing).
     var onDetachTab: ((UUID, CGRect?) -> Void)?
@@ -50,6 +53,7 @@ struct DraggableTabBar: View {
                         indicatorColor: NSColor(base.selectionColor),
                         onSelect: base.onSelect,
                         onDropTab: onDropTab,
+                        onDropFiles: onDropFiles,
                         onDetachTab: onDetachTab,
                         paneScreenFrame: paneScreenFrame
                     )
@@ -109,7 +113,8 @@ enum TabDragPasteboard {
 }
 
 /// Transparent AppKit overlay covering the tab strip that turns a left-drag on a tab
-/// into an `NSDraggingSession` (the source) and accepts drops of tabs (the destination).
+/// into an `NSDraggingSession` (the source) and accepts drops of tabs and files (the
+/// destination).
 /// It also owns plain left-clicks (forwarding them to `onSelect`), since it sits above the
 /// SwiftUI tab buttons and consumes their left mouse events. Right-clicks and scroll fall
 /// through to the layers below.
@@ -126,12 +131,13 @@ private struct TabDragArea: NSViewRepresentable {
     var indicatorColor: NSColor
     var onSelect: (Int) -> Void
     var onDropTab: (UUID, Int) -> Void
+    var onDropFiles: (([URL], Int) -> Void)?
     var onDetachTab: ((UUID, CGRect?) -> Void)?
     var paneScreenFrame: (() -> CGRect?)?
 
     func makeNSView(context: Context) -> TabDragAreaView {
         let view = TabDragAreaView()
-        view.registerForDraggedTypes([TabDragPasteboard.type])
+        view.registerForDraggedTypes([TabDragPasteboard.type, .fileURL])
         view.apply(self)
         return view
     }
@@ -148,6 +154,7 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
     private var axis: Axis = .horizontal
     private var onSelect: ((Int) -> Void)?
     private var onDropTab: ((UUID, Int) -> Void)?
+    private var onDropFiles: (([URL], Int) -> Void)?
     private var onDetachTab: ((UUID, CGRect?) -> Void)?
     private var paneScreenFrame: (() -> CGRect?)?
     private var indicatorColor: NSColor = .controlAccentColor
@@ -189,6 +196,7 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
         indicatorColor = config.indicatorColor
         onSelect = config.onSelect
         onDropTab = config.onDropTab
+        onDropFiles = config.onDropFiles
         onDetachTab = config.onDetachTab
         paneScreenFrame = config.paneScreenFrame
     }
@@ -373,13 +381,19 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
         /// before or after itself in its own strip) — cancel it quietly: no line, no reorder,
         /// and crucially no detach.
         case suppress
-        /// Nothing this strip handles (no tab payload).
+        /// Files from outside — open them as new tabs at `index`, where the line shows.
+        case openFiles(index: Int)
+        /// Nothing this strip handles (no tab payload, no openable files).
         case none
     }
 
     private func dropDecision(for sender: NSDraggingInfo) -> DropDecision {
-        guard let dragged = TabDragPasteboard.draggedTabID else { return .none }
         let index = insertionIndex(atWindow: sender.draggingLocation)
+        guard let dragged = TabDragPasteboard.draggedTabID else {
+            let hasFiles = onDropFiles != nil
+                && !sender.draggingPasteboard.droppedFileURLs(foldersIncluded: false).isEmpty
+            return hasFiles ? .openFiles(index: index) : .none
+        }
         // Same strip and the slot is the tab's own or the one just past it → no change.
         if let d = tabIDs.firstIndex(of: dragged), index == d || index == d + 1 {
             return .suppress
@@ -394,6 +408,7 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
     private func operation(for decision: DropDecision) -> NSDragOperation {
         switch decision {
         case .move, .suppress: return .move
+        case .openFiles: return .copy
         case .none: return []
         }
     }
@@ -404,10 +419,16 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
 
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
         let decision = dropDecision(for: sender)
-        if case .move(let index) = decision { showIndicator(at: index) } else { indicator.isHidden = true }
-        // This strip accepts the drop (a move, reorder, or self-drop no-op) → tell the source
-        // to hide its detach preview; `.none` isn't ours, so leave the flag untouched.
-        if case .none = decision {} else { TabDragPasteboard.activeDropTarget = true }
+        switch decision {
+        case .move(let index), .openFiles(let index): showIndicator(at: index)
+        case .suppress, .none: indicator.isHidden = true
+        }
+        // This strip accepts a tab drop (a move, reorder, or self-drop no-op) → tell the source
+        // to hide its detach preview. A file drop has no such source; `.none` isn't ours.
+        switch decision {
+        case .move, .suppress: TabDragPasteboard.activeDropTarget = true
+        case .openFiles, .none: break
+        }
         return operation(for: decision)
     }
 
@@ -432,6 +453,10 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
             return true
         case .suppress:
             return true   // accepted, but intentionally does nothing (and so won't detach)
+        case .openFiles(let index):
+            let files = sender.draggingPasteboard.droppedFileURLs(foldersIncluded: false)
+            onDropFiles?(files, index)
+            return true
         case .none:
             return false
         }

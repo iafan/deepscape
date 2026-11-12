@@ -37,37 +37,53 @@ extension WindowController {
                            styleOverride: nil, recordInHistory: false)
     }
 
-    /// Open `url` in a new browser tab next to the tab that currently owns `sourceSurfaceID`,
-    /// inheriting its inject scripts and theme override. When `background` is true the tab is
-    /// inserted but left unselected; otherwise it's selected and its group made active.
+    /// Open `url` in a new browser tab next to the tab that currently owns `sourceSurfaceID`
+    /// (see `openBrowserTabs`). When `background` is true the tab is inserted but left
+    /// unselected; otherwise it's selected and its group made active.
     func openURLInNewTab(_ rawURL: URL, fromSurface sourceSurfaceID: UUID, background: Bool) {
-        guard let group = rootPane.allGroups.first(where: { group in
-                  group.tabs.contains { $0.surfaceID == sourceSurfaceID }
-              }),
-              let sourceIndex = group.tabs.firstIndex(where: { $0.surfaceID == sourceSurfaceID })
-        else { return }
+        guard let (group, sourceIndex) = tabLocation(forSurface: sourceSurfaceID) else { return }
+        openBrowserTabs([rawURL], in: group, at: sourceIndex + 1, from: group.tabs[sourceIndex],
+                        background: background)
+    }
 
-        let url = unwrappedForOpen(rawURL)
-        let source = group.tabs[sourceIndex]
-        let injectScripts = source.surface?.browser?.injectScripts ?? []
-        // Opening a link in a new tab is navigation, not an explicit seed — record it as the
-        // live location so `initialUrl` stays unset (matches the start-pane behavior). With no
-        // seed, auto-open doesn't apply, so the tab loads immediately (no open card).
-        // Opening a link in a new tab inherits the source tab's profile, so a private tab's
-        // links stay private (and keep the badge).
-        let surface = Surface(content: .browser(.init(currentUrl: url, injectScripts: injectScripts)),
-                              profileKind: source.surface?.profileKind ?? .default)
-        // Opening a link in a new tab is explicit navigation (like a same-tab link click), so
-        // record its first load in history — unlike a config seed or restored tab.
-        openBrowserSurface(surface, url: url, injectScripts: injectScripts,
-                           profileKind: surface.profileKind, in: group, at: sourceIndex + 1,
-                           background: background, styleOverride: source.styleOverride,
-                           recordInHistory: true)
+    /// Open files dropped on the tab that owns `sourceSurfaceID` — its page, a cover over it, or
+    /// a blank tab's chooser — in new tabs right after it, selecting the first.
+    func openFilesInNewTabs(_ files: [URL], fromSurface sourceSurfaceID: UUID) {
+        guard let (group, sourceIndex) = tabLocation(forSurface: sourceSurfaceID) else { return }
+        openBrowserTabs(files, in: group, at: sourceIndex + 1, from: group.tabs[sourceIndex],
+                        background: false)
+    }
+
+    /// Open `urls` as browser tabs in `group` from `index` on, in order. Unless `background`,
+    /// the first is selected and its group made active; the rest open behind it. They take
+    /// `source`'s inject scripts and theme override, and its profile — so a private tab's links
+    /// stay private — unless `source` is a blank tab, which has no profile of its own yet (see
+    /// `chooseNewTab`). With no source (a drop on a tab bar) or a blank one, they take the
+    /// window's profile.
+    func openBrowserTabs(_ urls: [URL], in group: TabGroup, at index: Int, from source: Tab?,
+                         background: Bool) {
+        let injectScripts = source?.surface?.browser?.injectScripts ?? []
+        let sourceProfile = source?.surface.flatMap { $0.app == .new ? nil : $0.profileKind }
+        let profileKind = sourceProfile ?? profile.kind
+        for (offset, rawURL) in urls.enumerated() {
+            let url = unwrappedForOpen(rawURL)
+            // Opening in a new tab is navigation, not an explicit seed — record it as the live
+            // location so `initialUrl` stays unset (matches the start-pane behavior). With no
+            // seed, auto-open doesn't apply, so the tab loads immediately (no open card).
+            let surface = Surface(content: .browser(.init(currentUrl: url, injectScripts: injectScripts)),
+                                  profileKind: profileKind)
+            // An explicit open (like a same-tab link click), so its first load is recorded in
+            // history — unlike a config seed or restored tab.
+            openBrowserSurface(surface, url: url, injectScripts: injectScripts,
+                               profileKind: profileKind, in: group, at: index + offset,
+                               background: background || offset > 0,
+                               styleOverride: source?.styleOverride, recordInHistory: true)
+        }
     }
 
     /// Follow a link-wrapper's redirector to its real destination before opening, so the tab
     /// (and any silent-redirect probe) sees the real URL — see `TrackingURLUnwrapper`. Returns
-    /// the input unchanged when it isn't a wrapper. Shared by both new-tab entry points.
+    /// the input unchanged when it isn't a wrapper. Shared by `openURL` and `openBrowserTabs`.
     private func unwrappedForOpen(_ rawURL: URL) -> URL {
         let url = TrackingURLUnwrapper.unwrap(rawURL) ?? rawURL
         if url != rawURL {
@@ -79,7 +95,7 @@ extension WindowController {
     /// Insert a browser tab for `surface` at `index` in `group` — but first, if `url` matches a
     /// silent-redirect pattern, load it off-screen and hand off to its app scheme instead (see
     /// `SilentRedirectProber`). Only when the probe finds no app handoff does the tab appear,
-    /// reusing the already-loaded surface. Shared by `openURL` and `openURLInNewTab`.
+    /// reusing the already-loaded surface. Shared by `openURL` and `openBrowserTabs`.
     private func openBrowserSurface(_ surface: Surface, url: URL, injectScripts: [URL],
                                     profileKind: ProfileKind, in group: TabGroup, at index: Int,
                                     background: Bool, styleOverride: String?, recordInHistory: Bool) {
@@ -89,7 +105,8 @@ extension WindowController {
         let insert: () -> Void = { [weak self] in
             guard let self,
                   let group = self.rootPane.allGroups.first(where: { $0.id == groupID }) else { return }
-            let title = url.port.map { "\(url.host ?? "New Tab"):\($0)" } ?? url.host ?? "New Tab"
+            let title = url.isFileURL ? url.lastPathComponent
+                : url.port.map { "\(url.host ?? "New Tab"):\($0)" } ?? url.host ?? "New Tab"
             let tab = Tab(title: title, surface: surface, styleOverride: styleOverride)
             group.tabs.insert(tab, at: min(index, group.tabs.count))
             guard !background else { return }

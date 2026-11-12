@@ -120,6 +120,38 @@ class SurfaceHostView: NSView {
         card?.rootView = renderCard()
     }
 
+    // MARK: File drop
+
+    /// Opens files dropped anywhere on the surface outside a live page — a card, a cover over
+    /// the page (an error or auth cover), an empty browser tab. Set for browser and blank tabs
+    /// (`SurfaceRegistry.acceptFileDrops`). A visible web view takes its own drops first, since
+    /// it's the deeper registered view; this view gets only what reaches it through views that
+    /// don't accept files.
+    var onDropFiles: ((_ files: [URL]) -> Void)? {
+        didSet {
+            if onDropFiles != nil { registerForDraggedTypes([.fileURL]) } else { unregisterDraggedTypes() }
+        }
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        draggingUpdated(sender)
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard onDropFiles != nil,
+              !sender.draggingPasteboard.droppedFileURLs(foldersIncluded: false).isEmpty
+        else { return [] }
+        return .copy
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let files = sender.draggingPasteboard.droppedFileURLs(foldersIncluded: false)
+        guard let onDropFiles, !files.isEmpty else { return false }
+        sessionLog("SurfaceHostView: drop of \(files.count) file(s) — opening in new tabs")
+        onDropFiles(files)
+        return true
+    }
+
     // MARK: Focus
 
     /// Give keyboard focus to the surface: the card while it shows, otherwise the content.

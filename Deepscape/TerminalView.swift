@@ -654,10 +654,8 @@ final class TerminalContainer: NSView {
             sendText(escapeForShell(urlString))
         }
         // Priority 2: File URLs
-        else if let urls = pb.readObjects(forClasses: [NSURL.self], options: [
-            .urlReadingFileURLsOnly: true
-        ]) as? [NSURL], !urls.isEmpty {
-            sendText(urls.compactMap { $0.path }.map { escapeForShell($0) }.joined(separator: " "))
+        else if case let urls = pb.droppedFileURLs(foldersIncluded: true), !urls.isEmpty {
+            sendText(urls.map { escapeForShell($0.path) }.joined(separator: " "))
         }
         // Priority 3: Plain string, unescaped — pasted rather than typed, so a drop holding a
         // newline asks first (paste protection, via `confirm_read_clipboard_cb`) and reaches
