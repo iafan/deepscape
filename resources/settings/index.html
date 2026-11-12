@@ -20,11 +20,25 @@
   const bridge = window.deepscape || null;
   const schema = await fetch('settings.json').then(r => r.json());
   const values = bridge ? await bridge.getSettings().catch(() => ({})) : {};
+  // The custom user agent's default is the generated one, which depends on the installed
+  // Safari, so it's filled in here rather than fixed in the schema. Settings stores it as
+  // empty: an empty value means "the generated one", which keeps following Safari updates
+  // where a saved copy of the string would go stale.
+  const userAgentKey = 'customUserAgent.value';
+  const defaultUserAgent = bridge ? await bridge.getDefaultUserAgent().catch(() => '') : '';
+  if (defaultUserAgent) {
+    for (const group of schema) {
+      const entry = group.settings.find((s) => s.key === userAgentKey);
+      if (entry) entry.default = defaultUserAgent;
+    }
+    if (!values[userAgentKey]) delete values[userAgentKey];
+  }
   dsRenderSettings(document.getElementById('settings'), schema, {
     values,
     search: true,
     showKeys: true,
     onChange(key, value) {
+      if (key === userAgentKey && value === defaultUserAgent) value = '';
       if (bridge) bridge.setSettingValue(key, value).catch(() => {});
     },
   });

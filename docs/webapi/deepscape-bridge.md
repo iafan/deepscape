@@ -36,6 +36,15 @@ Resolves with the value for a single settings key (or `null` if unset).
 const style = await window.deepscape.getSettingValue('style');
 ```
 
+### `getDefaultUserAgent()` → `Promise<string>`
+
+Resolves with the user agent Deepscape generates (Safari’s, for the installed version) — what web
+views send when no custom user agent is set.
+
+```js
+const ua = await window.deepscape.getDefaultUserAgent();
+```
+
 ### `setSettingValue(key, value)` → `Promise<any>`
 
 Writes a settings key and resolves with the value that was set. The change is

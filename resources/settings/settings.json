@@ -329,6 +329,21 @@
         "unit": "s",
         "min": 1,
         "max": 10
+      },
+      {
+        "key": "customUserAgent.enabled",
+        "name": "Use a custom user agent",
+        "description": "Send the user agent below to websites instead of Safari’s, for example to get a site’s version for another browser. Applies to each page from its next load.",
+        "control": "toggle",
+        "default": false
+      },
+      {
+        "key": "customUserAgent.value",
+        "name": "Custom user agent",
+        "description": "The user agent string websites see. Its default is Safari’s, which follows Safari updates.",
+        "control": "text",
+        "default": "",
+        "dependsOn": "customUserAgent.enabled"
       }
     ]
   },

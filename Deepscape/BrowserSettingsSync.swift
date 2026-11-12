@@ -7,6 +7,7 @@
 //  change under a live page:
 //  - WebKit preferences (`applyPreferences`) take effect immediately — WebKit forwards a
 //    preference change to the page's web content process, with no reload.
+//  - The user agent (`UserAgent.current`) goes out with the page's next request.
 //  - Ad blocking is page-scoped, so `AdBlockManager` defers it to each tab's next main-frame
 //    navigation; this only hands it the toggle.
 //
@@ -47,9 +48,13 @@ final class BrowserSettingsSync {
     func settingsDidChange() {
         // A web view's `configuration` is a copy, but it shares the live `WKPreferences`
         // object, so writing to it reaches the page.
+        let userAgent = UserAgent.current
         for coordinator in coordinators.allObjects {
-            guard let preferences = coordinator.wkWebView?.configuration.preferences else { continue }
-            Self.applyPreferences(to: preferences)
+            guard let webView = coordinator.wkWebView else { continue }
+            Self.applyPreferences(to: webView.configuration.preferences)
+            if webView.customUserAgent != userAgent {
+                webView.customUserAgent = userAgent
+            }
         }
         AdBlockManager.shared.setEnabled(AppSettings.shared.enableAdblock.boolValue)
     }
