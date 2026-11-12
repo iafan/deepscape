@@ -17,6 +17,7 @@ key, so they don’t take keys a terminal program uses.
 | ⌘= / ⌘- / ⌘0 | Bigger / smaller / default font size |
 | ⌘-click | Open the link under the pointer |
 | ⌘⇧-click | Open a link inside a full-screen program that captures the mouse |
+| <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> / | The terminal’s context menu at the pointer |
 | <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> N | Letter hints for opening the links on screen (see [Vim-like navigation](../browser/vim-like-navigation.md#in-a-terminal)) |
 | Enter | Run a waiting command from its card |
 

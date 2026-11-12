@@ -52,7 +52,7 @@ change applies to pages loaded afterwards, in a terminal right away.
 | <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> ] / <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> [ (or <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> Tab / <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> ⇧Tab) | Next / previous tab |
 | <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> ← → ↑ ↓ | Focus the pane or window in that direction |
 | <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> ⌫ | Back to the previously focused tab |
-| <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> / | The page’s context menu, as a right-click would open it |
+| <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> / | The browser’s context menu at the pointer (at the page’s center when the pointer is outside it), even on a page that draws its own |
 
 ## The Tab key
 

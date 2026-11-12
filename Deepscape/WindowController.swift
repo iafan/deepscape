@@ -502,23 +502,6 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         menu.popUp(positioning: nil, at: NSPoint(x: 6, y: 10), in: contentView)
     }
 
-    func showContentContextMenu() {
-        guard let window, let contentView = window.contentView else { return }
-        let point = NSPoint(x: 6, y: 60)
-        guard let event = NSEvent.mouseEvent(
-            with: .rightMouseDown,
-            location: contentView.convert(point, to: nil),
-            modifierFlags: [],
-            timestamp: ProcessInfo.processInfo.systemUptime,
-            windowNumber: window.windowNumber,
-            context: nil,
-            eventNumber: 0,
-            clickCount: 1,
-            pressure: 0
-        ) else { return }
-        window.sendEvent(event)
-    }
-
     func install(on window: NSWindow) {
         guard self.window == nil else { return }
         self.window = window

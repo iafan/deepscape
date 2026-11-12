@@ -22,7 +22,7 @@ extension LeaderKeyManager {
         registerCommand("hint.enter") { [weak self] controller in
             guard let self,
                   AppSettings.shared.keyboardHintNavigation.boolValue,
-                  let surfaceID = self.hintSurfaceID(in: controller),
+                  let surfaceID = self.targetSurfaceID(in: controller),
                   let hint = self.hintController(for: controller) else { return }
             self.pushPersistentLayer(HintNavigation.layerName)
             // A click is the gesture's end: pop the hint layer back to the leader base. Leader mode
@@ -84,24 +84,10 @@ extension LeaderKeyManager {
 
     // MARK: - Helpers
 
-    /// The hint navigator of the surface hints act on (`hintSurfaceID`), if it offers hints.
+    /// The hint navigator of the surface hints act on (`targetSurfaceID`), if it offers hints.
     private func hintController(for controller: WindowController) -> (any HintNavigating)? {
-        guard let surfaceID = hintSurfaceID(in: controller) else { return nil }
+        guard let surfaceID = targetSurfaceID(in: controller) else { return nil }
         return SurfaceRegistry.shared.hintController(forSurface: surfaceID)
-    }
-
-    /// The surface hints act on: the selected tab of the pane leader mode highlights
-    /// (`currentPaneTarget`). The window's active group can be a container whose selected tab
-    /// holds a split and has no surface of its own (`selectedSurfaceID` is nil) — the root group
-    /// that `WindowController`'s fallbacks pick (`rootPane.allGroups.first`) when no pane is
-    /// known; the highlight then falls on the window's first leaf pane, and hints follow it so
-    /// they label the pane the user sees marked.
-    private func hintSurfaceID(in controller: WindowController) -> UUID? {
-        if let target = currentPaneTarget(), target.controller === controller,
-           let surfaceID = target.group?.selectedTab?.surfaceID {
-            return surfaceID
-        }
-        return controller.selectedSurfaceID
     }
 
     /// The lowercase letter a physical key types, for the hint alphabet. Derived from the keymap's

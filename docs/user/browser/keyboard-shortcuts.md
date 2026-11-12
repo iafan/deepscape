@@ -20,7 +20,7 @@ navigation and resizing](../layouts/keyboard-navigation.md).
 | ⌥⌘⇧V | Paste as plain text |
 | ⌘-click, middle-click | Open a link in a background tab |
 | <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> N | Letter hints for clicking links and buttons (see [Vim-like navigation](vim-like-navigation.md)) |
-| <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> / | The page’s context menu |
+| <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> / | The browser’s context menu at the pointer |
 
 ## In the URL bar
 

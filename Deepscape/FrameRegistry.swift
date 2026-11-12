@@ -58,4 +58,24 @@ final class FrameRegistry {
             }
         }
     }
+
+    /// Run `js` in every registered frame, then drop the subframes it couldn't reach (navigated
+    /// away). `completion` runs on the main queue once every frame has answered. Used where every
+    /// frame gets the same call and only reachability matters; `HintNavigationController` sweeps
+    /// frames itself, as it reads each frame's result.
+    func evalAll(_ js: String, completion: (() -> Void)? = nil) {
+        var live: [WKFrameInfo] = []
+        let group = DispatchGroup()
+        for frame in frames {
+            group.enter()
+            eval(js, in: frame) { _, ok in
+                if ok, let frame { live.append(frame) }
+                group.leave()
+            }
+        }
+        group.notify(queue: .main) { [weak self] in
+            self?.keepSubframes(live)
+            completion?()
+        }
+    }
 }

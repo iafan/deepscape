@@ -44,17 +44,6 @@ final class ThemeStylesheetController: NSObject, WKScriptMessageHandler {
 
     /// Has every registered frame re-fetch theme.css, dropping subframes that are gone.
     private func refresh(_ version: Int) {
-        let targets = registry.frames
-        guard !targets.isEmpty else { return }
-        var live: [WKFrameInfo] = []
-        let group = DispatchGroup()
-        for frame in targets {
-            group.enter()
-            registry.eval("window.__dsThemeRefresh && window.__dsThemeRefresh(\(version))", in: frame) { _, ok in
-                if ok, let frame { live.append(frame) }
-                group.leave()
-            }
-        }
-        group.notify(queue: .main) { [weak self] in self?.registry.keepSubframes(live) }
+        registry.evalAll("window.__dsThemeRefresh && window.__dsThemeRefresh(\(version))")
     }
 }

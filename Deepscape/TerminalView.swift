@@ -344,6 +344,24 @@ final class TerminalContainer: NSView {
 
     // MARK: Context Menu
 
+    /// Pop the context menu at the pointer, or at the terminal's center when the pointer is
+    /// elsewhere — the keyboard path to it (`SurfaceRegistry.showContextMenu`).
+    func showContextMenu() {
+        guard let event = keyboardRightClick(), let menu = menu(for: event) else { return }
+        NSMenu.popUpContextMenu(menu, with: event, for: self)
+    }
+
+    /// AppKit maps Control-Return to this action, which would open the context menu; a terminal
+    /// program may bind that key, so it goes to Ghostty like any other keystroke. An invocation
+    /// not driven by a key press (an accessibility client) still gets the menu.
+    override func showContextMenuForSelection(_ sender: Any?) {
+        if let event = NSApp.currentEvent, event.type == .keyDown {
+            keyDown(with: event)
+        } else {
+            super.showContextMenuForSelection(sender)
+        }
+    }
+
     override func menu(for event: NSEvent) -> NSMenu? {
         let menu = NSMenu()
         let reload = NSMenuItem(title: "Reload", action: #selector(reloadSurface), keyEquivalent: "")

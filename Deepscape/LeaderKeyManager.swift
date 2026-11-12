@@ -246,6 +246,20 @@ class LeaderKeyManager {
         return targets.first { $0.window === window }
     }
 
+    /// The surface a leader command acts on: the selected tab of the pane leader mode highlights
+    /// (`currentPaneTarget`). The window's active group can be a container whose selected tab
+    /// holds a split and has no surface of its own (`selectedSurfaceID` is nil) — the root group
+    /// that `WindowController`'s fallbacks pick (`rootPane.allGroups.first`) when no pane is
+    /// known; the highlight then falls on the window's first leaf pane, and the command follows it
+    /// so it acts on the pane the user sees marked.
+    func targetSurfaceID(in controller: WindowController) -> UUID? {
+        if let target = currentPaneTarget(), target.controller === controller,
+           let surfaceID = target.group?.selectedTab?.surfaceID {
+            return surfaceID
+        }
+        return controller.selectedSurfaceID
+    }
+
     /// Focus a pane target: raise its window, make it the active pane, focus its
     /// surface, and show a navigation highlight. A multi-pane window shows a border
     /// around the active PANE only (no window border); a single-pane window shows
@@ -317,8 +331,9 @@ class LeaderKeyManager {
             WindowManager.shared.createTerminalWindow()
         }
 
-        registerCommand("menu.content") { controller in
-            controller.showContentContextMenu()
+        registerCommand("menu.content") { [weak self] controller in
+            guard let surfaceID = self?.targetSurfaceID(in: controller) else { return }
+            SurfaceRegistry.shared.showContextMenu(forSurface: surfaceID)
         }
 
         registerCommand("menu.toolbar") { controller in

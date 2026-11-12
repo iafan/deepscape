@@ -165,6 +165,7 @@ enum WebView {
         }
         controller.addUserScript(PrintPageSizeProbe.userScript)
         controller.addUserScript(ThemeStylesheet.userScript)
+        controller.addUserScript(KeyboardContextMenu.userScript)
         controller.addUserScript(appPage ? NamedTargetBridge.appPageUserScript : NamedTargetBridge.userScript)
         for scriptURL in injectScripts {
             controller.addUserScript(userScript(for: scriptURL))
@@ -296,6 +297,9 @@ enum WebView {
         // Frames linking `deepscape://theme.css` register here, in the theme stylesheet's
         // isolated world, so a theme color change reaches them live (see ThemeStylesheet).
         config.userContentController.add(coordinator.themeStylesheetController, contentWorld: ThemeStylesheet.world, name: ThemeStylesheet.handlerName)
+        // Every frame registers here, in the keyboard context menu's isolated world, so leader `/`
+        // can arm whichever frame its click lands in (see KeyboardContextMenu).
+        config.userContentController.add(coordinator.keyboardContextMenu, contentWorld: KeyboardContextMenu.world, name: KeyboardContextMenu.handlerName)
         config.userContentController.add(coordinator, contentWorld: .page, name: PrintPageSizeProbe.handlerName)
         addAllScripts(to: config.userContentController, injectScripts: injectScripts,
                       extraUserScripts: extraUserScripts, appPage: appPage)
@@ -362,6 +366,7 @@ enum WebView {
         coordinator.linkHoverBridge.webView = webView
         coordinator.hintController.webView = webView
         coordinator.themeStylesheetController.webView = webView
+        coordinator.keyboardContextMenu.webView = webView
         coordinator.currentURL = url
         return (container, webView, coordinator)
     }
@@ -448,6 +453,9 @@ enum WebView {
         /// Keeps this tab's frames that link `deepscape://theme.css` current with the theme's
         /// colors (see ThemeStylesheet).
         let themeStylesheetController = ThemeStylesheetController()
+        /// Opens this tab's context menu from the keyboard (leader `/`), out of the page's reach
+        /// (see KeyboardContextMenu).
+        let keyboardContextMenu = KeyboardContextMenuController()
         /// The printing frame's `@page` size (CSS px, nil = no `@page`) and when it arrived, set by
         /// the `printPageSize` handler from the injected `window.print()` wrapper (see
         /// PrintPageSizeProbe) and consumed by the print SPI to size the paper. `awaitingPrintPageSize`
@@ -934,6 +942,7 @@ enum WebView {
             // in-flight hint session).
             hintController.clearFrames()
             themeStylesheetController.clearFrames()
+            keyboardContextMenu.clearFrames()
             // Grow URL-bar history only for a user-initiated arrival (see explicitLoadPending);
             // the committed URL is where any server-redirect chain actually landed. Then reset
             // the intent flags so a later page-driven navigation isn't misread as explicit.

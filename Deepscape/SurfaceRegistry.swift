@@ -577,7 +577,12 @@ final class SurfaceRegistry {
 
     /// The `WKWebView` backing a surface, whether it's a browser tab or a plugin.
     private func webView(for surfaceID: UUID) -> WKWebView? {
-        coordinators[surfaceID]?.wkWebView ?? appPages[surfaceID]?.coordinator.wkWebView
+        webCoordinator(for: surfaceID)?.wkWebView
+    }
+
+    /// The coordinator of a web-backed surface, whether it's a browser tab or a plugin.
+    private func webCoordinator(for surfaceID: UUID) -> WebView.Coordinator? {
+        coordinators[surfaceID] ?? appPages[surfaceID]?.coordinator
     }
 
     /// The hint navigator of a surface, for the leader `n` command to drive (see `HintNavigating`):
@@ -586,6 +591,19 @@ final class SurfaceRegistry {
     /// coordinator.
     func hintController(forSurface surfaceID: UUID) -> (any HintNavigating)? {
         coordinators[surfaceID]?.hintController ?? terminalHost(for: surfaceID)?.hintController
+    }
+
+    /// Open a surface's context menu from the keyboard (leader `/`), where a right-click at the
+    /// pointer would (at the content's center when the pointer is elsewhere). A page's menu comes
+    /// from WebKit, which builds it from what lies under a click (see KeyboardContextMenu); a
+    /// terminal's menu is popped directly, because a click would also reach the program running
+    /// in it as a mouse press.
+    func showContextMenu(forSurface surfaceID: UUID) {
+        if let terminal = terminal(for: surfaceID) {
+            terminal.showContextMenu()
+        } else {
+            webCoordinator(for: surfaceID)?.keyboardContextMenu.open()
+        }
     }
 
     /// Destroy surfaces whose reap deadline has passed. Called after every GC/close (so a
