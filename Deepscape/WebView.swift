@@ -221,19 +221,13 @@ enum WebView {
 
         let config = configuration ?? WKWebViewConfiguration()
         if configuration != nil {
-            // An adopted popup config inherits the opener's user content controller, which
-            // may already carry our message handlers, scripts, and content rules. Clear them
-            // so the re-add below can't raise a duplicate-handler exception or double-inject.
-            config.userContentController.removeAllUserScripts()
-            config.userContentController.removeAllContentRuleLists()
-            for name in ["logger", "deepscape", "fileSystemAPI", "notificationAPI", "printPageSize", LinkHoverBridge.handlerName, NamedTargetBridge.handlerName] {
-                config.userContentController.removeScriptMessageHandler(forName: name)
-                config.userContentController.removeScriptMessageHandler(forName: name, contentWorld: .page)
-            }
-            // Hint navigation's and the theme stylesheet's handlers live in their own isolated
-            // worlds, not `.page`.
-            config.userContentController.removeScriptMessageHandler(forName: HintNavigation.handlerName, contentWorld: HintNavigation.world)
-            config.userContentController.removeScriptMessageHandler(forName: ThemeStylesheet.handlerName, contentWorld: ThemeStylesheet.world)
+            // An adopted popup config shares the opener's user content controller, which
+            // already holds the opener's message handlers, scripts and content rules. Adding
+            // a handler name twice raises an uncatchable NSException that terminates the app,
+            // and clearing the shared controller would unhook the opener's bridges, so the
+            // popup gets a controller of its own for the setup below. The `window.opener` link
+            // lives in the configuration itself, which is kept.
+            config.userContentController = WKUserContentController()
         }
         // Browsing-session isolation: a non-default store (e.g. a privacy window's ephemeral
         // in-memory store) keeps this tab's cookies/storage/cache out of normal browsing. A
