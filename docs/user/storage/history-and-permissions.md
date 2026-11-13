@@ -11,8 +11,8 @@
 | `https_downgraded_hosts` | Sites found to work only over plain http, so they aren’t retried over https for a while |
 
 History records only the pages you go to yourself (see [Working in a browser](../browser/README.md)), and nothing from
-privacy windows. To forget one page, highlight it in the address bar’s suggestions and press
-**fn-Delete**. To clear everything, quit Deepscape and delete the file — it’s recreated empty.
+privacy windows. To forget one page, pick it in the address bar’s suggestions with ↑ or ↓ and
+press **fn-Delete**. To clear everything, quit Deepscape and delete the file — it’s recreated empty.
 
 ## Website data
 

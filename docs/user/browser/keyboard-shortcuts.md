@@ -29,7 +29,7 @@ navigation and resizing](../layouts/keyboard-navigation.md).
 | Return | Go to the address, search, or chosen suggestion |
 | ↑ / ↓ | Move through suggestions, showing each one’s address |
 | Esc | Leave the suggestions and bring back your text; with none highlighted, put the current address back |
-| fn-Delete | Forget the highlighted suggestion |
+| fn-Delete | Forget the suggestion picked with ↑ / ↓ |
 
 ## On a card
 

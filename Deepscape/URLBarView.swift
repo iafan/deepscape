@@ -110,6 +110,16 @@ struct URLBarView: View {
     /// Whether the popup should currently be visible.
     private var showSuggestions: Bool { isFocused && !suggestions.isEmpty }
 
+    /// The highlighted row, but only when the keyboard put it there — i.e. its URL is
+    /// previewed in the field (`typedText` is held). A hover highlights a row without touching
+    /// the text, so a pointer resting over the popup must not make Return open that row or
+    /// fn-Delete forget it while the field still shows what the user typed.
+    private var keyboardSelection: Int? {
+        guard showSuggestions, typedText != nil, let i = selectedIndex,
+              suggestions.indices.contains(i) else { return nil }
+        return i
+    }
+
     /// Re-query the provider for the current text. An empty field shows nothing — the popup
     /// only appears once something is typed; anything typed is matched.
     private func refreshSuggestions() {
@@ -164,20 +174,20 @@ struct URLBarView: View {
         editText = text
     }
 
-    /// Forget the highlighted suggestion: remove it from history and drop it from the list,
+    /// Forget the arrowed-to suggestion: remove it from history and drop it from the list,
     /// keeping the highlight on the row that slides into its place so repeated deletes work.
     private func deleteSelectedSuggestion() {
-        guard let i = selectedIndex, suggestions.indices.contains(i) else { return }
+        guard let i = keyboardSelection else { return }
         onDeleteSuggestion(suggestions[i])
         suggestions.remove(at: i)
         selectedIndex = suggestions.isEmpty ? nil : min(i, suggestions.count - 1)
         previewSelection()
     }
 
-    /// Commit: if a suggestion is highlighted, navigate to it; otherwise submit the typed
+    /// Commit: if a suggestion is arrowed to, navigate to it; otherwise submit the field's
     /// text. Either way the popup closes once the address is accepted.
     private func commit() {
-        if let i = selectedIndex, suggestions.indices.contains(i) {
+        if let i = keyboardSelection {
             choose(suggestions[i])
             return
         }
@@ -195,12 +205,12 @@ struct URLBarView: View {
         isFocused = false
     }
 
-    /// Esc: while a suggestion is highlighted, step back out of the list to the typed text
+    /// Esc: while a suggestion is arrowed to, step back out of the list to the typed text
     /// (the popup stays open). Otherwise discard whatever was typed, restore the page's
     /// current URL and highlight it, so the user can start over (matching a browser's address
     /// bar). The field keeps focus.
     private func handleEscape() {
-        if showSuggestions, selectedIndex != nil {
+        if keyboardSelection != nil {
             selectedIndex = nil
             restoreTypedText()
             return
@@ -327,10 +337,10 @@ struct URLBarView: View {
                     let backward = press.key == Self.backtab || press.modifiers.contains(.shift)
                     return onTab(!backward) ? .handled : .ignored
                 }
-                // Forward-delete (fn+Delete) on a highlighted suggestion forgets that history
-                // entry. Only intercepted while one is highlighted — otherwise it edits text.
+                // Forward-delete (fn+Delete) on an arrowed-to suggestion forgets that history
+                // entry. Only intercepted while there is one — otherwise it edits text.
                 .onKeyPress(.deleteForward) {
-                    guard showSuggestions, selectedIndex != nil else { return .ignored }
+                    guard keyboardSelection != nil else { return .ignored }
                     deleteSelectedSuggestion(); return .handled
                 }
                 .onSubmit { commit() }
