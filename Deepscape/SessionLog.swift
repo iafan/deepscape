@@ -27,7 +27,22 @@ private let sessionLogHandle: FileHandle? = {
 
 /// Serializes writes so `sessionLog` can be called from any thread without interleaving
 /// or racing on the shared handle.
-private let sessionLogQueue = DispatchQueue(label: "com.deepscape.sessionlog")
+private let sessionLogQueue: DispatchQueue = {
+    let queue = DispatchQueue(label: "com.deepscape.sessionlog")
+    queue.setSpecific(key: sessionLogQueueKey, value: ())
+    return queue
+}()
+
+/// Marks `sessionLogQueue`, so `sessionLogFlush` can tell it is already running on it.
+private let sessionLogQueueKey = DispatchSpecificKey<Void>()
+
+/// Blocks until every line already passed to `sessionLog` is on disk. For a process about to end
+/// (see `ExitTrace`): the lines just before an exit are the ones most worth keeping, and they're
+/// still queued. A no-op on the log's own queue, where waiting on it would deadlock.
+func sessionLogFlush() {
+    guard DispatchQueue.getSpecific(key: sessionLogQueueKey) == nil else { return }
+    sessionLogQueue.sync { try? sessionLogHandle?.synchronize() }
+}
 
 /// Appends a timestamped line to the session log (~/.deepscape/session.log, or
 /// session-debug.log for a debug build). The file is cleared on each app launch.

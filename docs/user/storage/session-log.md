@@ -22,6 +22,13 @@ the titles and addresses of pages you open, so look it over before sharing it.
 - **Reporting a problem** — attaching the log (or the part around the problem) shows the sequence of
   events that led to it.
 
-A development build writes `~/.deepscape/session-debug.log` instead, so the two never mix.
+## When Deepscape quits on its own
+
+If Deepscape exits without being asked to quit, it adds an entry to `~/.deepscape/exit-trace.log`
+saying where in the app this happened. macOS doesn’t write a crash report for this kind of exit, so
+attach this file when you report one. Earlier entries are kept.
+
+A development build writes `~/.deepscape/session-debug.log` and `~/.deepscape/exit-trace-debug.log`
+instead, so the two never mix.
 
 Next: [Technical Topics](../technical/README.md)

@@ -50,6 +50,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        ExitTrace.install()
         _ = AppSettings.shared
         // Own the menu bar in AppKit (see AppMenuBuilder). This is authoritative because the app
         // uses a classic AppKit entry point (main.swift), not the SwiftUI App lifecycle — so nothing
@@ -108,6 +109,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        ExitTrace.markQuittingNormally()
         // Snapshot the still-open windows before they close during quit, so the session
         // persists across relaunch.
         SessionManager.shared.prepareForTermination()

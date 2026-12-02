@@ -35,7 +35,9 @@ slice), re-signs with the Developer ID Application identity + hardened runtime, 
 to Apple's notary service (`--wait`), staples the ticket onto the `.app`, and packages it
 with `ditto`.
 It also keeps the archive's dSYMs in `~/.deepscape-release/dsyms/<build>/`; to symbolicate a
-hang or crash report from a shipped build, run `node scripts/symbolicate.mjs <report>`.
+hang or crash report from a shipped build, run `node scripts/symbolicate.mjs <report>`. The same
+works on `~/.deepscape/exit-trace.log`, where `ExitTrace` records the stack of an unexpected `exit()`
+(e.g. a SwiftUI/AttributeGraph precondition failure, which leaves no crash report).
 
 One-time setup: a "Developer ID Application" certificate in the login keychain, and a
 stored notary profile:

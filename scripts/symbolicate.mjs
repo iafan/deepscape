@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 //
-// symbolicate.mjs — resolve Deepscape's `???` frames in a macOS hang report or spindump.
+// symbolicate.mjs — resolve Deepscape's `???` frames in a macOS hang report or spindump, or in
+// ~/.deepscape/exit-trace.log (written by `ExitTrace` in the same format).
 //
 // The shipped app is stripped, so its frames read `??? (Deepscape + 8128) [0x1025edfc0]`. Each
 // release's dSYMs are kept by scripts/release.sh under ~/.deepscape-release/dsyms/<build>/; this
