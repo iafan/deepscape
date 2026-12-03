@@ -1,0 +1,33 @@
+diff --git a/src/renderer/Thread.zig b/src/renderer/Thread.zig
+index 19d43f514..5d889bed6 100644
+--- a/src/renderer/Thread.zig
++++ b/src/renderer/Thread.zig
+@@ -658,8 +658,26 @@ fn cursorTimerCallback(
+     r: xev.Timer.RunError!void,
+ ) xev.CallbackAction {
+     _ = r catch |err| switch (err) {
+-        // This is sent when our timer is canceled. That's fine.
+-        error.Canceled => return .disarm,
++        // This is sent when our timer is canceled. A blur cancels it, but a
++        // focus that arrives while that cancel is still in flight sees the
++        // timer as active and doesn't restart it, so restart it here: without
++        // this, a quick blur-then-focus leaves a focused surface whose cursor
++        // never blinks.
++        error.Canceled => {
++            if (self_) |t| if (t.flags.focused) {
++                t.flags.cursor_blink_visible = true;
++                t.wakeup.notify() catch {};
++                t.cursor_h.run(
++                    &t.loop,
++                    &t.cursor_c,
++                    cursorBlinkInterval(),
++                    Thread,
++                    t,
++                    cursorTimerCallback,
++                );
++            };
++            return .disarm;
++        },
+ 
+         else => {
+             log.warn("error in cursor timer callback err={}", .{err});

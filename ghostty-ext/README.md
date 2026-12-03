@@ -56,6 +56,13 @@ Patches that change upstream behavior without adding an export:
   shell's startup files have run (nushell's has no `path` feature). The scripts ship from
   `resources/ghostty/shell-integration/`, which `build-ghostty.mjs` refreshes from the patched
   build.
+- `patches/0006-cursor-blink-refocus.patch` — restarts the cursor blink timer when its
+  cancellation completes on a surface that is focused again. Losing focus cancels the timer
+  asynchronously, and gaining focus before that cancel lands sees the timer as still running and
+  leaves it alone, so the cursor stops blinking until the next focus change. Deepscape sends that
+  sequence for every new terminal: `createSurface` unfocuses a surface that isn't first responder
+  yet, and `becomeFirstResponder` refocuses it straight after. Drop the patch once upstream fixes
+  the race in `src/renderer/Thread.zig`.
 
 ## Adding an export
 
@@ -81,6 +88,7 @@ backtick-quoted path at the start of each bullet below and flags changes to it:
 - `src/global.zig` — `global.alloc()`
 - `src/renderer/generic.zig` — patched to underline a hovered OSC 8 link without modifiers
   (`0003-experimental-osc8-hover.patch`)
+- `src/renderer/Thread.zig` — patched in `cursorTimerCallback` (`0006-cursor-blink-refocus.patch`)
 - `src/apprt/embedded.zig` — `Surface.core_surface`, `Surface.getContentScale`
 - `src/Surface.zig` — `renderer_state`, `size`,
   `config.links`/`link_osc8`; patched in `cursorPosCallback` and `mouseRefreshLinks`, beside
