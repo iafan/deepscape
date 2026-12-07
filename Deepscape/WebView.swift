@@ -906,7 +906,11 @@ enum WebView {
         }
 
         func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-            sessionLog("WebView: committed – \(Coordinator.redactedURL(webView.url))")
+            // The pid ties a web content process seen in ps/footprint (e.g. one holding GPU
+            // memory for days) back to the page it renders; a commit can switch processes,
+            // so it is logged on every commit.
+            let pid = ProcessMetrics.webContentPID(of: webView).map(String.init) ?? "?"
+            sessionLog("WebView: committed [pid \(pid)] – \(Coordinator.redactedURL(webView.url))")
             // The reliable record of where the page actually is (see committedURL). Also drives
             // the URL bar back to this URL once a provisional error over it is dismissed.
             committedURL = webView.url

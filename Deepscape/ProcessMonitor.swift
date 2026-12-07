@@ -148,10 +148,13 @@ final class ProcessMonitorSampler: ProcessMonitorViewModel {
         let count = proc_listallpids(nil, 0)
         guard count > 0 else { return [appPID] }
         var buf = [pid_t](repeating: 0, count: Int(count) + 32)
-        let bytes = proc_listallpids(&buf, Int32(buf.count * MemoryLayout<pid_t>.stride))
-        guard bytes > 0 else { return [appPID] }
-        let n = Int(bytes) / MemoryLayout<pid_t>.stride
-        return buf.prefix(n).filter { $0 == appPID || responsible($0) == appPID }
+        // proc_listallpids returns a pid count, not a byte count (unlike proc_listpids, which
+        // `SystemHealthMonitor` uses) — reading it as bytes drops the oldest processes,
+        // including the GPU process and long-lived tabs.
+        let filled = proc_listallpids(&buf, Int32(buf.count * MemoryLayout<pid_t>.stride))
+        guard filled > 0 else { return [appPID] }
+        return buf.prefix(min(Int(filled), buf.count))
+            .filter { $0 == appPID || responsible($0) == appPID }
     }
 
     /// Maps each live WebContent process to the labels of the surfaces it renders (see
