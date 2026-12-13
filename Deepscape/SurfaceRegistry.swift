@@ -497,9 +497,9 @@ final class SurfaceRegistry {
         let now = Date()
         for id in hostedIDs {
             if referenced.contains(id) {
-                // Revive a surface that was counting down but is referenced again (undo).
-                // A manually-suspended surface has no view (so it isn't iterated here) and is
-                // left alone regardless.
+                // Revive a surface that was counting down but is referenced again (undo, a move
+                // between windows). A suspended surface is left alone: its host keeps showing the
+                // open card until the tab is opened.
                 switch lifecycle(for: id) {
                 case .closed, .orphaned:
                     update(id) { $0.lifecycle = .open }
@@ -518,9 +518,10 @@ final class SurfaceRegistry {
                 beginGrace(id, blanked: false, grace: grace, now: now)
             }
         }
-        // A suspended surface has no view, so the loop above never sees it. Once no window
-        // references it (its window closed), nothing can wake it: drop its entry — lifecycle
-        // and stashed session state — rather than keeping it for the life of the app.
+        // A suspended surface whose host was removed (`removeView` keeps the lifecycle, e.g.
+        // on an app-type change) isn't seen by the loop above. Once no window references it,
+        // nothing can wake it: drop its entry — lifecycle and stashed session state — rather
+        // than keeping it for the life of the app.
         for (id, entry) in entries where !referenced.contains(id) {
             guard case .suspended = entry.lifecycle else { continue }
             reap(id)
