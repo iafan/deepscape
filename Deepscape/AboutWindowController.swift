@@ -28,11 +28,19 @@ class AboutWindowController: NSWindowController {
 
     func show(appearance: NSAppearance, bgColor: Color, fgColor: Color, secondaryFgColor: Color, linkColor: Color) {
         window?.appearance = appearance
-        window?.contentView = NSHostingView(rootView: AboutView(bgColor: bgColor, fgColor: fgColor, secondaryFgColor: secondaryFgColor, linkColor: linkColor))
+        window?.contentView = NSHostingView(rootView: AboutView(
+            bgColor: bgColor, fgColor: fgColor, secondaryFgColor: secondaryFgColor, linkColor: linkColor,
+            onVisitWebsite: Self.openWebsite
+        ))
         window?.setContentSize(window!.contentView!.fittingSize)
         window?.center()
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// In this instance, like every web link activated inside Deepscape (see `LinkRouter.openWeb`).
+    private static func openWebsite() {
+        LinkRouter.openWeb(URL(string: "https://deepscape.org/")!)
     }
 
     // Escape to close

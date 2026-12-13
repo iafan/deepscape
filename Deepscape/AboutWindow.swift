@@ -1,12 +1,11 @@
 import SwiftUI
 
 struct AboutView: View {
-    @Environment(\.openURL) var openURL
-
     let bgColor: Color
     let fgColor: Color
     let secondaryFgColor: Color
     let linkColor: Color
+    let onVisitWebsite: () -> Void
 
     private var descriptor: BuildDescriptor { .current }
 
@@ -54,11 +53,7 @@ struct AboutView: View {
                 .padding(.bottom, 20)
 
             // Website link
-            Button {
-                if let url = URL(string: "https://deepscape.org/") {
-                    openURL(url)
-                }
-            } label: {
+            Button(action: onVisitWebsite) {
                 Text("Visit Website")
                     .font(.system(size: 12))
                     .foregroundStyle(linkColor)
@@ -104,6 +99,6 @@ struct AboutView: View {
 }
 
 #Preview {
-    AboutView(bgColor: Color(white: 0.15), fgColor: .white, secondaryFgColor: .white.opacity(0.5), linkColor: Color(.sRGB, red: 0.62, green: 0.81, blue: 0.94))
+    AboutView(bgColor: Color(white: 0.15), fgColor: .white, secondaryFgColor: .white.opacity(0.5), linkColor: Color(.sRGB, red: 0.62, green: 0.81, blue: 0.94), onVisitWebsite: {})
         .preferredColorScheme(.dark)
 }
