@@ -60,9 +60,9 @@ final class SilentRedirectProber {
     /// The silent-redirect target for `url`: its tracking-unwrapped form when that opts into
     /// probing, else nil. Pairs the tracking unwrap with `shouldProbe` in one place, so a caller
     /// that must decide *before* opening whether a load is an app-handoff link to divert into the
-    /// probe (e.g. a `window.open()` popup, which otherwise keeps `window.opener`) doesn't
-    /// re-implement the combination. The `.linkActivated` new-tab path needs no such pre-check —
-    /// it always routes through the pipeline, which unwraps and probes downstream.
+    /// probe (e.g. a `window.open()` or plain target="_blank" popup, which otherwise keeps
+    /// `window.opener`) doesn't re-implement the combination. A middle- or command-click needs no
+    /// such pre-check — it always routes through the pipeline, which unwraps and probes downstream.
     static func probeTarget(for url: URL) -> URL? {
         let target = TrackingURLUnwrapper.unwrap(url) ?? url
         return shouldProbe(target) ? target : nil

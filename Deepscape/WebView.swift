@@ -1085,22 +1085,36 @@ enum WebView {
                let url = navigationAction.request.url {
                 onProbeNavigation(url)
             }
-            // A link click that opens a new tab routes through our new-tab pipeline
+            // A middle- or command-click opens a background tab through our new-tab pipeline
             // (`openURLInNewTab`: tracking-URL unwrap + silent-redirect probe + placement next
-            // to the source), rather than WebKit's popup path — so both features apply and the
-            // tab lands where a normal new tab would. Three ways a click asks for a new tab:
-            // target="_blank" (nil `targetFrame`), middle-click, or command-click. Programmatic
-            // `window.open()` (navigationType `.other`) is left to `createWebViewWith`, which
-            // preserves `window.opener` for auth flows. A probe surface has no handler, so it
-            // keeps loading in place.
+            // to the source), as a fresh load with no opener, like Safari's.
+            //
+            // A plain target="_blank" click (nil `targetFrame`) is allowed through to WebKit's
+            // popup path (`createWebViewWith`), which opens it as a foreground tab next to the
+            // source carrying what the page may depend on: the Referer, `window.opener`
+            // (unless rel=noopener) and a copy of the opener's sessionStorage. A fresh load
+            // drops all three, so e.g. Reddit's /media image viewer bounces back to the post.
+            // Only a link the pipeline would rewrite — a tracking wrapper to unwrap — takes
+            // the pipeline instead; `createWebViewWith` itself diverts silent-redirect probe
+            // targets. A probe surface has no handler, so it keeps loading in place.
             if let onOpenNewTab,
                navigationAction.navigationType == .linkActivated,
-               navigationAction.targetFrame == nil || modifierNewTab,
+               modifierNewTab || (navigationAction.targetFrame == nil
+                                  && navigationAction.request.url.flatMap(TrackingURLUnwrapper.unwrap) != nil),
                let url = navigationAction.request.url {
                 // A middle-/command-click opens in the background; a plain target="_blank" click
                 // is a foreground new tab the user expects to see.
                 onOpenNewTab(url, /*background:*/ modifierNewTab)
                 decisionHandler(.cancel, preferences)
+                return
+            }
+            // Any other target="_blank" navigation (a plain link click, a form posted to
+            // _blank) goes to `createWebViewWith`. Decide it here: the steps below act on this
+            // web view (an HTTPS upgrade would re-load the link in the source tab, ad-block and
+            // history state would apply to it), while the popup's own web view runs them for
+            // the page it loads. A probe surface (no `onOpenNewTab`) keeps its in-place path.
+            if onOpenNewTab != nil, navigationAction.targetFrame == nil {
+                decisionHandler(.allow, preferences)
                 return
             }
             // Tracking-URL unwrap: a wrapper like https://www.google.com/url?q=<dest> is just a
