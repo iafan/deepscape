@@ -39,7 +39,7 @@ final class OwnedPane {
         self.owner = owner
         self.world = scripts.world
         let reg = SurfaceRegistry.shared
-        let profileKind = reg.cachedSurfaces[ownerID]?.profileKind ?? .default
+        let profileKind = reg.cachedSurface(for: ownerID)?.profileKind ?? .default
         let (container, webView, _) = store.makeBrowserView(
             surfaceID: surfaceID, url: url, injectScripts: [],
             profile: ProfileManager.shared.profile(for: profileKind), extraUserScripts: scripts.userScripts)
@@ -54,7 +54,7 @@ final class OwnedPane {
     }
 
     /// The pane's page; registered in `SurfaceRegistry` like any browser surface's.
-    var webView: WKWebView? { SurfaceRegistry.shared.coordinators[surfaceID]?.wkWebView }
+    var webView: WKWebView? { SurfaceRegistry.shared.coordinator(for: surfaceID)?.wkWebView }
     var url: URL? { webView?.url }
     /// Whether a window's tree holds the pane.
     var isShown: Bool { SurfaceRegistry.shared.hostController(forSurface: surfaceID) != nil }
@@ -87,7 +87,7 @@ final class OwnedPane {
             return
         }
         guard let host = reg.hostController(forSurface: ownerID) else { throw OwnedSurfaceError.notInTab }
-        guard let surface = reg.cachedSurfaces[surfaceID] else { throw OwnedSurfaceError.unknownKey(key) }
+        guard let surface = reg.cachedSurface(for: surfaceID) else { throw OwnedSurfaceError.unknownKey(key) }
         sessionLog("OwnedPane: showing \(key) (\(surfaceID.uuidString.prefix(4))) as \(placement)")
         // The page loaded while hidden, so no title change is coming to label the tab; it
         // starts with the page's title, and stays auto-titled for the pages that follow.
@@ -117,7 +117,7 @@ final class OwnedPane {
     }
 
     func reload() {
-        SurfaceRegistry.shared.coordinators[surfaceID]?.reload()
+        SurfaceRegistry.shared.coordinator(for: surfaceID)?.reload()
     }
 
     /// Closes the pane for good, taking it out of the window showing it first. Its keep-alive
@@ -127,7 +127,7 @@ final class OwnedPane {
         owner?.remove(self)
         reg.endKeepAlive(surfaceID)
         removeTab()
-        if let view = reg.views[surfaceID] { OwnedPaneParking.unpark(view) }
+        if let view = reg.view(for: surfaceID) { OwnedPaneParking.unpark(view) }
         webView?.configuration.userContentController
             .removeScriptMessageHandler(forName: OwnedSurfaceScripts.handlerName, contentWorld: world)
         reg.removeView(for: surfaceID)
@@ -157,7 +157,7 @@ final class OwnedPane {
     /// follows the owner's tab when it moves to another window.
     private func parkView() {
         let reg = SurfaceRegistry.shared
-        guard let view = reg.views[surfaceID], let window = reg.hostController(forSurface: ownerID)?.window,
+        guard let view = reg.view(for: surfaceID), let window = reg.hostController(forSurface: ownerID)?.window,
               OwnedPaneParking.park(view, in: window) else { return }
         sessionLog("OwnedPane: parked \(key) (\(surfaceID.uuidString.prefix(4)))")
     }

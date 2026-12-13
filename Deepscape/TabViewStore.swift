@@ -76,21 +76,20 @@ class TabViewStore {
         // creating/caching a real surface.
         if reg.isClosed(key) { return NSView() }
         // App type changed — destroy the stale view so we recreate below.
-        if let cached = reg.cachedSurfaces[key], cached.app != surface.app {
+        if let cached = reg.cachedSurface(for: key), cached.app != surface.app {
             sessionLog("TabViewStore: app changed for \(tab.displayTitle) from \(cached.app) to \(surface.app), recreating view")
             reg.removeView(for: key)
         }
-        if let existing = reg.views[key] { return existing }
+        if let existing = reg.view(for: key) { return existing }
         let view = createView(for: tab, surface: surface, projectDir: projectDir)
-        reg.views[key] = view
-        reg.cachedSurfaces[key] = surface
-        sessionLog("TabViewStore: view(for:) CREATE \(key.uuidString.prefix(4)) [\(tab.displayTitle)] app=\(surface.app) \(type(of: view)) — registry total \(reg.views.count)")
+        reg.update(key) { $0.host = SurfaceRegistry.Host(view: view, surface: surface) }
+        sessionLog("TabViewStore: view(for:) CREATE \(key.uuidString.prefix(4)) [\(tab.displayTitle)] app=\(surface.app) \(type(of: view)) — registry total \(reg.hostedIDs.count)")
         return view
     }
 
     func coordinator(for surfaceID: UUID?) -> WebView.Coordinator? {
         guard let surfaceID else { return nil }
-        return reg.coordinators[surfaceID]
+        return reg.coordinator(for: surfaceID)
     }
 
     /// The live terminal view for a surface, if it currently hosts one. Lets layout
@@ -104,20 +103,20 @@ class TabViewStore {
     /// (`Surface.Browser.startOpened`) rather than dropping back to its open card.
     func hasBrowserView(for surfaceID: UUID?) -> Bool {
         guard let surfaceID else { return false }
-        return reg.coordinators[surfaceID] != nil
+        return reg.coordinator(for: surfaceID) != nil
     }
 
     /// Give a surface keyboard focus — its launch card or its content; its host view decides
     /// (`SurfaceHostView.focusContent`).
     func focusView(for surfaceID: UUID?) {
-        guard let surfaceID, let view = reg.views[surfaceID] else { return }
+        guard let surfaceID, let view = reg.view(for: surfaceID) else { return }
         DispatchQueue.main.async {
             (view as? SurfaceHostView)?.focusContent()
         }
     }
 
     func reloadView(for tab: Tab, projectDir: String?, fromOrigin: Bool = false) {
-        guard case .surface(let surface) = tab.pane, reg.views[surface.id] != nil else { return }
+        guard case .surface(let surface) = tab.pane, reg.view(for: surface.id) != nil else { return }
         switch surface.app {
         case .new, .detachedPlaceholder:
             break
@@ -139,7 +138,7 @@ class TabViewStore {
     /// Reload a web-backed surface, logging whether a load actually started — a reload with
     /// nothing committed and nothing to retry is a no-op, and the trace should say so.
     private func reloadWebView(for surfaceID: UUID, kind: String, title: String, fromOrigin: Bool) {
-        guard let coordinator = reg.coordinators[surfaceID],
+        guard let coordinator = reg.coordinator(for: surfaceID),
               coordinator.wkWebView != nil else { return }
         let started = fromOrigin ? coordinator.reloadFromOrigin() : coordinator.reload()
         let verb = fromOrigin ? "reloaded-from-origin" : "reloaded"
@@ -149,13 +148,13 @@ class TabViewStore {
     /// Stop a web-backed tab's in-flight load (View → Stop Loading).
     func stopLoading(for tab: Tab) {
         guard case .surface(let surface) = tab.pane else { return }
-        reg.coordinators[surface.id]?.stopLoading()
+        reg.coordinator(for: surface.id)?.stopLoading()
     }
 
     /// Whether a web-backed tab has a load in flight (enables View → Stop Loading).
     func isLoading(_ tab: Tab) -> Bool {
         guard case .surface(let surface) = tab.pane else { return false }
-        return reg.coordinators[surface.id]?.wkWebView?.isLoading == true
+        return reg.coordinator(for: surface.id)?.wkWebView?.isLoading == true
     }
 
     /// Recycle a web-backed tab (browser or app): tear its `WKWebView` (and web content
@@ -174,7 +173,7 @@ class TabViewStore {
             reloadView(for: tab, projectDir: projectDir)
             return
         }
-        let addressBar = reg.coordinators[surface.id]?.addressBar
+        let addressBar = reg.coordinator(for: surface.id)?.addressBar
         tearDownPage(surface, in: host)
         host.setContent(makeWebPage(for: tab, surface: surface, projectDir: projectDir))
         // A shown URL bar is bound to the torn-down coordinator, and nothing it watches changes
@@ -207,8 +206,8 @@ class TabViewStore {
     /// precondition for recycle and suspend. nil for any other tab.
     private func liveWebSurface(_ tab: Tab) -> (Surface, WebHostView)? {
         guard case .surface(let surface) = tab.pane, surface.app.isWebBacked,
-              reg.coordinators[surface.id]?.wkWebView != nil,
-              let host = reg.views[surface.id] as? WebHostView else { return nil }
+              reg.coordinator(for: surface.id)?.wkWebView != nil,
+              let host = reg.view(for: surface.id) as? WebHostView else { return nil }
         return (surface, host)
     }
 
@@ -218,8 +217,8 @@ class TabViewStore {
     /// it rebuilds from its current args instead (`tearDownPage` ends its session with the app;
     /// the rebuilt page starts a new one).
     private func tearDownPage(_ surface: Surface, in host: WebHostView) {
-        if surface.app == .browser, let state = reg.coordinators[surface.id]?.wkWebView?.interactionState {
-            reg.restoreStates[surface.id] = state
+        if surface.app == .browser, let state = reg.coordinator(for: surface.id)?.wkWebView?.interactionState {
+            reg.update(surface.id) { $0.restoreState = state }
         }
         host.setContent(nil)
         reg.tearDownPage(for: surface.id)   // frees the web content process
@@ -277,12 +276,12 @@ class TabViewStore {
     /// No-op for tabs without cached views or when nothing changed.
     func updateView(for tab: Tab, projectDir: String?) {
         guard case .surface(let surface) = tab.pane,
-              reg.views[surface.id] != nil,
-              let oldSurface = reg.cachedSurfaces[surface.id] else { return }
+              reg.view(for: surface.id) != nil,
+              let oldSurface = reg.cachedSurface(for: surface.id) else { return }
         let key = surface.id
         // Before the no-change check: opening or suspending a tab changes the tab, not its
         // surface.
-        if let host = reg.views[key] as? WebHostView {
+        if let host = reg.view(for: key) as? WebHostView {
             syncWebHost(host, for: tab, surface: surface, projectDir: projectDir)
         }
 
@@ -313,7 +312,7 @@ class TabViewStore {
             break
 
         case .browser:
-            guard let coordinator = reg.coordinators[key],
+            guard let coordinator = reg.coordinator(for: key),
                   let webView = coordinator.wkWebView else { return }
             // Reload when the seed changed — but skip if the page is already there (e.g.
             // the user adopted the live URL as the new initial URL), so it isn't refreshed.
@@ -333,7 +332,7 @@ class TabViewStore {
             // its shell or command exiting, or Reload. An idle terminal (a manual command's
             // run card) has nothing to lose, so it re-launches now: an autorun command
             // starts, a manual one re-arms the card.
-            if let host = reg.views[key] as? TerminalHostView {
+            if let host = reg.view(for: key) as? TerminalHostView {
                 guard oldSurface.terminal?.command != surface.terminal?.command
                     || oldSurface.terminal?.autorun != surface.terminal?.autorun
                     || oldSurface.terminal?.initialDir != surface.terminal?.initialDir else { break }
@@ -354,12 +353,12 @@ class TabViewStore {
             // The page keeps itself current: new args go to the app, and a restarted binary's
             // new instance reloads it (a plugin reload runs this for every tab). Both wait
             // while the app launches, which loads with the latest args.
-            guard let page = reg.appPages[key] else { break }
+            guard let page = reg.entries[key]?.appPage else { break }
             page.setArgs(surface.args)
             page.followInstance()
         }
 
-        reg.cachedSurfaces[key] = surface
+        reg.update(key) { $0.host?.surface = surface }
     }
 
     /// Everything a terminal tab starts with — shared by creating its view and relaunching
@@ -429,7 +428,7 @@ class TabViewStore {
         case .new, .detachedPlaceholder:
             break
         case .browser, .plugin:
-            guard let webView = reg.coordinators[surface.id]?.wkWebView,
+            guard let webView = reg.coordinator(for: surface.id)?.wkWebView,
                   webView.pageZoom != surface.zoom else { return }
             webView.pageZoom = surface.zoom
         case .terminal:
@@ -540,7 +539,7 @@ class TabViewStore {
             coordinator.mediaObserver = SurfaceMediaObserver(webView: webView, surfaceID: surfaceID)
         }
         coordinator.observeAutoTitle()
-        reg.coordinators[surfaceID] = coordinator
+        reg.update(surfaceID) { $0.coordinator = coordinator }
     }
 
     /// Build a live web view for a `window.open()` popup from the child `configuration`
@@ -553,7 +552,7 @@ class TabViewStore {
         // The popup inherits the opener's profile: its web view already adopted the opener's
         // store (via the child `configuration`), so stamp the surface to match and keep them
         // consistent (badge, isolation, restore-exclusion).
-        let profileKind = reg.cachedSurfaces[sourceSurfaceID]?.profileKind ?? .default
+        let profileKind = reg.cachedSurface(for: sourceSurfaceID)?.profileKind ?? .default
         let profile = ProfileManager.shared.profile(for: profileKind)
         // No URL: WebKit drives the adopted child `configuration`'s initial navigation.
         let (container, webView, _) = makeBrowserView(surfaceID: newID, url: nil,
@@ -678,8 +677,8 @@ class TabViewStore {
         case .browser:
             // A recycle's or suspend's stashed session state restores the page on its own, so
             // it also rebuilds a tab with no stored URL — a popup, whose location WebKit drove.
-            guard surface.browserURL != nil || reg.restoreStates[surfaceID] != nil else { return nil }
-            let restoreState = reg.restoreStates.removeValue(forKey: surfaceID)
+            let restoreState = reg.takeRestoreState(for: surfaceID)
+            guard surface.browserURL != nil || restoreState != nil else { return nil }
             // Record this first load in history only when the user typed it into a fresh tab —
             // never a config seed or a restored session (both are auto-opens).
             let userInitiated = userInitiatedInitialLoads.remove(surfaceID) != nil

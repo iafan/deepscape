@@ -8,8 +8,8 @@
 //
 //  Split in two, per the usual dumb/business split:
 //  - `URLBarView` is presentational: it takes every color and piece of state it draws
-//    and reports user intent back through closures. It owns only the transient text it
-//    is being edited with, nothing about navigation.
+//    and reports user intent back through closures. The address field's editing state
+//    lives in an `AddressFieldModel` it is handed, which outlives the view.
 //  - `BrowserURLBar` is the wrapper that binds it to a live web view: it observes the
 //    surface's `WKWebView` for URL / back / forward changes and drives navigation.
 //
@@ -22,8 +22,10 @@ import WebKit
 /// are reported through the callbacks. On a fresh, URL-less tab this is the only chrome
 /// shown (the address field, focused for typing) — there is no separate chooser pane.
 struct URLBarView: View {
-    /// The page's current URL, shown in the field when it isn't being edited.
-    var urlString: String
+    /// The address field's editing state, kept on the tab's surface so an edit in progress —
+    /// text, caret, suggestions and their highlight, focus — outlives this view, which is
+    /// rebuilt whenever its tab is shown again.
+    @ObservedObject var field: AddressFieldModel
     var canGoBack: Bool
     var canGoForward: Bool
     /// Whether there's a page or a load to reload; false disables the reload button (e.g. on
@@ -40,16 +42,15 @@ struct URLBarView: View {
     var canGoHome: Bool
     /// Whether the Home button is enabled — false when the page is already at the initial URL.
     var homeEnabled: Bool
-    /// While true, the address field claims keyboard focus on appearing and whenever this turns
-    /// on (a browser tab with no URL yet, in the active pane of the key window — the field is
-    /// where the user types the first address, and the only thing in the tab that takes focus).
-    var autofocus: Bool
+    /// Whether this bar's pane is the active pane of the key window — the only place the field
+    /// may take keyboard focus on its own.
+    var isActive: Bool
+    /// The tab has no page and no address yet: the field is where the first one is typed, and
+    /// the only thing in the tab that takes focus, so it claims focus while `isActive`.
+    var isBlank: Bool
     /// Bumped to move keyboard focus into the address field from outside (Tab leaving the page
     /// below the bar). Only changes are acted on.
     var focusRequest: Int = 0
-    /// History source for predictive suggestions. When nil, no popup is shown (e.g. a
-    /// context where history isn't wired). The bar queries it on every keystroke.
-    var historyProvider: URLHistoryProviding?
     var onBack: () -> Void
     var onForward: () -> Void
     var onReload: () -> Void
@@ -68,26 +69,12 @@ struct URLBarView: View {
     /// The address field took keyboard focus.
     var onFocus: () -> Void = {}
 
-    /// The text being edited. Kept in sync with `urlString` while the field is unfocused,
-    /// so live navigation updates the address, but never clobbered mid-edit.
-    @State private var editText: String = ""
     @FocusState private var isFocused: Bool
-
-    /// Current predictive matches for `editText`, and which one is keyboard-highlighted.
-    /// Recomputed whenever the text or focus changes; empty when the popup is hidden.
-    @State private var suggestions: [URLHistoryEntry] = []
-    @State private var selectedIndex: Int?
-    /// What the user typed, held while the field previews an arrowed-to suggestion's URL in
-    /// its place. The popup stays matched against it, and arrowing back out of the list (or
-    /// Esc) puts it back. Nil while the field shows the user's own text.
-    @State private var typedText: String?
-    /// Set when `editText` is changed programmatically (see `setTextSilently`), so the
-    /// resulting change isn't taken for an edit that re-queries the popup.
-    @State private var suppressNextRefresh = false
+    /// This view's identity, so the model can tell this bar's focus loss from its teardown
+    /// (see `AddressFieldModel.focusLost`).
+    @State private var barID = UUID()
     /// Bumped to re-select the whole field while it stays focused (see `SelectAllOnFocus`).
     @State private var selectAllRequest = 0
-    /// Max rows shown in the popup.
-    private let suggestionLimit = 8
     /// The character AppKit reports for Shift-Tab (NSBackTabCharacter).
     private static let backtab = KeyEquivalent("\u{19}")
     /// Modifiers that turn ↑/↓ into caret movement / selection. Arrow keys also carry
@@ -98,132 +85,32 @@ struct URLBarView: View {
         ObstructionReader { insets in
             barContent(leadingInset: insets.leading)
         }
-        .onAppear { editText = urlString }
-        // Follow live navigation, but never overwrite what the user is typing.
-        .onChange(of: urlString) { _, newValue in
-            if !isFocused { editText = newValue }
-        }
+        .onAppear { field.barAppeared(barID) }
+        .onDisappear { field.barDisappeared(barID) }
     }
-
-    // MARK: - Suggestions
 
     /// Whether the popup should currently be visible.
-    private var showSuggestions: Bool { isFocused && !suggestions.isEmpty }
+    private var showSuggestions: Bool { isFocused && !field.suggestions.isEmpty }
 
-    /// The highlighted row, but only when the keyboard put it there — i.e. its URL is
-    /// previewed in the field (`typedText` is held). A hover highlights a row without touching
-    /// the text, so a pointer resting over the popup must not make Return open that row or
-    /// fn-Delete forget it while the field still shows what the user typed.
-    private var keyboardSelection: Int? {
-        guard showSuggestions, typedText != nil, let i = selectedIndex,
-              suggestions.indices.contains(i) else { return nil }
-        return i
+    /// The field's text. Only the user's typing writes through it — the model's own changes
+    /// (a previewed suggestion, Esc, navigation) are read back, not reported as edits.
+    private var textBinding: Binding<String> {
+        Binding(get: { field.text }, set: { field.userEdited($0) })
     }
 
-    /// Re-query the provider for the current text. An empty field shows nothing — the popup
-    /// only appears once something is typed; anything typed is matched.
-    private func refreshSuggestions() {
-        let query = editText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard isFocused, !query.isEmpty, let historyProvider else {
-            suggestions = []
-            selectedIndex = nil
-            return
-        }
-        suggestions = historyProvider.suggestions(for: query, limit: suggestionLimit)
-    }
-
-    /// Move the keyboard highlight by `delta`, wrapping through a "nothing selected" state
-    /// at the ends so the user can arrow back out to their typed text.
-    private func moveSelection(_ delta: Int) {
-        guard !suggestions.isEmpty else { return }
-        switch selectedIndex {
-        case nil:
-            selectedIndex = delta > 0 ? 0 : suggestions.count - 1
-        case .some(let i):
-            let next = i + delta
-            selectedIndex = (next < 0 || next >= suggestions.count) ? nil : next
-        }
-        previewSelection()
-    }
-
-    /// Show the keyboard-highlighted suggestion's URL in the field, or the user's typed text
-    /// when nothing is highlighted. Only keyboard moves call this — a hover highlights a row
-    /// without touching the text, so passing the mouse over the list doesn't rewrite it.
-    private func previewSelection() {
-        if let i = selectedIndex, suggestions.indices.contains(i) {
-            if typedText == nil { typedText = editText }
-            setTextSilently(suggestions[i].url.absoluteString)
-        } else {
-            restoreTypedText()
-        }
-    }
-
-    /// Put back the text a suggestion preview replaced, if one is showing.
-    private func restoreTypedText() {
-        guard let typedText else { return }
-        self.typedText = nil
-        setTextSilently(typedText)
-    }
-
-    /// Change the field's text without the change counting as an edit (which would re-query
-    /// the popup and drop the highlight). Skips an unchanged value: no change event would fire
-    /// to consume `suppressNextRefresh`, which would then swallow the next real keystroke.
-    private func setTextSilently(_ text: String) {
-        guard editText != text else { return }
-        suppressNextRefresh = true
-        editText = text
-    }
-
-    /// Forget the arrowed-to suggestion: remove it from history and drop it from the list,
-    /// keeping the highlight on the row that slides into its place so repeated deletes work.
-    private func deleteSelectedSuggestion() {
-        guard let i = keyboardSelection else { return }
-        onDeleteSuggestion(suggestions[i])
-        suggestions.remove(at: i)
-        selectedIndex = suggestions.isEmpty ? nil : min(i, suggestions.count - 1)
-        previewSelection()
-    }
-
-    /// Commit: if a suggestion is arrowed to, navigate to it; otherwise submit the field's
-    /// text. Either way the popup closes once the address is accepted.
+    /// Return, or a click on a suggestion: the field gives up focus once the address is accepted.
     private func commit() {
-        if let i = keyboardSelection {
-            choose(suggestions[i])
-            return
-        }
-        let trimmed = editText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, onSubmit(trimmed) else { return }
-        dismissSuggestions()
-        isFocused = false
+        if field.commit(submit: onSubmit) { isFocused = false }
     }
 
-    /// Navigate to a chosen suggestion, reflecting it in the field first.
     private func choose(_ entry: URLHistoryEntry) {
-        editText = entry.url.absoluteString
-        guard onSubmit(entry.url.absoluteString) else { return }
-        dismissSuggestions()
-        isFocused = false
+        if field.choose(entry, submit: onSubmit) { isFocused = false }
     }
 
-    /// Esc: while a suggestion is arrowed to, step back out of the list to the typed text
-    /// (the popup stays open). Otherwise discard whatever was typed, restore the page's
-    /// current URL and highlight it, so the user can start over (matching a browser's address
-    /// bar). The field keeps focus.
+    /// Esc: the model steps out of the list or discards the edit; a discarded edit leaves the
+    /// page's address highlighted, ready to be overtyped. The field keeps focus.
     private func handleEscape() {
-        if keyboardSelection != nil {
-            selectedIndex = nil
-            restoreTypedText()
-            return
-        }
-        setTextSilently(urlString)
-        dismissSuggestions()
-        selectAllRequest += 1
-    }
-
-    private func dismissSuggestions() {
-        suggestions = []
-        selectedIndex = nil
-        typedText = nil
+        if field.escape() { selectAllRequest += 1 }
     }
 
     /// The bar itself. `leadingInset` clears the traffic lights when this bar sits at the
@@ -241,7 +128,7 @@ struct URLBarView: View {
                 navButton("arrow.clockwise", enabled: canReload, action: onReload)
             }
 
-            TextField("Search or enter URL", text: $editText)
+            TextField("Search or enter URL", text: textBinding)
                 .textFieldStyle(.plain)
                 .lineLimit(1)
                 .font(.system(size: 13, weight: .light))
@@ -258,56 +145,44 @@ struct URLBarView: View {
                 // interact natively instead of being read as a window drag.
                 .titleBarInteractive(cornerRadius: 8, active: isFocused)
                 .focused($isFocused)
-                // Claim focus while `autofocus` holds (more robust than onAppear in the mixed
-                // SwiftUI/AppKit host). Disabled otherwise so toggling the bar on a loaded page
-                // doesn't steal focus from the web view.
-                .background(FocusGrabber(isFocused: $isFocused, isEnabled: autofocus))
-                // Highlight the whole address on focus so it can be overtyped in one go.
-                .background(SelectAllOnFocus(isFocused: isFocused, selectAllRequest: selectAllRequest))
+                // Claim focus in the active pane on a blank tab, or when the field held focus as
+                // its bar was torn down (more robust than onAppear in the mixed SwiftUI/AppKit
+                // host). Disabled otherwise so toggling the bar on a loaded page doesn't steal
+                // focus from the web view.
+                .background(FocusGrabber(isFocused: $isFocused,
+                                         isEnabled: isActive && (isBlank || field.wantsFocus)))
+                // Highlight the whole address on focus so it can be overtyped in one go — or, on
+                // a bar rebuilt over an edit, put back where the user left the caret.
+                .background(SelectAllOnFocus(isFocused: isFocused, selectAllRequest: selectAllRequest,
+                                             restoredSelection: field.editedText == nil ? nil : field.selection,
+                                             onSelectionChange: { field.selection = $0 }))
                 // Anchor for the predictive-lookup popup. It floats in a borderless child
                 // panel (not a SwiftUI overlay) so it renders above the WKWebView below the
                 // bar, positioned under this field.
                 .background(
                     SuggestionsAnchor(
-                        entries: suggestions,
-                        selectedIndex: selectedIndex,
+                        entries: field.suggestions,
+                        selectedIndex: field.selectedIndex,
                         isVisible: showSuggestions,
                         fg: theme.fg,
                         bg: theme.bg,
-                        onHover: { selectedIndex = $0 },
+                        onHover: { field.selectedIndex = $0 },
                         onSelect: { choose($0) },
                         // A click in the text places the caret or starts a selection, so it
                         // closes the popup like the caret keys (see the ← / → handler).
-                        onFieldMouseDown: { dismissSuggestions() }
+                        onFieldMouseDown: { field.dismissSuggestions() }
                     )
                 )
-                // Collapse a pasted multi-line value to its first non-empty line so a URL
-                // wrapped in whitespace/newlines lands clean.
-                .onChange(of: editText) { _, newValue in
-                    if newValue.contains(where: \.isNewline) {
-                        editText = newValue
-                            .split(whereSeparator: \.isNewline)
-                            .lazy
-                            .map { $0.trimmingCharacters(in: .whitespaces) }
-                            .first { !$0.isEmpty } ?? ""
-                    }
-                    if suppressNextRefresh {
-                        suppressNextRefresh = false
-                    } else {
-                        // A user edit — including one to a previewed suggestion's URL — makes
-                        // the field's text the query, so there's no typed text to go back to,
-                        // and the highlight is dropped so Return submits what was edited.
-                        typedText = nil
-                        selectedIndex = nil
-                        refreshSuggestions()
-                    }
-                }
-                // Focusing alone doesn't open the popup — only editing does (see
-                // refreshSuggestions, called from editText's onChange). So clicking into a bar
-                // that already holds a URL just selects it, without a redundant self-match
-                // dropdown. Losing focus always dismisses.
+                // Focusing alone doesn't open the popup — only editing does — so clicking into a
+                // bar that already holds a URL just selects it, without a redundant self-match
+                // dropdown. Losing focus dismisses it (see `AddressFieldModel.focusLost`).
                 .onChange(of: isFocused) { _, focused in
-                    if focused { onFocus() } else { dismissSuggestions() }
+                    if focused {
+                        field.focusGained()
+                        onFocus()
+                    } else {
+                        field.focusLost(by: barID)
+                    }
                 }
                 .onChange(of: focusRequest) { _, _ in isFocused = true }
                 // Keyboard-drive the popup: plain ↑/↓ move the highlight, previewing its URL in
@@ -318,15 +193,15 @@ struct URLBarView: View {
                     // A modified ↑/↓ (Shift to select, ⌘/⌥ to jump) is caret movement within the
                     // text, which the popup would otherwise swallow.
                     guard press.modifiers.isDisjoint(with: Self.caretModifiers) else {
-                        dismissSuggestions(); return .ignored
+                        field.dismissSuggestions(); return .ignored
                     }
-                    moveSelection(press.key == .upArrow ? -1 : 1); return .handled
+                    field.moveSelection(press.key == .upArrow ? -1 : 1); return .handled
                 }
                 // Moving the caret means the user is working on the text itself: close the popup
                 // and let the key move the caret as usual. Once closed, plain ↑/↓ also fall
                 // through, jumping to the start / end of the text.
                 .onKeyPress(keys: [.leftArrow, .rightArrow, .home, .end]) { _ in
-                    if showSuggestions { dismissSuggestions() }
+                    if showSuggestions { field.dismissSuggestions() }
                     return .ignored
                 }
                 .onKeyPress(.escape) {
@@ -340,8 +215,8 @@ struct URLBarView: View {
                 // Forward-delete (fn+Delete) on an arrowed-to suggestion forgets that history
                 // entry. Only intercepted while there is one — otherwise it edits text.
                 .onKeyPress(.deleteForward) {
-                    guard keyboardSelection != nil else { return .ignored }
-                    deleteSelectedSuggestion(); return .handled
+                    guard showSuggestions, field.keyboardSelection != nil else { return .ignored }
+                    field.deleteSelectedSuggestion(forget: onDeleteSuggestion); return .handled
                 }
                 .onSubmit { commit() }
         }
@@ -545,7 +420,7 @@ private struct SuggestionsAnchor: NSViewRepresentable {
 /// appears (or only once the user leaves the start pane by navigating).
 struct BrowserURLBar: View {
     let store: TabViewStore
-    let surfaceID: UUID?
+    let surfaceID: UUID
     /// The tab's stored surface URL. Used only as a change signal: when it flips from nil
     /// to a real URL (the start pane submitting), the coordinator has just been created,
     /// so we re-attach to the freshly-made web view.
@@ -554,8 +429,8 @@ struct BrowserURLBar: View {
     let initialURL: URL?
     /// The resolved theme for the browser content this bar sits above.
     var theme: ThemeContext
-    /// Whether this bar's pane is the window's active pane — drives auto-focus of the field
-    /// on a fresh, URL-less tab.
+    /// Whether this bar's pane is the window's active pane — the field may take focus on its
+    /// own only there.
     var isActive: Bool
     /// Called when the user submits an address while the tab has no live web view yet (a
     /// fresh browser tab): resolves to a URL + default title and seeds the surface, which
@@ -563,6 +438,18 @@ struct BrowserURLBar: View {
     var onCreateSurface: (URL) -> Void
 
     @StateObject private var nav = BrowserNavState()
+
+    /// The surface's address field state, created the first time the tab shows a bar. Kept on
+    /// the surface, which outlives this bar: it is rebuilt each time the tab is shown again,
+    /// or moves to another window.
+    private var field: AddressFieldModel {
+        SurfaceRegistry.shared.update(surfaceID) { entry in
+            if let field = entry.addressField { return field }
+            let field = AddressFieldModel(historyProvider: URLHistoryStore.shared)
+            entry.addressField = field
+            return field
+        }
+    }
 
     /// Home is enabled only when the tab has an initial URL and the page isn't already there.
     private var homeEnabled: Bool {
@@ -572,7 +459,7 @@ struct BrowserURLBar: View {
 
     var body: some View {
         URLBarView(
-            urlString: nav.urlString,
+            field: field,
             canGoBack: nav.canGoBack,
             canGoForward: nav.canGoForward,
             canReload: nav.canReload,
@@ -581,10 +468,12 @@ struct BrowserURLBar: View {
             theme: theme,
             canGoHome: initialURL != nil,
             homeEnabled: homeEnabled,
-            // A tab with no URL yet is a fresh browser tab: focus the field for typing.
-            autofocus: isActive && surfaceURL == nil,
+            isActive: isActive,
+            // A tab with no URL and no page is a fresh browser tab. A popup also has no stored
+            // URL (WebKit drives its first load), but its page is live from the start, and must
+            // keep focus.
+            isBlank: surfaceURL == nil && !store.hasBrowserView(for: surfaceID),
             focusRequest: nav.addressFocusRequest,
-            historyProvider: URLHistoryStore.shared,
             onBack: { nav.goBack() },
             onForward: { nav.goForward() },
             onReload: {
@@ -611,15 +500,14 @@ struct BrowserURLBar: View {
             // which pane its focus belongs to — report it, so Tab arriving here from another
             // pane makes this pane active (see `WindowController.followFocus(intoSurface:)`).
             onFocus: {
-                guard let surfaceID else { return }
                 SurfaceRegistry.shared.hostController(forSurface: surfaceID)?
                     .followFocus(intoSurface: surfaceID)
             }
         )
-        .onAppear { nav.attach(store: store, surfaceID: surfaceID) }
+        .onAppear { nav.attach(store: store, surfaceID: surfaceID, field: field) }
         .onDisappear { nav.detach() }
-        .onChange(of: surfaceID) { _, _ in nav.attach(store: store, surfaceID: surfaceID) }
-        .onChange(of: surfaceURL) { _, _ in nav.attach(store: store, surfaceID: surfaceID) }
+        .onChange(of: surfaceID) { _, _ in nav.attach(store: store, surfaceID: surfaceID, field: field) }
+        .onChange(of: surfaceURL) { _, _ in nav.attach(store: store, surfaceID: surfaceID, field: field) }
     }
 
     /// Resolve the typed address and either navigate the live web view in place, or — for a
@@ -645,6 +533,8 @@ struct BrowserURLBar: View {
 /// coordinator's URL/error changes and on the web view's back/forward-list KVO; the action
 /// methods forward to the coordinator / web view.
 final class BrowserNavState: ObservableObject {
+    /// The page's address, for the Home button's state. The address field gets it through
+    /// `AddressFieldModel.pageURLChanged`, which keeps it across bar rebuilds.
     @Published var urlString: String = ""
     @Published var canGoBack: Bool = false
     @Published var canGoForward: Bool = false
@@ -662,10 +552,15 @@ final class BrowserNavState: ObservableObject {
     /// Set when an address is submitted before a web view exists (a fresh tab), so the page
     /// takes focus once its web view is bound (see `focusPage`).
     private var focusPageOnBind = false
+    /// The address field told of the page's address. Only a bound refresh reports to it, so
+    /// the empty address this state starts with in a rebuilt bar never reaches it.
+    private weak var field: AddressFieldModel?
 
     /// (Re)attach to the surface's live web view. Called on appear and whenever the
     /// surface identity or its stored URL changes; a no-op once bound to the same view.
-    func attach(store: TabViewStore, surfaceID: UUID?) {
+    /// `field` is kept from the previous attach when omitted (a recycle rebinding the bar).
+    func attach(store: TabViewStore, surfaceID: UUID?, field: AddressFieldModel? = nil) {
+        if let field { self.field = field }
         retriesLeft = 20
         tryAttach(store: store, surfaceID: surfaceID)
     }
@@ -717,7 +612,9 @@ final class BrowserNavState: ObservableObject {
     /// properties. Called on (re)bind and on every relevant change.
     private func refresh() {
         guard let coordinator else { return }
-        urlString = coordinator.displayURL?.absoluteString ?? ""
+        let url = coordinator.displayURL?.absoluteString ?? ""
+        urlString = url
+        field?.pageURLChanged(url)
         canGoBack = coordinator.canNavigateBack
         canGoForward = coordinator.canNavigateForward
         canReload = coordinator.canReload

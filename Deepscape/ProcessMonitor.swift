@@ -171,20 +171,20 @@ final class ProcessMonitorSampler: ProcessMonitorViewModel {
         }
 
         var map: [pid_t: [String]] = [:]
-        // Browser surfaces: the page title. A plugin tab's coordinator is registered in
-        // `coordinators` too (alongside its `appPages` entry), so skip those here and let the
-        // plugin loop below label them — otherwise they'd be double-counted as their page title.
-        for (surfaceID, coordinator) in registry.coordinators where registry.appPages[surfaceID] == nil {
-            guard let pid = pid(of: coordinator) else { continue }
-            map[pid, default: []].append(coordinator.currentAutoTitle ?? "Web Content")
-        }
-        // Plugin app pages (tabs and toolbar wallpapers): "{tab} (app: {name})".
-        for (surfaceID, page) in registry.appPages {
-            guard let pid = pid(of: page.coordinator) else { continue }
-            // The last entry of a location is the tab that shows the surface; a wallpaper
-            // has none, so it goes by its page title.
-            let tab = locations[surfaceID]?.last ?? page.coordinator.currentAutoTitle ?? "App"
-            map[pid, default: []].append("\(tab) (app: \(page.app))")
+        for (surfaceID, entry) in registry.entries {
+            if let page = entry.appPage {
+                // Plugin app pages (tabs and toolbar wallpapers): "{tab} (app: {name})". Checked
+                // first: a plugin tab's entry holds its page's coordinator too, which would
+                // otherwise label it by its page title. The last entry of a location is the tab
+                // that shows the surface; a wallpaper has none, so it goes by its page title.
+                guard let pid = pid(of: page.coordinator) else { continue }
+                let tab = locations[surfaceID]?.last ?? page.coordinator.currentAutoTitle ?? "App"
+                map[pid, default: []].append("\(tab) (app: \(page.app))")
+            } else if let coordinator = entry.coordinator {
+                // Browser surfaces: the page title.
+                guard let pid = pid(of: coordinator) else { continue }
+                map[pid, default: []].append(coordinator.currentAutoTitle ?? "Web Content")
+            }
         }
         return map
     }

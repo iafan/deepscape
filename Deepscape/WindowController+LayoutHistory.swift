@@ -109,11 +109,10 @@ extension WindowController {
     /// no longer knows likewise keep the captured value (rebuilt fresh, or revived within the
     /// close grace window).
     private func rebindSurfacesToCurrent(_ node: inout PaneNode) {
-        let cached = SurfaceRegistry.shared.cachedSurfaces
         func rebind(_ n: PaneNode) -> PaneNode {
             switch n {
             case .surface(let surface):
-                if let live = cached[surface.id], live.app == surface.app {
+                if let live = SurfaceRegistry.shared.cachedSurface(for: surface.id), live.app == surface.app {
                     return .surface(live)
                 }
                 return .surface(surface)

@@ -13,19 +13,19 @@ extension TabViewStore {
     func startSearch(for tab: Tab) {
         guard case .surface(let surface) = tab.pane else { return }
         let tabID = surface.id  // the store keys everything by surface id
-        reg.searchStates[tabID] = SurfaceRegistry.SearchState()
+        reg.update(tabID) { $0.search = SurfaceRegistry.SearchState() }
 
         if surface.app == .terminal {
             guard let container = reg.terminal(for: tabID) else { return }
             container.sendBindingAction("start_search")
             container.onSearchTotal = { [weak self] total in
                 guard let self else { return }
-                reg.searchStates[tabID]?.total = total
+                reg.update(tabID) { $0.search?.total = total }
                 self.emitMatchInfo(for: tabID)
             }
             container.onSearchSelected = { [weak self] selected in
                 guard let self else { return }
-                reg.searchStates[tabID]?.selected = selected
+                reg.update(tabID) { $0.search?.selected = selected }
                 self.emitMatchInfo(for: tabID)
             }
         }
@@ -34,7 +34,7 @@ extension TabViewStore {
     func updateSearchQuery(for tab: Tab, query: String) {
         guard case .surface(let surface) = tab.pane else { return }
         let tabID = surface.id  // the store keys everything by surface id
-        reg.searchStates[tabID] = SurfaceRegistry.SearchState()
+        reg.update(tabID) { $0.search = SurfaceRegistry.SearchState() }
 
         guard !query.isEmpty else {
             emitMatchInfo(for: tabID)
@@ -83,13 +83,13 @@ extension TabViewStore {
     func endSearch(for tab: Tab) {
         guard case .surface(let surface) = tab.pane else { return }
         let tabID = surface.id  // the store keys everything by surface id
-        reg.searchStates.removeValue(forKey: tabID)
+        reg.update(tabID) { $0.search = nil }
 
         switch surface.app {
         case .new, .detachedPlaceholder:
             break
         case .browser, .plugin:
-            guard let webView = reg.coordinators[tabID]?.wkWebView else { return }
+            guard let webView = reg.coordinator(for: tabID)?.wkWebView else { return }
             webView.evaluateJavaScript("window.__dsFind && window.__dsFind.clear()",
                                        in: nil, in: PageFind.world)
             if case .plugin = surface.app {
@@ -112,7 +112,7 @@ extension TabViewStore {
         case .new, .detachedPlaceholder:
             completion(nil)
         case .browser, .plugin:
-            guard let coordinator = reg.coordinators[surface.id],
+            guard let coordinator = reg.coordinator(for: surface.id),
                   let webView = coordinator.wkWebView else {
                 completion(nil)
                 return
@@ -141,18 +141,20 @@ extension TabViewStore {
     /// `window.__dsFind` in `PageFind.world`, which also takes the theme's match colors.
     private func webFind(_ surface: Surface, _ method: String, query: String? = nil) {
         let surfaceID = surface.id
-        guard let webView = reg.coordinators[surfaceID]?.wkWebView else { return }
+        guard let webView = reg.coordinator(for: surfaceID)?.wkWebView else { return }
         var arguments: [String: Any] = ["colors": MatchColors(for: webView).dictionary]
         if let query { arguments["query"] = query }
         let queryArg = query == nil ? "" : "query"
         let publish: ([String: Any]?) -> Void = { [weak self] dict in
             // A reply landing after the find bar closed must not revive its match info.
-            guard let self, reg.searchStates[surfaceID] != nil else { return }
+            guard let self, reg.entries[surfaceID]?.search != nil else { return }
             let total = dict?["total"] as? Int ?? 0
             let selected = dict?["selected"] as? Int
-            reg.searchStates[surfaceID] = SurfaceRegistry.SearchState(
-                total: total, selected: total > 0 ? selected : nil,
-                capped: dict?["capped"] as? Bool ?? false)
+            reg.update(surfaceID) {
+                $0.search = SurfaceRegistry.SearchState(
+                    total: total, selected: total > 0 ? selected : nil,
+                    capped: dict?["capped"] as? Bool ?? false)
+            }
             emitMatchInfo(for: surfaceID)
         }
         let builtIn = {
@@ -179,7 +181,7 @@ extension TabViewStore {
     }
 
     private func emitMatchInfo(for surfaceID: UUID) {
-        guard let state = reg.searchStates[surfaceID] else {
+        guard let state = reg.entries[surfaceID]?.search else {
             onSearchMatchInfo?(surfaceID, nil)
             return
         }
@@ -190,7 +192,7 @@ extension TabViewStore {
         if total == 0 {
             onSearchMatchInfo?(surfaceID, "Not found")
         } else if let selected = state.selected {
-            let isTerminal = reg.cachedSurfaces[surfaceID]?.app == .terminal
+            let isTerminal = reg.cachedSurface(for: surfaceID)?.app == .terminal
             let display = isTerminal ? total - selected : selected + 1
             onSearchMatchInfo?(surfaceID, "\(display) of \(total)\(state.capped ? "+" : "")")
         } else {

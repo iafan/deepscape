@@ -23,37 +23,55 @@ final class SurfaceRegistry {
     static let shared = SurfaceRegistry()
     private init() {}
 
-    // MARK: - Storage (all keyed by surface id)
+    // MARK: - Storage
 
-    /// Each surface's registered view: its `SurfaceHostView` (a `WebHostView`,
-    /// `TerminalHostView` or `NewTabHostView`), or a blank view for a detached tab's
-    /// placeholder, which the pane draws itself.
-    var views: [UUID: NSView] = [:]
-    var coordinators: [UUID: WebView.Coordinator] = [:]
-    /// Snapshot of the Surface each view was created/updated from.
-    var cachedSurfaces: [UUID: Surface] = [:]
-    /// Open plugin app pages — plugin tabs and toolbar wallpapers — keyed by the surface id
-    /// that names each page's session. A plugin's backing instance is shared app-wide, so a
-    /// page must be reachable for its tab messages regardless of which window shows it. Each
-    /// `AppPage` registers itself while open.
-    var appPages: [UUID: AppPage] = [:]
-    /// Live match-info state for an in-progress find, keyed by surface id.
-    var searchStates: [UUID: SearchState] = [:]
-    /// Session state (`WKWebView.interactionState`: scroll, form fields, back/forward list)
-    /// of a browser surface torn down by recycle or suspend, consumed when its web view is
-    /// rebuilt. App-level rather than per window, so a suspended tab moved to another window
-    /// still wakes where it was. Dropped with the surface's other state once it's truly gone.
-    var restoreStates: [UUID: Any] = [:]
+    /// Every surface's registry state, keyed by surface id (see `Entry`). Written only through
+    /// `update`, which keeps an entry only while it holds something.
+    private(set) var entries: [UUID: Entry] = [:]
+
+    /// Mutate `id`'s entry — created empty if absent — and drop it when the mutation leaves it
+    /// empty. The one write path into `entries`, so no caller can strand an empty record.
+    @discardableResult
+    func update<T>(_ id: UUID, _ body: (inout Entry) -> T) -> T {
+        var entry = entries[id] ?? Entry()
+        let result = body(&entry)
+        entries[id] = entry.isEmpty ? nil : entry
+        return result
+    }
+
+    /// The live coordinator of a browser or plugin tab's page.
+    func coordinator(for id: UUID) -> WebView.Coordinator? { entries[id]?.coordinator }
+
+    /// A surface's registered view.
+    func view(for id: UUID) -> NSView? { entries[id]?.host?.view }
+
+    /// The `Surface` a registered view was created or last updated from.
+    func cachedSurface(for id: UUID) -> Surface? { entries[id]?.host?.surface }
+
+    /// Remove and return a browser surface's stashed session state (`Entry.restoreState`).
+    @discardableResult
+    func takeRestoreState(for id: UUID) -> Any? {
+        update(id) { entry in
+            let state = entry.restoreState
+            entry.restoreState = nil
+            return state
+        }
+    }
+
+    /// The ids of every surface with a registered view.
+    var hostedIDs: [UUID] { entries.compactMap { $0.value.host == nil ? nil : $0.key } }
+
+    /// Every open plugin app page — plugin tabs and toolbar wallpapers.
+    var appPages: [AppPage] { entries.values.compactMap(\.appPage) }
 
     // MARK: Lifecycle state
 
-    /// A surface's lifecycle beyond "live and referenced". Stored only for non-open surfaces
-    /// (absence == `.open`), so it can't drift from `views`/`coordinators` — those stay the
-    /// truth for what's actually materialized — and the states are mutually exclusive by
-    /// construction (a surface can't be, say, both closed and suspended). Replaces the former
-    /// parallel `closedSurfaceIDs` / `suspendedSurfaceIDs` sets and the `eol` stamp map.
+    /// A surface's lifecycle beyond "live and referenced" (`Entry.lifecycle`). Separate from
+    /// the entry's host and page, which stay the truth for what's actually materialized; the
+    /// states are mutually exclusive by construction (a surface can't be, say, both closed and
+    /// suspended).
     enum SurfaceLifecycle {
-        /// Live and referenced by a tab — the default, never stored.
+        /// Live and referenced by a tab — the default, which alone never keeps an entry.
         case open
         /// Suspended (`TabViewStore.suspendView`, by the user or `MemoryGuard`): the page was
         /// torn down to free memory and the surface's host shows its open card; indefinite — no
@@ -73,10 +91,8 @@ final class SurfaceRegistry {
         case orphaned(reapAt: Date)
     }
 
-    private var lifecycles: [UUID: SurfaceLifecycle] = [:]
-
     /// The surface's lifecycle state (`.open` when it has no entry).
-    func lifecycle(for id: UUID) -> SurfaceLifecycle { lifecycles[id] ?? .open }
+    func lifecycle(for id: UUID) -> SurfaceLifecycle { entries[id]?.lifecycle ?? .open }
 
     /// Whether the surface was deliberately torn down — closed by the user or suspended — as
     /// opposed to open or orphaned (an orphan may still be re-homed and rendered live).
@@ -95,19 +111,11 @@ final class SurfaceRegistry {
     }
 
     /// Enter the suspended state (the page has already been torn down).
-    func markSuspended(_ id: UUID) { lifecycles[id] = .suspended }
+    func markSuspended(_ id: UUID) { update(id) { $0.lifecycle = .suspended } }
 
     /// Leave the suspended state as the tab's page is rebuilt. No-op if not suspended.
     func wake(_ id: UUID) {
-        if case .suspended = lifecycle(for: id) { lifecycles.removeValue(forKey: id) }
-    }
-
-    struct SearchState {
-        var total: Int?
-        var selected: Int?
-        /// The search stopped at `total` matches; there are more (see the find script's
-        /// `MAX_MATCHES`).
-        var capped = false
+        if case .suspended = lifecycle(for: id) { update(id) { $0.lifecycle = .open } }
     }
 
     /// How long an unreferenced surface stays live before the sweep destroys it. Wide
@@ -162,7 +170,7 @@ final class SurfaceRegistry {
     // MARK: - Plugin messaging
 
     func postPluginMessage(surfaceID: UUID, json: String) {
-        guard let webView = appPages[surfaceID]?.coordinator.wkWebView else { return }
+        guard let webView = entries[surfaceID]?.appPage?.coordinator.wkWebView else { return }
         webView.evaluateJavaScript("window.postMessage(\(json),'*')")
     }
 
@@ -187,7 +195,7 @@ final class SurfaceRegistry {
     /// registered as a `TerminalHostView`. nil for any other kind of surface.
     private func terminalHost(for surfaceID: UUID?) -> TerminalHostView? {
         guard let surfaceID else { return nil }
-        return views[surfaceID] as? TerminalHostView
+        return view(for: surfaceID) as? TerminalHostView
     }
 
     /// The surface whose registered view is `view` or one of its ancestors — the surface that
@@ -196,7 +204,7 @@ final class SurfaceRegistry {
     func surfaceID(containing view: NSView) -> UUID? {
         var node: NSView? = view
         while let candidate = node {
-            if let id = views.first(where: { $0.value === candidate })?.key { return id }
+            if let id = entries.first(where: { $0.value.host?.view === candidate })?.key { return id }
             node = candidate.superview
         }
         return nil
@@ -274,7 +282,7 @@ final class SurfaceRegistry {
     func browserSurface(where matches: (URL) -> Bool) -> UUID? {
         for tab in WindowController.allControllers.flatMap(\.allTabs) {
             guard let surface = tab.surface, let browser = surface.browser else { continue }
-            if let url = coordinators[surface.id]?.wkWebView?.url ?? browser.url, matches(url) {
+            if let url = coordinator(for: surface.id)?.wkWebView?.url ?? browser.url, matches(url) {
                 return surface.id
             }
         }
@@ -382,30 +390,30 @@ final class SurfaceRegistry {
                                     coordinator: WebView.Coordinator? = nil) {
         let host = WebHostView(page: page)
         if surface.app == .browser { acceptFileDrops(on: host, surfaceID: surface.id) }
-        views[surface.id] = host
-        if let coordinator { coordinators[surface.id] = coordinator }
-        cachedSurfaces[surface.id] = surface
+        update(surface.id) {
+            $0.host = Host(view: host, surface: surface)
+            if let coordinator { $0.coordinator = coordinator }
+        }
     }
 
     /// Destroy a surface's live view and drop all its bookkeeping. Transient teardown
     /// that may recreate (e.g. an app-type change); does NOT tombstone.
     func removeView(for surfaceID: UUID) {
-        if let view = views[surfaceID] {
+        if let view = view(for: surfaceID) {
             sessionLog("SurfaceRegistry: removeView \(surfaceID.uuidString.prefix(4)) \(type(of: view))")
             terminal(for: surfaceID)?.destroySurface()
         }
         tearDownPage(for: surfaceID)
-        views.removeValue(forKey: surfaceID)
-        cachedSurfaces.removeValue(forKey: surfaceID)
-        // Deliberately does NOT clear the lifecycle entry: the sweep and wake clear it
-        // explicitly when a surface is truly gone or revived.
+        update(surfaceID) { $0.host = nil }
+        // Deliberately leaves the surface fields (lifecycle, restore state): the sweep and
+        // wake clear them explicitly when a surface is truly gone or revived.
     }
 
     /// Destroy a web surface's page — its web view (and web content process), coordinator, app
     /// session and find state — while its registered host view stays, so the page can be
     /// rebuilt in place (recycle, wake). Part of `removeView` too. No-op without a page.
     func tearDownPage(for surfaceID: UUID) {
-        if let coordinator = coordinators[surfaceID], let webView = coordinator.wkWebView {
+        if let coordinator = coordinator(for: surfaceID), let webView = coordinator.wkWebView {
             // Drop this surface's media state (mic/camera/audio), so a closed call tab can't
             // strand the display-sleep assertion or leave a stale tab icon (deinit is a
             // backstop, but WebKit may park the process warm, delaying it).
@@ -417,9 +425,12 @@ final class SurfaceRegistry {
             WebView.destroy(webView)
             coordinator.wkWebView = nil
         }
-        coordinators.removeValue(forKey: surfaceID)
-        appPages[surfaceID]?.close()
-        searchStates.removeValue(forKey: surfaceID)
+        // `AppPage.close` drops its own `appPage` field.
+        entries[surfaceID]?.appPage?.close()
+        update(surfaceID) {
+            $0.coordinator = nil
+            $0.search = nil
+        }
     }
 
     /// Close a surface for good (a tab/pane closed by the user). Ordinarily it is NOT destroyed
@@ -484,14 +495,14 @@ final class SurfaceRegistry {
         if referenced == lastReferenced { return }
         lastReferenced = referenced
         let now = Date()
-        for id in views.keys {
+        for id in hostedIDs {
             if referenced.contains(id) {
                 // Revive a surface that was counting down but is referenced again (undo).
                 // A manually-suspended surface has no view (so it isn't iterated here) and is
                 // left alone regardless.
                 switch lifecycle(for: id) {
                 case .closed, .orphaned:
-                    lifecycles.removeValue(forKey: id)
+                    update(id) { $0.lifecycle = .open }
                     unsuspendMedia(id)
                 case .open, .suspended:
                     break
@@ -508,12 +519,11 @@ final class SurfaceRegistry {
             }
         }
         // A suspended surface has no view, so the loop above never sees it. Once no window
-        // references it (its window closed), nothing can wake it: drop its lifecycle entry and
-        // stashed session state rather than keeping them for the life of the app.
-        for (id, lifecycle) in lifecycles where !referenced.contains(id) {
-            guard case .suspended = lifecycle else { continue }
-            lifecycles.removeValue(forKey: id)
-            restoreStates.removeValue(forKey: id)
+        // references it (its window closed), nothing can wake it: drop its entry — lifecycle
+        // and stashed session state — rather than keeping it for the life of the app.
+        for (id, entry) in entries where !referenced.contains(id) {
+            guard case .suspended = entry.lifecycle else { continue }
+            reap(id)
         }
         sweepExpired(now: now)
     }
@@ -527,7 +537,7 @@ final class SurfaceRegistry {
     private func beginGrace(_ surfaceID: UUID, blanked: Bool, grace: TimeInterval = SurfaceRegistry.graceInterval, now: Date) {
         let existing = reapDeadline(surfaceID)
         let reapAt = min(now.addingTimeInterval(grace), existing ?? .distantFuture)
-        lifecycles[surfaceID] = blanked ? .closed(reapAt: reapAt) : .orphaned(reapAt: reapAt)
+        update(surfaceID) { $0.lifecycle = blanked ? .closed(reapAt: reapAt) : .orphaned(reapAt: reapAt) }
         if existing == nil {
             suspendMedia(surfaceID)
             scheduleSweepIfNeeded()
@@ -582,7 +592,7 @@ final class SurfaceRegistry {
 
     /// The coordinator of a web-backed surface, whether it's a browser tab or a plugin.
     private func webCoordinator(for surfaceID: UUID) -> WebView.Coordinator? {
-        coordinators[surfaceID] ?? appPages[surfaceID]?.coordinator
+        coordinator(for: surfaceID) ?? entries[surfaceID]?.appPage?.coordinator
     }
 
     /// The hint navigator of a surface, for the leader `n` command to drive (see `HintNavigating`):
@@ -590,7 +600,7 @@ final class SurfaceRegistry {
     /// surfaces are excluded, as they carry neither the hint content script nor its per-tab
     /// coordinator.
     func hintController(forSurface surfaceID: UUID) -> (any HintNavigating)? {
-        coordinators[surfaceID]?.hintController ?? terminalHost(for: surfaceID)?.hintController
+        coordinator(for: surfaceID)?.hintController ?? terminalHost(for: surfaceID)?.hintController
     }
 
     /// Open a surface's context menu from the keyboard (leader `/`), where a right-click at the
@@ -609,24 +619,26 @@ final class SurfaceRegistry {
     /// Destroy surfaces whose reap deadline has passed. Called after every GC/close (so a
     /// zero-grace immediate close is reaped in the same turn) and by the periodic timer.
     func sweepExpired(now: Date = Date()) {
-        let expired = lifecycles.keys.filter { id in
+        let expired = entries.keys.filter { id in
             guard let reapAt = reapDeadline(id) else { return false }
             return now >= reapAt
         }
         if !expired.isEmpty {
             sessionLog("SurfaceRegistry: sweeping \(expired.count) expired surface(s): \(expired.map { $0.uuidString.prefix(4) })")
         }
-        for id in expired {
-            lifecycles.removeValue(forKey: id)
-            removeView(for: id)
-            // A suspended tab closed by the user reaches here with no view but a stash.
-            restoreStates.removeValue(forKey: id)
-        }
+        for id in expired { reap(id) }
         scheduleSweepIfNeeded()
     }
 
+    /// Destroy a surface that is gone for good — its view and page — and drop its whole entry,
+    /// surface fields included (a suspended tab closed by the user has no view but a stash).
+    private func reap(_ id: UUID) {
+        removeView(for: id)
+        entries.removeValue(forKey: id)
+    }
+
     private func scheduleSweepIfNeeded() {
-        let counting = lifecycles.keys.contains { reapDeadline($0) != nil }
+        let counting = entries.keys.contains { reapDeadline($0) != nil }
         if !counting {
             sweepTimer?.invalidate()
             sweepTimer = nil

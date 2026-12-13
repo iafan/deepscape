@@ -34,7 +34,7 @@ extension WindowController {
               let surface = group.tabs[index].surface else { return }
         if group.tabs[index].suspension != nil {
             // The page stashed at suspension would restore over the one being opened.
-            SurfaceRegistry.shared.restoreStates.removeValue(forKey: surfaceID)
+            SurfaceRegistry.shared.takeRestoreState(for: surfaceID)
             group.tabs[index].suspension = nil
         }
         switch (surface.content, content) {

@@ -289,7 +289,7 @@ final class SystemNotificationForwarder: NSObject, UNUserNotificationCenterDeleg
             } else if let surfaceID = route?.surfaceID {
                 SurfaceRegistry.shared.revealSurface(surfaceID: surfaceID)
                 if let jsId = route?.jsNotificationId,
-                   let webView = SurfaceRegistry.shared.coordinators[surfaceID]?.wkWebView {
+                   let webView = SurfaceRegistry.shared.coordinator(for: surfaceID)?.wkWebView {
                     let escaped = jsId.replacingOccurrences(of: "'", with: "\\'")
                     webView.evaluateJavaScript("window.__dsNotify && window.__dsNotify._emit('\(escaped)','click')")
                 }

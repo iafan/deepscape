@@ -27,7 +27,7 @@ final class OwnedPanes {
 
     /// Every page's panes follow the windows' trees, which is where a pane is shown or hidden.
     private static let observeWindows: Void = SurfaceRegistry.shared.observeWindowReferences { referenced in
-        for page in SurfaceRegistry.shared.appPages.values {
+        for page in SurfaceRegistry.shared.appPages {
             page.panes?.syncShown(referencedByWindows: referenced)
         }
     }

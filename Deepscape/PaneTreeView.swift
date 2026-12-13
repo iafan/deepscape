@@ -586,10 +586,11 @@ struct PaneView: View, ThemeResolvingHost {
                             // host view shows in place of the page (`Tab.awaitsOpen`).
                             VStack(spacing: 0) {
                                 if !tab.awaitsOpen {
-                                    if tab.showURLBar || tab.surface?.browserURL == nil {
+                                    if let surfaceID = tab.surfaceID,
+                                       tab.showURLBar || tab.surface?.browserURL == nil {
                                         BrowserURLBar(
                                             store: store,
-                                            surfaceID: tab.surfaceID,
+                                            surfaceID: surfaceID,
                                             surfaceURL: tab.surface?.browserURL,
                                             initialURL: tab.surface?.browser?.initialUrl,
                                             theme: contentTheme,

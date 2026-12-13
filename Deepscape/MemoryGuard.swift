@@ -83,7 +83,7 @@ final class MemoryGuard {
             for tab in controller.allTabs {
                 guard let surface = tab.surface, surface.app.isWebBacked,
                       case .open = registry.lifecycle(for: surface.id),
-                      let webView = registry.coordinators[surface.id]?.wkWebView,
+                      let webView = registry.coordinator(for: surface.id)?.wkWebView,
                       let pid = ProcessMetrics.webContentPID(of: webView) else { continue }
                 let onScreen = onScreenIDs.contains(surface.id)
                 if onScreen { lastOnScreen[surface.id] = now }
@@ -255,7 +255,7 @@ final class MemoryGuard {
                 sessionLog("MemoryGuard: suspended \(surfaceID.uuidString.prefix(4)) — its web content process terminated while hidden")
             } else {
                 // Refused (its media state still reads as capturing): recover it the usual way.
-                SurfaceRegistry.shared.coordinators[surfaceID]?.wkWebView?.reload()
+                SurfaceRegistry.shared.coordinator(for: surfaceID)?.wkWebView?.reload()
             }
         }
         return true

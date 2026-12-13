@@ -140,7 +140,7 @@ class WindowManager {
         var attempts = 0
         func adjust() {
             attempts += 1
-            guard let webView = SurfaceRegistry.shared.coordinators[surfaceID]?.wkWebView,
+            guard let webView = SurfaceRegistry.shared.coordinator(for: surfaceID)?.wkWebView,
                   webView.window === window,
                   webView.bounds.width > 1, webView.bounds.height > 1 else {
                 if attempts < 40 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.016, execute: adjust) }

@@ -8,8 +8,8 @@
 //  piping changed args to the app (the stdin `args` event; the page rewrites its own URL),
 //  following the app to a restarted instance, and ending the session. Hosts add only what's
 //  theirs — `TabViewStore` a tab's error card, media tracking and owned browser panes
-//  (`enableOwnedPanes`), `PluginWallpaperView` click-through and its page script. Registered in
-//  `SurfaceRegistry.appPages` while open, so tab messages reach it.
+//  (`enableOwnedPanes`), `PluginWallpaperView` click-through and its page script. Registered in its
+//  `SurfaceRegistry` entry while open, so tab messages reach it.
 //
 
 import WebKit
@@ -46,7 +46,7 @@ final class AppPage {
         (container, _, coordinator) = WebView.createWebView(schemeHandler: schemeHandler,
                                                             extraUserScripts: extraUserScripts,
                                                             appPage: true)
-        SurfaceRegistry.shared.appPages[surfaceID] = self
+        SurfaceRegistry.shared.update(surfaceID) { $0.appPage = self }
     }
 
     /// Gives the page the browser panes its app may own (`OwnedPanes`), if the app declares
@@ -98,7 +98,7 @@ final class AppPage {
     /// panes the page owns close — and tears the web view down.
     func close() {
         launchTask?.cancel()
-        SurfaceRegistry.shared.appPages.removeValue(forKey: surfaceID)
+        SurfaceRegistry.shared.update(surfaceID) { $0.appPage = nil }
         panes?.closeAll()
         PluginManager.shared.closeTab(surfaceID: surfaceID)
         if let webView = coordinator.wkWebView {
