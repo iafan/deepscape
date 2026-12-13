@@ -248,7 +248,7 @@
       {
         "key": "confirmMultiTabClose",
         "name": "Ask before closing several tabs at once",
-        "description": "Show a confirmation when one action would close two or more tabs with content: closing a window, a tab that holds a layout, or a group with its tab bar, and quitting with Privacy windows open. Blank New Tabs don’t count; terminals always do.",
+        "description": "Show a confirmation when one action would close two or more tabs with content: closing a window, a tab that holds a layout, or a group with its tab bar, and quitting with privacy windows open. Blank New Tabs don’t count; terminals always do.",
         "control": "toggle",
         "default": true
       }

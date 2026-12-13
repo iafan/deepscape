@@ -100,7 +100,7 @@ A tab has content if it’s a terminal, an app, or a browser tab with a page. A 
 doesn’t count. Detached tabs don’t count either, since closing them returns them to where they came
 from. Closing a single tab never asks, including the last tab of a window.
 
-Quitting asks too when open Privacy windows hold two or more tabs with content: Privacy windows
+Quitting asks too when open privacy windows hold two or more tabs with content: privacy windows
 aren’t restored at the next launch, and every other window is.
 
 Whether or not you confirmed, closing a window, tab or group can be undone with layout undo.

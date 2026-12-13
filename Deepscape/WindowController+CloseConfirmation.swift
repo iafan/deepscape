@@ -113,7 +113,7 @@ extension WindowController {
 
     // MARK: - Quit
 
-    /// Tabs with content that quitting would lose. Only Privacy windows lose theirs: every
+    /// Tabs with content that quitting would lose. Only privacy windows lose theirs: every
     /// other window is restored at the next launch (see `SessionManager`).
     static var contentTabsLostOnQuit: Int {
         allControllers
@@ -122,14 +122,14 @@ extension WindowController {
             .reduce(0) { $0 + $1.contentTabCount(in: $1.rootPane) }
     }
 
-    /// Ask whether to quit anyway, losing `contentTabs` Privacy tabs. A standalone dialog,
+    /// Ask whether to quit anyway, losing `contentTabs` privacy tabs. A standalone dialog,
     /// since the question covers every window rather than one.
     @MainActor
     static func confirmQuit(losing contentTabs: Int) async -> Bool {
         await SheetPresenter.present(on: nil) { (finish: @escaping (Bool) -> Void) in
             MessageSheet(
                 title: "Quit Deepscape?",
-                message: "Privacy windows aren’t restored at the next launch. Quitting closes \(contentTabs) Privacy tabs.",
+                message: "Privacy windows aren’t restored at the next launch. Quitting closes \(contentTabs) privacy tabs.",
                 kind: .warning, confirmTitle: "Quit", cancelTitle: "Cancel",
                 onConfirm: { _ in finish(true) },
                 onCancel: { finish(false) }
