@@ -30,7 +30,10 @@ class AboutWindowController: NSWindowController {
         window?.appearance = appearance
         window?.contentView = NSHostingView(rootView: AboutView(
             bgColor: bgColor, fgColor: fgColor, secondaryFgColor: secondaryFgColor, linkColor: linkColor,
-            onVisitWebsite: Self.openWebsite
+            feedbackEmail: Self.feedbackEmail,
+            onVisitWebsite: Self.openWebsite,
+            onEmailFeedback: Self.emailFeedback,
+            onCopyFeedbackEmail: Self.copyFeedbackEmail
         ))
         window?.setContentSize(window!.contentView!.fittingSize)
         window?.center()
@@ -41,6 +44,17 @@ class AboutWindowController: NSWindowController {
     /// In this instance, like every web link activated inside Deepscape (see `LinkRouter.openWeb`).
     private static func openWebsite() {
         LinkRouter.openWeb(URL(string: "https://deepscape.org/")!)
+    }
+
+    private static let feedbackEmail = "feedback@deepscape.org"
+
+    private static func emailFeedback() {
+        NSWorkspace.shared.open(URL(string: "mailto:\(feedbackEmail)")!)
+    }
+
+    private static func copyFeedbackEmail() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(feedbackEmail, forType: .string)
     }
 
     // Escape to close

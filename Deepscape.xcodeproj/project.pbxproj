@@ -95,6 +95,7 @@
 				"Tooltip+PaneHost.swift",
 				URLHistory.swift,
 				URLSuggestionsView.swift,
+				"View+PointingHand.swift",
 			);
 			target = 6BDE5C072F41000700B4C3D8 /* DeepscapePreview */;
 		};

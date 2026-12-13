@@ -265,9 +265,7 @@ private struct LayoutTreeRow: View {
             // Clickable rows (window / group / tab) focus their target.
             Button(action: activate) { rowContent }
                 .buttonStyle(.plain)
-                .onHover { hovering in
-                    if hovering { NSCursor.pointingHand.push() } else { NSCursor.pop() }
-                }
+                .pointingHandOnHover()
         } else {
             rowContent
         }

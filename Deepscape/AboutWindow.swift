@@ -5,7 +5,10 @@ struct AboutView: View {
     let fgColor: Color
     let secondaryFgColor: Color
     let linkColor: Color
+    let feedbackEmail: String
     let onVisitWebsite: () -> Void
+    let onEmailFeedback: () -> Void
+    let onCopyFeedbackEmail: () -> Void
 
     private var descriptor: BuildDescriptor { .current }
 
@@ -52,15 +55,25 @@ struct AboutView: View {
                 .lineSpacing(2)
                 .padding(.bottom, 20)
 
-            // Website link
-            Button(action: onVisitWebsite) {
-                Text("Visit Website")
-                    .font(.system(size: 12))
-                    .foregroundStyle(linkColor)
-            }
-            .buttonStyle(.plain)
-            .onHover { hovering in
-                if hovering { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+            // Website and feedback links
+            VStack(spacing: 6) {
+                Button(action: onVisitWebsite) {
+                    linkLabel("Visit Website")
+                }
+                .buttonStyle(.plain)
+                .pointingHandOnHover()
+
+                Menu {
+                    Button("Open in Mail App", action: onEmailFeedback)
+                    Button("Copy Email Address", action: onCopyFeedbackEmail)
+                } label: {
+                    linkLabel(feedbackEmail)
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .pointingHandOnHover()
             }
             .padding(.bottom, 20)
 
@@ -96,9 +109,20 @@ struct AboutView: View {
         .frame(width: 320)
         .background(bgColor)
     }
+
+    private func linkLabel(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 12))
+            .foregroundStyle(linkColor)
+    }
 }
 
 #Preview {
-    AboutView(bgColor: Color(white: 0.15), fgColor: .white, secondaryFgColor: .white.opacity(0.5), linkColor: Color(.sRGB, red: 0.62, green: 0.81, blue: 0.94), onVisitWebsite: {})
-        .preferredColorScheme(.dark)
+    AboutView(
+        bgColor: Color(white: 0.15), fgColor: .white, secondaryFgColor: .white.opacity(0.5),
+        linkColor: Color(.sRGB, red: 0.62, green: 0.81, blue: 0.94),
+        feedbackEmail: "feedback@deepscape.org",
+        onVisitWebsite: {}, onEmailFeedback: {}, onCopyFeedbackEmail: {}
+    )
+    .preferredColorScheme(.dark)
 }
