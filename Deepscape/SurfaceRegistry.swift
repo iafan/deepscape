@@ -66,17 +66,13 @@ final class SurfaceRegistry {
 
     // MARK: Lifecycle state
 
-    /// A surface's lifecycle beyond "live and referenced" (`Entry.lifecycle`). Separate from
-    /// the entry's host and page, which stay the truth for what's actually materialized; the
-    /// states are mutually exclusive by construction (a surface can't be, say, both closed and
-    /// suspended).
+    /// A surface's lifecycle beyond "live and referenced" (`Entry.lifecycle`): whether it is
+    /// counting down to its reap. Separate from the entry's host and page, which stay the truth
+    /// for what's actually materialized. A suspended tab isn't a lifecycle state: its tab
+    /// records it (`Tab.suspension`), and the entry shows it as a host with no page.
     enum SurfaceLifecycle {
         /// Live and referenced by a tab — the default, which alone never keeps an entry.
         case open
-        /// Suspended (`TabViewStore.suspendView`, by the user or `MemoryGuard`): the page was
-        /// torn down to free memory and the surface's host shows its open card; indefinite — no
-        /// grace-window reap — until the tab is opened again or closes.
-        case suspended
         /// Closed by the user (`closeView`): rendered blank so a pane rendering one last time
         /// during teardown doesn't flash it; media suspended; reaped once `reapAt` passes —
         /// unless an undo re-references it first (revival to `.open`). `reapAt` folds the grace
@@ -94,13 +90,11 @@ final class SurfaceRegistry {
     /// The surface's lifecycle state (`.open` when it has no entry).
     func lifecycle(for id: UUID) -> SurfaceLifecycle { entries[id]?.lifecycle ?? .open }
 
-    /// Whether the surface was deliberately torn down — closed by the user or suspended — as
-    /// opposed to open or orphaned (an orphan may still be re-homed and rendered live).
-    func isClosedOrSuspended(_ id: UUID) -> Bool {
-        switch lifecycle(for: id) {
-        case .closed, .suspended: return true
-        case .open, .orphaned: return false
-        }
+    /// Whether the surface's page has nothing left to recover: closed by the user and awaiting
+    /// its reap, or with no live page (suspended). An orphan keeps its page — it may still be
+    /// re-homed and rendered live.
+    func isTornDown(_ id: UUID) -> Bool {
+        isClosed(id) || webCoordinator(for: id) == nil
     }
 
     /// Whether the surface was closed by the user. `TabViewStore.view(for:)` renders it blank
@@ -108,14 +102,6 @@ final class SurfaceRegistry {
     func isClosed(_ id: UUID) -> Bool {
         if case .closed = lifecycle(for: id) { return true }
         return false
-    }
-
-    /// Enter the suspended state (the page has already been torn down).
-    func markSuspended(_ id: UUID) { update(id) { $0.lifecycle = .suspended } }
-
-    /// Leave the suspended state as the tab's page is rebuilt. No-op if not suspended.
-    func wake(_ id: UUID) {
-        if case .suspended = lifecycle(for: id) { update(id) { $0.lifecycle = .open } }
     }
 
     /// How long an unreferenced surface stays live before the sweep destroys it. Wide
@@ -498,13 +484,12 @@ final class SurfaceRegistry {
         for id in hostedIDs {
             if referenced.contains(id) {
                 // Revive a surface that was counting down but is referenced again (undo, a move
-                // between windows). A suspended surface is left alone: its host keeps showing the
-                // open card until the tab is opened.
+                // between windows).
                 switch lifecycle(for: id) {
                 case .closed, .orphaned:
                     update(id) { $0.lifecycle = .open }
                     unsuspendMedia(id)
-                case .open, .suspended:
+                case .open:
                     break
                 }
             } else {
@@ -518,13 +503,14 @@ final class SurfaceRegistry {
                 beginGrace(id, blanked: false, grace: grace, now: now)
             }
         }
-        // A suspended surface whose host was removed (`removeView` keeps the lifecycle, e.g.
-        // on an app-type change) isn't seen by the loop above. Once no window references it,
-        // nothing can wake it: drop its entry — lifecycle and stashed session state — rather
-        // than keeping it for the life of the app.
-        for (id, entry) in entries where !referenced.contains(id) {
-            guard case .suspended = entry.lifecycle else { continue }
-            reap(id)
+        // A suspended tab's stashed session state outlives its host when that is removed
+        // (`removeView` keeps it, e.g. on an app-type change), and the loop above sees only
+        // hosted surfaces. Once no window references the surface, nothing can restore it: drop
+        // it rather than keeping it for the life of the app. Keyed on the stash, not on "no
+        // host": a toolbar wallpaper's page has no host and no tab either.
+        for (id, entry) in entries where !referenced.contains(id) && entry.host == nil
+            && entry.restoreState != nil {
+            update(id) { $0.restoreState = nil }
         }
         sweepExpired(now: now)
     }
@@ -556,7 +542,7 @@ final class SurfaceRegistry {
     private func reapDeadline(_ surfaceID: UUID) -> Date? {
         switch lifecycle(for: surfaceID) {
         case .closed(let reapAt), .orphaned(let reapAt): return reapAt
-        case .open, .suspended: return nil
+        case .open: return nil
         }
     }
 
@@ -632,7 +618,7 @@ final class SurfaceRegistry {
     }
 
     /// Destroy a surface that is gone for good — its view and page — and drop its whole entry,
-    /// surface fields included (a suspended tab closed by the user has no view but a stash).
+    /// surface fields included (a suspended tab's stash among them).
     private func reap(_ id: UUID) {
         removeView(for: id)
         entries.removeValue(forKey: id)

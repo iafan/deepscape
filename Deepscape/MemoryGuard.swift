@@ -247,7 +247,7 @@ final class MemoryGuard {
     func webContentProcessTerminated(surfaceID: UUID) -> Bool {
         // A surface already torn down (suspended, or closed and awaiting its reap) has nothing
         // to recover; reloading its dead web view would only start a process nobody shows.
-        if SurfaceRegistry.shared.isClosedOrSuspended(surfaceID) { return true }
+        if SurfaceRegistry.shared.isTornDown(surfaceID) { return true }
         guard let host = SurfaceRegistry.shared.hostController(forSurface: surfaceID) else { return false }
         if Self.windowIsOnScreen(host), host.visibleSurfaceIDs.contains(surfaceID) { return false }
         DispatchQueue.main.async {

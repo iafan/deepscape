@@ -195,7 +195,6 @@ class TabViewStore {
             sessionLog("TabViewStore: suspend skipped for \(tab.displayTitle) — media capture active")
             return false
         }
-        reg.markSuspended(surface.id)
         tearDownPage(surface, in: host)
         showOpenCard(on: host, for: tab)
         sessionLog("TabViewStore: suspended \(surface.app) tab \(tab.displayTitle) — freed web content process")
@@ -238,7 +237,6 @@ class TabViewStore {
         } else {
             var built = false
             if host.content == nil, let page = makeWebPage(for: tab, surface: surface, projectDir: projectDir) {
-                reg.wake(surface.id)
                 host.setContent(page)
                 applyZoom(surface)
                 built = true
