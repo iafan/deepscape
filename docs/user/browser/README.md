@@ -91,8 +91,9 @@ bar in other browsers. Turn this off with **Settings → Browser → Show link a
 ## Making Deepscape your browser
 
 **Deepscape → Register as Default Browser…** asks macOS to make Deepscape the default for web
-links. Links from other apps then open as a new tab in the front window, or in a new window if
-none is open. The `ds <url>` command does the same from the command line.
+links. Links from other apps then open as a new tab in the front Deepscape window on the current
+Space, which comes to the front, or in a new window if none is open there. The `ds <url>`
+command does the same from the command line.
 
 ## Find, print, downloads and permissions
 

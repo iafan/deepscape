@@ -16,7 +16,30 @@ struct FindCommand: Equatable {
 
 class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     private static let registry = NSHashTable<WindowController>.weakObjects()
+    /// Every live controller, in no meaningful order (a weak hash table): never take `.first`
+    /// of it as "the current window" — use `frontmost` or `frontToBack`.
     static var allControllers: [WindowController] { registry.allObjects }
+
+    /// The controllers whose windows are ordered in, front-to-back by z-order.
+    /// `NSApp.orderedWindows` keeps that order while the app is inactive, when
+    /// `NSApp.keyWindow` is nil.
+    static var frontToBack: [WindowController] {
+        let controllers = allControllers
+        return NSApp.orderedWindows.compactMap { window in
+            controllers.first { $0.window === window }
+        }
+    }
+
+    /// The window an action without a target window of its own acts on (a link handed over by
+    /// another app, a leader command while a utility window holds key): the frontmost one the
+    /// user can see — visible, not minimized and on the current Space. Nil when none is on this
+    /// Space, so no caller pulls the user to another Space to act on a window there.
+    static var frontmost: WindowController? {
+        frontToBack.first { controller in
+            guard let window = controller.window else { return false }
+            return window.isVisible && !window.isMiniaturized && window.isOnActiveSpace
+        }
+    }
 
     /// The window content is always a pane tree. A plain (non-split) window is a
     /// single `.group(rootGroup)`; a split window is a deeper tree.

@@ -21,7 +21,7 @@ class ConfigFileHandler {
         sessionLog("ConfigFileHandler: loaded \(windows.count) window(s) from \(target.configPaths.count) config(s)")
 
         if windows.isEmpty {
-            if let existing = WindowController.allControllers.first(where: { $0.window != nil }) {
+            if let existing = WindowController.frontmost {
                 sessionLog("ConfigFileHandler: no windows loaded, activating an existing window")
                 existing.window?.makeKeyAndOrderFront(nil)
             } else {

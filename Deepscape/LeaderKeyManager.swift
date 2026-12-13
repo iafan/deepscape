@@ -662,7 +662,7 @@ class LeaderKeyManager {
            let controller = Self.controller(owning: window) {
             return controller
         }
-        return WindowController.allControllers.first
+        return WindowController.frontmost
     }
 
     // MARK: - Cursor Dot

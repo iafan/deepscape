@@ -77,10 +77,8 @@ final class LayoutTreeModel: ObservableObject {
         // The one surface with focus: the selected tab of the focused window's active
         // pane. Prefer the key window, else the frontmost app window (by z-order) so the
         // highlight stays put while this (utility) tool window itself holds key.
-        let frontmost = NSApp.orderedWindows.compactMap { window in
-            controllers.first { $0.window === window }
-        }.first
-        let focusController = controllers.first { $0.window?.isKeyWindow == true } ?? frontmost
+        let focusController = controllers.first { $0.window?.isKeyWindow == true }
+            ?? WindowController.frontToBack.first
         let focusedTabID = focusController?.activeGroup.selectedTabID
 
         roots = controllers.map { controller in

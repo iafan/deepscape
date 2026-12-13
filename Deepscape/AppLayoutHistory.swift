@@ -135,9 +135,7 @@ final class AppLayoutHistory: ObservableObject {
     /// The live windows that participate in history: every WindowController with a visible
     /// window, front-to-back (NSApp order), so z-order and the key window round-trip.
     private func persistableControllers() -> [WindowController] {
-        NSApp.orderedWindows.compactMap { window in
-            WindowController.allControllers.first { $0.window === window }
-        }
+        WindowController.frontToBack
     }
 
     /// Order-independent (sorted by windowID) fingerprint of the window set and each window's
