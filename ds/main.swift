@@ -5,8 +5,9 @@ let listCommand = ListCommand(commands: [ListDisplaysCommand(), ListDesktopsComm
 // User-facing commands (shown in `ds help`).
 let visibleCommands: [Command] = [OpenCommand(), CloseCommand(), QuitCommand(), listCommand, help]
 help.commands = visibleCommands
-// Internal commands: dispatchable but hidden from help (used by the self-updater).
-let commands: [Command] = visibleCommands + [UpdateApplyCommand()]
+// Internal commands: dispatchable but hidden from help (used by the self-updater and the ad
+// blocker's parallel list compile).
+let commands: [Command] = visibleCommands + [UpdateApplyCommand(), InternalCompileAdblockCommand()]
 
 let args = Array(CommandLine.arguments.dropFirst())
 let commandName = args.first

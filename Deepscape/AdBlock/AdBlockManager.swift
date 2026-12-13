@@ -21,13 +21,13 @@ final class AdBlockManager {
     /// Compiled tier-1 lists to add to each browser tab's userContentController.
     private(set) var compiledLists: [WKContentRuleList] = []
 
-    /// Tier-2 cosmetic/scriptlet rules (procedural, scriptlet, style, exception), consumed
-    /// by the injected-JS engine (Phases B & C).
-    private(set) var tier2Cosmetics: [CosmeticRule] = []
+    /// Tier-2 rules (procedural, scriptlet, style, exception, request rewrite), consumed
+    /// by the injected-JS engines.
+    private(set) var tier2Rules: [InjectedRule] = []
 
-    /// The tier-2 injected user scripts built from `tier2Cosmetics`: the cosmetic engine
-    /// (isolated world) and the scriptlet engine (page world). Added to each browser tab's
-    /// controller in `register`. Either may be nil when there are no rules of that kind.
+    /// The tier-2 injected user scripts built from `tier2Rules`: the cosmetic engine (isolated
+    /// world) and the scriptlet + request-rewrite engines (page world). Added to each browser
+    /// tab's controller in `register`. Either may be nil when there are no rules of that kind.
     private(set) var cosmeticUserScript: WKUserScript?
     private(set) var scriptletUserScript: WKUserScript?
 
@@ -39,16 +39,19 @@ final class AdBlockManager {
     /// nominal ~50k entry limit and varies with rule content, so both caps sit low enough that
     /// a list almost always compiles on the first try — measured: lists compile reliably around
     /// 12–15k entries and start failing above ~27k. Anything that still overflows is split
-    /// further at compile time (see `recompile`), but that stays a rare safety net rather than
-    /// the common path (splitting re-compiles large lists repeatedly, which is slow). Hides get
-    /// a slightly lower cap since their `.*` url-filters are the more NFA-expensive kind.
-    private let maxBlocksPerList = 15_000
-    private let maxHidesPerList = 10_000
+    /// further at compile time (see `AdBlockListCompiler`), but that stays a rare safety net
+    /// rather than the common path (splitting re-compiles large lists repeatedly, which is slow).
+    /// Hides get a slightly lower cap since their `.*` url-filters are the more NFA-expensive kind.
+    private nonisolated static let maxBlocksPerList = 15_000
+    private nonisolated static let maxHidesPerList = 10_000
+    /// Cap on the blocks of a list of unanchored ones (see `BlockListPlanner.plan`): each such
+    /// list compiles in ~0.6 s with all exceptions, so it doesn't hold up a parallel compile.
+    private nonisolated static let maxUnanchoredBlocksPerList = 2_500
 
     /// Bump when the converter's output format changes, so cached compilations are rebuilt.
     /// Folded into *both* the tier-1 list identifiers and the tier-2 cache name (via
     /// `tier2CacheName`) so the two tiers always invalidate together.
-    private let converterVersion = "7"
+    private let converterVersion = "10"
 
     /// Tier-2 disk-cache file name for a given source hash. Shares `converterVersion` with the
     /// tier-1 list identifiers so a converter change can never leave a stale tier-2 cache (which
@@ -86,23 +89,36 @@ final class AdBlockManager {
     private var started = false
 
     /// True once the first compile (fresh or from cache) has finished and its lists are
-    /// registered. Browser tabs gate their initial navigation on this so the very first page
-    /// load isn't served before ad blocking is active (see `awaitEngineReady`). Stays true
+    /// registered. Until then a browser tab's main-frame navigations are held (see
+    /// `holdsNavigation`), so no page loads before ad blocking is active. Stays true
     /// afterwards — later recompiles refresh live and don't re-gate.
     private(set) var engineReady = false
 
+    /// Navigations waiting in `awaitEngineReady`, resumed by `releaseHeldNavigations`.
+    private var readyWaiters: [CheckedContinuation<Void, Never>] = []
+
     private init() {}
 
-    /// Suspend until the first compile has finished (so the initial navigation is protected),
-    /// or until `timeout` elapses as a safety valve if a compile stalls or fails. Polls a flag
-    /// rather than parking a continuation — this is called once per tab at most, and a warm
-    /// cache flips the flag within a couple hundred ms. Returns immediately once ready.
-    func awaitEngineReady(timeout: TimeInterval = 12) async {
-        if engineReady { return }
-        let deadline = Date().addingTimeInterval(timeout)
-        while !engineReady && Date() < deadline {
-            try? await Task.sleep(nanoseconds: 50_000_000) // 50ms
-        }
+    /// Whether a main-frame navigation of `coordinator`'s tab to `url` must wait for the first
+    /// compile. A page loaded before it ends has no blocking at all until it's reloaded. Internal pages never wait, since no
+    /// rule applies to them.
+    func holdsNavigation(for coordinator: WebView.Coordinator, to url: URL?) -> Bool {
+        coordinator.adBlockRegistered && enabled && !engineReady && isApplicable(to: url)
+    }
+
+    /// Suspend until the first compile has finished, or ad blocking is turned off. Every compile
+    /// path — cache hit, full compile, empty rules folder — ends in `refreshRegisteredControllers`,
+    /// which releases the wait, so it needs no timeout.
+    func awaitEngineReady() async {
+        guard enabled, !engineReady else { return }
+        await withCheckedContinuation { readyWaiters.append($0) }
+    }
+
+    private func releaseHeldNavigations() {
+        let waiters = readyWaiters
+        readyWaiters = []
+        if !waiters.isEmpty { sessionLog("AdBlockManager: releasing \(waiters.count) held navigation(s)") }
+        for waiter in waiters { waiter.resume() }
     }
 
     /// Whether ad-block rules are applicable to content at `url`. Internal / local pages
@@ -118,9 +134,9 @@ final class AdBlockManager {
     // MARK: - Lifecycle
 
     /// Called once at app launch. Compiles the current rules (async) and starts watching.
-    /// The compile runs at `.utility` priority so it yields to the critical startup path —
-    /// browser tabs created before it finishes get their lists via `refreshRegisteredControllers`
-    /// when it completes.
+    /// The compile runs at `.userInitiated` priority — browser tabs hold their page loads until
+    /// it finishes (see `holdsNavigation`), so it's work the user is waiting on, and a lower
+    /// priority would leave it to the efficiency cores.
     func start() {
         guard !started else { return }
         started = true
@@ -129,7 +145,7 @@ final class AdBlockManager {
         // The watcher still starts so edits made while off are seen once it's re-enabled.
         if enabled {
             sessionLog("AdBlockManager: start() — enabled, scheduling background compile")
-            Task(priority: .utility) { await recompile() }
+            Task(priority: .userInitiated) { await recompile() }
         } else {
             sessionLog("AdBlockManager: start() — disabled, skipping compile")
         }
@@ -156,7 +172,10 @@ final class AdBlockManager {
         // Cheap on a warm cache. This does not disturb pages awaiting a reload (see
         // `refreshRegisteredControllers`), only tabs already showing an ad-blocked page.
         if newValue {
-            Task(priority: .utility) { await recompile() }
+            Task(priority: .userInitiated) { await recompile() }
+        } else {
+            // Held navigations were waiting for blocking that no longer applies.
+            releaseHeldNavigations()
         }
     }
 
@@ -204,9 +223,10 @@ final class AdBlockManager {
     }
 
     private func refreshRegisteredControllers() {
-        // The first compile (fresh or cached) is now done and its lists are being applied —
-        // release any tab whose initial navigation is gated on `awaitEngineReady`.
+        // The first compile (fresh or cached) is now done. Held navigations resume once the lists
+        // and scripts below are on their controllers, so the pages they load are blocked.
         engineReady = true
+        defer { releaseHeldNavigations() }
         guard enabled else { return }
         for coordinator in coordinators {
             guard let controller = coordinator.contentController else { continue }
@@ -278,11 +298,11 @@ final class AdBlockManager {
         // 1. Read + hash the source files off the main actor. This is cheap, and gives us the
         //    content hash that identifies the compiled cache.
         let dir = rulesDir.path
-        let sources = await Task.detached(priority: .utility) { Self.readSources(rulesDirPath: dir) }.value
+        let sources = await Task.detached(priority: .userInitiated) { Self.readSources(rulesDirPath: dir) }.value
 
         guard !sources.combined.isEmpty else {
             sessionLog("AdBlockManager: no rules found in \(rulesDir.path) (read \(Self.ms(since: t0))ms)")
-            await purgeStaleCaches(keeping: [])
+            await AdBlockListCompiler.purge(prefix: identifierPrefix, keeping: [])
             compiledLists = []
             applyTier2([])
             purgeStaleTier2Caches(keeping: nil)
@@ -295,11 +315,11 @@ final class AdBlockManager {
         // 2. Fast path: if the compiled lists for this exact content already exist on disk,
         //    load them and skip the expensive conversion entirely. The tier-2 rules for the
         //    injected engine aren't in those lists, so restore them from the tier-2 disk cache
-        //    (or, on a cold cache, re-parse just the cosmetics — far cheaper than a full
+        //    (or, on a cold cache, re-parse just the tier-2 rules — far cheaper than a full
         //    convert, since it skips all the network-rule regex work).
-        if let cached = await loadCachedLists(baseIdentifier: baseIdentifier) {
+        if let cached = await AdBlockListCompiler.loadCached(baseIdentifier: baseIdentifier) {
             compiledLists = cached.lists
-            await purgeStaleCaches(keeping: Set(cached.identifiers))
+            await AdBlockListCompiler.purge(prefix: identifierPrefix, keeping: Set(cached.identifiers))
 
             let tier2Source = tier2CacheName(hash: sources.hash)
             if let cachedTier2 = loadTier2Cache(name: tier2Source) {
@@ -307,8 +327,8 @@ final class AdBlockManager {
                 sessionLog("AdBlockManager: tier-2 restored from cache (\(cachedTier2.count) rule(s))")
             } else {
                 let combined = sources.combined
-                let tier2 = await Task.detached(priority: .utility) {
-                    ContentBlockerConverter.tier2Cosmetics(text: combined)
+                let tier2 = await Task.detached(priority: .userInitiated) {
+                    ContentBlockerConverter.tier2Rules(text: combined)
                 }.value
                 applyTier2(tier2)
                 writeTier2Cache(name: tier2Source, rules: tier2)
@@ -326,111 +346,37 @@ final class AdBlockManager {
         AdBlockUpdateOverlay.shared.show()
         AdBlockUpdateOverlay.shared.update(status: "Reading filter lists…", progress: nil)
         defer { AdBlockUpdateOverlay.shared.hide() }
-        let maxBlocks = maxBlocksPerList
-        let maxHides = maxHidesPerList
         let combined = sources.combined
-        let convStart = Date()
-        let converted = await Task.detached(priority: .utility) { Self.convert(combined, maxBlocks: maxBlocks, maxHides: maxHides) }.value
-        let convMs = Self.ms(since: convStart)
+        let converted = await Task.detached(priority: .userInitiated) { Self.convert(combined) }.value
         applyTier2(converted.tier2)
         let tier2Source = tier2CacheName(hash: sources.hash)
         writeTier2Cache(name: tier2Source, rules: converted.tier2)
         purgeStaleTier2Caches(keeping: tier2Source)
 
-        let store = WKContentRuleListStore.default()!
-        var lists: [WKContentRuleList] = []
-        var wantedIdentifiers: [String] = []
-        var nextIndex = 0
-        var droppedEntries = 0
+        // Block lists first, then the hide lists; identifiers follow that order.
+        let chunks = converted.blockLists.map { ($0.blocks, $0.exceptions) } + converted.hideChunks.map { ($0, [CBEntry]()) }
+        let jobs = chunks.enumerated().map { index, chunk in
+            AdBlockListCompiler.Job(identifier: baseIdentifier + String(index), core: chunk.0, exceptions: chunk.1)
+        }
         let compileStart = Date()
-
-        // Progress reporting for the overlay, by ENTRY count — stable regardless of how many
-        // lists the split-on-failure produces (chunk count is not). Every core entry is counted
-        // exactly once (splitting partitions a chunk's core; a drop still counts it), so the
-        // fraction advances monotonically to 1.
-        let totalCoreEntries = max(1, converted.blockChunks.reduce(0) { $0 + $1.count }
-            + converted.hideChunks.reduce(0) { $0 + $1.count })
-        var compiledCoreEntries = 0
-        func reportProgress() {
-            let fraction = Double(compiledCoreEntries) / Double(totalCoreEntries)
+        let outcome = await AdBlockListCompiler.compile(jobs, baseIdentifier: baseIdentifier) { done, total in
+            let fraction = Double(done) / Double(total)
             AdBlockUpdateOverlay.shared.update(
                 status: "Compiling filter lists… \(Int((fraction * 100).rounded()))%",
                 progress: fraction)
         }
-        reportProgress()
-
-        // Compile `core` (+ `overrides`, appended so every block list keeps its exceptions) as
-        // one list. If WebKit rejects it (NFA over the limit), split `core` in half and retry
-        // each half — the overrides ride along with each — down to a single entry, then drop it
-        // (loudly). Splitting `core` rather than the whole list is what lets a block list split
-        // without ever stranding an exception from the blocks it whitelists.
-        func compileChunk(core: [CBEntry], overrides: [CBEntry]) async {
-            let entries = core + overrides
-            let identifier = baseIdentifier + String(nextIndex)
-            let stepStart = Date()
-            let json = await Task.detached(priority: .utility) {
-                (try? ContentBlockerConverter.json(for: entries)) ?? "[]"
-            }.value
-            do {
-                if let compiled = try await compile(store: store, identifier: identifier, json: json) {
-                    lists.append(compiled)
-                    wantedIdentifiers.append(identifier)
-                    nextIndex += 1
-                    compiledCoreEntries += core.count
-                    reportProgress()
-                    sessionLog("AdBlockManager: list \(identifier.suffix(2)) compiled — \(entries.count) entries, \(json.utf8.count / 1024)KB (\(Self.ms(since: stepStart))ms)")
-                }
-            } catch {
-                if core.count > 1 {
-                    let mid = core.count / 2
-                    sessionLog("AdBlockManager: list (\(entries.count) entries) over NFA limit — splitting: \(error.localizedDescription)")
-                    await compileChunk(core: Array(core[..<mid]), overrides: overrides)
-                    await compileChunk(core: Array(core[mid...]), overrides: overrides)
-                } else {
-                    droppedEntries += core.count
-                    compiledCoreEntries += core.count // count it so progress still reaches 100%
-                    reportProgress()
-                    sessionLog("AdBlockManager: dropped \(core.count) entr(ies) — \(error.localizedDescription)")
-                }
-            }
-        }
-
-        for chunk in converted.blockChunks {
-            await compileChunk(core: chunk, overrides: converted.overrides)
-        }
-        for chunk in converted.hideChunks {
-            await compileChunk(core: chunk, overrides: [])
-        }
         let compileMs = Self.ms(since: compileStart)
 
-        compiledLists = lists
-        await purgeStaleCaches(keeping: Set(wantedIdentifiers))
+        compiledLists = outcome.lists
+        await AdBlockListCompiler.purge(prefix: identifierPrefix, keeping: Set(outcome.identifiers))
         refreshRegisteredControllers()
 
         let s = converted.stats
-        sessionLog("AdBlockManager: ready — \(lists.count) list(s) compiled (\(converted.blockChunks.count) block + \(converted.hideChunks.count)+ hide) from \(sources.fileCount) file(s) — "
+        sessionLog("AdBlockManager: ready — \(outcome.lists.count) list(s) compiled (\(converted.blockLists.count) block + \(converted.hideChunks.count) hide) from \(sources.fileCount) file(s) — "
             + "block=\(s.networkBlock) except=\(s.networkException) hide(tier1)=\(s.cosmeticTier1) "
-            + "tier2=\(s.cosmeticTier2) unsupported=\(s.unsupported) regexErrors=\(s.errors) dropped=\(droppedEntries) — "
-            + "read+convert \(convMs)ms, compile \(compileMs)ms, total \(Self.ms(since: t0))ms")
-    }
-
-    /// Load the compiled lists for `baseIdentifier` (`…-0`, `…-1`, …) from the store without
-    /// converting, or nil if none are cached (a cache miss).
-    private func loadCachedLists(baseIdentifier: String) async -> (lists: [WKContentRuleList], identifiers: [String])? {
-        let store = WKContentRuleListStore.default()!
-        let available = Set(await availableIdentifiers(store: store))
-        guard available.contains(baseIdentifier + "0") else { return nil }
-        var lists: [WKContentRuleList] = []
-        var identifiers: [String] = []
-        var index = 0
-        while available.contains(baseIdentifier + String(index)) {
-            let identifier = baseIdentifier + String(index)
-            guard let list = try? await lookUp(store: store, identifier: identifier) else { break }
-            lists.append(list)
-            identifiers.append(identifier)
-            index += 1
-        }
-        return lists.isEmpty ? nil : (lists, identifiers)
+            + "tier2=\(s.tier2) unsupported=\(s.unsupported) regexErrors=\(s.errors) dropped=\(outcome.droppedEntries) — "
+            + "parse \(converted.parseMs)ms, convert \(converted.convertMs)ms, "
+            + "compile \(compileMs)ms (\(outcome.helperCount) helper(s): \(outcome.timing)), total \(Self.ms(since: t0))ms")
     }
 
     /// Whole milliseconds elapsed since `date`, for timing logs.
@@ -444,8 +390,14 @@ final class AdBlockManager {
         var fileCount: Int
     }
 
-    /// Read every `.txt` in the rules dir (sorted, merged) and hash the result. Cheap enough
-    /// to run on every launch; the hash drives the compiled-list cache lookup.
+    /// Deepscape's own filters, for sites the installed lists can't handle in WebKit.
+    private nonisolated static let bundledFiltersURL = Bundle.main.resourceURL?
+        .appendingPathComponent("resources/adblock/deepscape-filters.txt")
+
+    /// Read every `.txt` in the rules dir (sorted, merged), then Deepscape's own filters, and hash
+    /// the result. Cheap enough to run on every launch; the hash drives the compiled-list cache
+    /// lookup, so an app update that changes the bundled filters recompiles. The bundled filters
+    /// join only when the folder holds a list, so an empty folder still means no blocking.
     private nonisolated static func readSources(rulesDirPath: String) -> Sources {
         let fm = FileManager.default
         guard let names = try? fm.contentsOfDirectory(atPath: rulesDirPath) else {
@@ -459,6 +411,9 @@ final class AdBlockManager {
                 parts.append(text)
             }
         }
+        if !parts.isEmpty, let url = bundledFiltersURL, let text = try? String(contentsOf: url, encoding: .utf8) {
+            parts.append(text)
+        }
         let combined = parts.joined(separator: "\n")
         let digest = SHA256.hash(data: Data(combined.utf8))
         let hash = digest.map { String(format: "%02x", $0) }.joined().prefix(16).description
@@ -466,82 +421,44 @@ final class AdBlockManager {
     }
 
     private struct Converted: Sendable {
-        /// Pure network-block slices. The override set is appended to each at compile time so a
-        /// block list that overflows can be split without stranding an exception from its blocks.
-        var blockChunks: [[CBEntry]]
+        /// Network lists from `BlockListPlanner`: blocks, then the exceptions that can cancel them.
+        /// Kept apart so a list that overflows can be split without stranding an exception from
+        /// its blocks.
+        var blockLists: [BlockListPlanner.List]
         /// css-display-none hide lists, pre-split at `maxHidesPerList` and split further at
-        /// compile time if a list still overflows WebKit's NFA limit. No overrides.
+        /// compile time if a list still overflows WebKit's NFA limit. No exceptions.
         var hideChunks: [[CBEntry]]
-        /// `ignore-previous-rules` exceptions + `$important` blocks, appended to every block list.
-        var overrides: [CBEntry]
-        var tier2: [CosmeticRule]
+        var tier2: [InjectedRule]
         var stats: ConversionStats
+        var parseMs: Int
+        var convertMs: Int
     }
 
     /// The heavy parse → convert → chunk pipeline. Only runs on a cache miss. JSON encoding is
-    /// deferred to the compile loop (per chunk, off the main actor) so a chunk that fails can
-    /// be split and re-encoded without redoing the whole pass.
-    private nonisolated static func convert(_ combined: String, maxBlocks: Int, maxHides: Int) -> Converted {
-        let result = ContentBlockerConverter.convert(text: combined)
-        // Reserve room in each block list for the override set that gets appended at compile time.
-        let blockBudget = max(1, maxBlocks - result.overrideEntries.count)
-        var blockChunks: [[CBEntry]] = []
-        for start in stride(from: 0, to: result.blockEntries.count, by: blockBudget) {
-            let end = min(start + blockBudget, result.blockEntries.count)
-            blockChunks.append(Array(result.blockEntries[start..<end]))
-        }
-        // No block rules but there are overrides → still emit one list (of just the overrides).
-        if blockChunks.isEmpty && !result.overrideEntries.isEmpty { blockChunks = [[]] }
+    /// left to `AdBlockListCompiler` (per list, in parallel), so a list that fails can be split
+    /// and re-encoded without redoing the whole pass.
+    private nonisolated static func convert(_ combined: String) -> Converted {
+        let parseStart = Date()
+        let parsed = FilterRuleParser.parseLines(combined)
+        let parseMs = ms(since: parseStart)
+        let convertStart = Date()
+        let result = ContentBlockerConverter.convert(parsed)
+        let convertMs = ms(since: convertStart)
+        let blockLists = BlockListPlanner.plan(result, maxEntries: maxBlocksPerList,
+                                               maxUnanchoredBlocks: maxUnanchoredBlocksPerList)
         var hideChunks: [[CBEntry]] = []
-        for start in stride(from: 0, to: result.hideEntries.count, by: maxHides) {
-            let end = min(start + maxHides, result.hideEntries.count)
+        for start in stride(from: 0, to: result.hideEntries.count, by: maxHidesPerList) {
+            let end = min(start + maxHidesPerList, result.hideEntries.count)
             hideChunks.append(Array(result.hideEntries[start..<end]))
         }
         return Converted(
-            blockChunks: blockChunks,
+            blockLists: blockLists,
             hideChunks: hideChunks,
-            overrides: result.overrideEntries,
-            tier2: result.tier2Cosmetics,
-            stats: result.stats
+            tier2: result.tier2Rules,
+            stats: result.stats,
+            parseMs: parseMs,
+            convertMs: convertMs
         )
-    }
-
-    // MARK: - WKContentRuleListStore async wrappers
-
-    private func lookUp(store: WKContentRuleListStore, identifier: String) async throws -> WKContentRuleList? {
-        try await withCheckedThrowingContinuation { continuation in
-            store.lookUpContentRuleList(forIdentifier: identifier) { list, error in
-                // A cache miss reports an error; treat it as "not found" rather than failing.
-                if let list { continuation.resume(returning: list) }
-                else if error != nil { continuation.resume(returning: nil) }
-                else { continuation.resume(returning: nil) }
-            }
-        }
-    }
-
-    private func compile(store: WKContentRuleListStore, identifier: String, json: String) async throws -> WKContentRuleList? {
-        try await withCheckedThrowingContinuation { continuation in
-            store.compileContentRuleList(forIdentifier: identifier, encodedContentRuleList: json) { list, error in
-                if let error { continuation.resume(throwing: error) }
-                else { continuation.resume(returning: list) }
-            }
-        }
-    }
-
-    private func availableIdentifiers(store: WKContentRuleListStore) async -> [String] {
-        await withCheckedContinuation { continuation in
-            store.getAvailableContentRuleListIdentifiers { ids in
-                continuation.resume(returning: ids ?? [])
-            }
-        }
-    }
-
-    private func purgeStaleCaches(keeping wanted: Set<String>) async {
-        let store = WKContentRuleListStore.default()!
-        let identifiers = await availableIdentifiers(store: store)
-        for id in identifiers where id.hasPrefix(identifierPrefix) && !wanted.contains(id) {
-            store.removeContentRuleList(forIdentifier: id) { _ in }
-        }
     }
 
     // MARK: - Tier-2 injected engine (Phases B & C)
@@ -549,26 +466,27 @@ final class AdBlockManager {
     /// Store the tier-2 rule set and (re)build the injected user scripts from it. Rebuilds are
     /// cheap (encode a few thousand small rules + string-concat the JS) so it's fine to call
     /// on every recompile.
-    private func applyTier2(_ rules: [CosmeticRule]) {
-        tier2Cosmetics = rules
+    private func applyTier2(_ rules: [InjectedRule]) {
+        tier2Rules = rules
         let scripts = AdBlockUserScripts.build(from: rules)
         cosmeticUserScript = scripts.cosmetic
         scriptletUserScript = scripts.scriptlet
-        let cosmeticCount = rules.filter { $0.kind != .scriptlet }.count
-        let scriptletCount = rules.count - cosmeticCount
-        sessionLog("AdBlockManager: tier-2 scripts built — cosmetic=\(cosmeticCount) scriptlet=\(scriptletCount)")
+        let scriptletCount = rules.filter { $0.kind == .scriptlet }.count
+        let rewriteCount = rules.filter { $0.kind == .requestRewrite }.count
+        let cosmeticCount = rules.count - scriptletCount - rewriteCount
+        sessionLog("AdBlockManager: tier-2 scripts built — cosmetic=\(cosmeticCount) scriptlet=\(scriptletCount) requestRewrite=\(rewriteCount)")
     }
 
     /// Load the cached parsed tier-2 rules for `name`, or nil on a miss/corrupt file.
-    private func loadTier2Cache(name: String) -> [CosmeticRule]? {
+    private func loadTier2Cache(name: String) -> [InjectedRule]? {
         let url = tier2CacheDir.appendingPathComponent(name + ".json")
         guard let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode([CosmeticRule].self, from: data)
+        return try? JSONDecoder().decode([InjectedRule].self, from: data)
     }
 
     /// Persist the parsed tier-2 rules for `name` so a future tier-1 cache hit can restore the
     /// engine without re-parsing.
-    private func writeTier2Cache(name: String, rules: [CosmeticRule]) {
+    private func writeTier2Cache(name: String, rules: [InjectedRule]) {
         do {
             try FileManager.default.createDirectory(at: tier2CacheDir, withIntermediateDirectories: true)
             let data = try JSONEncoder().encode(rules)

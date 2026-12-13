@@ -33,10 +33,15 @@ Use uBlock Origin’s built `.min.txt` lists, not the raw `filters.txt` files fr
 The raw files pull most of their rules in through `!#include` lines, which Deepscape doesn’t
 follow, so most of the list would be missing.
 
-The first time Deepscape sees a set of lists it compiles them, which takes a few seconds and
-shows a small progress overlay. The result is cached and reused on later launches while the
-lists stay the same. Changes to the folder are picked up while Deepscape runs, and open tabs update
-their rules. With the folder missing or empty, ad blocking is off.
+The first time Deepscape sees a set of lists it compiles them, using several cores at once,
+which takes a few seconds for large lists and shows a small progress overlay. Browser tabs wait
+for it before loading a page, so no page loads unblocked in the meantime. The result is cached
+and reused on later launches while the lists stay the same. Changes to the folder are picked up
+while Deepscape runs, and open tabs update their rules. With the folder missing or empty, ad
+blocking is off.
+
+Deepscape adds a short list of its own to the ones you install, for sites the public lists
+can’t handle in WebKit. It applies only while the folder holds at least one list.
 
 ## Turning it on and off
 
@@ -54,12 +59,17 @@ pages always use the current one.
   can’t express — and `#$#` style rules.
 - **Scriptlets** (`##+js(…)`) — the uBlock Origin scriptlets that matter most against
   anti-adblock walls and injected ads, such as `set-constant`, `abort-on-property-read`,
-  `prevent-fetch`, `json-prune` and `prevent-window-open`.
+  `prevent-fetch`, `json-prune`, `xml-prune` and `prevent-window-open`.
+- **Address rewrites** — `$removeparam` and `$uritransform` rules for requests a page makes from
+  script (`$xhr`), which drop a parameter or rewrite part of an address before it’s sent.
+- **Prime Video ads**, through Deepscape’s own list. Prime Video builds its ads into the video
+  stream it sends to WebKit, so they can’t be removed before playback; Deepscape skips each ad
+  break as playback reaches it and hides the player’s “Ad” label.
 
-Rules Deepscape can’t apply — network options WebKit has no equivalent for, such as `$redirect`,
-`$removeparam` or `$csp`, and scriptlets outside the supported set — are skipped without
-breaking the rest of the list. Each compile logs a summary of what was converted and skipped to
-the session log.
+Rules Deepscape can’t apply — network options WebKit has no equivalent for, such as `$redirect`
+or `$csp`, address rewrites of page loads and other non-`$xhr` requests, and scriptlets outside
+the supported set — are skipped without breaking the rest of the list. Each compile logs a
+summary of what was converted and skipped to the session log.
 
 Element-hiding and scriptlet rule changes reach a tab on its next page load; network rules
 refresh live.

@@ -15,7 +15,8 @@
 //    • Scriptlet engine → the *page* content world. Its whole job is to make the page's own
 //      code observe patched globals (`set-constant`, `abort-current-script`, …), so it must
 //      share the page's `window`. In an isolated world it would patch a `window` the page
-//      never sees and do nothing.
+//      never sees and do nothing. The request-rewrite engine (`$removeparam` /
+//      `$uritransform`) shares this script, since it wraps the page's own XHR and fetch().
 //
 //  Because the worlds are isolated from each other, each script embeds only the rule slice
 //  it needs — no rule data is duplicated across the two.
@@ -28,21 +29,33 @@ enum AdBlockUserScripts {
     /// The isolated content world the cosmetic engine runs in (shared by every browser tab).
     static let cosmeticWorld = WKContentWorld.world(name: "DeepscapeAdBlockCosmetic")
 
+    /// The page-world script's parts, in order. Request rewriting installs its XHR / fetch()
+    /// wrappers first, so they sit innermost: the scriptlets' own wrappers
+    /// (json-prune-fetch-response, xml-prune, …) see the URL the page asked for, as they would
+    /// under a network-level rewrite.
+    /// The scriptlet library and the files that add to its `DS_SCRIPTLETS` registry come next,
+    /// and the runner last, so every scriptlet is registered before a rule runs.
+    static let pageEngines = [
+        "adblock-request-rewrite",
+        "adblock-scriptlets",
+        "adblock-hls-ad-skip",
+        "adblock-scriptlet-runner",
+    ]
+
     /// A cosmetic (isolated-world) + scriptlet (page-world) user script for `rules`, or the
     /// ones that are non-empty. Both are injected at documentStart in all frames.
-    static func build(from rules: [CosmeticRule]) -> (cosmetic: WKUserScript?, scriptlet: WKUserScript?) {
-        // Scriptlets patch page globals; everything else is DOM-only cosmetics.
-        let scriptletRules = rules.filter { $0.kind == .scriptlet }
-        let cosmeticRules = rules.filter { $0.kind != .scriptlet }
+    static func build(from rules: [InjectedRule]) -> (cosmetic: WKUserScript?, scriptlet: WKUserScript?) {
+        let pageRules = rules.filter(\.runsInPageWorld)
+        let cosmeticRules = rules.filter { !$0.runsInPageWorld }
 
         let cosmetic = cosmeticRules.isEmpty ? nil : makeScript(
-            engineResource: "adblock-cosmetic",
+            engineResources: ["adblock-cosmetic"],
             rules: cosmeticRules,
             world: cosmeticWorld
         )
-        let scriptlet = scriptletRules.isEmpty ? nil : makeScript(
-            engineResource: "adblock-scriptlets",
-            rules: scriptletRules,
+        let scriptlet = pageRules.isEmpty ? nil : makeScript(
+            engineResources: pageEngines,
+            rules: pageRules,
             world: .page
         )
         return (cosmetic, scriptlet)
@@ -50,15 +63,17 @@ enum AdBlockUserScripts {
 
     // MARK: - Assembly
 
-    private static func makeScript(engineResource: String, rules: [CosmeticRule], world: WKContentWorld) -> WKUserScript? {
+    private static func makeScript(engineResources: [String], rules: [InjectedRule], world: WKContentWorld) -> WKUserScript? {
+        let engines = engineResources.compactMap(resource)
         guard let common = resource("adblock-common"),
-              let engine = resource(engineResource),
+              engines.count == engineResources.count,
               let rulesJSON = try? encodeRules(rules) else {
-            sessionLog("AdBlockUserScripts: failed to build \(engineResource) script")
+            sessionLog("AdBlockUserScripts: failed to build \(engineResources.joined(separator: " + ")) script")
             return nil
         }
+        let engine = engines.joined(separator: "\n")
 
-        // One IIFE: shared helpers, the embedded rule slice, then the engine. The JSON is a
+        // One IIFE: shared helpers, the embedded rule slice, then the engines. The JSON is a
         // valid JS literal, so it's assigned directly (not via a template literal that would
         // need escaping).
         let source = """
@@ -74,9 +89,9 @@ enum AdBlockUserScripts {
         return WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: world)
     }
 
-    /// Encode the rule slice to the compact JSON the JS engine reads (`kind`, `body`,
-    /// `includeDomains`, `excludeDomains`).
-    private static func encodeRules(_ rules: [CosmeticRule]) throws -> String {
+    /// Encode the rule slice to the compact JSON the JS engines read (`kind`, `body`,
+    /// `includeDomains`, `excludeDomains`, and a request rewrite's `rewrite`).
+    private static func encodeRules(_ rules: [InjectedRule]) throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.withoutEscapingSlashes]
         let data = try encoder.encode(rules)

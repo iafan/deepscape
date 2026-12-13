@@ -8,43 +8,48 @@
 
 import Foundation
 
-struct ConversionStats: Equatable, Sendable {
+nonisolated struct ConversionStats: Equatable, Sendable {
     var totalLines = 0
     var comments = 0
     var blank = 0
     var networkBlock = 0
     var networkException = 0
     var cosmeticTier1 = 0   // element-hiding rules emitted as css-display-none
-    var cosmeticTier2 = 0   // procedural / scriptlet / style / exception → JS engine
+    var tier2 = 0           // procedural / scriptlet / style / exception / rewrite → JS engines
     var unsupported = 0
     var errors = 0          // pattern → regex conversion failures
 }
 
-struct ConversionResult: Sendable {
-    /// Network `block` rules (dense, real `urlFilter` patterns). Split across block lists,
-    /// each carrying the override set (see `overrideEntries`).
+nonisolated struct ConversionResult: Sendable {
+    /// Network `block` rules (dense, real `urlFilter` patterns), split across block lists by
+    /// `BlockListPlanner`.
     var blockEntries: [CBEntry]
+    /// Each of `blockEntries`' anchored host (`FilterPatternRegex.anchoredHost`), or nil.
+    var blockHosts: [String?]
     /// `css-display-none` element-hiding rules. Each has a `.*` `urlFilter`, which is far more
     /// NFA-expensive to compile than a real pattern, so these go into their **own** lists —
     /// never sharing a compile budget with the network rules (which tipped the hide-heavy tail
     /// chunks over WebKit's NFA ceiling and made them silently fail to compile). They carry no
-    /// overrides: `ignore-previous-rules` exceptions whitelist network requests, not hides.
+    /// exceptions: `ignore-previous-rules` exceptions whitelist network requests, not hides.
     var hideEntries: [CBEntry]
-    /// Override entries that must be appended to *every block* list: `ignore-previous-rules`
-    /// exceptions (whitelist) then `$important` blocks. `ignore-previous-rules` only affects
-    /// earlier rules in the same list, so exceptions must sit in the same list as the blocks
-    /// they whitelist — duplicating this small set into each block chunk preserves that
-    /// semantics across a split (see `blockListChunks`).
-    var overrideEntries: [CBEntry]
-    /// Cosmetic rules for the injected-JS engine (Phases B & C).
-    var tier2Cosmetics: [CosmeticRule]
+    /// `@@` exceptions (`ignore-previous-rules`). One only cancels earlier rules in its own
+    /// list, so `BlockListPlanner` puts each in every list holding a block it could cancel.
+    var exceptionEntries: [CBEntry]
+    /// Each of `exceptionEntries`' anchored host, or nil.
+    var exceptionHosts: [String?]
+    /// `$important` blocks, which no exception may cancel.
+    var importantEntries: [CBEntry]
+    /// Rules for the injected-JS engines: cosmetic, scriptlet and request-rewrite.
+    var tier2Rules: [InjectedRule]
     var stats: ConversionStats
 
-    /// All entries as one list, in application order — for single-list use and tests.
-    var entries: [CBEntry] { blockEntries + hideEntries + overrideEntries }
+    /// All entries as one list, in application order (WebKit applies entries top to bottom,
+    /// last match wins): blocks, hides, exceptions, then `$important` blocks to override them —
+    /// for single-list use and tests.
+    var entries: [CBEntry] { blockEntries + hideEntries + exceptionEntries + importantEntries }
 }
 
-enum ContentBlockerConverter: Sendable {
+nonisolated enum ContentBlockerConverter: Sendable {
 
     /// Cap on selectors joined into a single `css-display-none` entry, so one giant selector
     /// can't trip a WebKit selector-length limit.
@@ -54,21 +59,20 @@ enum ContentBlockerConverter: Sendable {
     /// domain scope into few `css-display-none` entries.
     static func convert(_ rules: [ParsedRule]) -> ConversionResult {
         var stats = ConversionStats()
-        var blockEntries: [CBEntry] = []
-        var exceptionEntries: [CBEntry] = []
-        var importantBlockEntries: [CBEntry] = []
-        var tier2: [CosmeticRule] = []
+        var network = NetworkEntries()
+        var tier2: [InjectedRule] = []
 
         // Pre-scan: collect every `#@#` un-hide exception body so a plain hide with a matching
         // body is routed to tier 2 instead of an uncancellable tier-1 css-display-none entry
-        // (see `CosmeticRule.requiresInjectedEngine(exceptionBodies:)`).
+        // (see `InjectedRule.requiresInjectedEngine(exceptionBodies:)`).
         let exceptionBodies = Self.exceptionBodies(in: rules)
 
         // Element-hiding selectors grouped by domain scope (preserving first-seen order).
         var hideGroupOrder: [HideKey] = []
         var hideGroups: [HideKey: [String]] = [:]
 
-        for rule in rules {
+        let urlFilters = networkURLFilters(rules)
+        for (index, rule) in rules.enumerated() {
             stats.totalLines += 1
             switch rule {
             case .empty:
@@ -78,10 +82,9 @@ enum ContentBlockerConverter: Sendable {
             case .unsupported:
                 stats.unsupported += 1
             case .network(let net):
-                convertNetwork(net, into: &blockEntries, exceptions: &exceptionEntries,
-                               important: &importantBlockEntries, stats: &stats)
-            case .cosmetic(let cos):
-                convertCosmetic(cos, exceptionBodies: exceptionBodies,
+                convertNetwork(net, urlFilter: urlFilters[index], into: &network, stats: &stats)
+            case .injected(let cos):
+                convertInjected(cos, exceptionBodies: exceptionBodies,
                                 hideGroupOrder: &hideGroupOrder, hideGroups: &hideGroups,
                                 tier2: &tier2, stats: &stats)
             }
@@ -105,48 +108,46 @@ enum ContentBlockerConverter: Sendable {
             }
         }
 
-        // Application order (WebKit applies entries top-to-bottom, last match wins):
-        // block → css-display-none → exceptions (whitelist) → $important blocks (override).
         return ConversionResult(
-            blockEntries: blockEntries,
+            blockEntries: network.blocks,
+            blockHosts: network.blockHosts,
             hideEntries: hideEntries,
-            overrideEntries: exceptionEntries + importantBlockEntries,
-            tier2Cosmetics: tier2,
+            exceptionEntries: network.exceptions,
+            exceptionHosts: network.exceptionHosts,
+            importantEntries: network.important,
+            tier2Rules: tier2,
             stats: stats
         )
     }
 
     /// Convert a whole filter list from text in one call.
     static func convert(text: String) -> ConversionResult {
-        let rules = text.split(separator: "\n", omittingEmptySubsequences: false).map {
-            FilterRuleParser.parse(String($0))
-        }
-        return convert(rules)
+        convert(FilterRuleParser.parseLines(text))
     }
 
-    /// Extract only the tier-2 cosmetic rules (procedural / scriptlet / style / exception /
-    /// dual-scoped hides) from filter text, skipping all the network-rule regex conversion.
+    /// Extract only the tier-2 rules (procedural / scriptlet / style / exception / request
+    /// rewrite / dual-scoped hides) from filter text, skipping all the network-rule regex
+    /// conversion.
     /// Much cheaper than a full `convert` — used to repopulate the injected-JS engine on a
     /// tier-1 cache hit without recompiling anything. Shares `requiresInjectedEngine` with
     /// `convert`, so the two can never disagree about what belongs in tier 2.
-    static func tier2Cosmetics(text: String) -> [CosmeticRule] {
-        let cosmetics = text.split(separator: "\n", omittingEmptySubsequences: false).compactMap {
-            line -> CosmeticRule? in
-            if case .cosmetic(let cos) = FilterRuleParser.parse(String(line)) { return cos }
+    static func tier2Rules(text: String) -> [InjectedRule] {
+        let injected = FilterRuleParser.parseLines(text).compactMap { rule -> InjectedRule? in
+            if case .injected(let cos) = rule { return cos }
             return nil
         }
         // Mirror `convert`'s two-pass exception-body pre-scan so both paths route the same
         // hides to tier 2 (see the invariant in `requiresInjectedEngine(exceptionBodies:)`).
-        let exceptionBodies = Set(cosmetics.lazy.filter { $0.kind == .exception }.map { $0.body })
-        return cosmetics.filter { $0.requiresInjectedEngine(exceptionBodies: exceptionBodies) }
+        let exceptionBodies = Set(injected.lazy.filter { $0.kind == .exception }.map { $0.body })
+        return injected.filter { $0.requiresInjectedEngine(exceptionBodies: exceptionBodies) }
     }
 
     /// Collect the selector bodies of all `#@#` un-hide exceptions in `rules`. A plain hide
-    /// with a matching body is promoted from tier 1 to tier 2 (see `convertCosmetic`).
+    /// with a matching body is promoted from tier 1 to tier 2 (see `convertInjected`).
     private static func exceptionBodies(in rules: [ParsedRule]) -> Set<String> {
         var bodies = Set<String>()
         for rule in rules {
-            if case .cosmetic(let cos) = rule, cos.kind == .exception { bodies.insert(cos.body) }
+            if case .injected(let cos) = rule, cos.kind == .exception { bodies.insert(cos.body) }
         }
         return bodies
     }
@@ -161,21 +162,49 @@ enum ContentBlockerConverter: Sendable {
 
     // MARK: - Network
 
-    private static func convertNetwork(_ net: NetworkRule,
-                                       into blocks: inout [CBEntry],
-                                       exceptions: inout [CBEntry],
-                                       important: inout [CBEntry],
-                                       stats: inout ConversionStats) {
-        let rawFilter: String
-        do {
-            rawFilter = try FilterPatternRegex.regex(for: net.pattern)
-        } catch {
-            stats.errors += 1
-            return
+    /// Each network rule's WebKit `url-filter` (nil for any other rule, or for a pattern that
+    /// can't become one), aligned with `rules`. Building the regex is most of a conversion's
+    /// work and independent per rule, so it's spread across the cores.
+    private static func networkURLFilters(_ rules: [ParsedRule]) -> [String?] {
+        var filters = [String?](repeating: nil, count: rules.count)
+        let chunkCount = min(rules.count, ProcessInfo.processInfo.activeProcessorCount * 4)
+        guard chunkCount > 0 else { return filters }
+        let chunkSize = (rules.count + chunkCount - 1) / chunkCount
+        filters.withUnsafeMutableBufferPointer { buffer in
+            let output = buffer // each iteration writes only its own range
+            DispatchQueue.concurrentPerform(iterations: chunkCount) { chunk in
+                let lower = chunk * chunkSize
+                for index in lower..<min(lower + chunkSize, rules.count) {
+                    guard case .network(let net) = rules[index] else { continue }
+                    output[index] = urlFilter(for: net.pattern)
+                }
+            }
         }
-        // Drop patterns WebKit's regex engine can't compile (mostly `/regex/` literals using
-        // alternation, `{n}` quantifiers, etc.) — one bad url-filter fails the whole list.
-        guard let urlFilter = SafariRegex.makeCompatible(rawFilter) else {
+        return filters
+    }
+
+    /// The WebKit `url-filter` for a network pattern, or nil when it has none: a pattern that
+    /// can't be translated, or a `/regex/` literal using a construct WebKit's regex engine
+    /// lacks (alternation, `{n}` quantifiers, …) — one bad url-filter fails the whole list.
+    private static func urlFilter(for pattern: String) -> String? {
+        guard let raw = try? FilterPatternRegex.regex(for: pattern) else { return nil }
+        return SafariRegex.makeCompatible(raw)
+    }
+
+    /// The network entries of a conversion, by role (see `ConversionResult`).
+    private struct NetworkEntries {
+        var blocks: [CBEntry] = []
+        var blockHosts: [String?] = []
+        var exceptions: [CBEntry] = []
+        var exceptionHosts: [String?] = []
+        var important: [CBEntry] = []
+    }
+
+    private static func convertNetwork(_ net: NetworkRule,
+                                       urlFilter: String?,
+                                       into network: inout NetworkEntries,
+                                       stats: inout ConversionStats) {
+        guard let urlFilter else {
             stats.errors += 1
             return
         }
@@ -194,11 +223,17 @@ enum ContentBlockerConverter: Sendable {
         )
 
         if net.isException {
-            exceptions.append(CBEntry(trigger: trigger, action: CBAction(type: .ignorePreviousRules)))
+            network.exceptions.append(CBEntry(trigger: trigger, action: CBAction(type: .ignorePreviousRules)))
+            network.exceptionHosts.append(FilterPatternRegex.anchoredHost(net.pattern))
             stats.networkException += 1
         } else {
             let entry = CBEntry(trigger: trigger, action: CBAction(type: .block))
-            if net.isImportant { important.append(entry) } else { blocks.append(entry) }
+            if net.isImportant {
+                network.important.append(entry)
+            } else {
+                network.blocks.append(entry)
+                network.blockHosts.append(FilterPatternRegex.anchoredHost(net.pattern))
+            }
             stats.networkBlock += 1
         }
     }
@@ -210,17 +245,17 @@ enum ContentBlockerConverter: Sendable {
         let unlessDomains: [String]
     }
 
-    private static func convertCosmetic(_ cos: CosmeticRule,
+    private static func convertInjected(_ cos: InjectedRule,
                                         exceptionBodies: Set<String>,
                                         hideGroupOrder: inout [HideKey],
                                         hideGroups: inout [HideKey: [String]],
-                                        tier2: inout [CosmeticRule],
+                                        tier2: inout [InjectedRule],
                                         stats: inout ConversionStats) {
         // Anything the native content blocker can't express — or a hide an `#@#` exception
         // must be able to cancel — goes to the injected engine.
         guard !cos.requiresInjectedEngine(exceptionBodies: exceptionBodies) else {
             tier2.append(cos)
-            stats.cosmeticTier2 += 1
+            stats.tier2 += 1
             return
         }
 

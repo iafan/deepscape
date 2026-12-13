@@ -22,7 +22,7 @@
 
 import Foundation
 
-enum SafariRegex: Sendable {
+nonisolated enum SafariRegex: Sendable {
     /// Return a WebKit-compatible equivalent of `regex`, or nil if it uses a construct WebKit
     /// cannot compile even after safe substitutions (so the rule must be dropped).
     static func makeCompatible(_ regex: String) -> String? {

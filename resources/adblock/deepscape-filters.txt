@@ -1,0 +1,8 @@
+! Deepscape's own filters, applied after the installed lists (see AdBlockManager.readSources)
+! for what those lists can't handle in WebKit. Same syntax as any uBlock Origin list.
+!
+! Prime Video serves WebKit an HLS stream with its ads stitched in (#AIV-CONTENT:…,CONTENT-TYPE=Ad)
+! and lets WebKit's own player load it, so the ads are skipped during playback instead.
+www.amazon.co.jp,www.amazon.co.uk,www.amazon.com,www.amazon.de,www.primevideo.com##+js(ds-hls-skip-ads, /CONTENT-TYPE=Ad\b/, pop-vod-hls)
+! The player still notices the break it was moved past and flashes its "Ad" label; hide it.
+www.amazon.co.jp,www.amazon.co.uk,www.amazon.com,www.amazon.de,www.primevideo.com##[aria-label^="Ad playing"]

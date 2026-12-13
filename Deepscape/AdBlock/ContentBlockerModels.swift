@@ -10,14 +10,14 @@
 import Foundation
 
 /// One WebKit content-blocker rule: a trigger (what to match) and an action (what to do).
-struct CBEntry: Codable, Equatable, Sendable {
+nonisolated struct CBEntry: Codable, Equatable, Sendable {
     var trigger: CBTrigger
     var action: CBAction
 }
 
 /// The match conditions for a rule. `urlFilter` is a regular expression applied to the full
 /// request URL — WebKit requires it on every trigger (there is no plain-string match).
-struct CBTrigger: Codable, Equatable, Sendable {
+nonisolated struct CBTrigger: Codable, Equatable, Sendable {
     /// Regular expression matched against the request URL. `.*` matches everything.
     var urlFilter: String
     /// When true, `urlFilter` is matched case-sensitively (default: case-insensitive).
@@ -56,7 +56,7 @@ struct CBTrigger: Codable, Equatable, Sendable {
 }
 
 /// What WebKit does when a trigger matches.
-struct CBAction: Codable, Equatable, Sendable {
+nonisolated struct CBAction: Codable, Equatable, Sendable {
     enum ActionType: String, Codable, Sendable {
         case block
         case cssDisplayNone = "css-display-none"
@@ -74,7 +74,7 @@ struct CBAction: Codable, Equatable, Sendable {
 }
 
 /// WebKit's set of `resource-type` values that a content rule list accepts.
-enum CBResourceType: Sendable {
+nonisolated enum CBResourceType: Sendable {
     static let document = "document"
     static let image = "image"
     static let styleSheet = "style-sheet"

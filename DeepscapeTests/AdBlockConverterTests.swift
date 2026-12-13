@@ -169,6 +169,186 @@ final class AdBlockConverterTests: XCTestCase {
         }
     }
 
+    func testXhrRemoveparamBecomesRequestRewrite() throws {
+        let line = "/GetPlaybackResources?$xhr,removeparam=deviceAdInsertionTypeOverride,domain=www.primevideo.com"
+        guard case .injected(let rule) = FilterRuleParser.parse(line) else {
+            return XCTFail("expected a tier-2 request rewrite")
+        }
+        XCTAssertEqual(rule.kind, .requestRewrite)
+        XCTAssertEqual(rule.body, line)
+        XCTAssertEqual(rule.includeDomains, ["*www.primevideo.com"])
+        XCTAssertTrue(rule.requiresInjectedEngine)
+        XCTAssertTrue(rule.runsInPageWorld)
+        let rewrite = try XCTUnwrap(rule.rewrite)
+        XCTAssertEqual(rewrite.operation, .removeparam)
+        XCTAssertEqual(rewrite.value, "deviceAdInsertionTypeOverride")
+        XCTAssertEqual(rewrite.urlRegex, try FilterPatternRegex.regex(for: "/GetPlaybackResources?"))
+        XCTAssertFalse(rewrite.isException)
+    }
+
+    func testUritransformRegexRuleAndSpellings() throws {
+        let line = #"/(.*\/GetPlaybackResources\?.*)%2CCuepointPlaylist(.*)/$xhr,uritransform=//$1$2/"#
+        guard case .injected(let rule) = FilterRuleParser.parse(line) else {
+            return XCTFail("expected a tier-2 request rewrite")
+        }
+        let rewrite = try XCTUnwrap(rule.rewrite)
+        XCTAssertEqual(rewrite.operation, .uritransform)
+        XCTAssertEqual(rewrite.value, "//$1$2/")
+        XCTAssertEqual(rewrite.urlRegex, #"(.*\/GetPlaybackResources\?.*)%2CCuepointPlaylist(.*)"#)
+
+        guard case .injected(let legacy) = FilterRuleParser.parse("||a.com^$xhr,urltransform=/x/y/") else {
+            return XCTFail("urltransform should parse as uritransform")
+        }
+        XCTAssertEqual(legacy.rewrite?.operation, .uritransform)
+    }
+
+    func testRewriteExceptionsAndOptions() throws {
+        guard case .injected(let exception) = FilterRuleParser.parse("@@||che168.com^$xhr,removeparam=s_cid") else {
+            return XCTFail("expected a tier-2 request rewrite")
+        }
+        XCTAssertEqual(exception.rewrite?.isException, true)
+
+        guard case .injected(let bare) = FilterRuleParser.parse("||go.example.com^$xhr,3p,important,removeparam") else {
+            return XCTFail("expected a tier-2 request rewrite")
+        }
+        let rewrite = try XCTUnwrap(bare.rewrite)
+        XCTAssertEqual(rewrite.value, "")
+        XCTAssertEqual(rewrite.loadType, "third-party")
+        XCTAssertTrue(rewrite.isImportant)
+    }
+
+    func testRewriteOutsideXhrIsUnsupported() {
+        // The page-world engine only reaches XHR / fetch(), so document and untyped rewrites
+        // stay unsupported rather than half-applied.
+        for line in ["||amazon.com/s/ref=$doc,uritransform=/\\/ref=[^\\/?#]+//",
+                     "||example.com^$removeparam=utm_source",
+                     "||example.com^$script,removeparam=x"] {
+            guard case .unsupported = FilterRuleParser.parse(line) else {
+                return XCTFail("expected unsupported: \(line)")
+            }
+        }
+    }
+
+    // MARK: - Domains WebKit can't take as written
+
+    func testPunycodeMatchesIDNA() {
+        // Reference values from Python's `str.encode("idna")`.
+        XCTAssertEqual(Punycode.encodeDomain("fanserial.сс"), "fanserial.xn--q1aa")
+        XCTAssertEqual(Punycode.encodeDomain("bücher.de"), "xn--bcher-kva.de")
+        XCTAssertEqual(Punycode.encodeDomain("München.de"), "xn--mnchen-3ya.de")
+        XCTAssertEqual(Punycode.encodeDomain("пример.рф"), "xn--e1afmkfd.xn--p1ai")
+        XCTAssertEqual(Punycode.encodeDomain("例え.jp"), "xn--r8jz45g.jp")
+        XCTAssertEqual(Punycode.encodeDomain("ÄÖÜ.de"), "xn--4ca0bs.de")
+        XCTAssertEqual(Punycode.encodeDomain("plain.com"), "plain.com")
+    }
+
+    func testNonASCIIDomainsArePunycoded() {
+        guard case .network(let net) = FilterRuleParser.parse("/player/fan.xml$domain=1fanserials.ru|fanserial.сс") else {
+            return XCTFail("expected a network rule")
+        }
+        XCTAssertEqual(net.ifDomains, ["*1fanserials.ru", "*fanserial.xn--q1aa"])
+        guard case .injected(let hide) = FilterRuleParser.parse("fanserial.сс,~www.fanserial.сс##.promo") else {
+            return XCTFail("expected a hide rule")
+        }
+        XCTAssertEqual(hide.includeDomains, ["*fanserial.xn--q1aa"])
+        XCTAssertEqual(hide.excludeDomains, ["*www.fanserial.xn--q1aa"])
+    }
+
+    func testRegexDomainHideGoesToInjectedEngine() {
+        let line = #"/^www\.selcuksportshd[a-z0-9-]+\.xyz$/,example.com##.banners"#
+        guard case .injected(let rule) = FilterRuleParser.parse(line) else { return XCTFail("expected a hide rule") }
+        XCTAssertEqual(rule.kind, .hide)
+        XCTAssertEqual(rule.includeDomains, [#"/^www\.selcuksportshd[a-z0-9-]+\.xyz$/"#, "*example.com"])
+        XCTAssertTrue(rule.requiresInjectedEngine, "a trigger can't express a regex domain")
+    }
+
+    func testRegexDomainNetworkRules() {
+        // Only a regex inclusion: dropping it would block everywhere.
+        guard case .unsupported = FilterRuleParser.parse(#"||cdn.example.com/img/$domain=/^main\.player[a-z0-9-]+\.click$/"#) else {
+            return XCTFail("expected unsupported")
+        }
+        // A regex exclusion: dropping it would block on the sites it exempts.
+        guard case .unsupported = FilterRuleParser.parse(#"||ads.example.com^$domain=~/^x[0-9]+\.com$/"#) else {
+            return XCTFail("expected unsupported")
+        }
+        // Plain inclusions alongside a regex one: the regex goes, the rule stays scoped.
+        guard case .network(let net) = FilterRuleParser.parse(#"||ads.example.com^$domain=a.com|/^(b|c)\.com$/|d.com"#) else {
+            return XCTFail("expected a network rule")
+        }
+        XCTAssertEqual(net.ifDomains, ["*a.com", "*d.com"])
+    }
+
+    func testSplitOutsideRegexKeepsRegexWhole() {
+        XCTAssertEqual(FilterRuleParser.splitOutsideRegex(#"a.com|/^(b|c)\.com$/|d.com"#, separator: "|").map(String.init),
+                       ["a.com", #"/^(b|c)\.com$/"#, "d.com"])
+        XCTAssertEqual(FilterRuleParser.splitOutsideRegex(#"xhr,domain=/^x[a-z]{2,5}\.com$/,3p"#, separator: ",").map(String.init),
+                       ["xhr", #"domain=/^x[a-z]{2,5}\.com$/"#, "3p"])
+        XCTAssertEqual(FilterRuleParser.splitOutsideRegex("xhr,uritransform=//$1$2/,domain=a.com", separator: ",").map(String.init),
+                       ["xhr", "uritransform=//$1$2/", "domain=a.com"])
+    }
+
+    func testParallelParseMatchesSequential() {
+        let lines = (0..<5000).map { i -> String in
+            switch i % 5 {
+            case 0: return "||ads\(i).example.com^$third-party"
+            case 1: return "example\(i).com##.ad-\(i)"
+            case 2: return "! comment \(i)"
+            case 3: return "site\(i).com##+js(set, x\(i), true)"
+            default: return ""
+            }
+        }
+        let text = lines.joined(separator: "\n")
+        XCTAssertEqual(FilterRuleParser.parseLines(text), lines.map(FilterRuleParser.parse))
+    }
+
+    // MARK: - Block list planning
+
+    func testAnchoredHost() {
+        XCTAssertEqual(FilterPatternRegex.anchoredHost("||ads.Example.com^"), "ads.example.com")
+        XCTAssertEqual(FilterPatternRegex.anchoredHost("||example.com/banner/"), "example.com")
+        XCTAssertEqual(FilterPatternRegex.anchoredHost("||example.com:8080/x"), "example.com")
+        XCTAssertEqual(FilterPatternRegex.anchoredHost("||example.com|"), "example.com")
+        // Without a separator the pattern also matches `example.community`.
+        XCTAssertNil(FilterPatternRegex.anchoredHost("||example.com"))
+        XCTAssertNil(FilterPatternRegex.anchoredHost("||example.com*"))
+        XCTAssertNil(FilterPatternRegex.anchoredHost("||ads.*.com^"))
+        XCTAssertNil(FilterPatternRegex.anchoredHost("|https://example.com/"))
+        XCTAssertNil(FilterPatternRegex.anchoredHost("/ads/banner"))
+    }
+
+    func testPlannerGivesEachListOnlyTheExceptionsThatCanCancelItsBlocks() {
+        let result = ContentBlockerConverter.convert(text: """
+            ||a.example.com^
+            ||other.org^
+            /generic-ad/
+            @@||example.com^$script
+            @@||x.a.example.com^
+            @@||unrelated.net^
+            @@/allowed/*$image
+            ||important.com^$important
+            """)
+        // Room for one anchored block per list.
+        let lists = BlockListPlanner.plan(result, maxEntries: 3, maxUnanchoredBlocks: 10)
+        func filters(_ entries: [CBEntry]) -> [String] { entries.map(\.trigger.urlFilter) }
+        let unanchoredException = filters(result.exceptionEntries).first { $0.contains("allowed") }!
+        let superdomain = filters(result.exceptionEntries).first { $0.contains("example\\.com") && !$0.contains("x\\.a") }!
+        let subdomain = filters(result.exceptionEntries).first { $0.contains("x\\.a") }!
+
+        let aList = lists.first { filters($0.blocks).contains { $0.contains("a\\.example") } }!
+        XCTAssertEqual(Set(filters(aList.exceptions)), [unanchoredException, superdomain, subdomain])
+        let otherList = lists.first { filters($0.blocks).contains { $0.contains("other\\.org") } }!
+        XCTAssertEqual(filters(otherList.exceptions), [unanchoredException])
+        // An unanchored block can match any host, so its list carries every exception.
+        let genericList = lists.first { filters($0.blocks).contains { $0.contains("generic-ad") } }!
+        XCTAssertEqual(genericList.exceptions.count, result.exceptionEntries.count)
+        // `$important` blocks sit apart, where no exception can cancel them.
+        let importantList = lists.first { filters($0.blocks).contains { $0.contains("important") } }!
+        XCTAssertTrue(importantList.exceptions.isEmpty)
+        XCTAssertEqual(importantList.blocks.count, 1)
+        // Every block is in exactly one list.
+        XCTAssertEqual(lists.reduce(0) { $0 + $1.blocks.count }, result.blockEntries.count + result.importantEntries.count)
+    }
+
     func testRegexRuleWithOptions() {
         guard case .network(let rule) = FilterRuleParser.parse("/banners?/$image") else {
             return XCTFail("expected network rule")
@@ -180,7 +360,7 @@ final class AdBlockConverterTests: XCTestCase {
     // MARK: - Parser: cosmetic
 
     func testGenericHide() {
-        guard case .cosmetic(let rule) = FilterRuleParser.parse("##.ad-banner") else {
+        guard case .injected(let rule) = FilterRuleParser.parse("##.ad-banner") else {
             return XCTFail("expected cosmetic rule")
         }
         XCTAssertEqual(rule.kind, .hide)
@@ -189,7 +369,7 @@ final class AdBlockConverterTests: XCTestCase {
     }
 
     func testDomainScopedHide() {
-        guard case .cosmetic(let rule) = FilterRuleParser.parse("example.com,~sub.example.com##.ad") else {
+        guard case .injected(let rule) = FilterRuleParser.parse("example.com,~sub.example.com##.ad") else {
             return XCTFail("expected cosmetic rule")
         }
         XCTAssertEqual(rule.kind, .hide)
@@ -198,21 +378,21 @@ final class AdBlockConverterTests: XCTestCase {
     }
 
     func testProceduralCosmeticClassified() {
-        guard case .cosmetic(let rule) = FilterRuleParser.parse("example.com##.ad:has-text(Sponsored)") else {
+        guard case .injected(let rule) = FilterRuleParser.parse("example.com##.ad:has-text(Sponsored)") else {
             return XCTFail("expected cosmetic rule")
         }
         XCTAssertEqual(rule.kind, .procedural)
     }
 
     func testScriptletClassified() {
-        guard case .cosmetic(let rule) = FilterRuleParser.parse("example.com##+js(set-constant, adblock, true)") else {
+        guard case .injected(let rule) = FilterRuleParser.parse("example.com##+js(set-constant, adblock, true)") else {
             return XCTFail("expected cosmetic rule")
         }
         XCTAssertEqual(rule.kind, .scriptlet)
     }
 
     func testExceptionCosmeticClassified() {
-        guard case .cosmetic(let rule) = FilterRuleParser.parse("example.com#@#.ad") else {
+        guard case .injected(let rule) = FilterRuleParser.parse("example.com#@#.ad") else {
             return XCTFail("expected cosmetic rule")
         }
         XCTAssertEqual(rule.kind, .exception)
@@ -290,8 +470,8 @@ final class AdBlockConverterTests: XCTestCase {
         """
         let result = ContentBlockerConverter.convert(text: text)
         XCTAssertTrue(result.entries.isEmpty)
-        XCTAssertEqual(result.tier2Cosmetics.count, 2)
-        XCTAssertEqual(result.stats.cosmeticTier2, 2)
+        XCTAssertEqual(result.tier2Rules.count, 2)
+        XCTAssertEqual(result.stats.tier2, 2)
     }
 
     func testEntryOrderingBlockHideExceptionImportant() {
@@ -336,22 +516,22 @@ final class AdBlockConverterTests: XCTestCase {
         XCTAssertEqual(result.stats.networkBlock, 1)
         XCTAssertEqual(result.stats.networkException, 1)
         XCTAssertEqual(result.stats.cosmeticTier1, 2)
-        XCTAssertEqual(result.stats.cosmeticTier2, 1)
+        XCTAssertEqual(result.stats.tier2, 1)
     }
 
     // MARK: - Tier-2 injected engine (Phases B & C)
 
     func testRequiresInjectedEngineClassification() {
         // Plain generic / single-scope hides stay tier 1.
-        XCTAssertFalse(CosmeticRule(kind: .hide, body: ".ad").requiresInjectedEngine)
-        XCTAssertFalse(CosmeticRule(kind: .hide, body: ".ad", includeDomains: ["*a.com"]).requiresInjectedEngine)
-        XCTAssertFalse(CosmeticRule(kind: .hide, body: ".ad", excludeDomains: ["*a.com"]).requiresInjectedEngine)
+        XCTAssertFalse(InjectedRule(kind: .hide, body: ".ad").requiresInjectedEngine)
+        XCTAssertFalse(InjectedRule(kind: .hide, body: ".ad", includeDomains: ["*a.com"]).requiresInjectedEngine)
+        XCTAssertFalse(InjectedRule(kind: .hide, body: ".ad", excludeDomains: ["*a.com"]).requiresInjectedEngine)
         // A hide needing both an include and an exclude scope can't be a single WebKit trigger.
-        XCTAssertTrue(CosmeticRule(kind: .hide, body: ".ad",
+        XCTAssertTrue(InjectedRule(kind: .hide, body: ".ad",
                                    includeDomains: ["*a.com"], excludeDomains: ["*b.a.com"]).requiresInjectedEngine)
         // Everything non-hide is always tier 2.
-        for kind in [CosmeticRule.Kind.procedural, .scriptlet, .style, .exception] {
-            XCTAssertTrue(CosmeticRule(kind: kind, body: "x").requiresInjectedEngine, "\(kind) should be tier 2")
+        for kind in [InjectedRule.Kind.procedural, .scriptlet, .style, .exception, .requestRewrite] {
+            XCTAssertTrue(InjectedRule(kind: kind, body: "x").requiresInjectedEngine, "\(kind) should be tier 2")
         }
     }
 
@@ -366,8 +546,8 @@ final class AdBlockConverterTests: XCTestCase {
         example.com,~sub.example.com##.dual-scope
         #@#.sponsored
         """
-        let full = ContentBlockerConverter.convert(text: text).tier2Cosmetics
-        let cheap = ContentBlockerConverter.tier2Cosmetics(text: text)
+        let full = ContentBlockerConverter.convert(text: text).tier2Rules
+        let cheap = ContentBlockerConverter.tier2Rules(text: text)
         XCTAssertEqual(cheap, full)
         // procedural + scriptlet + dual-scope hide + exception + the `.sponsored` hide
         // promoted to tier 2 by the matching `#@#.sponsored` exception = 5.
@@ -389,22 +569,22 @@ final class AdBlockConverterTests: XCTestCase {
         XCTAssertEqual(hides.count, 1)
         XCTAssertEqual(hides.first?.action.selector, ".unrelated-ad")
         // Tier 2 carries the promoted hide plus the exception itself.
-        let tier2Hide = result.tier2Cosmetics.first { $0.kind == .hide }
+        let tier2Hide = result.tier2Rules.first { $0.kind == .hide }
         XCTAssertEqual(tier2Hide?.body, "#app-canvas .advert-column")
-        XCTAssertTrue(result.tier2Cosmetics.contains { $0.kind == .exception })
+        XCTAssertTrue(result.tier2Rules.contains { $0.kind == .exception })
         // Both conversion paths agree on the promotion.
-        XCTAssertEqual(ContentBlockerConverter.tier2Cosmetics(text: text), result.tier2Cosmetics)
+        XCTAssertEqual(ContentBlockerConverter.tier2Rules(text: text), result.tier2Rules)
     }
 
     func testCosmeticRuleCodableRoundTrip() throws {
         // The tier-2 disk cache and the injected-JS payload both rely on this encoding, with
         // the Kind raw values the JS engine switches on.
         let rules = [
-            CosmeticRule(kind: .scriptlet, body: "+js(set-constant, x, true)", includeDomains: ["*a.com"]),
-            CosmeticRule(kind: .procedural, body: ".ad:upward(2)", excludeDomains: ["*b.com"]),
+            InjectedRule(kind: .scriptlet, body: "+js(set-constant, x, true)", includeDomains: ["*a.com"]),
+            InjectedRule(kind: .procedural, body: ".ad:upward(2)", excludeDomains: ["*b.com"]),
         ]
         let data = try JSONEncoder().encode(rules)
-        XCTAssertEqual(try JSONDecoder().decode([CosmeticRule].self, from: data), rules)
+        XCTAssertEqual(try JSONDecoder().decode([InjectedRule].self, from: data), rules)
         XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("\"scriptlet\""))
     }
 
@@ -412,8 +592,8 @@ final class AdBlockConverterTests: XCTestCase {
         // Scriptlets go to the page-world script; everything else to the cosmetic script.
         // Each embeds only its own slice — no rule data crosses the world boundary.
         let rules = [
-            CosmeticRule(kind: .scriptlet, body: "+js(set-constant, adConfig, false)"),
-            CosmeticRule(kind: .procedural, body: ".ad:has-text(Sponsored)"),
+            InjectedRule(kind: .scriptlet, body: "+js(set-constant, adConfig, false)"),
+            InjectedRule(kind: .procedural, body: ".ad:has-text(Sponsored)"),
         ]
         let (cosmetic, scriptlet) = AdBlockUserScripts.build(from: rules)
         let cosmeticSource = try XCTUnwrap(cosmetic?.source)
@@ -429,13 +609,37 @@ final class AdBlockConverterTests: XCTestCase {
         XCTAssertEqual(scriptlet?.injectionTime, .atDocumentStart)
     }
 
+    func testBuildUserScriptsPutsRequestRewritesInPageWorld() throws {
+        // Request rewrites wrap the page's own XHR / fetch(), so they ride in the page-world
+        // script alongside the scriptlets and never reach the cosmetic world.
+        guard case .injected(let rewrite) = FilterRuleParser.parse("||a.com/api^$xhr,removeparam=ad_id") else {
+            return XCTFail("expected a tier-2 request rewrite")
+        }
+        let (cosmetic, scriptlet) = AdBlockUserScripts.build(from: [rewrite])
+        XCTAssertNil(cosmetic)
+        let source = try XCTUnwrap(scriptlet?.source)
+        XCTAssertTrue(source.contains("\"request-rewrite\""))
+        XCTAssertTrue(source.contains("ad_id"))
+        XCTAssertTrue(source.contains("dsRewriteRequestUrl"))
+    }
+
+    func testPageScriptRegistersEveryScriptletBeforeRunning() throws {
+        // The runner must come after every file that adds to DS_SCRIPTLETS, or a rule naming a
+        // later-registered scriptlet would be skipped as unknown.
+        let (_, scriptlet) = AdBlockUserScripts.build(from: [InjectedRule(kind: .scriptlet, body: "+js(nowebrtc)")])
+        let source = try XCTUnwrap(scriptlet?.source)
+        let registration = try XCTUnwrap(source.range(of: "DS_SCRIPTLETS[\"ds-hls-skip-ads\"] ="))
+        let runner = try XCTUnwrap(source.range(of: "var scriptletRules = dsApplicableRules"))
+        XCTAssertLessThan(registration.lowerBound, runner.lowerBound)
+    }
+
     func testBuildUserScriptsOmitsAbsentKinds() {
         // No scriptlets → no page-world script (and vice versa).
-        let cosmeticOnly = AdBlockUserScripts.build(from: [CosmeticRule(kind: .hide, body: ".a", includeDomains: ["*x.com"], excludeDomains: ["*y.x.com"])])
+        let cosmeticOnly = AdBlockUserScripts.build(from: [InjectedRule(kind: .hide, body: ".a", includeDomains: ["*x.com"], excludeDomains: ["*y.x.com"])])
         XCTAssertNotNil(cosmeticOnly.cosmetic)
         XCTAssertNil(cosmeticOnly.scriptlet)
 
-        let scriptletOnly = AdBlockUserScripts.build(from: [CosmeticRule(kind: .scriptlet, body: "+js(nowebrtc)")])
+        let scriptletOnly = AdBlockUserScripts.build(from: [InjectedRule(kind: .scriptlet, body: "+js(nowebrtc)")])
         XCTAssertNil(scriptletOnly.cosmetic)
         XCTAssertNotNil(scriptletOnly.scriptlet)
 

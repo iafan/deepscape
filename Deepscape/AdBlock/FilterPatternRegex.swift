@@ -14,7 +14,7 @@
 
 import Foundation
 
-enum FilterPatternRegex: Sendable {
+nonisolated enum FilterPatternRegex: Sendable {
     /// `||` start marker → domain anchor. Apple's recommended domain-targeting regex.
     private static let regexStartUrl = #"^[^:]+://+([^:/]+\.)?"#
     /// `^` separator, general case.
@@ -112,6 +112,32 @@ enum FilterPatternRegex: Sendable {
         }
 
         return result
+    }
+
+    /// The host a `||host^…` pattern is limited to — it matches only requests to that host or
+    /// its subdomains — lowercased, or nil when the pattern can match other hosts too. The host
+    /// must be followed by a separator (`^`, `/`, `:`, `?`) or an end anchor: `||example.com`
+    /// alone, or followed by `*`, also matches `example.community`.
+    static func anchoredHost(_ pattern: String) -> String? {
+        guard pattern.hasPrefix("||") else { return nil }
+        let rest = pattern.utf8.dropFirst(2)
+        guard let hostEnd = rest.firstIndex(where: { !isHostByte($0) }) else { return nil }
+        let next = Character(Unicode.Scalar(pattern.utf8[hostEnd]))
+        let isEndAnchor = next == "|" && pattern.utf8.index(after: hostEnd) == pattern.utf8.endIndex
+        guard isEndAnchor || "^/:?".contains(next) else { return nil }
+        let host = String(pattern[rest.startIndex..<hostEnd]).lowercased()
+        guard !host.isEmpty, !host.hasPrefix("."), !host.hasSuffix(".") else { return nil }
+        return host
+    }
+
+    private static func isHostByte(_ byte: UInt8) -> Bool {
+        switch byte {
+        case UInt8(ascii: "a")...UInt8(ascii: "z"), UInt8(ascii: "A")...UInt8(ascii: "Z"),
+             UInt8(ascii: "0")...UInt8(ascii: "9"), UInt8(ascii: "."), UInt8(ascii: "-"), UInt8(ascii: "_"):
+            return true
+        default:
+            return false
+        }
     }
 
     /// True when `pattern` is a `/regex/` literal.

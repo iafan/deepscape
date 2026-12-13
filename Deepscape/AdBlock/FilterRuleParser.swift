@@ -12,18 +12,18 @@ import Foundation
 
 // MARK: - Parsed rule model
 
-enum ParsedRule: Equatable, Sendable {
+nonisolated enum ParsedRule: Equatable, Sendable {
     case empty
     case comment
     case network(NetworkRule)
-    case cosmetic(CosmeticRule)
+    case injected(InjectedRule)
     /// A syntactically recognized rule we cannot represent (unsupported option, non-ASCII
     /// pattern, …). Carries a short reason for diagnostics/stats.
     case unsupported(reason: String)
 }
 
 /// A network (request-blocking) rule.
-struct NetworkRule: Equatable, Sendable {
+nonisolated struct NetworkRule: Equatable, Sendable {
     /// The URL pattern (before `$options`), without a leading `@@`.
     var pattern: String
     /// `@@` exception rule — whitelists matching requests (`ignore-previous-rules`).
@@ -42,62 +42,9 @@ struct NetworkRule: Equatable, Sendable {
     var unlessDomains: [String]? = nil
 }
 
-/// A cosmetic (element-hiding / scriptlet) rule. `kind` selects the handling tier.
-/// `Codable` so tier-2 rules can be serialized into the injected-JS payload and cached
-/// to disk between launches. The `Kind` raw values are the exact strings the JS engine
-/// switches on, so keep them in sync with `adblock-cosmetic.js` / `adblock-scriptlets.js`.
-struct CosmeticRule: Codable, Equatable, Sendable {
-    enum Kind: String, Codable, Equatable, Sendable {
-        /// Plain `##` element hiding — representable natively as `css-display-none` (tier 1).
-        case hide
-        /// `#@#` exception (un-hide) — tier 2 only.
-        case exception
-        /// Procedural cosmetic (`:has-text`, `:xpath`, `:has`, …) — tier 2 only.
-        case procedural
-        /// `##+js(...)` scriptlet — tier 2 only.
-        case scriptlet
-        /// `#$#` / `#%#` CSS/JS injection — tier 2 only.
-        case style
-    }
-
-    var kind: Kind
-    /// CSS selector, procedural selector, or scriptlet invocation body.
-    var body: String
-    /// Domains the rule applies to, `*`-prefixed; empty means generic (all sites).
-    var includeDomains: [String] = []
-    /// Domains the rule is excluded on, `*`-prefixed.
-    var excludeDomains: [String] = []
-
-    /// True when this cosmetic rule must be handled by the injected JS engine (tier 2)
-    /// rather than a native `css-display-none` entry (tier 1). The single source of truth
-    /// for the tier split — used by both the converter and the lazy tier-2 parse.
-    ///
-    /// Only plain element-hiding maps to tier 1, and only when it doesn't need both an
-    /// include and an exclude domain scope (a WebKit content-blocker trigger can't carry
-    /// `if-domain` and `unless-domain` at once).
-    var requiresInjectedEngine: Bool {
-        kind != .hide || (!includeDomains.isEmpty && !excludeDomains.isEmpty)
-    }
-
-    /// Tier decision that also accounts for `#@#` un-hide exceptions present in the same
-    /// source. A tier-1 `css-display-none` entry is force-applied by WebKit and can't be
-    /// cancelled by a tier-2 exception, so a plain hide whose selector body exactly matches
-    /// an exception body must be **promoted to tier 2**, where `adblock-cosmetic.js` resolves
-    /// the un-hide (and any `:style()` restyle) per host. Matching is by body-string equality —
-    /// exactly how `#@#` cancellation works in uBO — so a promotion is only ever over-inclusive
-    /// in the harmless direction: a promoted hide is still applied correctly in tier 2.
-    ///
-    /// Both conversion paths (`ContentBlockerConverter.convert` and `.tier2Cosmetics`) call
-    /// this with the same exception-body set so the full-compile and tier-1-cache-restore
-    /// paths can never disagree about what belongs in tier 2.
-    func requiresInjectedEngine(exceptionBodies: Set<String>) -> Bool {
-        requiresInjectedEngine || (kind == .hide && exceptionBodies.contains(body))
-    }
-}
-
 // MARK: - Parser
 
-enum FilterRuleParser: Sendable {
+nonisolated enum FilterRuleParser: Sendable {
 
     /// Cosmetic separators, longest/most-specific first so a marker like `#@?#` is matched
     /// before `##`.
@@ -118,12 +65,60 @@ enum FilterRuleParser: Sendable {
 
     /// Network options we recognize but cannot express in a WebKit content rule list.
     private static let unsupportedOptions: Set<String> = [
-        "csp", "redirect", "redirect-rule", "removeparam", "removeheader", "replace",
+        "csp", "redirect", "redirect-rule", "removeheader", "replace",
         "cookie", "generichide", "specifichide", "elemhide", "genericblock",
         "inline-script", "inline-font", "empty", "mp4", "stealth", "badfilter", "header",
-        "permissions", "urltransform", "method", "to", "from", "ipaddress", "denyallow",
+        "permissions", "method", "to", "from", "ipaddress", "denyallow",
         "cname", "app", "network", "extension",
     ]
+
+    /// Every line of `text` parsed, in order. Lines parse independently, so the text is cut at
+    /// line breaks into ranges that are split and parsed on all the cores — a full set of lists
+    /// is over 200k lines. Lines break at LF, and a CR before it is dropped, so a list saved with
+    /// CRLF endings reads the same.
+    static func parseLines(_ text: String) -> [ParsedRule] {
+        var text = text
+        // The workers read the raw bytes: slicing the shared String instead would have every core
+        // retaining one buffer, and contending on its reference count cost more than the parsing.
+        return text.withUTF8 { bytes in
+            let newline = UInt8(ascii: "\n"), carriageReturn = UInt8(ascii: "\r")
+            // Several ranges per core, so a core that finishes early picks up another. Range
+            // boundaries sit on newlines; a range's lines are those strictly between its two.
+            let cores = ProcessInfo.processInfo.activeProcessorCount
+            let wanted = max(1, min(bytes.count / 16_384, cores * 4))
+            var ranges: [Range<Int>] = []
+            var start = 0
+            for k in 1..<wanted {
+                let guess = max(start, bytes.count * k / wanted)
+                guard let cut = bytes[guess...].firstIndex(of: newline) else { break }
+                ranges.append(start..<cut)
+                start = cut + 1
+            }
+            ranges.append(start..<bytes.count)
+
+            var chunks = [[ParsedRule]](repeating: [], count: ranges.count)
+            chunks.withUnsafeMutableBufferPointer { output in
+                let output = output // each iteration writes only its own slot
+                DispatchQueue.concurrentPerform(iterations: ranges.count) { index in
+                    let range = ranges[index]
+                    var rules: [ParsedRule] = []
+                    var lineStart = range.lowerBound
+                    while true {
+                        let lineEnd = bytes[lineStart..<range.upperBound].firstIndex(of: newline)
+                            ?? range.upperBound
+                        var contentEnd = lineEnd
+                        if contentEnd > lineStart, bytes[contentEnd - 1] == carriageReturn { contentEnd -= 1 }
+                        let line = UnsafeBufferPointer(rebasing: bytes[lineStart..<contentEnd])
+                        rules.append(parse(String(decoding: line, as: UTF8.self)))
+                        if lineEnd == range.upperBound { break }
+                        lineStart = lineEnd + 1
+                    }
+                    output[index] = rules
+                }
+            }
+            return chunks.flatMap { $0 }
+        }
+    }
 
     static func parse(_ rawLine: String) -> ParsedRule {
         let line = rawLine.trimmingCharacters(in: .whitespaces)
@@ -138,21 +133,8 @@ enum FilterRuleParser: Sendable {
     // MARK: Cosmetic
 
     private static func parseCosmetic(_ line: String) -> ParsedRule? {
-        // Find the earliest cosmetic marker; among markers at the same position pick the
-        // longest. The domain list is everything before it, the body everything after.
-        var best: (marker: String, range: Range<String.Index>)?
-        for marker in cosmeticMarkers {
-            guard let range = line.range(of: marker) else { continue }
-            if let current = best {
-                if range.lowerBound < current.range.lowerBound ||
-                    (range.lowerBound == current.range.lowerBound && marker.count > current.marker.count) {
-                    best = (marker, range)
-                }
-            } else {
-                best = (marker, range)
-            }
-        }
-        guard let (marker, range) = best else { return nil }
+        // The domain list is everything before the marker, the body everything after.
+        guard let (marker, range) = findCosmeticMarker(line) else { return nil }
 
         let domainPart = String(line[..<range.lowerBound])
         let body = String(line[range.upperBound...]).trimmingCharacters(in: .whitespaces)
@@ -160,7 +142,7 @@ enum FilterRuleParser: Sendable {
 
         let (include, exclude) = parseDomainList(domainPart, separator: ",")
 
-        var rule = CosmeticRule(kind: .hide, body: body, includeDomains: include, excludeDomains: exclude)
+        var rule = InjectedRule(kind: .hide, body: body, includeDomains: include, excludeDomains: exclude)
 
         if marker.contains("@") {
             rule.kind = .exception
@@ -171,14 +153,45 @@ enum FilterRuleParser: Sendable {
         } else { // "##"
             if body.hasPrefix("+js(") {
                 rule.kind = .scriptlet
-            } else if proceduralTokens.contains(where: { body.contains($0) }) {
+            } else if mayContainProceduralToken(body),
+                      proceduralTokens.contains(where: { body.contains($0) }) {
                 rule.kind = .procedural
             } else {
                 rule.kind = .hide
             }
         }
 
-        return .cosmetic(rule)
+        return .injected(rule)
+    }
+
+    /// The bytes of each of `cosmeticMarkers`, which all start with `#`.
+    private static let cosmeticMarkerBytes = cosmeticMarkers.map { Array($0.utf8) }
+
+    /// The earliest cosmetic marker in `line` and its range; of markers starting at the same
+    /// place, the longest. Scans the UTF-8 bytes for `#` (every marker starts with one), which
+    /// most lines — network rules — don't contain at all; a string search per marker, on every
+    /// line, would take most of a list's parsing time.
+    private static func findCosmeticMarker(_ line: String) -> (marker: String, range: Range<String.Index>)? {
+        let utf8 = line.utf8
+        var from = utf8.startIndex
+        while let hash = utf8[from...].firstIndex(of: UInt8(ascii: "#")) {
+            var best: Int?
+            for (index, bytes) in cosmeticMarkerBytes.enumerated() where utf8[hash...].starts(with: bytes) {
+                if best.map({ bytes.count > cosmeticMarkerBytes[$0].count }) ?? true { best = index }
+            }
+            if let best {
+                let end = utf8.index(hash, offsetBy: cosmeticMarkerBytes[best].count)
+                return (cosmeticMarkers[best], hash..<end)
+            }
+            from = utf8.index(after: hash)
+        }
+        return nil
+    }
+
+    /// False when `body` can't hold any of `proceduralTokens` — all of them but `-abp-` contain
+    /// a `:` — so the token search is skipped for most plain selectors.
+    private static func mayContainProceduralToken(_ body: String) -> Bool {
+        body.utf8.contains(UInt8(ascii: ":")) || body.contains("-abp-")
     }
 
     // MARK: Network
@@ -195,8 +208,9 @@ enum FilterRuleParser: Sendable {
         let (pattern, optionString) = splitPatternAndOptions(body)
         rule.pattern = pattern
 
+        var rewrite: (operation: RequestRewrite.Operation, value: String)?
         if let optionString, !optionString.isEmpty {
-            switch applyOptions(optionString, to: &rule) {
+            switch applyOptions(optionString, to: &rule, rewrite: &rewrite) {
             case .ok: break
             case .unsupported(let reason): return .unsupported(reason: reason)
             }
@@ -208,7 +222,49 @@ enum FilterRuleParser: Sendable {
             return .unsupported(reason: "non-ASCII pattern")
         }
 
+        // The injected engine matches regex domains itself; WebKit triggers can't.
+        if let rewrite { return requestRewriteRule(line, rule, rewrite.operation, rewrite.value) }
+        // A regex exclusion dropped would block on the very sites it exempts. A regex inclusion
+        // can go when plain ones remain (the rule then just misses the regex's sites), but not
+        // when it's the only one — the rule would turn generic and block everywhere.
+        if rule.unlessDomains?.contains(where: isRegexDomain) == true {
+            return .unsupported(reason: "regex domain exclusion")
+        }
+        if let include = rule.ifDomains, include.contains(where: isRegexDomain) {
+            let plain = include.filter { !isRegexDomain($0) }
+            if plain.isEmpty { return .unsupported(reason: "regex domain") }
+            rule.ifDomains = plain
+        }
         return .network(rule)
+    }
+
+    /// A `$removeparam` / `$uritransform` rule as a tier-2 `requestRewrite`. The engine rewrites
+    /// only XHR and fetch() URLs, so a rule that doesn't apply to `xhr` (a document navigation,
+    /// a script) is unsupported rather than half-applied.
+    private static func requestRewriteRule(_ line: String, _ net: NetworkRule,
+                                           _ operation: RequestRewrite.Operation, _ value: String) -> ParsedRule {
+        guard let types = net.resourceTypes, types.contains(CBResourceType.raw) else {
+            return .unsupported(reason: "option \(operation.rawValue) on non-xhr requests")
+        }
+        guard let urlRegex = try? FilterPatternRegex.regex(for: net.pattern) else {
+            return .unsupported(reason: "non-ASCII pattern")
+        }
+        let rewrite = RequestRewrite(
+            operation: operation,
+            value: value,
+            urlRegex: urlRegex,
+            matchCase: net.matchCase,
+            isException: net.isException,
+            isImportant: net.isImportant,
+            loadType: net.loadType?.first
+        )
+        return .injected(InjectedRule(
+            kind: .requestRewrite,
+            body: line,
+            includeDomains: net.ifDomains ?? [],
+            excludeDomains: net.unlessDomains ?? [],
+            rewrite: rewrite
+        ))
     }
 
     /// Split a network rule body into its URL pattern and its `$options` string.
@@ -249,11 +305,15 @@ enum FilterRuleParser: Sendable {
         case unsupported(reason: String)
     }
 
-    private static func applyOptions(_ optionString: String, to rule: inout NetworkRule) -> OptionResult {
+    private static func applyOptions(
+        _ optionString: String,
+        to rule: inout NetworkRule,
+        rewrite: inout (operation: RequestRewrite.Operation, value: String)?
+    ) -> OptionResult {
         var positiveTypes: [String] = []
         var negativeTypes: [String] = []
 
-        for rawToken in optionString.split(separator: ",", omittingEmptySubsequences: true) {
+        for rawToken in splitOutsideRegex(optionString, separator: ",") {
             var token = rawToken.trimmingCharacters(in: .whitespaces)
             if token.isEmpty { continue }
 
@@ -273,6 +333,10 @@ enum FilterRuleParser: Sendable {
                     if !exclude.isEmpty { rule.unlessDomains = exclude }
                     continue
                 }
+                if let operation = rewriteOperation(key), !negated {
+                    rewrite = (operation, value)
+                    continue
+                }
                 if unsupportedOptions.contains(key) {
                     return .unsupported(reason: "option \(key)=")
                 }
@@ -287,6 +351,13 @@ enum FilterRuleParser: Sendable {
                     return .unsupported(reason: "resource type \(key)")
                 }
                 if negated { negativeTypes.append(webkitType) } else { positiveTypes.append(webkitType) }
+                continue
+            }
+
+            // Bare `removeparam` drops every parameter; a bare `uritransform` only means
+            // something on an `@@` exception, where it cancels every transform.
+            if !negated, let operation = rewriteOperation(key) {
+                rewrite = (operation, "")
                 continue
             }
 
@@ -322,6 +393,11 @@ enum FilterRuleParser: Sendable {
         return .ok
     }
 
+    /// The rewrite an option names; `urltransform` is uBO's older spelling of `uritransform`.
+    private static func rewriteOperation(_ key: String) -> RequestRewrite.Operation? {
+        key == "urltransform" ? .uritransform : RequestRewrite.Operation(rawValue: key)
+    }
+
     /// ABP option name → WebKit `resource-type`. A `nil` value means the type is recognized
     /// but has no WebKit equivalent, so a rule restricted solely to it is unsupported.
     private static let resourceTypeMap: [String: String?] = [
@@ -351,21 +427,74 @@ enum FilterRuleParser: Sendable {
     // MARK: Helpers
 
     /// Parse a domain list (`sep`-separated). `~domain` entries go to the exclude list.
-    /// Every returned domain is lowercased and `*`-prefixed so WebKit matches subdomains,
-    /// matching ABP's domain-and-subdomains semantics.
+    /// A plain domain is lowercased, punycoded when non-ASCII (WebKit accepts only ASCII
+    /// domains, and a single non-ASCII one fails the whole list's compile), and `*`-prefixed so
+    /// WebKit matches subdomains, matching ABP's domain-and-subdomains semantics. A uBO regex domain
+    /// (`/^www\.example[0-9]+\.com$/`) is kept as written — see `isRegexDomain`.
     private static func parseDomainList(_ raw: String, separator: Character) -> (include: [String], exclude: [String]) {
         var include: [String] = []
         var exclude: [String] = []
-        for part in raw.split(separator: separator, omittingEmptySubsequences: true) {
-            var d = part.trimmingCharacters(in: .whitespaces).lowercased()
-            if d.isEmpty { continue }
+        for part in splitOutsideRegex(raw, separator: separator) {
+            var d = part.trimmingCharacters(in: .whitespaces)
             var excluded = false
             if d.hasPrefix("~") { excluded = true; d = String(d.dropFirst()) }
             if d.isEmpty { continue }
-            let prefixed = d.hasPrefix("*") ? d : "*" + d
-            if excluded { exclude.append(prefixed) } else { include.append(prefixed) }
+            let entry: String
+            if isRegexDomain(d) {
+                entry = d
+            } else {
+                d = d.lowercased()
+                if !d.allSatisfy(\.isASCII) {
+                    guard let encoded = Punycode.encodeDomain(d) else { continue }
+                    d = encoded
+                }
+                entry = d.hasPrefix("*") ? d : "*" + d
+            }
+            if excluded { exclude.append(entry) } else { include.append(entry) }
         }
         return (include, exclude)
+    }
+
+    /// Whether a domain-list entry is a uBO `/regex/` matched against the hostname. WebKit
+    /// triggers can't express one, so it's only honored by the injected engines.
+    static func isRegexDomain(_ entry: String) -> Bool {
+        entry.count > 2 && entry.hasPrefix("/") && entry.hasSuffix("/")
+    }
+
+    /// `text` split at `separator`, except inside a `/regex/` value, which may contain the
+    /// separator (`domain=/^(a|b)\.com$/`, `{2,5}`). A regex opens with a `/` at the start of a
+    /// segment or right after `~`, `=` or `|`, and closes at an unescaped `/` followed by the end,
+    /// the separator or `|`.
+    static func splitOutsideRegex(_ text: String, separator: Character) -> [Substring] {
+        let chars = Array(text)
+        var parts: [Substring] = []
+        var start = text.startIndex
+        var index = text.startIndex
+        var inRegex = false
+        var i = 0
+        while i < chars.count {
+            let c = chars[i]
+            if inRegex {
+                if c == "\\" {
+                    i += 1; index = text.index(after: index)
+                } else if c == "/" {
+                    let next: Character? = i + 1 < chars.count ? chars[i + 1] : nil
+                    if next == nil || next == separator || next == "|" { inRegex = false }
+                }
+            } else if c == separator {
+                parts.append(text[start..<index])
+                start = text.index(after: index)
+            } else if c == "/" {
+                let previous: Character? = i > 0 ? chars[i - 1] : nil
+                if previous == nil || previous == separator || previous == "~" || previous == "=" || previous == "|" {
+                    inRegex = true
+                }
+            }
+            i += 1
+            index = text.index(after: index)
+        }
+        parts.append(text[start..<index])
+        return parts.filter { !$0.isEmpty }
     }
 
     private static func dedupPreservingOrder(_ items: [String]) -> [String] {

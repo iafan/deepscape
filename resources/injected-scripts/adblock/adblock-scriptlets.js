@@ -7,31 +7,60 @@
 //
 // This is a curated, correct subset of uBlock Origin's scriptlet library — the ones that
 // carry the weight against real anti-adblock walls — not full parity (uBO ships 200+).
-// Each is implemented to match uBO's documented argument semantics. Unknown scriptlets are
-// logged and skipped.
+// Each is implemented to match uBO's documented argument semantics. DS_SCRIPTLETS is the
+// registry: later files add to it (adblock-hls-ad-skip.js), and adblock-scriptlet-runner.js
+// runs the page's rules once all are in.
 //
 // DS_ADBLOCK_RULES / DS_ADBLOCK_HOST and ds* helpers come from the enclosing IIFE.
 
 function dsRandomId() { return Math.random().toString(36).slice(2); }
 
-// Parse a `+js(name, arg1, arg2, …)` body into { name, args }, honoring `\,` escapes.
+// Parse a `+js(name, arg1, arg2, …)` body into { name, args }. Commas separate arguments unless
+// escaped as `\,`, or inside an argument wrapped in matching quotes (' " `), which are stripped.
 function dsParseScriptlet(body) {
     if (body.slice(0, 4) !== "+js(") return null;
     var inner = body.slice(4);
     var end = inner.lastIndexOf(")");
     if (end !== -1) inner = inner.slice(0, end);
     var parts = [];
-    var cur = "";
-    for (var i = 0; i < inner.length; i++) {
-        var c = inner[i];
-        if (c === "\\" && inner[i + 1] === ",") { cur += ","; i++; continue; }
-        if (c === ",") { parts.push(cur); cur = ""; continue; }
-        cur += c;
+    var i = 0;
+    for (;;) {
+        while (i < inner.length && /\s/.test(inner[i])) i++;
+        var quoted = dsQuotedArgument(inner, i);
+        if (quoted) {
+            parts.push(quoted.value);
+            i = quoted.next;
+        } else {
+            var cur = "";
+            while (i < inner.length && inner[i] !== ",") {
+                if (inner[i] === "\\" && inner[i + 1] === ",") { cur += ","; i += 2; continue; }
+                cur += inner[i++];
+            }
+            parts.push(cur.trim());
+        }
+        if (i >= inner.length) break;
+        i++; // the comma
     }
-    parts.push(cur);
-    var name = (parts.shift() || "").trim();
-    for (var j = 0; j < parts.length; j++) parts[j] = parts[j].trim();
+    var name = parts.shift() || "";
     return { name: name, args: parts };
+}
+
+// The quoted argument starting at `start` — its unquoted value and the index of the comma (or
+// end) after it — or null when the text there isn't one: the closing quote must be followed
+// only by whitespace before the next comma.
+function dsQuotedArgument(text, start) {
+    var quote = text[start];
+    if (quote !== "'" && quote !== '"' && quote !== "`") return null;
+    for (var j = start + 1; j < text.length; j++) {
+        if (text[j] === "\\") { j++; continue; }
+        if (text[j] !== quote) continue;
+        var k = j + 1;
+        while (k < text.length && /\s/.test(text[k])) k++;
+        if (k < text.length && text[k] !== ",") continue;
+        var value = text.slice(start + 1, j).split("\\" + quote).join(quote);
+        return { value: value, next: k };
+    }
+    return null;
 }
 
 // --- shared scriptlet helpers ---
@@ -205,30 +234,39 @@ function dsJsonPathRemove(node, steps, at) {
 // changed anything. The `removeArg` paths are deleted only from a payload in which every
 // `requireArg` path exists (both are space-separated path lists).
 function dsJsonPruner(removeArg, requireArg) {
-    function compile(arg) {
+    function paths(arg) {
         if (arg === "''") return []; // an argument written as explicitly empty
-        return (arg || "").split(/\s+/).filter(Boolean).map(dsCompileJsonPath);
+        return (arg || "").split(/\s+/).filter(Boolean);
     }
-    var remove = compile(removeArg);
-    var required = compile(requireArg);
-    return function (obj) {
+    var texts = paths(removeArg);
+    var remove = texts.map(dsCompileJsonPath);
+    var required = paths(requireArg).map(dsCompileJsonPath);
+    function prune(obj) {
+        prune.removed = [];
         if (!remove.length || obj === null || typeof obj !== "object") return false;
         for (var r = 0; r < required.length; r++) if (!dsJsonPathFound(obj, required[r], 0)) return false;
         var changed = false;
-        for (var i = 0; i < remove.length; i++) if (dsJsonPathRemove(obj, remove[i], 0)) changed = true;
+        for (var i = 0; i < remove.length; i++) {
+            if (dsJsonPathRemove(obj, remove[i], 0)) { changed = true; prune.removed.push(texts[i]); }
+        }
         return changed;
-    };
+    }
+    prune.removed = [];
+    return prune;
 }
 
-// The body a pruned response reports: a JSON string is re-serialized only when pruning changed
-// it; an already-parsed object (responseType "json") is pruned in place.
-function dsPrunedBody(raw, prune) {
+// The body a pruned response from `url` reports: a JSON string is re-serialized only when
+// pruning changed it; an already-parsed object (responseType "json") is pruned in place.
+function dsPrunedBody(raw, prune, url) {
     try {
         if (typeof raw === "string") {
             var obj = JSON.parse(raw);
-            if (prune(obj)) { dsLog("response pruned"); return JSON.stringify(obj); }
+            if (prune(obj)) {
+                dsLog("json-prune: removed", prune.removed.join(" "), "from", url);
+                return JSON.stringify(obj);
+            }
         } else if (prune(raw)) {
-            dsLog("response pruned");
+            dsLog("json-prune: removed", prune.removed.join(" "), "from", url);
         }
     } catch (e) { /* not JSON: leave it as is */ }
     return raw;
@@ -263,6 +301,132 @@ function dsFetchRequest(input, init) {
         mode: (init && init.mode) || (isRequest ? input.mode : "cors"),
         body: typeof body === "string" ? body : undefined
     };
+}
+
+// --- response rewriting (json-prune-*-response, xml-prune) ---
+
+// Rewrite the body of the completed XHRs `wanted` picks. `rewrite(raw, url)` gets the body as
+// `response` reports it — a string, parsed JSON or a Document, per responseType — and returns
+// the body the page reads instead (a Document may be changed in place). It runs once, on the
+// first read after completion; `responseText` and `response` report its result from then on,
+// and `responseXML` is re-parsed from a changed string. Several rules each wrap the getters
+// the one before installed, so their rewrites chain.
+function dsRewriteXhrResponses(wanted, rewrite) {
+    if (typeof XMLHttpRequest !== "function") return;
+    var proto = XMLHttpRequest.prototype;
+    var innerOpen = proto.open;
+    var innerResponse = Object.getOwnPropertyDescriptor(proto, "response");
+    var innerText = Object.getOwnPropertyDescriptor(proto, "responseText");
+    var innerXML = Object.getOwnPropertyDescriptor(proto, "responseXML");
+    if (!innerResponse || !innerResponse.get || !innerText || !innerText.get) return;
+    var watched = new WeakMap(); // xhr → { url } until completed, then also { raw, body }
+    proto.open = function (method, url) {
+        // Matched against the URL as the page wrote it, as uBO does; the absolute form is for logs.
+        if (wanted({ url: String(url), method: String(method) })) watched.set(this, { url: dsAbsoluteUrl(url) });
+        else watched.delete(this);
+        return innerOpen.apply(this, arguments);
+    };
+    function body(xhr) {
+        var raw = innerResponse.get.call(xhr);
+        var entry = watched.get(xhr);
+        if (!entry || xhr.readyState !== 4) return raw;
+        if (!("body" in entry)) { entry.raw = raw; entry.body = rewrite(raw, entry.url); }
+        return entry.body;
+    }
+    Object.defineProperty(proto, "response", {
+        configurable: true, enumerable: innerResponse.enumerable,
+        get: function () { return body(this); }
+    });
+    Object.defineProperty(proto, "responseText", {
+        configurable: true, enumerable: innerText.enumerable,
+        get: function () {
+            var b = watched.has(this) ? body(this) : undefined;
+            return typeof b === "string" ? b : innerText.get.call(this);
+        }
+    });
+    if (!innerXML || !innerXML.get) return;
+    Object.defineProperty(proto, "responseXML", {
+        configurable: true, enumerable: innerXML.enumerable,
+        get: function () {
+            var entry = watched.get(this);
+            if (!entry || this.readyState !== 4) return innerXML.get.call(this);
+            var b = body(this);
+            // A Document body (responseType "document") was rewritten in place.
+            if (typeof b !== "string" || b === entry.raw) return innerXML.get.call(this);
+            if (!("xml" in entry)) {
+                try { entry.xml = new DOMParser().parseFromString(b, "text/xml"); }
+                catch (e) { entry.xml = innerXML.get.call(this); }
+            }
+            return entry.xml;
+        }
+    });
+}
+
+// Rewrite the text body of the fetch() responses `wanted` picks: `rewrite(text, url)` returns
+// the body the page reads. A response it changes reaches the page as a copy carrying the new
+// body with the original's status, headers, URL and type; any other response reaches it
+// untouched. A matching response is read in full before the page sees it, so it doesn't stream.
+function dsRewriteFetchResponses(wanted, rewrite) {
+    if (typeof self.fetch !== "function" || typeof Response !== "function") return;
+    var innerFetch = self.fetch;
+    self.fetch = function (input, init) {
+        var pending = innerFetch.apply(this, arguments);
+        var request = null;
+        try { request = dsFetchRequest(input, init); } catch (e) {}
+        if (!request || !wanted(request)) return pending;
+        var url = dsAbsoluteUrl(request.url);
+        return pending.then(function (response) {
+            return response.clone().text().then(function (text) {
+                var body = rewrite(text, url);
+                if (body === text) return response;
+                var copy = new Response(body, {
+                    status: response.status, statusText: response.statusText, headers: response.headers
+                });
+                Object.defineProperty(copy, "url", { value: response.url });
+                Object.defineProperty(copy, "redirected", { value: response.redirected });
+                Object.defineProperty(copy, "type", { value: response.type });
+                return copy;
+            }).catch(function () { return response; });
+        });
+    };
+}
+
+// `url` resolved against the document, as a request to it would be (for log lines); unchanged
+// when it can't be.
+function dsAbsoluteUrl(url) {
+    try { return new URL(String(url), document.baseURI).href; } catch (e) { return String(url); }
+}
+
+// --- XML pruning (xml-prune) ---
+
+// The nodes `selector` names in `doc`: an `xpath(expression)` (which may select attributes) or
+// a CSS selector.
+function dsXmlQuery(doc, selector) {
+    if (selector.slice(0, 6) === "xpath(" && selector.slice(-1) === ")") {
+        var result = doc.evaluate(selector.slice(6, -1), doc, null, XPathResult.UNORDERED_NODE_SNAPSHOT_TYPE, null);
+        var nodes = [];
+        for (var i = 0; i < result.snapshotLength; i++) nodes.push(result.snapshotItem(i));
+        return nodes;
+    }
+    return Array.prototype.slice.call(doc.querySelectorAll(selector));
+}
+
+// Remove what `selector` names from `doc` — only when `selectorCheck` (if given) matches
+// something in it. Returns how many nodes were removed.
+function dsXmlPruneDocument(doc, selector, selectorCheck) {
+    if (selectorCheck && !dsXmlQuery(doc, selectorCheck).length) return 0;
+    var nodes = dsXmlQuery(doc, selector);
+    var removed = 0;
+    for (var i = 0; i < nodes.length; i++) {
+        var node = nodes[i];
+        if (node.nodeType === 2) { // an attribute
+            if (node.ownerElement) { node.ownerElement.removeAttributeNode(node); removed++; }
+        } else if (node.parentNode) {
+            node.parentNode.removeChild(node);
+            removed++;
+        }
+    }
+    return removed;
 }
 
 // --- the scriptlet library ---
@@ -441,7 +605,10 @@ var DS_SCRIPTLETS = {
     "json-prune": function (removeArg, requireArg) {
         if (!removeArg) return;
         var prune = dsJsonPruner(removeArg, requireArg);
-        function pruned(obj) { try { prune(obj); } catch (e) {} return obj; }
+        function pruned(obj) {
+            try { if (prune(obj)) dsLog("json-prune: removed", prune.removed.join(" ")); } catch (e) {}
+            return obj;
+        }
         var origParse = JSON.parse;
         JSON.parse = function () { return pruned(origParse.apply(this, arguments)); };
         if (window.Response && Response.prototype.json) {
@@ -451,75 +618,54 @@ var DS_SCRIPTLETS = {
     },
 
     // Prune the JSON body of matching XHRs before the page reads it — X delivers its promoted
-    // posts inside timeline responses. dsResponseRuleFilter picks the requests. The body is
-    // pruned once, when the request completes, and `response` / `responseText` report that
-    // result from then on.
+    // posts inside timeline responses. dsResponseRuleFilter picks the requests.
     "json-prune-xhr-response": function (removeArg, requireArg) {
-        if (!removeArg || typeof XMLHttpRequest !== "function") return;
+        if (!removeArg) return;
         var wanted = dsResponseRuleFilter("json-prune-xhr-response", arguments);
         if (!wanted) return;
         var prune = dsJsonPruner(removeArg, requireArg);
-        var proto = XMLHttpRequest.prototype;
-        var innerOpen = proto.open;
-        var innerResponse = Object.getOwnPropertyDescriptor(proto, "response");
-        var innerText = Object.getOwnPropertyDescriptor(proto, "responseText");
-        if (!innerResponse || !innerResponse.get || !innerText || !innerText.get) return;
-        var watched = new WeakMap(); // xhr → {} until completed, then { body }
-        proto.open = function (method, url) {
-            if (wanted({ url: String(url), method: String(method) })) watched.set(this, {});
-            else watched.delete(this);
-            return innerOpen.apply(this, arguments);
-        };
-        function body(xhr) {
-            var raw = innerResponse.get.call(xhr);
-            var entry = watched.get(xhr);
-            if (!entry || xhr.readyState !== 4) return raw;
-            if (!("body" in entry)) entry.body = dsPrunedBody(raw, prune);
-            return entry.body;
-        }
-        Object.defineProperty(proto, "response", {
-            configurable: true, enumerable: innerResponse.enumerable,
-            get: function () { return body(this); }
-        });
-        Object.defineProperty(proto, "responseText", {
-            configurable: true, enumerable: innerText.enumerable,
-            get: function () {
-                var b = watched.has(this) ? body(this) : undefined;
-                return typeof b === "string" ? b : innerText.get.call(this);
-            }
-        });
+        dsRewriteXhrResponses(wanted, function (raw, url) { return dsPrunedBody(raw, prune, url); });
     },
 
     // Prune the JSON body of matching fetch() responses — YouTube's player data, for one,
-    // carries its ad placements. dsResponseRuleFilter picks the requests. A response that
-    // pruning changes reaches the page as a copy carrying the pruned body with the original's
-    // status, headers, URL and type; any other response reaches it untouched. A matching
-    // response is read in full before the page sees it, so it doesn't stream.
+    // carries its ad placements. dsResponseRuleFilter picks the requests.
     "json-prune-fetch-response": function (removeArg, requireArg) {
-        if (!removeArg || typeof self.fetch !== "function" || typeof Response !== "function") return;
+        if (!removeArg) return;
         var wanted = dsResponseRuleFilter("json-prune-fetch-response", arguments);
         if (!wanted) return;
         var prune = dsJsonPruner(removeArg, requireArg);
-        var innerFetch = self.fetch;
-        self.fetch = function (input, init) {
-            var pending = innerFetch.apply(this, arguments);
-            var matches = false;
-            try { matches = wanted(dsFetchRequest(input, init)); } catch (e) {}
-            if (!matches) return pending;
-            return pending.then(function (response) {
-                return response.clone().text().then(function (text) {
-                    var body = dsPrunedBody(text, prune);
-                    if (body === text) return response;
-                    var copy = new Response(body, {
-                        status: response.status, statusText: response.statusText, headers: response.headers
-                    });
-                    Object.defineProperty(copy, "url", { value: response.url });
-                    Object.defineProperty(copy, "redirected", { value: response.redirected });
-                    Object.defineProperty(copy, "type", { value: response.type });
-                    return copy;
-                }).catch(function () { return response; });
-            });
-        };
+        dsRewriteFetchResponses(wanted, function (text, url) { return dsPrunedBody(text, prune, url); });
+    },
+
+    // Remove the nodes `selector` names from XML responses (XHR and fetch()) whose URL matches
+    // `urlPattern` (any, when empty), when `selectorCheck` (if given) matches something in the
+    // document — streaming manifests (DASH .mpd) list their ad periods this way. A text body
+    // that isn't XML passes through untouched.
+    "xml-prune": function (selector, selectorCheck, urlPattern) {
+        if (!selector) return;
+        var urlMatches = dsMakeMatcher(urlPattern || "");
+        function wanted(request) { return urlMatches(request.url); }
+        function prune(raw, url) {
+            try {
+                if (raw && typeof raw === "object" && raw.nodeType === 9) {
+                    var n = dsXmlPruneDocument(raw, selector, selectorCheck);
+                    if (n) dsLog("xml-prune: removed", n, "node(s) from", url, "—", selector);
+                    return raw;
+                }
+                if (typeof raw !== "string" || !/^\s*</.test(raw)) return raw;
+                var doc = new DOMParser().parseFromString(raw, "text/xml");
+                if (doc.getElementsByTagName("parsererror").length) return raw;
+                var removed = dsXmlPruneDocument(doc, selector, selectorCheck);
+                if (!removed) return raw;
+                dsLog("xml-prune: removed", removed, "node(s) from", url, "—", selector);
+                return new XMLSerializer().serializeToString(doc);
+            } catch (e) {
+                dsLog("xml-prune: failed on", url, e);
+                return raw;
+            }
+        }
+        dsRewriteXhrResponses(wanted, prune);
+        dsRewriteFetchResponses(wanted, prune);
     },
 
     "trusted-click-element": function (selectorsArg, extraMatch, delayArg) {
@@ -621,16 +767,4 @@ function dsResolveScriptlet(name) {
     var n = name;
     if (n.slice(-3) === ".js") n = n.slice(0, -3);
     return DS_SCRIPTLET_ALIASES[n] || n;
-}
-
-// --- run applicable scriptlets ---
-
-var scriptletRules = dsApplicableRules(DS_ADBLOCK_RULES, DS_ADBLOCK_HOST);
-for (var i = 0; i < scriptletRules.length; i++) {
-    var parsed = dsParseScriptlet(scriptletRules[i].body);
-    if (!parsed || !parsed.name) continue;
-    var fn = DS_SCRIPTLETS[dsResolveScriptlet(parsed.name)];
-    if (!fn) { dsLog("unknown scriptlet", parsed.name); continue; }
-    try { fn.apply(null, parsed.args); }
-    catch (e) { dsLog("scriptlet failed", parsed.name, e); }
 }

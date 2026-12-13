@@ -4,16 +4,32 @@
 // share globals) into adblock-cosmetic.js and adblock-scriptlets.js by AdBlockUserScripts.
 // Runs inside their IIFE, alongside the embedded `DS_ADBLOCK_RULES` / `DS_ADBLOCK_HOST`.
 //
-// Each embedded rule is { kind, body, includeDomains, excludeDomains } — the JSON encoding
-// of Swift's CosmeticRule. Domain entries are lowercased and `*`-prefixed (meaning "this
-// domain and its subdomains"), matching the parser.
+// Each embedded rule is { kind, body, includeDomains, excludeDomains } (plus `rewrite` for a
+// request rewrite) — the JSON encoding of Swift's InjectedRule. Plain domain entries are lowercased (punycoded) and `*`-prefixed
+// (meaning "this domain and its subdomains"); regex entries stay `/…/`, matching the parser.
 
-// A domain entry ("*example.com") matches `host` when host is that domain or a subdomain.
+// A domain entry ("*example.com") matches `host` when host is that domain or a subdomain; a
+// uBO regex entry ("/^www\.example[0-9]+\.com$/") when it matches the host.
 function dsHostMatches(host, domainEntry) {
+    var last = domainEntry.length - 1;
+    if (last > 1 && domainEntry.charAt(0) === "/" && domainEntry.charAt(last) === "/") {
+        return dsDomainRegex(domainEntry).test(host);
+    }
     var d = domainEntry.charCodeAt(0) === 42 /* '*' */ ? domainEntry.slice(1) : domainEntry;
     if (!d) return false;
     if (host === d) return true;
     return host.length > d.length && host.slice(-(d.length + 1)) === "." + d;
+}
+
+// Regex domain entries, compiled once each; an invalid one never matches.
+var dsDomainRegexes = {};
+function dsDomainRegex(entry) {
+    var re = dsDomainRegexes[entry];
+    if (!re) {
+        try { re = new RegExp(entry.slice(1, -1)); } catch (e) { re = /(?!)/; }
+        dsDomainRegexes[entry] = re;
+    }
+    return re;
 }
 
 function dsAnyHostMatch(host, list) {

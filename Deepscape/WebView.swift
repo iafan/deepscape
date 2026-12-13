@@ -315,19 +315,9 @@ enum WebView {
             // A user-typed fresh tab's first load is explicit (recorded in history); a config
             // seed or a restored session is an auto-open and isn't.
             coordinator.explicitLoadPending = userInitiatedLoad
-            // Gate a browser tab's very first navigation on the ad-block engine being ready, so
-            // the first page load isn't served before blocking is active. On a warm cache this
-            // is a sub-second wait; only a cold recompile makes it noticeable. Non-adblock tabs,
-            // tabs created once the engine is ready, and tabs created while ad blocking is off
-            // load immediately.
-            if enableAdBlock && AdBlockManager.shared.enabled && !AdBlockManager.shared.engineReady {
-                Task { @MainActor in
-                    await AdBlockManager.shared.awaitEngineReady()
-                    load(url, in: webView)
-                }
-            } else {
-                load(url, in: webView)
-            }
+            // Until ad blocking is ready, the navigation policy holds this load (see
+            // `AdBlockManager.holdsNavigation`).
+            load(url, in: webView)
         }
 
         let container = WebViewContainer()
@@ -1170,6 +1160,18 @@ enum WebView {
                     break
                 }
                 pendingNavigationIsExplicit = explicitLoadPending
+            }
+            // Until ad blocking's first compile is ready, a page load waits here (a pending policy
+            // decision sends no request) — a tab's first load and a reload alike.
+            if navigationAction.targetFrame?.isMainFrame ?? true,
+               AdBlockManager.shared.holdsNavigation(for: self, to: navigationAction.request.url) {
+                sessionLog("WebView: holding \(Coordinator.redactedURL(navigationAction.request.url)) until ad blocking is ready")
+                Task { @MainActor in
+                    await AdBlockManager.shared.awaitEngineReady()
+                    self.downloadManager.handleNavigationAction(navigationAction, preferences: preferences,
+                                                                decisionHandler: decisionHandler)
+                }
+                return
             }
             downloadManager.handleNavigationAction(navigationAction, preferences: preferences, decisionHandler: decisionHandler)
         }
