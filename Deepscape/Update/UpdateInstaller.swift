@@ -62,6 +62,6 @@ enum UpdateInstaller {
         try task.run()
 
         // Quit — the helper takes over from here.
-        NSApp.terminate(nil)
+        AppDelegate.terminateWithoutConfirmation()
     }
 }

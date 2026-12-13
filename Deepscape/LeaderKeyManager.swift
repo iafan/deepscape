@@ -355,7 +355,7 @@ class LeaderKeyManager {
         }
 
         registerCommand("group.close") { controller in
-            controller.closeActiveGroup()
+            controller.requestCloseActiveGroup()
         }
 
         // Undo / redo the last layout change. Structural only: restructures the pane tree

@@ -283,7 +283,7 @@ extension WindowController {
                 // snapshotted separately into `currentUrl` so a restore reopens where the tab was.
                 // When a seed is set it always wins, so the live location is moot — skip it.
                 initialUrl: b.initialUrl,
-                currentUrl: b.initialUrl != nil ? nil : (tabID.map { liveURL(forTab: $0, surface: surface) } ?? b.currentUrl),
+                currentUrl: b.initialUrl != nil ? nil : (tabID.map { _ in liveURL(of: surface) } ?? b.currentUrl),
                 // Written only when true (non-default); a missing flag means show the open card.
                 autoOpen: b.autoOpen ? true : nil,
                 injectScripts: b.injectScripts.isEmpty ? nil : b.injectScripts,
@@ -317,7 +317,7 @@ extension WindowController {
     /// The live location to persist as a browser tab's `currentUrl`: the web view's current
     /// URL (after redirects / in-page navigation), falling back to the last-known
     /// `currentUrl`, then the seed. Non-browser surfaces have no live URL.
-    private func liveURL(forTab tabID: UUID, surface: Surface) -> URL? {
+    func liveURL(of surface: Surface) -> URL? {
         guard let browser = surface.browser else { return nil }
         return tabViewStore?.coordinator(for: surface.id)?.wkWebView?.url
             ?? browser.currentUrl ?? browser.initialUrl

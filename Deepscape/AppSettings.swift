@@ -35,6 +35,7 @@ class AppSettings {
     let style = Setting(key: "style")
     let terminalStyle = Setting(key: "terminalStyle")
     let replaceLastTabWithNewTab = Setting(key: "replaceLastTabWithNewTab")
+    let confirmMultiTabClose = Setting(key: "confirmMultiTabClose")
     let newWindowTab = Setting(key: "newWindowTab")
     let roundedPaneCorners = Setting(key: "roundedPaneCorners")
     let showSplitLines = Setting(key: "showSplitLines")

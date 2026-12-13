@@ -1160,7 +1160,7 @@ extension WindowController {
 
     @objc private func paneContextClosePane(_ sender: NSMenuItem) {
         guard let group = group(from: sender) else { return }
-        closeGroup(group)
+        requestCloseGroup(group)
     }
 
     @objc private func paneContextWrapGroup(_ sender: NSMenuItem) {
@@ -1220,7 +1220,7 @@ extension WindowController {
 
     @objc private func paneContextClose(_ sender: NSMenuItem) {
         guard let group = group(from: sender), let id = tabID(from: sender) else { return }
-        closeTab(id: id, in: group)
+        requestCloseTab(id: id, in: group)
     }
 
     @objc private func paneContextSuspend(_ sender: NSMenuItem) {

@@ -27,11 +27,6 @@ extension WindowController {
         splitTab(id: tabID, in: group, orientation: orientation)
     }
 
-    /// Close the active group. See `closeGroup(_:)`.
-    func closeActiveGroup() {
-        closeGroup(activeGroup)
-    }
-
     /// Split `group` along `orientation`, inserting a new blank group beside it and
     /// focusing the new group (which shows the Browser/Terminal chooser).
     func splitGroup(_ group: TabGroup, orientation: PaneOrientation) {
@@ -195,7 +190,7 @@ extension WindowController {
     /// focused instead. No-op for the root group, so a window always keeps one.
     func closeGroup(_ group: TabGroup) {
         let active = group
-        guard rootPane.allGroups.count > 1, let slot = locateGroup(active) else { return }
+        guard canCloseGroup(active), let slot = locateGroup(active) else { return }
 
         // Choose a group to focus after removal.
         let neighborGroup: TabGroup?
@@ -250,6 +245,33 @@ extension WindowController {
         appliedRoot = nil
         activatePane(activeGroup)
         sessionLog("WindowController: closed active pane")
+    }
+
+    /// Whether `closeGroup` acts on `group`: anything but the window's top-level group, which
+    /// the window always keeps.
+    func canCloseGroup(_ group: TabGroup) -> Bool {
+        guard rootPane.allGroups.count > 1, let slot = locateGroup(group) else { return false }
+        if case .root = slot { return false }
+        return true
+    }
+
+    /// Empty the window down to a single New Tab, closing every pane and tab through the same
+    /// paths a user would (`closeGroup`, `closeTab`), so detached content goes back to its
+    /// placeholder and surfaces are torn down as usual. The New Tab is added before the old
+    /// tabs close, so the group never empties and `closeTab` never takes the window with it.
+    func clearAllTabs() {
+        while let pane = rootPane.allGroups.first(where: {
+            if case .splitChild? = locateGroup($0) { return true }
+            return false
+        }) {
+            closeGroup(pane)
+        }
+        guard case .group(let group) = rootPane else { return }
+        let closing = group.tabs.map(\.id)
+        addTab(to: group)
+        for id in closing { closeTab(id: id, in: group) }
+        activeGroupID = group.id
+        sessionLog("WindowController: cleared all tabs")
     }
 
     // MARK: - Pane-tree helpers

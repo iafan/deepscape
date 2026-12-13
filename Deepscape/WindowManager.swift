@@ -320,12 +320,29 @@ class DeepscapeWindow: NSWindow {
         return false
     }
 
+    // The close button bypasses `performClose` and closes the window outright, taking every
+    // tab with it, so it is pointed at `closeButtonClicked`, which may ask first
+    // (`WindowController.requestWindowClose`). Programmatic `close()` calls stay direct.
+    override init(contentRect: NSRect, styleMask style: NSWindow.StyleMask,
+                  backing backingStoreType: NSWindow.BackingStoreType, defer flag: Bool) {
+        super.init(contentRect: contentRect, styleMask: style, backing: backingStoreType, defer: flag)
+        if let button = standardWindowButton(.closeButton) {
+            button.target = self
+            button.action = #selector(closeButtonClicked(_:))
+        }
+    }
+
+    @objc private func closeButtonClicked(_ sender: Any?) {
+        guard let controller else { return close() }
+        controller.requestWindowClose()
+    }
+
     override func performClose(_ sender: Any?) {
         guard let controller, let tabID = controller.selectedTabID else { return }
-        // Cmd+W always closes the current tab. closeTab handles the tail cases itself:
-        // closing the last content tab drops back to a New Tab, and closing that New Tab
-        // (the last tab) closes the window.
-        controller.closeTab(id: tabID)
+        // Cmd+W always closes the current tab, asking first only when it holds a layout of
+        // several tabs. closeTab handles the tail cases itself: closing the last content tab
+        // drops back to a New Tab, and closing that New Tab (the last tab) closes the window.
+        controller.requestCloseTab(id: tabID)
     }
 }
 

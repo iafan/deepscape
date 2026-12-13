@@ -85,6 +85,24 @@ returns the window to the shape it had before.
 
 To leave a New Tab in the group’s place when its last tab closes, turn on **Settings → Tab
 Management → Keep the window open on last tab close** (off by default). Closing that New Tab then
-removes the group, or closes the window if it was the only group.
+removes the group, or closes the window if it was the only group. With this setting on, the
+window’s close button also leaves the window open: it closes every tab and leaves one New Tab.
+
+### Confirming before closing several tabs
+
+Some actions close many tabs at once: the window’s close button, closing a tab that holds a layout,
+and **Close Group** (or **<img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> X**,
+where the image is the [leader key](keyboard-navigation.md), ⌥ Esc by default). When one of them
+would close two or more tabs with content, Deepscape asks for confirmation first. Turn this off with
+**Settings → Tab Management → Ask before closing several tabs at once** (on by default).
+
+A tab has content if it’s a terminal, an app, or a browser tab with a page. A blank New Tab
+doesn’t count. Detached tabs don’t count either, since closing them returns them to where they came
+from. Closing a single tab never asks, including the last tab of a window.
+
+Quitting asks too when open Privacy windows hold two or more tabs with content: Privacy windows
+aren’t restored at the next launch, and every other window is.
+
+Whether or not you confirmed, closing a window, tab or group can be undone with layout undo.
 
 Next: [Multiple Windows and Desktops](windows-and-desktops.md)

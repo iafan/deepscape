@@ -41,8 +41,8 @@ extension WindowController {
         editTab(id: tabID, in: activeGroup)
     }
 
-    func closeTab(id tabID: UUID) {
-        closeTab(id: tabID, in: activeGroup)
+    func requestCloseTab(id tabID: UUID) {
+        requestCloseTab(id: tabID, in: activeGroup)
     }
 
     func buildTabMenu(for tab: Tab) -> NSMenu {

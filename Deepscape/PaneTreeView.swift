@@ -717,7 +717,7 @@ struct PaneView: View, ThemeResolvingHost {
                 },
                 onClose: { index in
                     guard index >= 0, index < group.tabs.count else { return }
-                    windowController.closeTab(id: group.tabs[index].id, in: group)
+                    windowController.requestCloseTab(id: group.tabs[index].id, in: group)
                 },
                 // Clicking a mic/camera/audio glyph jumps to the surface producing it —
                 // selecting it and every ancestor tab on the path, without raising the window.

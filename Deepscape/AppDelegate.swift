@@ -108,6 +108,31 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         SystemNotificationForwarder.shared.refreshAuthorization()
     }
 
+    /// Set by `terminateWithoutConfirmation` for a quit the user didn't ask for interactively.
+    private static var skipsQuitConfirmation = false
+
+    /// Quit without the Privacy-window confirmation: for the updater, whose helper is already
+    /// waiting on this process to exit, and the scripted `quit` URL, which has no one to answer.
+    static func terminateWithoutConfirmation() {
+        skipsQuitConfirmation = true
+        NSApp.terminate(nil)
+    }
+
+    // A Privacy window isn't restored at the next launch, so quitting loses its tabs; ask first,
+    // by the rule for closing several tabs at once (`WindowController.asksBeforeClosing`).
+    // Regular windows come back through the session, so they never count.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let lost = WindowController.contentTabsLostOnQuit
+        guard WindowController.asksBeforeClosing(contentTabs: lost), !Self.skipsQuitConfirmation else {
+            return .terminateNow
+        }
+        sessionLog("AppDelegate: quit would close \(lost) Privacy tab(s), asking")
+        Task { @MainActor in
+            NSApp.reply(toApplicationShouldTerminate: await WindowController.confirmQuit(losing: lost))
+        }
+        return .terminateLater
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         ExitTrace.markQuittingNormally()
         // Snapshot the still-open windows before they close during quit, so the session
@@ -156,7 +181,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             ConfigFileHandler.shared.handleClose(url)
         case "quit":
             sessionLog("AppDelegate: received quit URL")
-            NSApp.terminate(nil)
+            Self.terminateWithoutConfirmation()
         default:
             sessionLog("AppDelegate: unknown URL host: \(components.host ?? "nil")")
         }
