@@ -51,7 +51,7 @@ final class AdBlockManager {
     /// Bump when the converter's output format changes, so cached compilations are rebuilt.
     /// Folded into *both* the tier-1 list identifiers and the tier-2 cache name (via
     /// `tier2CacheName`) so the two tiers always invalidate together.
-    private let converterVersion = "10"
+    private let converterVersion = "11"
 
     /// Tier-2 disk-cache file name for a given source hash. Shares `converterVersion` with the
     /// tier-1 list identifiers so a converter change can never leave a stale tier-2 cache (which
@@ -471,7 +471,7 @@ final class AdBlockManager {
         let scripts = AdBlockUserScripts.build(from: rules)
         cosmeticUserScript = scripts.cosmetic
         scriptletUserScript = scripts.scriptlet
-        let scriptletCount = rules.filter { $0.kind == .scriptlet }.count
+        let scriptletCount = rules.filter { $0.kind == .scriptlet || $0.kind == .scriptletException }.count
         let rewriteCount = rules.filter { $0.kind == .requestRewrite }.count
         let cosmeticCount = rules.count - scriptletCount - rewriteCount
         sessionLog("AdBlockManager: tier-2 scripts built — cosmetic=\(cosmeticCount) scriptlet=\(scriptletCount) requestRewrite=\(rewriteCount)")

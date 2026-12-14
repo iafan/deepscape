@@ -53,6 +53,9 @@ nonisolated struct InjectedRule: Codable, Equatable, Sendable {
         case procedural
         /// `##+js(...)` scriptlet — tier 2 only.
         case scriptlet
+        /// `#@#+js(...)` exception — keeps the scriptlet it names off its domains, or every
+        /// scriptlet for `#@#+js()`. Tier 2 only, resolved by `adblock-scriptlet-runner.js`.
+        case scriptletException = "scriptlet-exception"
         /// `#$#` / `#%#` CSS/JS injection — tier 2 only.
         case style
         /// `$removeparam` / `$uritransform` network rule (see `RequestRewrite`) — tier 2 only.
@@ -71,8 +74,9 @@ nonisolated struct InjectedRule: Codable, Equatable, Sendable {
     var rewrite: RequestRewrite? = nil
 
     /// Whether the rule runs in the page's content world: scriptlets patch the page's own
-    /// globals, and request rewrites wrap its XHR / fetch().
-    var runsInPageWorld: Bool { kind == .scriptlet || kind == .requestRewrite }
+    /// globals, and request rewrites wrap its XHR / fetch(). Scriptlet exceptions go with the
+    /// scriptlets they cancel.
+    var runsInPageWorld: Bool { kind == .scriptlet || kind == .scriptletException || kind == .requestRewrite }
 
     /// True when this rule must be handled by an injected JS engine (tier 2)
     /// rather than a native `css-display-none` entry (tier 1). The single source of truth

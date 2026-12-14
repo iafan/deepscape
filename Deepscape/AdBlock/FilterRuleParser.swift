@@ -145,7 +145,7 @@ nonisolated enum FilterRuleParser: Sendable {
         var rule = InjectedRule(kind: .hide, body: body, includeDomains: include, excludeDomains: exclude)
 
         if marker.contains("@") {
-            rule.kind = .exception
+            rule.kind = body.hasPrefix("+js(") ? .scriptletException : .exception
         } else if marker == "#$#" || marker == "#%#" || marker == "#$?#" {
             rule.kind = .style
         } else if marker == "#?#" {

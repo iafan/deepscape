@@ -398,6 +398,18 @@ final class AdBlockConverterTests: XCTestCase {
         XCTAssertEqual(rule.kind, .exception)
     }
 
+    func testScriptletExceptionClassified() {
+        // Both forms go to the page world with the scriptlets they cancel, where the runner
+        // drops the named scriptlet (or, for `+js()`, every one) on the rule's domains.
+        for line in ["example.com#@#+js(set-constant, adblock, true)", "example.com#@#+js()"] {
+            guard case .injected(let rule) = FilterRuleParser.parse(line) else {
+                return XCTFail("expected cosmetic rule for \(line)")
+            }
+            XCTAssertEqual(rule.kind, .scriptletException, line)
+            XCTAssertTrue(rule.runsInPageWorld, line)
+        }
+    }
+
     // MARK: - SafariRegex (WebKit-compatible url-filter validation)
 
     func testSafariRegexPassesSupportedConstructs() {
@@ -629,7 +641,7 @@ final class AdBlockConverterTests: XCTestCase {
         let (_, scriptlet) = AdBlockUserScripts.build(from: [InjectedRule(kind: .scriptlet, body: "+js(nowebrtc)")])
         let source = try XCTUnwrap(scriptlet?.source)
         let registration = try XCTUnwrap(source.range(of: "DS_SCRIPTLETS[\"ds-hls-skip-ads\"] ="))
-        let runner = try XCTUnwrap(source.range(of: "var scriptletRules = dsApplicableRules"))
+        let runner = try XCTUnwrap(source.range(of: "var applicableRules = dsApplicableRules"))
         XCTAssertLessThan(registration.lowerBound, runner.lowerBound)
     }
 

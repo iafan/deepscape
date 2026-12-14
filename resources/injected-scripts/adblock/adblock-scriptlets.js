@@ -279,6 +279,29 @@ function dsNamedArgs(args, start) {
     return named;
 }
 
+// A matcher for a name argument uBO compares verbatim (an event type): a plain value must equal
+// the name, a "/re/flags" value is tested as a regex; "" matches anything.
+function dsExactOrRegexMatcher(arg) {
+    if (arg.length > 2 && arg.charAt(0) === "/" && arg.lastIndexOf("/") > 0) return dsMakeMatcher(arg);
+    if (arg === "") return function () { return true; };
+    return function (s) { return s === arg; };
+}
+
+// Run `fn` once the document reaches a scriptlet's `runAt` state: "loading" (the default: at
+// once), "interactive" / "end", or "complete" / "idle" — uBO's names for readyState stages.
+function dsRunAt(when, fn) {
+    var stages = { loading: 1, interactive: 2, end: 2, complete: 3, idle: 3 };
+    var wanted = stages[when] || 1;
+    function reached() { return (stages[document.readyState] || 1) >= wanted; }
+    if (reached()) { fn(); return; }
+    var done = false;
+    document.addEventListener("readystatechange", function () {
+        if (done || !reached()) return;
+        done = true;
+        fn();
+    });
+}
+
 // The request filter for a json-prune-*-response rule, from its named arguments after the two
 // path lists: `propsToMatch` picks the requests, and without it every request is checked.
 // Returns null — skip the rule — when it carries any other named condition, since honoring
@@ -496,19 +519,56 @@ var DS_SCRIPTLETS = {
     "prevent-setTimeout": function (search, delayArg) { dsWrapTimer("setTimeout", search, delayArg); },
     "prevent-setInterval": function (search, delayArg) { dsWrapTimer("setInterval", search, delayArg); },
 
+    // uBO semantics: a plain type matches exactly (`click` isn't `dblclick`), a /regex/ by test;
+    // `elements` limits it to listeners added on matching elements (or `window` / `document`).
+    // With neither a type nor a pattern, uBO only logs, so here it does nothing. A rule with a
+    // named argument this doesn't know is skipped: ignoring a narrowing argument such as
+    // `elements` would defuse the page's own handlers.
     "prevent-addEventListener": function (typeArg, patternArg) {
-        var typeMatch = dsMakeMatcher(typeArg || "");
+        if (!typeArg && !patternArg) return;
+        var named = dsNamedArgs(arguments, 2);
+        for (var name in named) {
+            if (!/^(elements|runAt|protect|debug|log)$/.test(name)) {
+                dsLog("prevent-addEventListener: unsupported argument", name);
+                return;
+            }
+        }
+        var typeMatch = dsExactOrRegexMatcher(typeArg || "");
         var patMatch = dsMakeMatcher(patternArg || "");
-        var orig = EventTarget.prototype.addEventListener;
-        EventTarget.prototype.addEventListener = function (type, listener) {
+        var targetSelector = named.elements;
+        function targetMatches(target) {
+            if (targetSelector === undefined) return true;
+            if (targetSelector === "window") return target === window;
+            if (targetSelector === "document") return target === document;
             try {
-                var src = typeof listener === "function" ? listener.toString()
-                    : (listener && listener.handleEvent ? listener.handleEvent.toString() : String(listener));
-                if (typeMatch(String(type)) && patMatch(src)) { dsLog("addEventListener defused", type); return; }
-            } catch (e) {}
-            return orig.apply(this, arguments);
-        };
-        EventTarget.prototype.addEventListener.toString = function () { return orig.toString(); };
+                if (target && target.matches && target.matches(targetSelector)) return true;
+                return Array.prototype.indexOf.call(document.querySelectorAll(targetSelector), target) !== -1;
+            } catch (e) { return false; }
+        }
+        dsRunAt(named.runAt, function () {
+            var orig = EventTarget.prototype.addEventListener;
+            var wrapped = function (type, listener) {
+                try {
+                    var src = typeof listener === "function" ? listener.toString()
+                        : (listener && listener.handleEvent ? listener.handleEvent.toString() : String(listener));
+                    if (typeMatch(String(type)) && patMatch(src) && targetMatches(this)) {
+                        dsLog("addEventListener defused", type);
+                        return;
+                    }
+                } catch (e) {}
+                return orig.apply(this, arguments);
+            };
+            wrapped.toString = function () { return orig.toString(); };
+            if (named.protect) {
+                Object.defineProperty(EventTarget.prototype, "addEventListener", {
+                    configurable: true,
+                    get: function () { return wrapped; },
+                    set: function () {}
+                });
+            } else {
+                EventTarget.prototype.addEventListener = wrapped;
+            }
+        });
     },
 
     "prevent-fetch": function (propsArg, responseType) {
