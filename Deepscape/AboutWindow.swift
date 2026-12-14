@@ -78,7 +78,7 @@ struct AboutView: View {
             .padding(.bottom, 20)
 
             // Copyright
-            Text("© 2026 Igor Afanasyev.\nAll rights reserved.")
+            Text("© 2026 Igor Afanasyev\nReleased under the MIT License")
                 .font(.system(size: 11))
                 .foregroundStyle(secondaryFgColor)
                 .multilineTextAlignment(.center)
