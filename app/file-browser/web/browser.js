@@ -137,11 +137,12 @@
     if (shown) navigate(parentOf(shown), baseName(shown));
   }
 
-  // Show the file in the preview app, in the pane named `preview` beside the list.
+  // Show the file in the preview app, in the pane named `preview` beside the list. The tab's
+  // folder is the preview's root, so a Markdown file's `/…` and `../` paths resolve within it.
   function preview(rel) {
     previewing = rel;
     list.current = baseName(rel);
-    const query = new URLSearchParams({ file: absPath(rel) });
+    const query = new URLSearchParams({ file: absPath(rel), root: rootPath });
     window.open(`deepscape://app/preview/?${query}`, 'preview', 'x-deepscape-split=right');
   }
 

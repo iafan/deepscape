@@ -14,10 +14,11 @@ import (
 
 // Routes, all under /<token>/:
 //
-//	static/<file>    the views' script and stylesheet
-//	<uuid>/?<args>   the app's tab
-//	<uuid>/raw       the previewed file itself; ?max=<bytes> cuts it short
-//	<uuid>/<path>    a file beside the previewed one (its images, scripts, styles)
+//	static/<file>        the views' script and stylesheet
+//	<uuid>/?<args>       the app's tab
+//	<uuid>/raw           the previewed file itself; ?max=<bytes> cuts it short
+//	<uuid>/@root/<path>  a file under the tab's root (rootOf): a Markdown file's images
+//	<uuid>/<path>        a file beside the previewed one (its images, scripts, styles)
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	uuid, sub, ok := pluginkit.SplitPath(r, s.token)
 	if !ok {
@@ -29,15 +30,22 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	switch sub {
-	case "", "/":
+	switch {
+	case sub == "" || sub == "/":
 		s.handlePage(w, r, uuid)
-	case "raw":
+	case sub == "raw":
 		s.handleRaw(w, r, uuid)
+	case strings.HasPrefix(sub, rootRoute):
+		s.handleFile(w, r, uuid, rootOf, strings.TrimPrefix(sub, rootRoute))
 	default:
-		s.handleFile(w, r, uuid, sub)
+		s.handleFile(w, r, uuid, fileFolderOf, sub)
 	}
 }
+
+// rootRoute prefixes a path under the tab's root. A Markdown file's images load through it
+// (frontend/src/markdown.ts): resolved against the page's URL, a `/…` path would leave the
+// app's /<token>/, and a `../` path the tab's <uuid>/.
+const rootRoute = "@root/"
 
 func (s *server) handlePage(w http.ResponseWriter, r *http.Request, uuid string) {
 	args := pluginkit.QueryArgs(r)
@@ -48,7 +56,7 @@ func (s *server) handlePage(w http.ResponseWriter, r *http.Request, uuid string)
 	s.tabs.Set(uuid, args)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	fmt.Fprint(w, pageFor(args["file"]))
+	fmt.Fprint(w, pageFor(args))
 }
 
 // handleRaw serves the previewed file, typed by its extension. With `max`, a longer file is
@@ -78,33 +86,26 @@ func (s *server) handleRaw(w http.ResponseWriter, r *http.Request, uuid string) 
 	io.CopyN(w, f, max)
 }
 
-func (s *server) handleFile(w http.ResponseWriter, r *http.Request, uuid, sub string) {
-	filePath, ok := s.filePath(uuid)
+// handleFile serves `rel`, resolved against the folder `base` picks from the tab's args. Only a
+// file under the tab's root is served, so no path reaches beyond the folder the tab was given.
+func (s *server) handleFile(w http.ResponseWriter, r *http.Request, uuid string,
+	base func(args map[string]string) string, rel string) {
+	args, ok := s.tabs.Args(uuid)
 	if !ok {
 		http.NotFound(w, r)
 		return
 	}
-
-	// Resolve the requested path relative to the previewed file's directory.
-	baseDir := filepath.Dir(filePath)
-	requested := filepath.Join(baseDir, sub)
-
-	// Path traversal protection: ensure resolved path is under baseDir.
-	absRequested, err := filepath.Abs(requested)
+	requested, err := filepath.Abs(filepath.Join(base(args), filepath.FromSlash(rel)))
 	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
-	absBase, err := filepath.Abs(baseDir)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	if !strings.HasPrefix(absRequested, absBase+string(filepath.Separator)) {
+	root, err := filepath.Abs(rootOf(args))
+	if err != nil || requested == root || !within(root, requested) {
 		http.NotFound(w, r)
 		return
 	}
 
 	w.Header().Set("Cache-Control", "no-store")
-	http.ServeFile(w, r, absRequested)
+	http.ServeFile(w, r, requested)
 }

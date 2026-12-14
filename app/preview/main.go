@@ -3,6 +3,7 @@ package main
 import (
 	"embed"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -17,7 +18,8 @@ import (
 var frontendFS embed.FS
 
 // server holds all state for the preview app. A tab's `file` arg is the file
-// it previews, and its `watch` arg lists globs, relative to that file's folder,
+// it previews, its optional `root` arg the folder its paths resolve against
+// (rootOf), and its `watch` arg lists globs, relative to that file's folder,
 // of further files whose changes reload the preview. The folders of the open
 // tabs' files are watched.
 type server struct {
@@ -84,6 +86,42 @@ func watchPatterns(args map[string]string) []string {
 		}
 	}
 	return patterns
+}
+
+// fileFolderOf is the folder of a tab's file, which the paths of the files beside it are
+// relative to.
+func fileFolderOf(args map[string]string) string {
+	return filepath.Dir(args["file"])
+}
+
+// rootOf returns the folder a tab's paths resolve against: its `root` arg when that holds the
+// tab's file, otherwise the file's own folder. A Markdown file's `/…` paths start from it, as on
+// GitHub, and the tab serves no file outside it (handleFile). A leading `~` expands to the home
+// folder, like the file browser's `root` (rootOf in app/file-browser/folder.go).
+func rootOf(args map[string]string) string {
+	dir := fileFolderOf(args)
+	root := args["root"]
+	if root == "" {
+		return dir
+	}
+	if root == "~" || strings.HasPrefix(root, "~/") {
+		home, _ := os.UserHomeDir()
+		root = filepath.Join(home, root[1:])
+	}
+	root, err := filepath.Abs(root)
+	if err != nil {
+		return dir
+	}
+	if absDir, err := filepath.Abs(dir); err == nil && within(root, absDir) {
+		return root
+	}
+	return dir
+}
+
+// within reports whether `path` is `base` or lies under it; both are absolute and clean.
+func within(base, path string) bool {
+	rel, err := filepath.Rel(base, path)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 // filePath returns the file a tab previews; false when the tab isn't open.

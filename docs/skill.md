@@ -560,7 +560,7 @@ Plugin apps are external executables that serve rendered content to Deepscape's 
 
 The `preview` app shows any file: it renders Markdown, shows HTML as is, highlights source code, and displays images and PDFs.
 
-The `file-browser` app lists a folder. Its `root` arg sets the folder and defaults to the project folder. Folders open in place, and files open in a `preview` pane beside the list, so `{ "kind": "file-browser", "args": { "root": ".." } }` gives the user a browsable view of the project.
+The `file-browser` app lists a folder. Its `root` arg sets the folder and defaults to the project folder. Folders open in place, and files open in a `preview` pane beside the list, with the same `root`, so `{ "kind": "file-browser", "args": { "root": ".." } }` gives the user a browsable view of the project.
 
 The preview app also supports a `watch` arg for live-reloading when sibling files change. Pass comma-separated glob patterns (relative to the HTML file's directory):
 
@@ -584,7 +584,7 @@ The preview app also supports a `watch` arg for live-reloading when sibling file
 }
 ```
 
-HTML files can reference sibling files via relative paths (e.g. `<script src="ui/index.js">`), and the preview app will serve them. The `watch` patterns use `filepath.Match` syntax (`*` and `?`, single-level only — no `**` recursive globs).
+HTML files can reference sibling files via relative paths (e.g. `<script src="ui/index.js">`), and the preview app will serve them. The preview's optional `root` arg (default: the file's folder) bounds the files it serves; in a Markdown file, image paths starting with `/` resolve from it and `../` paths may climb up to it, as on GitHub. The `watch` patterns use `filepath.Match` syntax (`*` and `?`, single-level only — no `**` recursive globs).
 
 **For development — connect to an externally running app:**
 

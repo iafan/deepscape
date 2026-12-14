@@ -11,6 +11,13 @@
             "help": "Any file: Markdown and HTML render, source is highlighted, images and PDFs show as is"
         },
         {
+            "key": "root",
+            "label": "Root folder",
+            "type": "folder",
+            "placeholder": "~/Projects/site",
+            "help": "Where a Markdown file's paths starting with / begin, and the furthest up its ../ paths and the files the tab serves may reach; defaults to the file's folder"
+        },
+        {
             "key": "watch",
             "label": "Watch globs",
             "type": "string",

@@ -53,13 +53,36 @@ marked.use(markedHighlight({
 // Single newlines stay soft, as on GitHub: docs hard-wrap their paragraphs.
 marked.setOptions({ gfm: true, breaks: false })
 
+// A URL that names its own scheme (`https:`, `data:`, `deepscape:`…) or host (`//…`), which the
+// page loads as is.
+const externalURL = /^([a-z][a-z\d+.-]*:|\/\/)/i
+
+// Points each local image at the server's @root/ route (rootRoute in routes.go), resolving its
+// path as GitHub does: from the tab's root when it starts with `/`, otherwise from `dir`, the
+// file's folder under that root. `..` stops at the root.
+function resolveImages(fragment: DocumentFragment, dir: string): void {
+  const encoded = dir.split('/').map(encodeURIComponent).join('/')
+  const folder = new URL(dir ? `${encoded}/` : '', 'file:///')
+  for (const img of fragment.querySelectorAll('img[src]')) {
+    const src = img.getAttribute('src')!
+    if (!src || src.startsWith('#') || externalURL.test(src)) continue
+    const url = new URL(src, folder)
+    img.setAttribute('src', `@root${url.pathname}${url.search}${url.hash}`)
+  }
+}
+
 // Renders the file's source into `content`.
 export async function renderMarkdown(content: HTMLElement): Promise<void> {
   const response = await fetch('raw', { cache: 'no-store' })
   const markdown = await response.text()
 
   usedSlugs = new Map()
-  content.innerHTML = marked.parse(markdown) as string
+  // Parsed into a template, which loads nothing, so no image is requested before its path is
+  // resolved.
+  const template = document.createElement('template')
+  template.innerHTML = marked.parse(markdown) as string
+  resolveImages(template.content, content.dataset.dir ?? '')
+  content.replaceChildren(template.content)
   renderFrontmatterBlocks()
   await renderMermaidDiagrams()
   renderTreeBlocks()

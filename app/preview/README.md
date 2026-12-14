@@ -2,7 +2,7 @@
 
 Previews a file in a Deepscape tab and live-reloads it when the file, or a file its `watch` globs match, changes. All in the Deepscape theme (`deepscape://theme.css`, `deepscape://default.css`):
 
-- **Markdown** (`.md`) is rendered with marked — GitHub-flavored, with syntax highlighting, frontmatter tables, ASCII trees and Mermaid flowcharts.
+- **Markdown** (`.md`) is rendered with marked — GitHub-flavored, with syntax highlighting, frontmatter tables, ASCII trees and Mermaid flowcharts. Its image paths resolve as on GitHub: one starting with `/` from the tab's `root` arg (default: the file's folder), any other from the file's folder, with `../` reaching up to the root and no further. The images load through `<uuid>/@root/<path>`, and the tab serves no file outside its root.
 - **HTML** is shown as is, and a **PDF** in WebKit's viewer.
 - **Images** (PNG, JPEG, GIF, WebP, SVG, HEIC, AVIF, …) are fitted to the pane.
 - **Any other text file** is shown as source with line numbers, highlighted by highlight.js in the language its extension names. A file over 4 MB shows its first 4 MB; one over 500 KB isn't highlighted.

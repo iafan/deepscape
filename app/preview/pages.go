@@ -10,7 +10,8 @@ import (
 // pageFor builds the page that previews a file: a frame for the formats WebKit shows
 // itself, and otherwise a shell whose `data-view` picks the frontend view that fills it
 // (frontend/src/main.ts).
-func pageFor(filePath string) string {
+func pageFor(args map[string]string) string {
+	filePath := args["file"]
 	name := filepath.Base(filePath)
 	k, err := kindOf(filePath)
 	switch {
@@ -19,7 +20,9 @@ func pageFor(filePath string) string {
 	case k == kindHTML || k == kindPDF:
 		return framePage(name)
 	case k == kindMarkdown:
-		return viewPage(name, "markdown", `<article id="content" class="markdown-body"></article>`)
+		article := fmt.Sprintf(`<article id="content" class="markdown-body" data-dir="%s"></article>`,
+			html.EscapeString(folderUnderRoot(args)))
+		return viewPage(name, "markdown", article)
 	case k == kindImage:
 		return viewPage(name, "image", `<main id="content" class="image-view"><img src="raw" alt=""></main>`)
 	case k == kindText:
@@ -113,6 +116,17 @@ iframe {
 </script>
 </body>
 </html>`, html.EscapeString(name))
+}
+
+// folderUnderRoot is the folder of a tab's file under its root (rootOf), slash-separated and
+// "" for the root itself: what a Markdown file's relative paths resolve from
+// (frontend/src/markdown.ts).
+func folderUnderRoot(args map[string]string) string {
+	rel, err := filepath.Rel(rootOf(args), fileFolderOf(args))
+	if err != nil || rel == "." {
+		return ""
+	}
+	return filepath.ToSlash(rel)
 }
 
 func noticeContent(title, detail string) string {
