@@ -24,8 +24,9 @@ Every update is signed, and Deepscape refuses one whose signature doesn’t matc
 
 **Settings → Updates → Update channel** picks which builds you get:
 
-- **Tip** (the default) — every release as soon as it ships.
-- **Beta** — builds promoted from Tip once they’ve proven stable: fewer updates, more vetting.
+- **Beta** (the default) — builds promoted from Tip once they’ve proven stable: fewer updates,
+  more vetting. The deepscape.org download is the latest Beta build.
+- **Tip** — every release as soon as it ships.
 
 Switching channels takes effect at the next check. A check only ever offers a newer build, so
 switching to a channel whose latest build is older than yours reports that you’re up to date

@@ -20,10 +20,11 @@ enum UpdateChannel: String {
     case tip
     case beta
 
-    /// The channel named by the stored setting value, falling back to `.tip` for an empty or
-    /// unrecognized string (the schema default and the safe superset of builds).
+    /// The channel named by the stored setting value, falling back to `.beta`, the schema default
+    /// (`updateChannel` in resources/settings/settings.json), for an empty or unrecognized string.
+    /// Beta is also the channel deepscape.org offers for download, so a fresh install stays on it.
     init(setting: String) {
-        self = UpdateChannel(rawValue: setting) ?? .tip
+        self = UpdateChannel(rawValue: setting) ?? .beta
     }
 
     /// The channel's folder on R2 (matches `R2_CHANNEL` in scripts/release.sh, and the picker
