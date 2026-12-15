@@ -5,7 +5,8 @@
 //  Export and import of window / tab layouts as JSON. Export serializes the live
 //  pane tree back into the same `Workspace` / `PaneConfig` shape used by
 //  workspace configs (capturing navigated browser URLs and live split ratios);
-//  import reads either form back and builds new windows or a new tab.
+//  import reads either form back (see `LayoutFile`) and builds new windows or a
+//  new tab.
 //
 
 import AppKit
@@ -45,10 +46,10 @@ extension WindowController {
     }
 
     /// Open a JSON layout file as brand-new windows. Accepts a workspace or a bare tab/pane
-    /// layout (which becomes the new window's content).
+    /// layout (which becomes the only tab of the new window).
     func importWindowLayout() {
         presentOpenPanel { [weak self] data, baseDir in
-            guard let self, let windows = self.decodeWindows(from: data, baseDir: baseDir) else { return }
+            guard let self, let windows = LayoutFile.decode(from: data, baseDir: baseDir)?.asWindows else { return }
             self.openAsNewWindows(windows)
         }
     }
@@ -65,7 +66,7 @@ extension WindowController {
     /// tab/pane layout or a full window layout (whose scene becomes the tab's content).
     func importTabLayout() {
         presentOpenPanel { [weak self] data, baseDir in
-            guard let self, let pane = self.decodePaneConfig(from: data, baseDir: baseDir) else { return }
+            guard let self, let pane = LayoutFile.decode(from: data, baseDir: baseDir)?.asTabContent else { return }
             self.addTab(with: pane, to: self.activeGroup)
         }
     }
@@ -79,10 +80,10 @@ extension WindowController {
     }
 
     /// Paste a layout from the clipboard as brand-new windows. Accepts a workspace or a bare
-    /// tab/pane layout (which becomes the new window's content).
+    /// tab/pane layout (which becomes the only tab of the new window).
     func pasteWindowLayout() {
         guard let data = readLayoutFromPasteboard(),
-              let windows = decodeWindows(from: data, baseDir: NSHomeDirectory()) else { return }
+              let windows = LayoutFile.decode(from: data, baseDir: NSHomeDirectory())?.asWindows else { return }
         openAsNewWindows(windows)
     }
 
@@ -106,7 +107,7 @@ extension WindowController {
     /// tab/pane layout or a full window layout (whose scene becomes the tab's content).
     func pasteTabLayout() {
         guard let data = readLayoutFromPasteboard(),
-              let pane = decodePaneConfig(from: data, baseDir: NSHomeDirectory()) else { return }
+              let pane = LayoutFile.decode(from: data, baseDir: NSHomeDirectory())?.asTabContent else { return }
         addTab(with: pane, to: activeGroup)
     }
 
@@ -114,7 +115,7 @@ extension WindowController {
     /// tab's content in place. Used from the blank start pane (Cmd+V).
     func pasteLayoutIntoTab(in group: TabGroup) {
         guard let data = readLayoutFromPasteboard(),
-              let pane = decodePaneConfig(from: data, baseDir: NSHomeDirectory()) else { return }
+              let pane = LayoutFile.decode(from: data, baseDir: NSHomeDirectory())?.asTabContent else { return }
         replaceSelectedTab(in: group, with: pane)
     }
 
@@ -123,7 +124,7 @@ extension WindowController {
     /// tab/pane layout or a full window layout (whose scene becomes the tab's content).
     func loadLayoutIntoTab(in group: TabGroup) {
         presentOpenPanel { [weak self] data, baseDir in
-            guard let self, let pane = self.decodePaneConfig(from: data, baseDir: baseDir) else { return }
+            guard let self, let pane = LayoutFile.decode(from: data, baseDir: baseDir)?.asTabContent else { return }
             self.replaceSelectedTab(in: group, with: pane)
         }
     }
@@ -329,49 +330,6 @@ extension WindowController {
     private func livePwd(forTab tabID: UUID, surface: Surface) -> String? {
         guard let terminal = surface.terminal else { return nil }
         return tabViewStore?.terminalContainer(for: surface.id)?.currentPwd ?? terminal.currentDir
-    }
-
-    // MARK: - Parsing (config <- data)
-
-    /// A layout file is a `Workspace` unless its top level is a pane node (identified by a
-    /// `type` discriminator), in which case it's a bare `PaneConfig`.
-    private func topLevelIsPaneConfig(_ data: Data) -> Bool {
-        (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["type"] is String
-    }
-
-    /// Decode a layout's windows, wrapping a bare pane layout as one window's scene, each
-    /// resolved against `baseDir` (see `WindowConfig.resolveForLayout`): the layout file's
-    /// folder, or the home folder for the clipboard. Returns nil and logs the reason when the
-    /// data isn't a valid layout, so callers do nothing. Every caller opens the layout as a
-    /// copy, so its named-target scopes are made fresh (see `withFreshTargetScopes`).
-    private func decodeWindows(from data: Data, baseDir: String) -> [WindowConfig]? {
-        do {
-            let windows = topLevelIsPaneConfig(data)
-                ? [WindowConfig(scene: try JSONDecoder().decode(PaneConfig.self, from: data))]
-                : try JSONDecoder().decode(Workspace.self, from: data).windows
-            var freshScopes: [String: String] = [:]
-            return windows.map { window in
-                var window = window
-                window.resolveForLayout(baseDir: baseDir, pathKeysForApp: PluginManager.shared.pathKeys)
-                window.scene = window.scene?.withFreshTargetScopes(&freshScopes)
-                return window
-            }
-        } catch {
-            sessionLog("WindowController: ignoring invalid layout: \(error)")
-            return nil
-        }
-    }
-
-    /// Decode a pane layout, unwrapping a workspace's first window's scene when given one,
-    /// resolved against `baseDir` like `decodeWindows`. Returns nil and logs the reason when
-    /// the data isn't a valid layout.
-    private func decodePaneConfig(from data: Data, baseDir: String) -> PaneConfig? {
-        guard let windows = decodeWindows(from: data, baseDir: baseDir) else { return nil }
-        guard let window = windows.first else {
-            sessionLog("WindowController: ignoring layout with no windows")
-            return nil
-        }
-        return window.sceneNode
     }
 
     // MARK: - Encoding / panels

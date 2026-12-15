@@ -61,7 +61,7 @@ Opening a layout adds to what’s open and never closes anything:
   instead.
 
 The levels mix: a window layout opened as a tab becomes that tab’s content, and a tab layout opened
-as a window becomes the new window’s content.
+as a window becomes the only tab of the new window.
 
 A **New Tab** chooser accepts a layout too: press **⌘O** to pick a file or **⌘V** to paste one, and
 the layout replaces the New Tab.
