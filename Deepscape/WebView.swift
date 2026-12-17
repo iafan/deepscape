@@ -379,9 +379,19 @@ enum WebView {
         /// provisional failure `webView.url` is nil or still the previous page, so
         /// `webView.reload()` cannot recover the failing URL on its own.
         let failingURL: URL?
-        /// The rejected server trust when the failure is an invalid certificate, which the
-        /// user can accept to load the page anyway (see `CertificateExceptions`).
-        var certificateTrust: SecTrust? = nil
+        /// How the error page offers to get past the failure.
+        var recovery: Recovery = .retry
+
+        enum Recovery {
+            /// Retry the failing URL ("Reload").
+            case retry
+            /// Trust the rejected server certificate and retry ("Continue Anyway"; see
+            /// `CertificateExceptions`). A retry alone fails the same way.
+            case acceptCertificate(SecTrust)
+            /// Open the file as a page of its own, sandboxed to its own folder ("Continue
+            /// Anyway"; see `Coordinator.openOutsideSandbox`). A retry alone fails the same way.
+            case openOutsideSandbox
+        }
     }
 
     class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
@@ -1368,6 +1378,29 @@ enum WebView {
             }
         }
 
+        /// The headline, any explanation shown in place of the path, and the recovery for a failed
+        /// `file://` load. WebKit sandboxes a local page to the folder it was opened from (`load`
+        /// grants `allowingReadAccessTo` that folder), so a link to a file elsewhere fails as
+        /// "Cannot open file" over a POSIX EPERM, which must not read as a missing file. (EACCES is
+        /// the file's own permissions, which a page of its own can't get past either.) Safari words
+        /// it "Ignoring request to load this main resource because it is outside the sandbox".
+        private static func fileLoadError(_ error: NSError)
+            -> (message: String, note: String?, recovery: NavigationError.Recovery) {
+            let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError
+            if let underlying, underlying.domain == NSPOSIXErrorDomain,
+               underlying.code == Int(EPERM) {
+                return ("The file is outside the page\u{2019}s sandbox",
+                        "A local page can load files only from the folder it was opened from "
+                            + "and the folders inside it.",
+                        .openOutsideSandbox)
+            }
+            if error.domain == NSURLErrorDomain && error.code == NSURLErrorFileDoesNotExist
+                || underlying?.domain == NSPOSIXErrorDomain && underlying?.code == Int(ENOENT) {
+                return ("File not found", nil, .retry)
+            }
+            return (error.localizedDescription, nil, .retry)
+        }
+
         private func reportNavigationError(_ error: Error, webView: WKWebView, isProvisional: Bool) {
             let nsError = error as NSError
             let failingURL = nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL
@@ -1399,26 +1432,31 @@ enum WebView {
             // HTTPS-upgrade fallback just continued): this navigation is over without
             // committing, so drop any explicit intent it carried.
             clearNavigationIntent()
-            let displayURL: String
+            let detail: String
             let message: String
+            var recovery = NavigationError.Recovery.retry
+            if let trust = CertificateExceptions.overridableTrust(in: nsError) {
+                recovery = .acceptCertificate(trust)
+            }
 
             if let url = failingURL, url.isFileURL {
-                displayURL = url.path
-                message = "File not found"
-                sessionLog("WebView: file not found – \(url.path)")
+                let fileError = Self.fileLoadError(nsError)
+                detail = fileError.note ?? url.path
+                message = fileError.message
+                recovery = fileError.recovery
+                sessionLog("WebView: file load failed (\(nsError.domain) \(nsError.code)) – \(url.path) – \(message)")
             } else {
-                displayURL = failingURL?.absoluteString ?? "unknown"
+                detail = failingURL?.absoluteString ?? "unknown"
                 message = error.localizedDescription
-                sessionLog("WebView: navigation failed – \(displayURL) – \(message)")
+                sessionLog("WebView: navigation failed – \(detail) – \(message)")
             }
 
             // A provisional failure leaves `wkWebView.url` pointing at the failed address even
             // though the previously-committed page is what's shown; mark it stale so displayURL
             // falls back to `committedURL` once this error is dismissed.
             urlStaleAfterProvisionalFailure = isProvisional
-            navigationError = NavigationError(message: message, detail: displayURL, isProvisional: isProvisional,
-                                              failingURL: failingURL,
-                                              certificateTrust: CertificateExceptions.overridableTrust(in: nsError))
+            navigationError = NavigationError(message: message, detail: detail, isProvisional: isProvisional,
+                                              failingURL: failingURL, recovery: recovery)
         }
     }
 }

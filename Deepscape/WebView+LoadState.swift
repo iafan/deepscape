@@ -81,12 +81,26 @@ extension WebView.Coordinator {
 
     /// Trust the certificate the failed load was rejected for and retry it ("Continue Anyway").
     func acceptCertificateAndRetry() {
-        guard let trust = navigationError?.certificateTrust, let url = navigationError?.failingURL,
+        guard case .acceptCertificate(let trust) = navigationError?.recovery,
+              let url = navigationError?.failingURL,
               let host = url.host() else { return }
         let port = url.port ?? 443
         sessionLog("WebView: certificate accepted for \(host):\(port)")
         CertificateExceptions.shared.accept(trust, host: host, port: port)
         reload()
+    }
+
+    /// Open a file the page's sandbox kept it from loading ("Continue Anyway") as a page of its
+    /// own: `WebView.load` grants it read access to its own folder, where following the link
+    /// inherited only the linking page's folder.
+    func openOutsideSandbox() {
+        guard case .openOutsideSandbox = navigationError?.recovery,
+              let url = navigationError?.failingURL else { return }
+        sessionLog("WebView: opening outside the page's sandbox – \(url.path)")
+        // Hide the page beneath until the file commits, as a retry does (see `reload`).
+        onRetryStarted?()
+        navigationError = nil
+        loadUserRequested(url)
     }
 
     /// Reload bypassing the cache (Safari's "Reload From Origin"): re-fetch the main document
