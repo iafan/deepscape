@@ -90,19 +90,6 @@ extension WebView.Coordinator {
         reload()
     }
 
-    /// Open a file the page's sandbox kept it from loading ("Continue Anyway") as a page of its
-    /// own: `WebView.load` grants it read access to its own folder, where following the link
-    /// inherited only the linking page's folder.
-    func openOutsideSandbox() {
-        guard case .openOutsideSandbox = navigationError?.recovery,
-              let url = navigationError?.failingURL else { return }
-        sessionLog("WebView: opening outside the page's sandbox – \(url.path)")
-        // Hide the page beneath until the file commits, as a retry does (see `reload`).
-        onRetryStarted?()
-        navigationError = nil
-        loadUserRequested(url)
-    }
-
     /// Reload bypassing the cache (Safari's "Reload From Origin"): re-fetch the main document
     /// and every subresource from the network, ignoring cached validators.
     @discardableResult

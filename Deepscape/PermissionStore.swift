@@ -32,6 +32,9 @@ final class PermissionStore {
         /// A plugin app owning browser panes; the origin is the app's approval key (see
         /// `OwnedSurfaceApproval`).
         case ownedSurfaces
+        /// Local pages reading files outside their own folder; the origin pairs the pages'
+        /// folder with the folder they may read (see `FileAccessGrants`).
+        case fileAccess
     }
 
     /// In-memory cache keyed by "origin\u{0}feature", loaded once at open. The consent path
@@ -75,6 +78,17 @@ final class PermissionStore {
             guard parts.count == 2, String(parts[0]) == origin,
                   let feature = Feature(rawValue: String(parts[1])) else { return nil }
             return (feature, entry.value.status, entry.value.updatedAt)
+        }
+    }
+
+    /// Every origin granted a feature — for a feature whose origin key carries the grant's
+    /// scope, so a lookup has to examine each grant (see `FileAccessGrants`).
+    func grantedOrigins(feature: Feature) -> [String] {
+        cache.compactMap { entry in
+            let parts = entry.key.split(separator: "\u{0}", maxSplits: 1)
+            guard entry.value.status == .granted, parts.count == 2,
+                  String(parts[1]) == feature.rawValue else { return nil }
+            return String(parts[0])
         }
     }
 

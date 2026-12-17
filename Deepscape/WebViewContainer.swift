@@ -205,11 +205,13 @@ class WebViewContainer: NSView {
             buttons.append(PlaceholderButton(title: "Continue Anyway") { [weak self] in
                 self?.coordinator?.acceptCertificateAndRetry()
             })
-        case .openOutsideSandbox:
-            // The sandbox refuses a retry too; the file opens as a page of its own instead.
-            buttons.append(PlaceholderButton(title: "Continue Anyway") { [weak self] in
-                self?.coordinator?.openOutsideSandbox()
+        case .allowFileAccess:
+            // The sandbox refuses a retry too; only a wider folder for the page gets past it.
+            buttons.append(PlaceholderButton(title: "Allow Access\u{2026}") { [weak self] in
+                self?.coordinator?.requestFileAccess()
             })
+        case .unavailable:
+            break
         case .retry:
             // Reload retries the failing URL directly (see Coordinator.reload), which clears the
             // error and, on success, dismisses this overlay. reload() raises onRetryStarted, which

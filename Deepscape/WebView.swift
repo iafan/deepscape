@@ -145,6 +145,7 @@ enum WebView {
             controller.addUserScript(HintNavigation.userScript)
         }
         controller.addUserScript(PrintPageSizeProbe.userScript)
+        controller.addUserScript(FileAccessBridge.userScript)
         controller.addUserScript(ThemeStylesheet.userScript)
         controller.addUserScript(KeyboardContextMenu.userScript)
         controller.addUserScript(appPage ? NamedTargetBridge.appPageUserScript : NamedTargetBridge.userScript)
@@ -172,10 +173,15 @@ enum WebView {
                       extraUserScripts: setup.extraUserScripts, appPage: setup.appPage)
     }
 
-    static func load(_ url: URL, in webView: WKWebView) {
+    /// Load `url` in `webView`. A local file may read the folder `readAccess` names, else the
+    /// widest folder granted to its pages (see `FileAccessGrants`), else its own folder.
+    static func load(_ url: URL, in webView: WKWebView, readAccess: URL? = nil) {
         sessionLog("WebView: loading \(url.absoluteString)")
         if url.isFileURL {
-            webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+            let folder = readAccess ?? FileAccessGrants.shared.readAccessFolder(
+                forPage: url, store: webView.configuration.websiteDataStore)
+            (webView.navigationDelegate as? Coordinator)?.fileReadAccess = folder
+            webView.loadFileURL(url, allowingReadAccessTo: folder)
         } else {
             webView.load(URLRequest(url: url))
         }
@@ -276,6 +282,14 @@ enum WebView {
         // can arm whichever frame its click lands in (see KeyboardContextMenu).
         config.userContentController.add(coordinator.keyboardContextMenu, contentWorld: KeyboardContextMenu.world, name: KeyboardContextMenu.handlerName)
         config.userContentController.add(coordinator, contentWorld: .page, name: PrintPageSizeProbe.handlerName)
+        coordinator.fileAccessBridge.onBlockedFiles = { [weak coordinator] files in
+            coordinator?.handleBlockedFiles(files)
+        }
+        coordinator.fileAccessBridge.onOutsideLink = { [weak coordinator] url in
+            coordinator?.followOutsideLink(url)
+        }
+        config.userContentController.add(coordinator.fileAccessBridge, contentWorld: FileAccessBridge.world,
+                                          name: FileAccessBridge.handlerName)
         addAllScripts(to: config.userContentController, injectScripts: injectScripts,
                       extraUserScripts: extraUserScripts, appPage: appPage)
 
@@ -388,9 +402,13 @@ enum WebView {
             /// Trust the rejected server certificate and retry ("Continue Anyway"; see
             /// `CertificateExceptions`). A retry alone fails the same way.
             case acceptCertificate(SecTrust)
-            /// Open the file as a page of its own, sandboxed to its own folder ("Continue
-            /// Anyway"; see `Coordinator.openOutsideSandbox`). A retry alone fails the same way.
-            case openOutsideSandbox
+            /// Ask to let the page's folder read one holding the file, and open it on Allow
+            /// ("Allow Access…"; see `Coordinator.requestFileAccess`). A retry alone fails the
+            /// same way.
+            case allowFileAccess
+            /// Nothing gets past it: a file outside the page's sandbox whose folder would be too
+            /// wide to ask for (see `FileAccessGrants.folderToRequest`).
+            case unavailable
         }
     }
 
@@ -420,6 +438,11 @@ enum WebView {
         let fileSystemBridge = FileSystemAPIBridge()
         let notificationBridge = NotificationAPIBridge()
         let linkHoverBridge = LinkHoverBridge()
+        let fileAccessBridge = FileAccessBridge()
+        /// The folder this tab's local page was last loaded with read access to (see
+        /// `WebView.load`). WebKit keeps that access for pages the tab reaches from there by
+        /// link or history, so it's what decides whether a file is outside the page's sandbox.
+        var fileReadAccess: URL?
         let namedTargetBridge = NamedTargetBridge()
         /// Native coordinator for keyboard hint navigation across this tab's frames (see
         /// HintNavigationController). Its `hintNav` message handler and per-frame driving are set
@@ -747,7 +770,14 @@ enum WebView {
         /// pending (the provisional start clears it), otherwise real history forward.
         func navigateForward() {
             if let pending = pendingForwardURL, let webView = wkWebView {
-                WebView.load(pending, in: webView)
+                // A local file re-attempted as the page's own navigation, so one outside its
+                // sandbox asks again (see `interceptOutsideFileNavigation`) instead of loading
+                // with access to its own folder.
+                if pending.isFileURL {
+                    webView.load(URLRequest(url: pending))
+                } else {
+                    WebView.load(pending, in: webView)
+                }
             } else {
                 wkWebView?.goForward()
             }
@@ -1079,6 +1109,10 @@ enum WebView {
                 }
                 return
             }
+            if interceptOutsideFileNavigation(navigationAction, in: webView) {
+                decisionHandler(.cancel, preferences)
+                return
+            }
             // Probe surface: report the main-frame navigation so the prober can end the wait
             // early on a "no handoff coming" URL. A plain report — the navigation still proceeds.
             if let onProbeNavigation, navigationAction.targetFrame?.isMainFrame ?? true,
@@ -1379,24 +1413,21 @@ enum WebView {
         }
 
         /// The headline, any explanation shown in place of the path, and the recovery for a failed
-        /// `file://` load. WebKit sandboxes a local page to the folder it was opened from (`load`
-        /// grants `allowingReadAccessTo` that folder), so a link to a file elsewhere fails as
-        /// "Cannot open file" over a POSIX EPERM, which must not read as a missing file. (EACCES is
-        /// the file's own permissions, which a page of its own can't get past either.) Safari words
-        /// it "Ignoring request to load this main resource because it is outside the sandbox".
-        private static func fileLoadError(_ error: NSError)
+        /// load of `url`. WebKit sandboxes a local page to the folder it may read (see
+        /// `WebView.load`), so a link to a file elsewhere fails as "Cannot open file" over a POSIX
+        /// EPERM, which must not read as a missing file. The sandbox refuses a missing file the
+        /// same way, so whether the file exists tells the two apart. (EACCES is the file's own
+        /// permissions, which a wider folder can't get past.) Safari words the sandbox error
+        /// "Ignoring request to load this main resource because it is outside the sandbox".
+        private static func fileLoadError(_ error: NSError, url: URL)
             -> (message: String, note: String?, recovery: NavigationError.Recovery) {
             let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError
-            if let underlying, underlying.domain == NSPOSIXErrorDomain,
-               underlying.code == Int(EPERM) {
-                return ("The file is outside the page\u{2019}s sandbox",
-                        "A local page can load files only from the folder it was opened from "
-                            + "and the folders inside it.",
-                        .openOutsideSandbox)
-            }
-            if error.domain == NSURLErrorDomain && error.code == NSURLErrorFileDoesNotExist
-                || underlying?.domain == NSPOSIXErrorDomain && underlying?.code == Int(ENOENT) {
+            let exists = FileManager.default.fileExists(atPath: url.path)
+            if !exists || error.domain == NSURLErrorDomain && error.code == NSURLErrorFileDoesNotExist {
                 return ("File not found", nil, .retry)
+            }
+            if let underlying, underlying.domain == NSPOSIXErrorDomain, underlying.code == Int(EPERM) {
+                return (sandboxMessage, sandboxNote, .allowFileAccess)
             }
             return (error.localizedDescription, nil, .retry)
         }
@@ -1439,11 +1470,21 @@ enum WebView {
                 recovery = .acceptCertificate(trust)
             }
 
-            if let url = failingURL, url.isFileURL {
-                let fileError = Self.fileLoadError(nsError)
+            if nsError.domain == "WebKitInternal", committedURL?.isFileURL == true,
+               nsError.userInfo[NSURLErrorFailingURLErrorKey] == nil {
+                // A navigation from a local page that WebKit dropped inside the page's process as
+                // outside its sandbox, naming no address (a link the page script didn't take
+                // over, such as one followed by the page's own code; see `followOutsideLink`).
+                detail = Self.sandboxNote
+                message = Self.sandboxMessage
+                recovery = .unavailable
+                sessionLog("WebView: navigation dropped as outside the page's sandbox – \(message)")
+            } else if let url = failingURL, url.isFileURL {
+                let fileError = Self.fileLoadError(nsError, url: url)
                 detail = fileError.note ?? url.path
                 message = fileError.message
                 recovery = fileError.recovery
+                if case .allowFileAccess = recovery { recovery = sandboxRecovery(for: url) }
                 sessionLog("WebView: file load failed (\(nsError.domain) \(nsError.code)) – \(url.path) – \(message)")
             } else {
                 detail = failingURL?.absoluteString ?? "unknown"
