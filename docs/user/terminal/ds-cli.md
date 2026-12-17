@@ -33,14 +33,19 @@ export PATH="$HOME/.local/bin:$PATH"
 | `ds open` | Open the windows of every config in `.deepscape/` in the current folder |
 | `ds open <name>` | Open `.deepscape/<name>.json` |
 | `ds open <path>.json` | Open that config file (absolute or relative path) |
+| `ds open <path>` | Open any other file, such as a PDF, as a new tab in the front window |
 | `ds close [name \| path.json]` | Close the open windows a config describes (matched by their `id`) |
-| `ds <url>` | Open an http(s) link as a new tab in the front window |
+| `ds <url>`, `ds open <url>` | Open an http(s) or `file://` link as a new tab in the front window; a `file://` link to a missing file reports an error |
 | `ds list displays` | List connected displays with their UUIDs, resolution and position |
 | `ds list desktops` | List desktops (Spaces) by display, with their UUIDs |
 | `ds quit` | Quit Deepscape (alias: `ds exit`) |
 | `ds help [command]` | List commands, or show one command’s details |
 
 `ds` with no arguments prints the list of commands. `ls` is an alias for `list`.
+
+A bare word after `ds open` names a config when `.deepscape/<name>.json` exists, and a file in the
+current folder otherwise. When `ds open` or `ds close` can’t find the config or file you named, it
+says so and exits with an error.
 
 Configs aren’t watched: after editing one, run `ds open` again. A window whose `id` matches an
 open window updates that window in place; any other window opens as a new one. Windows not in the

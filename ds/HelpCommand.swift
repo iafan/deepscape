@@ -44,7 +44,7 @@ class HelpCommand: Command {
                 print("  \(command.name)\(padding)\(command.shortDescription)")
             }
             print("")
-            print("Run 'ds <url>' to open a web link in a Deepscape browser tab.")
+            print("Run 'ds <url>' to open a web or file:// link in a Deepscape browser tab.")
             print("Run 'ds help <command>' for more information about a command.")
         }
     }

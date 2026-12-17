@@ -23,7 +23,7 @@ my-project/
   ...
 ```
 
-Run `ds open` from the project directory to open all windows at once, or `ds open main` to open a single config by name. (`ds` with no arguments only prints help.)
+Run `ds open` from the project directory to open all windows at once, or `ds open main` to open a single config by name. (`ds` with no arguments only prints help.) `ds open <file>` or `ds open <url>` opens a file (such as a PDF) or link as a tab in the front window. A missing config or file makes `ds` print an error and exit with status 1.
 
 ## Config Schema
 

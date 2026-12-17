@@ -14,7 +14,8 @@ class CloseCommand: Command {
         uses all configs in .deepscape/. When called with a name (e.g.
         'app'), uses .deepscape/app.json. When called with a path ending
         in .json, uses that specific config file. Both absolute and
-        relative paths are supported.
+        relative paths are supported. A missing config is reported as an
+        error.
         """
 
     func run(arguments: [String]) throws {
@@ -23,12 +24,10 @@ class CloseCommand: Command {
         components.queryItems = [URLQueryItem(name: "cwd", value: cwd)]
 
         if let arg = arguments.first {
-            if arg.hasSuffix(".json") {
-                let resolved = arg.hasPrefix("/") ? arg : cwd + "/" + arg
-                components.queryItems?.append(URLQueryItem(name: "config", value: resolved))
-            } else {
-                components.queryItems?.append(URLQueryItem(name: "name", value: arg))
+            guard let config = ConfigArgument.queryItem(for: arg, cwd: cwd) else {
+                fail("no config .deepscape/\(arg).json")
             }
+            components.queryItems?.append(config)
         }
 
         try openURL(components.url!)
