@@ -47,6 +47,23 @@ class WindowDragView: NSView {
     // double-click. We perform the drag manually via performDrag(with:).
     override var mouseDownCanMoveWindow: Bool { false }
 
+    /// The events this view re-posted for the view beneath it: a forwarded click's press and
+    /// release (`forwardClickThrough`) or the hover nudge's mouse-move (`nudgeHover`). The band
+    /// is transparent only while AppKit dispatches one of these, so the transparency ends with
+    /// the event itself rather than on a timer, which can't fire while posted events keep the
+    /// queue full.
+    private var reposted: [NSEvent] = []
+
+    /// Whether `event` is one this view re-posted. Compared by type first: `eventNumber` is
+    /// defined only for mouse events and raises for any other kind.
+    private func isReposted(_ event: NSEvent?) -> Bool {
+        guard let event else { return false }
+        return reposted.contains {
+            $0.type == event.type && $0.timestamp == event.timestamp
+                && $0.eventNumber == event.eventNumber
+        }
+    }
+
     // The strip is overlaid on top of the pane content, so it covers the tab bar that sits
     // in the window's top edge. Where a tab sits beneath us we must be transparent — not just
     // to clicks (so the tab selects / shows its menu) but to hover too (so the tab and its X
@@ -57,16 +74,10 @@ class WindowDragView: NSView {
     // dragging, double-click zoom, and the window menu keep working. The holes are the same
     // scroll-aware cutouts the overlay draws, so a click over a scrolled-away (clipped) tab
     // correctly stays with the strip — no separate, clip-unaware tab lookup is needed.
-    /// While true, `hitTest` returns nil across the whole band, so the re-posted click events
-    /// in `forwardClickThrough` fall through to the view beneath. Set briefly during forwarding.
-    private var clickThrough = false
-
     override func hitTest(_ point: NSPoint) -> NSView? {
         let normal = super.hitTest(point)
         guard normal === self else { return normal }
-        // While forwarding a click, the whole band is transparent so the re-posted press/release
-        // reach the view beneath instead of us.
-        if clickThrough { return nil }
+        if isReposted(NSApp.currentEvent) { return nil }
         // This view's SwiftUI-space point (y-down, origin at the band's top-left).
         let local = convert(point, from: superview)
         let sp = CGPoint(x: local.x, y: bounds.height - local.y)
@@ -74,6 +85,13 @@ class WindowDragView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        // A forwarded press that lands back on the band is dropped: forwarding it again would
+        // re-post it ahead of every other event, and it would come back forever — the main
+        // thread spinning at full CPU with the app unresponsive.
+        if isReposted(event) {
+            sessionLog("WindowDragView: dropped a forwarded press that landed back on the strip")
+            return
+        }
         // Double-click expands the window to fill the screen and collapses it
         // back to the remembered frame, matching macOS title-bar behavior.
         if event.clickCount == 2 {
@@ -128,13 +146,12 @@ class WindowDragView: NSView {
                 // Released within the threshold: a click. Consume the up.
                 let up = NSApp.nextEvent(matching: [.leftMouseUp], until: .distantFuture,
                                          inMode: .eventTracking, dequeue: true) ?? peek
-                // It may be the first half of a double-click (expand/collapse the window). We must
-                // decide that HERE: once we forward the click beneath, the band goes transparent
-                // (clickThrough) and the second press falls through to the view underneath instead
-                // of reaching `mouseDown`, so the old `clickCount == 2` path can't see it. So peek
-                // up to the double-click interval for a second press the window server counts as a
-                // double-click; if it comes, consume it and toggle expansion, forwarding neither
-                // click. Otherwise it's a lone click — forward it beneath.
+                // It may be the first half of a double-click (expand/collapse the window), which has
+                // to be decided before forwarding: a forwarded first click would already have
+                // reached the view beneath. So peek up to the double-click interval for a second
+                // press the window server counts as a double-click; if it comes, consume it and
+                // toggle expansion, forwarding neither click. Otherwise it's a lone click — forward
+                // it beneath.
                 if let second = NSApp.nextEvent(matching: [.leftMouseDown],
                                                 until: Date(timeIntervalSinceNow: NSEvent.doubleClickInterval),
                                                 inMode: .eventTracking, dequeue: false),
@@ -216,13 +233,13 @@ class WindowDragView: NSView {
 
     /// Nudge WebKit to recompute hover after a drag: synthesize a mouse-moved at the true
     /// current cursor position so WebKit re-runs its hit-test and clears/updates the stale
-    /// highlight left from the page having moved under a stationary pointer. The band is made
-    /// click-transparent for the moment of delivery, otherwise the strip's hitTest would
-    /// swallow the event before it reaches the web view.
+    /// highlight left from the page having moved under a stationary pointer. The band is
+    /// transparent to the posted move (`reposted`), otherwise the strip's hitTest would swallow
+    /// it before it reaches the web view.
     ///
-    /// `completion` runs once the posted mouse-move has been delivered (the same point the
-    /// click-through window closes), so a caller can order work — e.g. removing the drag shield —
-    /// strictly *after* the nudge lands, rather than racing it.
+    /// `completion` runs shortly after the posted mouse-move has been delivered, so a caller can
+    /// order work — e.g. removing the drag shield — strictly *after* the nudge lands, rather
+    /// than racing it.
     private func nudgeHover(in window: NSWindow, then completion: (() -> Void)? = nil) {
         let loc = window.mouseLocationOutsideOfEventStream
         guard let moved = NSEvent.mouseEvent(with: .mouseMoved,
@@ -234,26 +251,20 @@ class WindowDragView: NSView {
                                              eventNumber: 0,
                                              clickCount: 0,
                                              pressure: 0) else { completion?(); return }
-        clickThrough = true
+        reposted = [moved]
         NSApp.postEvent(moved, atStart: true)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-            self?.clickThrough = false
-            completion?()
-        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { completion?() }
     }
 
-    /// Make the band click-transparent and re-post the press/release so the system routes them
-    /// to the view beneath the strip (a tab, the web view, …), yielding a real click there. The
-    /// band is restored to its draggable state shortly after the events drain.
+    /// Re-post the press/release with the band transparent to them (`reposted`), so the system
+    /// routes them to the view beneath the strip (a tab, the web view, …), yielding a real click
+    /// there.
     private func forwardClickThrough(down: NSEvent, up: NSEvent) {
-        clickThrough = true
+        reposted = [down, up]
         // atStart:true pushes to the front of the queue; posting up first then down leaves down
         // ahead of up, so the beneath-view sees press-then-release.
         NSApp.postEvent(up, atStart: true)
         NSApp.postEvent(down, atStart: true)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-            self?.clickThrough = false
-        }
     }
 
     private func toggleExpansion() {
