@@ -24,10 +24,6 @@ struct TabEditSheet: View {
     }
 
     private let mode: Mode
-    /// The title the sheet opened with, and its auto-managed flag, so submit can tell an
-    /// unchanged title (keep the flag) from an edit (make it sticky) or a clear (auto).
-    private let originalTitle: String
-    private let originalAutoTitle: Bool
     /// The tab's current automatic title: shown as the title field's placeholder and offered
     /// via a "Use current title" link. Empty when there is none.
     private let currentTitle: String
@@ -65,8 +61,6 @@ struct TabEditSheet: View {
          onTitleSubmit: @escaping (String, Bool) -> Void = { _, _ in },
          dismiss: @escaping () -> Void = {}) {
         self.mode = mode
-        self.originalTitle = title
-        self.originalAutoTitle = autoTitle
         self.currentTitle = currentTitle
         self.resolveURL = resolveURL
         self.loadProperties = loadProperties
@@ -168,20 +162,14 @@ struct TabEditSheet: View {
         !currentTitle.isEmpty && currentTitle != titleText
     }
 
-    /// Resolve the title field into a final title and its auto-managed flag:
-    /// - cleared   → empty + auto-managed (the tab reverts to auto-labeling; the empty
-    ///               title shows the kind's default label via `Tab.displayTitle`)
-    /// - edited    → the typed title, sticky (user-chosen)
-    /// - unchanged → the original title, keeping whatever flag it had
+    /// Resolve the title field into a final title and its auto-managed flag. The field opens
+    /// blank for an auto-titled tab, so any text in it is the user's choice and sticky — even
+    /// text equal to the live auto title, as "Use current title" fills in. A blank field
+    /// makes the tab auto-managed (the empty title shows the kind's default label via
+    /// `Tab.displayTitle`).
     private func resolveTitle() -> (title: String, autoTitle: Bool) {
         let typed = titleText.trimmingCharacters(in: .whitespaces)
-        if typed.isEmpty {
-            return ("", true)
-        } else if typed != originalTitle {
-            return (typed, false)
-        } else {
-            return (typed, originalAutoTitle)
-        }
+        return typed.isEmpty ? ("", true) : (typed, false)
     }
 
     private func submit() {
