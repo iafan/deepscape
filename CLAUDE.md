@@ -34,8 +34,10 @@ It archives Release (arm64-only — the bundled GhosttyKit.xcframework has no x8
 slice), re-signs with the Developer ID Application identity + hardened runtime, submits
 to Apple's notary service (`--wait`), staples the ticket onto the `.app`, and packages it
 with `ditto`.
-It also keeps the archive's dSYMs in `~/.deepscape-release/dsyms/<build>/`; to symbolicate a
-hang or crash report from a shipped build, run `node scripts/symbolicate.mjs <report>`. The same
+It also keeps the archive's dSYMs in `~/.deepscape-release/dsyms/<build>/`, and publishes them
+beside the update zip as `Deepscape-<build>.dSYM.zip` (see Software Updates); to symbolicate a
+hang or crash report from a shipped build, run `node scripts/symbolicate.mjs <report>`. On another
+Mac, unzip that file into a folder and point `DSYM_STORE` at it. The same
 works on `~/.deepscape/exit-trace.log`, where `ExitTrace` records the stack of an unexpected `exit()`
 (e.g. a SwiftUI/AttributeGraph precondition failure, which leaves no crash report).
 
@@ -63,8 +65,9 @@ manifest from R2, downloads + verifies the zip, and installs via the `ds apply-u
 
 `scripts/release.sh` publishes the update at the end of a normal release run. It signs the
 notarized zip with `scripts/sign-update.mjs`, uploads
-`Deepscape-<build>.zip` then `manifest.json` to R2 via `rclone` (zip first, manifest last), and
-prunes to the newest `KEEP` (default 3) zips. The build number lives in the `version` file at
+`Deepscape-<build>.zip`, `Deepscape-<build>.dSYM.zip`, then `manifest.json` to R2 via `rclone`
+(zips first, manifest last), and prunes to the newest `KEEP` (default 3) builds, each zip with its
+dSYMs. The build number lives in the `version` file at
 the repo root (not the git commit count, so history can be rewritten freely); `release.sh`
 increments it before archiving, and the "Set Build Info" phase compiles that number into
 `BuildInfo.build`. After a successful publish, `release.sh` commits just that file as
@@ -75,13 +78,14 @@ increments it before archiving, and the "Set Build Info" phase compiles that num
 `release.sh` publishes to the `tip` channel. `scripts/promote.sh` promotes whatever `tip` currently
 advertises to the `beta` channel: it reads `tip/manifest.json`, server-side copies that build's zip
 into the `beta/` folder, rewrites the manifest's `zipURL` to the beta path (via
-`scripts/promote-update.mjs`), and uploads `Deepscape-<build>.zip`, `manifest.js`, then
-`manifest.json` (manifest last), pruning beta to the newest `KEEP`. Nothing is rebuilt or re-signed
-— the Ed25519 signature covers the raw zip bytes, so it stays valid served from another folder, and
-no signing key is required. Overridable env vars: `R2_REMOTE`, `R2_BUCKET`, `FROM_CHANNEL` (default
-`tip`), `TO_CHANNEL` (default `beta`), `PUBLIC_BASE_URL`, `KEEP`. Users pick which channel the app
-follows via **Settings → Updates → Update channel** (the `updateChannel` setting); `Updater` resolves
-it per check through `UpdateChannel(setting:)`, so both `tip` and `beta` folders are live consumers.
+`scripts/promote-update.mjs`), and uploads `Deepscape-<build>.zip` (with its `.dSYM.zip`),
+`manifest.js`, then `manifest.json` (manifest last), pruning beta to the newest `KEEP`. Nothing is
+rebuilt or re-signed — the Ed25519 signature covers the raw zip bytes, so it stays valid served from
+another folder, and no signing key is required. Overridable env vars: `R2_REMOTE`, `R2_BUCKET`,
+`FROM_CHANNEL` (default `tip`), `TO_CHANNEL` (default `beta`), `PUBLIC_BASE_URL`, `KEEP`. Users pick
+which channel the app follows via **Settings → Updates → Update channel** (the `updateChannel`
+setting); `Updater` resolves it per check through `UpdateChannel(setting:)`, so both `tip` and `beta`
+folders are live consumers.
 
 One-time setup:
 

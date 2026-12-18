@@ -3,10 +3,10 @@
 # Promote the current tip build to the beta channel on R2.
 #
 # Republishes the build that tip's manifest currently advertises under the beta folder: it
-# server-side copies the versioned zip tip → beta, rewrites the manifest's zipURL to the beta path,
-# regenerates the JSONP twin, and uploads both (manifest last). Nothing is rebuilt or re-signed —
-# the Ed25519 signature covers the raw zip bytes, so it stays valid when the same zip is served from
-# another folder (see scripts/promote-update.mjs). No signing key is needed.
+# server-side copies the versioned zip (and its dSYMs zip) tip → beta, rewrites the manifest's
+# zipURL to the beta path, regenerates the JSONP twin, and uploads both (manifest last). Nothing is
+# rebuilt or re-signed — the Ed25519 signature covers the raw zip bytes, so it stays valid when the
+# same zip is served from another folder (see scripts/promote-update.mjs). No signing key is needed.
 #
 # Usage: scripts/promote.sh
 #
@@ -42,6 +42,7 @@ if ! [[ "$BUILD_NUM" =~ ^[0-9]+$ ]]; then
 	exit 1
 fi
 ZIP_NAME="Deepscape-$BUILD_NUM.zip"
+DSYM_ZIP_NAME="Deepscape-$BUILD_NUM.dSYM.zip"
 echo "▸ Promoting build $BUILD_NUM ($FROM_CHANNEL → $TO_CHANNEL)"
 
 # Confirm the source zip is still present (tip prunes to the newest KEEP, so an old manifest could
@@ -63,13 +64,20 @@ echo "▸ Copying zip $FROM_CHANNEL → $TO_CHANNEL (server-side)…"
 # manifests last — the manifest is what triggers clients. no-cache on the manifests so the flip
 # propagates; the versioned zip is immutable and caches forever.
 rclone copyto --s3-no-check-bucket "$FROM_DIR/$ZIP_NAME" "$TO_DIR/$ZIP_NAME"
+# The dSYMs travel with the build, so they outlive its pruning from tip. A build released before
+# dSYMs were published has none.
+if rclone lsf "$FROM_DIR/$DSYM_ZIP_NAME" 2>/dev/null | grep -q .; then
+	rclone copyto --s3-no-check-bucket "$FROM_DIR/$DSYM_ZIP_NAME" "$TO_DIR/$DSYM_ZIP_NAME"
+fi
 rclone copyto --s3-no-check-bucket "$BUILD/manifest.js" "$TO_DIR/manifest.js" \
 	--header-upload "Cache-Control: no-cache"
 rclone copyto --s3-no-check-bucket "$BUILD/manifest.json" "$TO_DIR/manifest.json" \
 	--header-upload "Cache-Control: no-cache"
 
 echo "▸ Pruning old builds in $TO_CHANNEL (keeping newest $KEEP)…"
-# List Deepscape-<n>.zip, sort by the numeric build, delete all but the newest N.
+# List Deepscape-<n>.zip, sort by the numeric build, delete all but the newest N, each with its
+# Deepscape-<n>.dSYM.zip (absent for a build released before dSYMs were published, hence the
+# ignored failure).
 # (read loop, not mapfile — macOS ships bash 3.2, which has no mapfile.)
 BUILDS=()
 while IFS= read -r n; do
@@ -81,6 +89,7 @@ if (( total > KEEP )); then
 	for (( i = 0; i < total - KEEP; i++ )); do
 		echo "  deleting Deepscape-${BUILDS[$i]}.zip"
 		rclone deletefile "$TO_DIR/Deepscape-${BUILDS[$i]}.zip"
+		rclone deletefile "$TO_DIR/Deepscape-${BUILDS[$i]}.dSYM.zip" 2>/dev/null || true
 	done
 fi
 

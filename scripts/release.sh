@@ -21,7 +21,9 @@ IDENTITY="Developer ID Application: Igor Afanasyev (6B85G693M7)"
 ENTITLEMENTS="Deepscape/Deepscape.entitlements"
 
 # --- Self-update publishing (R2) ---------------------------------------------
-# Uploads the notarized zip + a signed manifest so the in-app updater can find it. Requires:
+# Uploads the notarized zip + a signed manifest so the in-app updater can find it, and the build's
+# dSYMs beside the zip (Deepscape-<n>.dSYM.zip) so a report from another Mac can be symbolicated
+# there. Requires:
 #   - rclone configured with a remote (see `rclone config`); set R2_REMOTE to its name.
 #   - the Ed25519 private key from `node scripts/gen-update-keys.mjs` at UPDATE_KEY.
 R2_REMOTE="${R2_REMOTE:-deepscape-autoupdate}"     # rclone remote name
@@ -61,6 +63,10 @@ echo "▸ Saving dSYMs → $DSYM_STORE/$BUILD_NUM"
 rm -rf "${DSYM_STORE:?}/$BUILD_NUM"
 mkdir -p "$DSYM_STORE/$BUILD_NUM"
 ditto "$BUILD/Deepscape.xcarchive/dSYMs" "$DSYM_STORE/$BUILD_NUM"
+# The published copy keeps the <build> folder, so unzipping it into any folder gives that folder
+# the store's layout and DSYM_STORE can point there.
+DSYM_ZIP_NAME="Deepscape-$BUILD_NUM.dSYM.zip"
+ditto -c -k --keepParent "$DSYM_STORE/$BUILD_NUM" "$BUILD/$DSYM_ZIP_NAME"
 
 # Re-sign the archived app with the Developer ID identity (hardened runtime + secure
 # timestamp). This Xcode's `exportArchive` won't offer a developer-id path for this app,
@@ -122,13 +128,16 @@ echo "▸ Uploading to R2 ($REMOTE_DIR)…"
 # manifest.js is the JSONP twin the website loads cross-origin; both serve no-cache so version
 # flips propagate (the versioned zips are immutable and can cache forever).
 rclone copyto --s3-no-check-bucket "$BUILD/$ZIP_NAME" "$REMOTE_DIR/$ZIP_NAME"
+rclone copyto --s3-no-check-bucket "$BUILD/$DSYM_ZIP_NAME" "$REMOTE_DIR/$DSYM_ZIP_NAME"
 rclone copyto --s3-no-check-bucket "$BUILD/manifest.js" "$REMOTE_DIR/manifest.js" \
 	--header-upload "Cache-Control: no-cache"
 rclone copyto --s3-no-check-bucket "$BUILD/manifest.json" "$REMOTE_DIR/manifest.json" \
 	--header-upload "Cache-Control: no-cache"
 
 echo "▸ Pruning old builds on R2 (keeping newest $KEEP)…"
-# List Deepscape-<n>.zip, sort by the numeric build, delete all but the newest N.
+# List Deepscape-<n>.zip, sort by the numeric build, delete all but the newest N, each with its
+# Deepscape-<n>.dSYM.zip (absent for a build released before dSYMs were published, hence the
+# ignored failure).
 # (read loop, not mapfile — macOS ships bash 3.2, which has no mapfile.)
 BUILDS=()
 while IFS= read -r n; do
@@ -140,6 +149,7 @@ if (( total > KEEP )); then
 	for (( i = 0; i < total - KEEP; i++ )); do
 		echo "  deleting Deepscape-${BUILDS[$i]}.zip"
 		rclone deletefile "$REMOTE_DIR/Deepscape-${BUILDS[$i]}.zip"
+		rclone deletefile "$REMOTE_DIR/Deepscape-${BUILDS[$i]}.dSYM.zip" 2>/dev/null || true
 	done
 fi
 
