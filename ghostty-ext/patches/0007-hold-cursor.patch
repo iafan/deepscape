@@ -1,0 +1,42 @@
+diff --git a/src/renderer/generic.zig b/src/renderer/generic.zig
+index 8b44ba1af..19d0456d6 100644
+--- a/src/renderer/generic.zig
++++ b/src/renderer/generic.zig
+@@ -142,6 +142,11 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+         /// True if the window is visible.
+         visible: bool,
+ 
++        /// Deepscape: draw the cursor as if focused, without blinking, while
++        /// the surface is unfocused. Set from the main thread through
++        /// `ghostty_deepscape_surface_set_hold_cursor`, hence atomic.
++        deepscape_hold_cursor: std.atomic.Value(bool) = .init(false),
++
+         /// Flag to indicate that our focus state changed for custom
+         /// shaders to update their state.
+         custom_shader_focused_changed: bool = false,
+@@ -1648,12 +1653,13 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+                 defer self.draw_mutex.unlock(global.io());
+ 
+                 // Build our GPU cells
++                const hold_cursor = self.deepscape_hold_cursor.load(.monotonic);
+                 self.rebuildCells(
+                     critical.preedit,
+                     renderer.cursorStyle(&self.terminal_state, .{
+                         .preedit = critical.preedit != null,
+-                        .focused = self.focused,
+-                        .blink_visible = cursor_blink_visible,
++                        .focused = self.focused or hold_cursor,
++                        .blink_visible = cursor_blink_visible or hold_cursor,
+                     }),
+                     &critical.links,
+                 ) catch |err| {
+@@ -3558,7 +3564,8 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+                 break :cell .{ true, cursor_vp.x - 1 };
+             };
+ 
+-            const alpha: u8 = if (!self.focused) 255 else alpha: {
++            const alpha: u8 = if (!self.focused and
++                !self.deepscape_hold_cursor.load(.monotonic)) 255 else alpha: {
+                 const alpha = 255 * self.config.cursor_opacity;
+                 break :alpha @intFromFloat(@ceil(alpha));
+             };

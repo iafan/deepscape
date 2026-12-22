@@ -30,6 +30,12 @@ GHOSTTY_API const char* ghostty_deepscape_experimental(void);
 // App-wide; off by default.
 GHOSTTY_API void ghostty_deepscape_set_osc8_hover(bool enabled);
 
+// Draw a surface's cursor in its focused shape, without blinking, while the
+// surface is unfocused, instead of the hollow block. Appearance only: programs
+// and input still see the surface as unfocused. Off by default.
+GHOSTTY_API void ghostty_deepscape_surface_set_hold_cursor(ghostty_surface_t,
+                                                           bool hold);
+
 // Every link visible in a surface's viewport, for keyboard hint navigation:
 // OSC 8 hyperlinks (target URI) and matches of the configured `link` regexes
 // (matched text), regardless of modifiers or mouse capture. A regex match

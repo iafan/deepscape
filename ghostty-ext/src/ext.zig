@@ -8,7 +8,8 @@
 //! Stick to Ghostty's public (`pub`) Zig APIs here so the overlay needs as few
 //! patches to upstream as possible. The exceptions are exports backed by a
 //! patch: osc8-hover sets a switch `0003-experimental-osc8-hover.patch` reads,
-//! and program-status sets the callback `0005-program-status.patch` calls.
+//! program-status sets the callback `0005-program-status.patch` calls, and
+//! hold-cursor sets the renderer flag `0007-hold-cursor.patch` adds.
 //! Declarations for every export live in `ghostty-ext/include/ghostty_deepscape.h`.
 
 const std = @import("std");
@@ -63,6 +64,16 @@ export fn ghostty_deepscape_set_osc8_hover(enabled: bool) void {
 /// stops both.
 export fn ghostty_deepscape_set_program_status_cb(cb: ?program_status.Callback) void {
     program_status.setCallback(cb);
+}
+
+/// Draw the surface's cursor as if it were focused, without blinking, while it
+/// is unfocused. Appearance only: focus reporting and input are unaffected.
+export fn ghostty_deepscape_surface_set_hold_cursor(surface: *EmbeddedSurface, hold: bool) void {
+    const core = &surface.core_surface;
+    if (core.renderer.deepscape_hold_cursor.swap(hold, .monotonic) == hold) return;
+    core.refreshCallback() catch |err| {
+        log.err("error redrawing for hold cursor err={}", .{err});
+    };
 }
 
 /// Every link visible in the surface's viewport, with the grid geometry to

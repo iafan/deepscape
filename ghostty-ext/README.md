@@ -26,6 +26,13 @@ checkout stays pristine upstream.
   link (upstream leans on a modifier release for that), and lifts the renderer's modifier
   check for it.
 
+- `ghostty_deepscape_surface_set_hold_cursor` — draw an unfocused surface's cursor in its focused
+  shape, steady, instead of the hollow block. A terminal hidden by a tab switch is unfocused but
+  keeps its last frame on its layer, and that frame is the first thing shown when the tab returns;
+  holding the cursor keeps the outline from flashing before focus lands
+  (`TerminalContainer.viewWillMove`). Appearance only: programs still get their focus reports.
+  Backed by `patches/0007-hold-cursor.patch`, which adds the flag to the renderer.
+
 - `ghostty_deepscape_viewport_links` / `ghostty_deepscape_viewport_links_free` — every link
   visible in a surface's viewport, for Deepscape's keyboard hint navigation: OSC 8 hyperlinks
   (runs of cells sharing a URI, joined across soft wraps) and matches of the configured `link`
@@ -87,10 +94,10 @@ backtick-quoted path at the start of each bullet below and flags changes to it:
 - `src/cli/args.zig` — `cli.args.LineIterator`
 - `src/global.zig` — `global.alloc()`
 - `src/renderer/generic.zig` — patched to underline a hovered OSC 8 link without modifiers
-  (`0003-experimental-osc8-hover.patch`)
+  (`0003-experimental-osc8-hover.patch`) and to hold the focused cursor (`0007-hold-cursor.patch`)
 - `src/renderer/Thread.zig` — patched in `cursorTimerCallback` (`0006-cursor-blink-refocus.patch`)
 - `src/apprt/embedded.zig` — `Surface.core_surface`, `Surface.getContentScale`
-- `src/Surface.zig` — `renderer_state`, `size`,
+- `src/Surface.zig` — `renderer_state`, `size`, `renderer`, `refreshCallback`,
   `config.links`/`link_osc8`; patched in `cursorPosCallback` and `mouseRefreshLinks`, beside
   `linkAtPos` (`0003-experimental-osc8-hover.patch`)
 - `src/terminal/PageList.zig` — viewport `pin`, `getTopLeft`/`getBottomRight`, `pointFromPin`,

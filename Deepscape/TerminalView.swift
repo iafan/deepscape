@@ -426,6 +426,21 @@ final class TerminalContainer: NSView {
     /// The display id last pushed to the renderer, to dedupe redundant `updateDisplayID()` calls.
     private var lastDisplayID: UInt32?
 
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        // AppKit doesn't call `resignFirstResponder` on a view removed from its window, so a
+        // tab switch reports the focus loss here; otherwise the hidden terminal's program goes
+        // on believing it is focused. The layer keeps the hidden terminal's last frame, which is
+        // the first thing shown when the tab returns, so a terminal that had focus holds its
+        // focused cursor rather than flashing the unfocused outline.
+        if newWindow == nil, let surface, let window {
+            if window.isKeyWindow, window.firstResponder === self {
+                ghostty_deepscape_surface_set_hold_cursor(surface, true)
+            }
+            ghostty_surface_set_focus(surface, false)
+        }
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         removeWindowFocusObservers()
@@ -446,6 +461,13 @@ final class TerminalContainer: NSView {
                 self.updateDisplayID()
                 self.applyContentScale()
                 ghostty_surface_draw(surface)
+            }
+            // Focus normally arrives within a few runloop ticks and releases the held cursor
+            // (`becomeFirstResponder`). This covers a terminal that returns without it, which
+            // must show the unfocused outline.
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(100)) { [weak self] in
+                guard let self, let surface = self.surface, self.window != nil else { return }
+                ghostty_deepscape_surface_set_hold_cursor(surface, false)
             }
         }
         if let window {
@@ -481,7 +503,11 @@ final class TerminalContainer: NSView {
 
     override func becomeFirstResponder() -> Bool {
         let result = super.becomeFirstResponder()
-        if let surface { ghostty_surface_set_focus(surface, true) }
+        if let surface {
+            ghostty_surface_set_focus(surface, true)
+            // After the focus, so no frame in between is drawn as unfocused.
+            ghostty_deepscape_surface_set_hold_cursor(surface, false)
+        }
         return result
     }
 
