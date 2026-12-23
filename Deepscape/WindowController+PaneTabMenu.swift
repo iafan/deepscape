@@ -701,9 +701,11 @@ extension WindowController {
     /// index; the menu-driven move passes `nil` to append). Moving into the tab's own group
     /// with a `destIndex` reorders it within that group (no surface re-reference); the
     /// menu never offers the same group, so its append-nil path stays a no-op there.
+    /// Moving a tab into a group nested inside it does nothing (see `Tab.contains`).
     func moveTab(id tabID: UUID, in group: TabGroup, toGroup destGroup: TabGroup,
                  in destination: WindowController, at destIndex: Int? = nil) {
-        guard let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
+        guard let index = group.tabs.firstIndex(where: { $0.id == tabID }),
+              !group.tabs[index].contains(destGroup) else { return }
 
         // Same-group reorder: move the value within the array — the surface stays
         // referenced by the same group throughout, so no GC hazard and no reload.

@@ -163,6 +163,11 @@ struct Tab: Identifiable, Hashable {
     /// media icons, usage indicator — is gathered over this.
     var subtreeTabs: [Tab] { [self] + pane.allGroups.flatMap(\.tabs) }
 
+    /// Whether `group` is nested anywhere inside this tab. Such a group can't take this tab: the
+    /// tab would contain itself, and every walk of the pane tree would recurse until the stack
+    /// overflows.
+    func contains(_ group: TabGroup) -> Bool { pane.allGroups.contains { $0 === group } }
+
     /// A blank "New Tab" — the app chooser, with nothing loaded into it yet. Used to
     /// decide when closing the tab is pointless (it would only be replaced by another).
     var isNewTab: Bool { surface?.app == .new }

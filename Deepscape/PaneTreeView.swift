@@ -723,6 +723,7 @@ struct PaneView: View, ThemeResolvingHost {
                 // Clicking a mic/camera/audio glyph jumps to the surface producing it —
                 // selecting it and every ancestor tab on the path, without raising the window.
                 onNavigateToSurface: { windowController.focusSurfaceInPlace($0) },
+                canDropTab: { TabDragSession.canDrop(tabID: $0, into: group) },
                 onDropTab: { tabID, index in
                     TabDragSession.drop(tabID: tabID, into: group, at: index, in: windowController)
                 },

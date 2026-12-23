@@ -27,6 +27,13 @@ enum TabDragSession {
         return nil
     }
 
+    /// Whether `tabID` can be dropped into `destGroup`: any tab but one that holds the group.
+    static func canDrop(tabID: UUID, into destGroup: TabGroup) -> Bool {
+        guard let (_, sourceGroup) = locate(tabID),
+              let tab = sourceGroup.tabs.first(where: { $0.id == tabID }) else { return false }
+        return !tab.contains(destGroup)
+    }
+
     /// Drop `tabID` into `destGroup` at `index` (a same-group drop reorders; a cross-group
     /// drop moves the live surface). Runs the same referenced-before-removed ordering as the
     /// menu move, so the global-union GC never sees the surface unreferenced.

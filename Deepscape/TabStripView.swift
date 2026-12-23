@@ -55,6 +55,8 @@ struct TabStripView: View {
     /// one at/under that tab actually producing the signal). `nil` leaves the glyphs as plain,
     /// non-interactive indicators.
     var onNavigateToSurface: ((UUID) -> Void)? = nil
+    /// Whether the dragged tab may be dropped onto this strip.
+    var canDropTab: (UUID) -> Bool = { _ in true }
     /// A tab was dropped onto this strip at the given insertion index (drag-and-drop).
     var onDropTab: ((UUID, Int) -> Void)? = nil
     /// Files were dropped onto this strip at the given insertion index — open them as tabs.
@@ -183,6 +185,7 @@ struct TabStripView: View {
                 contentInset: contentInset
             ),
             tabIDs: tabs.map(\.id),
+            canDropTab: canDropTab,
             onDropTab: onDropTab,
             onDropFiles: onDropFiles,
             onDetachTab: onDetachTab,

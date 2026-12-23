@@ -23,6 +23,8 @@ struct DraggableTabBar: View {
     var base: TabBar
     /// Stable tab ids, parallel to `base.items` — the drag payload and drop-index vocabulary.
     var tabIDs: [UUID]
+    /// Whether the dragged tab may be dropped onto this strip; a refused drop does nothing.
+    var canDropTab: (UUID) -> Bool = { _ in true }
     /// A tab was dropped onto this strip at the given insertion index — perform the move.
     var onDropTab: ((UUID, Int) -> Void)?
     /// Files (from Finder, the desktop) were dropped onto this strip at the given insertion
@@ -52,6 +54,7 @@ struct DraggableTabBar: View {
                         axis: base.axis,
                         indicatorColor: NSColor(base.selectionColor),
                         onSelect: base.onSelect,
+                        canDropTab: canDropTab,
                         onDropTab: onDropTab,
                         onDropFiles: onDropFiles,
                         onDetachTab: onDetachTab,
@@ -130,6 +133,7 @@ private struct TabDragArea: NSViewRepresentable {
     /// than read from AppSettings) so this file stays independent of app state.
     var indicatorColor: NSColor
     var onSelect: (Int) -> Void
+    var canDropTab: (UUID) -> Bool
     var onDropTab: (UUID, Int) -> Void
     var onDropFiles: (([URL], Int) -> Void)?
     var onDetachTab: ((UUID, CGRect?) -> Void)?
@@ -153,6 +157,7 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
     private var cutouts: [DragStripCutout] = []
     private var axis: Axis = .horizontal
     private var onSelect: ((Int) -> Void)?
+    private var canDropTab: ((UUID) -> Bool)?
     private var onDropTab: ((UUID, Int) -> Void)?
     private var onDropFiles: (([URL], Int) -> Void)?
     private var onDetachTab: ((UUID, CGRect?) -> Void)?
@@ -195,6 +200,7 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
         axis = config.axis
         indicatorColor = config.indicatorColor
         onSelect = config.onSelect
+        canDropTab = config.canDropTab
         onDropTab = config.onDropTab
         onDropFiles = config.onDropFiles
         onDetachTab = config.onDetachTab
@@ -378,8 +384,8 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
         /// A real reorder / cross-strip move landing at `index` — show the line, perform it.
         case move(index: Int)
         /// Recognized as our tab but the drop wouldn't change anything (dropping it right
-        /// before or after itself in its own strip) — cancel it quietly: no line, no reorder,
-        /// and crucially no detach.
+        /// before or after itself in its own strip) or isn't allowed (`canDropTab`) — cancel it
+        /// quietly: no line, no reorder, and crucially no detach.
         case suppress
         /// Files from outside — open them as new tabs at `index`, where the line shows.
         case openFiles(index: Int)
@@ -398,7 +404,7 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
         if let d = tabIDs.firstIndex(of: dragged), index == d || index == d + 1 {
             return .suppress
         }
-        return .move(index: index)
+        return canDropTab?(dragged) == false ? .suppress : .move(index: index)
     }
 
     /// Map a decision to the operation reported to AppKit. `.suppress` reports `.move` even
