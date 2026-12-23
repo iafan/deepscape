@@ -36,10 +36,11 @@ to Apple's notary service (`--wait`), staples the ticket onto the `.app`, and pa
 with `ditto`.
 It also keeps the archive's dSYMs in `~/.deepscape-release/dsyms/<build>/`, and publishes them
 beside the update zip as `Deepscape-<build>.dSYM.zip` (see Software Updates); to symbolicate a
-hang or crash report from a shipped build, run `node scripts/symbolicate.mjs <report>`. On another
-Mac, unzip that file into a folder and point `DSYM_STORE` at it. The same
-works on `~/.deepscape/exit-trace.log`, where `ExitTrace` records the stack of an unexpected `exit()`
-(e.g. a SwiftUI/AttributeGraph precondition failure, which leaves no crash report).
+hang or crash report from a shipped build, run `node scripts/symbolicate.mjs <report>` (crash
+reports are the `.ips` files in `~/Library/Logs/DiagnosticReports/`). On another Mac, unzip that
+file into a folder and point `DSYM_STORE` at it. The same works on `~/.deepscape/exit-trace.log`,
+where `ExitTrace` records the stack of an unexpected `exit()` (e.g. a SwiftUI/AttributeGraph
+precondition failure, which leaves no crash report).
 
 One-time setup: a "Developer ID Application" certificate in the login keychain, and a
 stored notary profile:
