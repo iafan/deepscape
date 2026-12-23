@@ -63,6 +63,10 @@ enum AppEnvironment {
     /// `session-debug.log` so its trace stays separate from a stable copy's `session.log`.
     static var logFile: URL { perBuildSupportFile("session.log") }
 
+    /// The Unix socket programs control the app through (see `AutomationServer`), present only
+    /// while the `automation.enabled` setting is on.
+    static var automationSocket: URL { perBuildSupportFile("ds.sock") }
+
     /// Call stacks of unexpected exits (see `ExitTrace`), appended across launches.
     static var exitTraceFile: URL { perBuildSupportFile("exit-trace.log") }
 

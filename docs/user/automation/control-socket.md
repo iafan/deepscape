@@ -1,0 +1,171 @@
+# Letting Programs Control Deepscape
+
+A script or a coding agent sometimes needs to rearrange your windows while they’re open: put a test
+run in a tab next to your editor, or gather related tabs into one group. [The `ds` CLI
+tool](ds-cli.md) opens and closes whole workspaces; the control socket lets a program see the
+windows you have and work with single tabs.
+
+A **socket** is a file that two programs on the same Mac can talk through. A program connects to
+Deepscape’s, then sends commands as lines of JSON, and Deepscape answers each one the same way.
+
+## Turning it on
+
+Turn on **Settings → Automation → Let programs control Deepscape** (off by default). The socket
+appears at `~/.deepscape/ds.sock`, and disappears when you turn the setting off, which also
+disconnects every program.
+
+Terminals in Deepscape have the socket’s path in the `DS_SOCKET` environment variable.
+
+## Trying it
+
+In a Deepscape terminal:
+
+1. Connect to the socket:
+
+   ```sh
+   nc -U "$DS_SOCKET"
+   ```
+
+2. Type a command and press **Return**:
+
+   ```json
+   {"cmd": "tree"}
+   ```
+
+3. Deepscape asks whether to allow the program. Click **Allow**.
+4. The reply is one line of JSON describing your windows, groups and tabs.
+
+Press **⌃C** to disconnect.
+
+## Permission
+
+Deepscape asks about a program when it sends its first command. The question names the program and,
+if it runs in a Deepscape terminal, the tab it’s in.
+
+- **Allow** lasts until the program disconnects. The next connection asks again, so a script that
+  sends several commands should keep one connection open.
+- **Don’t Allow** disconnects the program and blocks it until you quit Deepscape or turn the setting
+  off and on.
+
+An allowed program can see the titles and addresses of your tabs, and can run commands, since a
+layout it opens may hold terminals. It can’t see or change anything in a
+[privacy window](../browser/privacy-mode.md).
+
+## Sending commands from a script
+
+This Node.js script opens a page as a new tab in the group you’re working in:
+
+```js
+import { connect } from "node:net";
+import { createInterface } from "node:readline";
+
+const socket = connect(process.env.DS_SOCKET);
+const waiting = new Map();
+let lastId = 0;
+
+createInterface({ input: socket }).on("line", (line) => {
+  const reply = JSON.parse(line);
+  if (reply.id === undefined) return; // a status message, not a reply
+  const { resolve, reject } = waiting.get(reply.id);
+  reply.ok ? resolve(reply.result) : reject(new Error(reply.error.message));
+});
+
+function send(cmd, parameters = {}) {
+  const id = ++lastId;
+  socket.write(JSON.stringify({ id, cmd, ...parameters }) + "\n");
+  return new Promise((resolve, reject) => waiting.set(id, { resolve, reject }));
+}
+
+const { windows } = await send("tree");
+const front = windows.find((w) => w.frontmost);
+await send("open-layout", {
+  group: front.activeGroup,
+  layout: { type: "surface", kind: "browser", currentUrl: "https://example.com" },
+});
+socket.end();
+```
+
+## Messages
+
+Each message is a JSON object on a line of its own.
+
+| Message | Form |
+|---|---|
+| Command | `{"id": 1, "cmd": "select-tab", "tab": "…"}` — a command’s parameters sit beside `cmd` |
+| Reply | `{"id": 1, "ok": true, "result": {…}}` |
+| Failure | `{"id": 1, "ok": false, "error": {"code": "not-found", "message": "…"}}` |
+| Waiting for you | `{"status": "waiting-for-approval"}`, sent once while Deepscape asks for permission |
+
+`id` is any value you choose; the reply repeats it.
+
+## Commands
+
+| Command | Parameters | What it does |
+|---|---|---|
+| `tree` | — | Lists your windows and everything in them |
+| `open-layout` | `layout`, `group`, `baseDir` | Opens a layout as new windows, or as a new tab in `group` |
+| `select-tab` | `tab` | Shows a tab, selecting the tabs around it too |
+| `move-tab` | `tab`, `group`, `index` | Moves a tab to another group, or to another place in its own |
+| `close-window` | `window` | Closes a window |
+
+Windows, groups and tabs are named by the ids in the `tree` reply. A group’s or tab’s id changes when
+Deepscape restarts.
+
+### `tree`
+
+The result holds `windows`, each with:
+
+| Field | Meaning |
+|---|---|
+| `id`, `title` | The window’s id and title |
+| `frontmost` | Whether it’s the front window |
+| `activeGroup` | The id of the group you’re working in |
+| `content` | What the window shows: one of the items below |
+
+| Item | Fields |
+|---|---|
+| `"type": "group"` | `id`, and `tabs`: each with `id`, `title`, `selected` and its own `content` |
+| `"type": "split"` | `orientation` (`horizontal` or `vertical`) and `children` |
+| `"type": "surface"` | `kind` (`browser`, `terminal`, `app`, `new` or `detached`), a browser’s `url`, an app’s `app` name |
+
+Privacy windows are left out. A privacy tab in a regular window is listed as `{"private": true}`.
+
+### `open-layout`
+
+- `layout` — a window or tab layout, in the [Session / layout config file
+  format](../technical/config-file-format.md). **Layout → Current Tab → Copy** and **Layout → Window
+  → Copy** give you one to start from.
+- `group` — optional: the group to add the layout to, as one new tab at the end. Without it, the
+  layout opens as new windows.
+- `baseDir` — optional: the folder that relative paths in the layout start from. The default is your
+  home folder.
+
+The result holds the new `tab`’s id, or the ids of the new `windows`.
+
+### `select-tab`
+
+`tab` is the tab to show. Its window stays where it is, even behind others.
+
+### `move-tab`
+
+- `tab` — the tab to move, with everything inside it.
+- `group` — the group to move it to. It can be in another window, but not inside the tab itself.
+- `index` — optional: which gap between the group’s tabs to put it in, where 0 is before the first
+  tab. The default is after the last.
+
+The result holds the `group` and the tab’s `index` in it.
+
+### `close-window`
+
+`window` is the window to close. This works like the window’s close button, so Deepscape may ask you
+first. The result’s `status` says what happened:
+
+| `status` | Meaning |
+|---|---|
+| `closed` | The window closed |
+| `asking` | Deepscape is asking you whether to close its tabs |
+| `cleared` | The tabs closed, and the window stayed open on a New Tab |
+
+A window holding a privacy tab can’t be closed this way.
+
+Next: [Apps (Plugins)](../apps/README.md)

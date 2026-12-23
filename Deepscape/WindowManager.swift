@@ -8,7 +8,7 @@ import SwiftUI
 class WindowManager {
     static let shared = WindowManager()
 
-    private var windows: [NSWindow] = []
+    private(set) var windows: [NSWindow] = []
     /// The screen of the Deepscape window that most recently became key: where a window opens
     /// when none of its remembered displays is connected.
     private(set) var lastActiveScreen: NSScreen?

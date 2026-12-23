@@ -14,7 +14,7 @@ docs/webapi/                   developer reference (plugin apps, web APIs) the u
 docs/toc.txt                   reading order of every page in user/ and webapi/
 ```
 
-Sections: `layouts`, `look`, `browser`, `terminal`, `apps`, `storage`, `technical`.
+Sections: `layouts`, `look`, `browser`, `terminal`, `automation`, `apps`, `storage`, `technical`.
 
 - A section's overview is its `README.md`, so GitHub shows it when the folder is opened.
 - The top `docs/user/README.md` lists only sections, each with a one-line description. The pages of

@@ -20,6 +20,7 @@ keep your setup in a dotfiles repository, or look into a problem.
 | `~/.deepscape/session.json` | The open windows, restored at the next launch (see [Session file](session-file.md)) |
 | `~/.deepscape/data.db3` | Address bar history and per-site decisions (see [Browser history and permissions](history-and-permissions.md)) |
 | `~/.deepscape/session.log` | A log of what the app did since it launched (see [Session log](session-log.md)) |
+| `~/.deepscape/ds.sock` | The control socket, there only while its setting is on (see [Letting programs control Deepscape](../automation/control-socket.md)) |
 | `~/.deepscape/keyboard.json` | Your leader keymap, if you’ve replaced the built-in one |
 | `~/.deepscape/adblock-rules/` | Filter lists for ad blocking |
 | `~/.deepscape/apps/` | Installed plugin apps |
@@ -34,8 +35,8 @@ last downloaded update in `~/Library/Caches/`.
 ## Two copies side by side
 
 A development build of Deepscape shares `~/.deepscape/` with a regular copy but keeps its own
-settings, session, database and log, named with a `-debug` suffix (`settings-debug.json`,
-`session-debug.json`, `data-debug.db3`, `session-debug.log`). The keymap, filter lists, apps and
-wallpaper packs are shared.
+settings, session, database, log and control socket, named with a `-debug` suffix
+(`settings-debug.json`, `session-debug.json`, `data-debug.db3`, `session-debug.log`,
+`ds-debug.sock`). The keymap, filter lists, apps and wallpaper packs are shared.
 
 Next: [Configuration File](configuration-file.md)

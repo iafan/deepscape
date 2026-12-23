@@ -31,5 +31,6 @@ saved in your macOS keychain, except in privacy windows.
 | **Camera and microphone** | Allowed for every site. macOS asks once whether Deepscape may use them |
 | **Files** | A site can read a file only after you pick it in an open panel, and write one only after you pick it in a save panel or confirm editing it |
 | **Opening other apps** | Asked every time, never remembered |
+| **Controlling Deepscape** | Each program asks every time it connects; never remembered (see [Letting programs control Deepscape](../automation/control-socket.md)) |
 
 Next: [Session Log](session-log.md)

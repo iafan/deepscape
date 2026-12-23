@@ -29,7 +29,9 @@ user/README.md
     user/terminal/pinned-tabs.md
     user/terminal/configuration.md
     user/terminal/keyboard-shortcuts.md
-    user/terminal/ds-cli.md
+  user/automation/README.md
+    user/automation/ds-cli.md
+    user/automation/control-socket.md
   user/apps/README.md
     user/apps/theme-and-ui.md
     user/apps/browser-extensions.md

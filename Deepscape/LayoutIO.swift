@@ -50,7 +50,7 @@ extension WindowController {
     func importWindowLayout() {
         presentOpenPanel { [weak self] data, baseDir in
             guard let self, let windows = LayoutFile.decode(from: data, baseDir: baseDir)?.asWindows else { return }
-            self.openAsNewWindows(windows)
+            Self.openAsNewWindows(windows)
         }
     }
 
@@ -84,17 +84,20 @@ extension WindowController {
     func pasteWindowLayout() {
         guard let data = readLayoutFromPasteboard(),
               let windows = LayoutFile.decode(from: data, baseDir: NSHomeDirectory())?.asWindows else { return }
-        openAsNewWindows(windows)
+        Self.openAsNewWindows(windows)
     }
 
     /// Open each window as a copy: its id is dropped, so a layout copied from an open window
-    /// duplicates it instead of updating it in place.
-    private func openAsNewWindows(_ windows: [WindowConfig]) {
-        for var config in windows {
+    /// duplicates it instead of updating it in place. Returns the new windows' controllers.
+    @discardableResult
+    static func openAsNewWindows(_ windows: [WindowConfig]) -> [WindowController] {
+        let opened = windows.map { config -> NSWindow in
+            var config = config
             config.id = nil
-            WindowManager.shared.createWindow(config: config)
+            return WindowManager.shared.createWindow(config: config)
         }
         NSApp.activate(ignoringOtherApps: true)
+        return opened.compactMap { window in allControllers.first { $0.window === window } }
     }
 
     /// Copy the current (selected) tab's content to the clipboard as JSON.

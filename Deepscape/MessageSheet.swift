@@ -53,6 +53,9 @@ struct MessageSheet: View {
     /// A nil cancel title hides the cancel button, giving a one-button acknowledgement
     /// (window.alert, "up to date", an error notice).
     let cancelTitle: String?
+    /// Whether Return presses the confirm button. Off for a question that can come up while the
+    /// user is typing elsewhere, where a stray Return would answer it.
+    let returnConfirms: Bool
     let onConfirm: (String) -> Void
     let onCancel: () -> Void
 
@@ -61,6 +64,7 @@ struct MessageSheet: View {
 
     init(title: String, message: String? = nil, detail: String? = nil, kind: Kind = .normal,
          promptDefault: String? = nil, confirmTitle: String = "OK", cancelTitle: String? = nil,
+         returnConfirms: Bool = true,
          onConfirm: @escaping (String) -> Void = { _ in }, onCancel: @escaping () -> Void = {}) {
         self.title = title
         self.message = message
@@ -69,6 +73,7 @@ struct MessageSheet: View {
         self.promptDefault = promptDefault
         self.confirmTitle = confirmTitle
         self.cancelTitle = cancelTitle
+        self.returnConfirms = returnConfirms
         self.onConfirm = onConfirm
         self.onCancel = onCancel
         _fieldText = State(initialValue: promptDefault ?? "")
@@ -110,7 +115,9 @@ struct MessageSheet: View {
                 if let cancelTitle {
                     DialogButton(title: cancelTitle) { onCancel() }
                 }
-                DialogButton(title: confirmTitle, isDefault: true) { onConfirm(fieldText) }
+                DialogButton(title: confirmTitle, isDefault: true, respondsToReturn: returnConfirms) {
+                    onConfirm(fieldText)
+                }
                     // Recolor the prominent confirm button by severity: orange for a warning
                     // (destructive) action, red for an error. Normal keeps the system accent.
                     .tint(kind.buttonTint)
@@ -154,13 +161,15 @@ struct MessageSheet: View {
 struct DialogButton: View {
     let title: String
     var isDefault: Bool = false
+    /// Whether Return presses a default button (see `MessageSheet.returnConfirms`).
+    var respondsToReturn: Bool = true
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Text(title).frame(minWidth: 58)
         }
-        .keyboardShortcut(isDefault ? .defaultAction : .cancelAction)
+        .keyboardShortcut(isDefault ? (respondsToReturn ? .defaultAction : nil) : .cancelAction)
         .buttonBorderShape(.capsule)
         .controlSize(.large)
         .modifier(ProminentIf(isDefault))

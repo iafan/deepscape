@@ -86,12 +86,13 @@ final class ProcessMonitorSampler: ProcessMonitorViewModel {
         let elapsed = prevSampleAt.map { now.timeIntervalSince($0) } ?? 0
         let pids = Self.groupPIDs()
         // Where every surface sits: its window title, then the tab titles down to it.
-        let locations = Self.surfaceLocations()
+        let locations = TerminalPaneProcesses.surfaceLocations()
         // WebContent PIDs mapped to the live tab titles they render (main thread only).
         let tabTitles = Self.webTabTitles(locations: locations)
         // Parent of every live process, and each terminal pane's root process -> its path.
-        let parents = Self.parentPIDs()
-        let paneNames = Self.terminalPaneNames(locations: locations, parents: parents)
+        let parents = ProcessTree.parents()
+        let paneNames = TerminalPaneProcesses.surfaces(parents: parents)
+            .compactMapValues { locations[$0]?.joined(separator: " → ") }
         var nextCPU: [pid_t: UInt64] = [:]
 
         func sample(_ pid: pid_t, isMain: Bool) -> ProcessSample? {
@@ -115,7 +116,7 @@ final class ProcessMonitorSampler: ProcessMonitorViewModel {
                 name = titles.count == 1 ? titles[0] : "\(titles[0]) (+\(titles.count - 1))"
                 icon = "macwindow"
             } else if !isMain,
-                      let pane = Self.paneRoot(of: pid, parents: parents).flatMap({ paneNames[$0] }) {
+                      let pane = TerminalPaneProcesses.root(of: pid, parents: parents).flatMap({ paneNames[$0] }) {
                 // Everything in a terminal pane — its login, shell, and whatever they start —
                 // is named after the pane, with the program in brackets to tell them apart.
                 // A descendant that detached from the terminal (e.g. an MCP server a CLI
@@ -189,73 +190,8 @@ final class ProcessMonitorSampler: ProcessMonitorViewModel {
         return map
     }
 
-    /// Every live surface's location, keyed by surface id: its window's title, then the
-    /// display title of each tab on the way down to it (see `PaneNode.tabPaths`), e.g.
-    /// `["Deepscape", "Group", "Terminal"]`. Labels mirror the Layout Tree window's window
-    /// and tab rows. Built in one pass per refresh and shared by the web/plugin and terminal
-    /// naming, so both agree on what a tab is called.
-    private static func surfaceLocations() -> [UUID: [String]] {
-        var map: [UUID: [String]] = [:]
-        for controller in WindowController.allControllers {
-            let window = controller.window?.title ?? "Window"
-            for (surfaceID, tabs) in controller.rootPane.tabPaths {
-                map[surfaceID] = [window] + tabs.map(\.displayTitle)
-            }
-        }
-        return map
-    }
-
-    /// Each live terminal pane's path, keyed by the pane's root process — the one Deepscape
-    /// started for it (its `login`), found by walking up from libghostty's foreground pid —
-    /// e.g. `Deepscape → Group → Terminal`.
-    private static func terminalPaneNames(locations: [UUID: [String]],
-                                          parents: [pid_t: pid_t]) -> [pid_t: String] {
-        var map: [pid_t: String] = [:]
-        for (surfaceID, location) in locations {
-            guard let container = SurfaceRegistry.shared.terminal(for: surfaceID),
-                  let foreground = container.foregroundPID,
-                  let root = paneRoot(of: foreground, parents: parents) else { continue }
-            map[root] = location.joined(separator: " → ")
-        }
-        return map
-    }
-
-    /// The ancestor of `pid` (or `pid` itself) whose parent is the app — the process
-    /// libghostty spawned for a pane. nil if `pid` doesn't descend from the app.
-    private static func paneRoot(of pid: pid_t, parents: [pid_t: pid_t]) -> pid_t? {
-        var current = pid
-        while let parent = parents[current], parent > 1 {
-            if parent == appPID { return current }
-            current = parent
-        }
-        return nil
-    }
-
-    /// Every live process's parent pid, from one `sysctl(KERN_PROC_ALL)` snapshot. Answers
-    /// for any process, including root-owned ones like a pane's `login`.
-    private static func parentPIDs() -> [pid_t: pid_t] {
-        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_ALL, 0]
-        var size = 0
-        guard sysctl(&mib, 4, nil, &size, nil, 0) == 0, size > 0 else { return [:] }
-        // Headroom for processes started between the size query and the read.
-        size += size / 8
-        var procs = [kinfo_proc](repeating: kinfo_proc(),
-                                 count: size / MemoryLayout<kinfo_proc>.stride)
-        guard sysctl(&mib, 4, &procs, &size, nil, 0) == 0 else { return [:] }
-        let count = size / MemoryLayout<kinfo_proc>.stride
-        var map: [pid_t: pid_t] = [:]
-        map.reserveCapacity(count)
-        for proc in procs.prefix(count) {
-            map[proc.kp_proc.p_pid] = proc.kp_eproc.e_ppid
-        }
-        return map
-    }
-
     private static func displayName(_ pid: pid_t) -> String {
-        // PROC_PIDPATHINFO_MAXSIZE (4 * MAXPATHLEN) isn't surfaced to Swift; use its value.
-        var buf = [CChar](repeating: 0, count: 4 * 1024)
-        let len = proc_pidpath(pid, &buf, UInt32(buf.count))
-        let last = len > 0 ? (String(cString: buf) as NSString).lastPathComponent : ""
+        let last = ProcessTree.executablePath(of: pid).map { ($0 as NSString).lastPathComponent } ?? ""
         switch last {
         case "com.apple.WebKit.WebContent": return "WebKit · Web Content"
         case "com.apple.WebKit.Networking": return "WebKit · Networking"

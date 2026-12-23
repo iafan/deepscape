@@ -33,6 +33,11 @@
     }
     if (!values[userAgentKey]) delete values[userAgentKey];
   }
+  // The automation socket's name depends on the build, so its description has a placeholder.
+  const socket = bridge ? await bridge.getAutomationSocket().catch(() => '') : '';
+  const automation = schema.flatMap((group) => group.settings).find((s) => s.key === 'automation.enabled');
+  automation.description = automation.description
+    .replace('{{automationSocket}}', socket || '~/.deepscape/ds.sock');
   dsRenderSettings(document.getElementById('settings'), schema, {
     values,
     search: true,

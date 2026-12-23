@@ -45,6 +45,15 @@ views send when no custom user agent is set.
 const ua = await window.deepscape.getDefaultUserAgent();
 ```
 
+### `getAutomationSocket()` → `Promise<string>`
+
+Resolves with the path of this build’s [control socket](../user/automation/control-socket.md), with
+the home folder shortened to `~`. The socket exists only while its setting is on.
+
+```js
+const path = await window.deepscape.getAutomationSocket();
+```
+
 ### `setSettingValue(key, value)` → `Promise<any>`
 
 Writes a settings key and resolves with the value that was set. The change is

@@ -34,6 +34,11 @@ class DeepscapeBridge: NSObject, WKScriptMessageHandlerWithReply {
                             { action: 'getDefaultUserAgent' }
                         );
                     },
+                    getAutomationSocket() {
+                        return window.webkit.messageHandlers.deepscape.postMessage(
+                            { action: 'getAutomationSocket' }
+                        );
+                    },
                     setSettingValue(key, value) {
                         return window.webkit.messageHandlers.deepscape.postMessage(
                             { action: 'setSettingValue', key: key, value: value }
@@ -92,6 +97,9 @@ class DeepscapeBridge: NSObject, WKScriptMessageHandlerWithReply {
 
         case "getDefaultUserAgent":
             replyHandler(UserAgent.automatic, nil)
+
+        case "getAutomationSocket":
+            replyHandler((AppEnvironment.automationSocket.path as NSString).abbreviatingWithTildeInPath, nil)
 
         case "setSettingValue":
             guard let key = body["key"] as? String else {

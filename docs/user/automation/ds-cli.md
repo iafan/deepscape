@@ -69,4 +69,4 @@ The same copy-specific `ds` is what Deepscape’s terminals put in the `BROWSER`
 variable, so a command-line tool that opens a web page opens it as a tab in the Deepscape you’re
 working in. A `BROWSER` you set yourself takes precedence.
 
-Next: [Apps (Plugins)](../apps/README.md)
+Next: [Letting Programs Control Deepscape](control-socket.md)

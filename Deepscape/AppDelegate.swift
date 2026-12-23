@@ -67,6 +67,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         MainThreadWatchdog.shared.start()
         MemoryGuard.shared.start()
         TabUsageTracker.shared.start()
+        AutomationServer.shared.settingsDidChange()
 
         // Register Apple Event handler for warm-start URL events
         NSAppleEventManager.shared().setEventHandler(
@@ -140,6 +141,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         SessionManager.shared.prepareForTermination()
         // Flush any unsaved URL-history changes before we exit.
         URLHistoryStore.shared.prepareForTermination()
+        AutomationServer.shared.stop()
     }
 
     // Cold start — URL arrives before applicationDidFinishLaunching completes

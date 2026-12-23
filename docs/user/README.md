@@ -11,7 +11,9 @@ terminal or a plugin app, and tabs can be split, nested and arranged across all 
 - [Working in a browser](browser/README.md) — WebKit-based browser tabs: pinned tabs, privacy
   mode, built-in ad blocking and keyboard-driven navigation.
 - [Working in the terminal emulator](terminal/README.md) — native terminals built on Ghostty’s
-  engine, with shell integration, pinned commands and the `ds` command-line tool.
+  engine, with shell integration and pinned commands.
+- [Automation](automation/README.md) — the `ds` command-line tool, and letting scripts and agents
+  work with your open windows and tabs.
 - [Apps (plugins)](apps/README.md) — tabs served by small local programs, such as previews, file
   browsers and wallpapers, and how to build your own.
 - [Stored session and settings](storage/README.md) — everything Deepscape keeps on disk, and how

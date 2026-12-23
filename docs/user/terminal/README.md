@@ -12,8 +12,9 @@ navigation and resizing](../layouts/keyboard-navigation.md).
 A new terminal runs your login shell. Where it starts depends on its window:
 
 - A window opened from a project’s workspace config (with `ds open`, see [The `ds` CLI
-  tool](ds-cli.md)) belongs to that **project**. Its terminals start in the project folder and get a
-  few variables describing the project (see [Environment variables](#environment-variables)).
+  tool](../automation/ds-cli.md)) belongs to that **project**. Its terminals start in the project
+  folder and get a few variables describing the project (see [Environment
+  variables](#environment-variables)).
 - Any other window’s terminals start in your home folder.
 
 ## In this section
@@ -22,8 +23,6 @@ A new terminal runs your login shell. Where it starts depends on its window:
   run on demand.
 - [Configuration options](configuration.md) — where terminal settings live.
 - [Keyboard shortcuts](keyboard-shortcuts.md) — terminal shortcuts and Option as Alt.
-- [The `ds` CLI tool](ds-cli.md) — opening workspaces and links from the command line, and which
-  Deepscape it talks to.
 
 ## Shell integration
 
@@ -40,7 +39,7 @@ nothing to add to your shell’s startup files. These features depend on it:
 - **The cursor turns into a bar at the prompt** when **Settings → Terminal → Cursor shape** is
   **Auto**.
 - **⌘↑ and ⌘↓ jump between prompts** in the scrollback.
-- **Deepscape’s own `ds` command comes first on your `PATH`** (see [The `ds` CLI tool](ds-cli.md)).
+- **Deepscape’s own `ds` command comes first on your `PATH`** (see [The `ds` CLI tool](../automation/ds-cli.md)).
 
 Other shells, and commands that aren’t shells, work normally without these.
 
@@ -94,11 +93,12 @@ running a command behaves as described in [Pinned tabs with pre-configured comma
 
 ## Environment variables
 
-Every terminal gets two variables from Deepscape:
+Every terminal gets three variables from Deepscape:
 
 | Variable | Value |
 |---|---|
 | `TERM_HOST` | `Deepscape`, so scripts can tell where they run |
+| `DS_SOCKET` | The path of Deepscape’s control socket (see [Letting programs control Deepscape](../automation/control-socket.md)). It’s set even while the socket is off |
 | `BROWSER` | Deepscape’s `ds` command, so programs that open web pages through `BROWSER` (such as `gh`) open them as Deepscape tabs. A `BROWSER` you set yourself takes precedence |
 
 A terminal in a project window also gets three variables describing the project:

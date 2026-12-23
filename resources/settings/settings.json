@@ -1819,6 +1819,18 @@
     ]
   },
   {
+    "name": "Automation",
+    "settings": [
+      {
+        "key": "automation.enabled",
+        "name": "Let programs control Deepscape",
+        "description": "Allow programs to interact with Deepscape through the <code>{{automationSocket}}</code> socket: see your windows and tabs, and open, move and close them. Deepscape asks for your permission each time a program connects.",
+        "control": "toggle",
+        "default": false
+      }
+    ]
+  },
+  {
     "name": "Debug",
     "settings": [
       {

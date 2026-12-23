@@ -388,6 +388,8 @@ class TabViewStore {
     private static func terminalEnvVars(projectDir: String?) -> [(key: String, value: String)] {
         var vars: [(key: String, value: String)] = [
             (key: "TERM_HOST", value: "Deepscape"),
+            // Set whether or not automation is on: a running shell couldn't pick it up later.
+            (key: "DS_SOCKET", value: AppEnvironment.automationSocket.path),
         ]
         // A program that opens a web link through BROWSER (gh, git web--browse, Python's
         // webbrowser, …) gets this build's own `ds`, which opens it as a tab here — rather than

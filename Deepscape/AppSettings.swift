@@ -57,6 +57,7 @@ class AppSettings {
     let suspendUnderPressure = Setting(key: "memory.suspendUnderPressure")
     let tabMemoryLimitEnabled = Setting(key: "memory.tabLimitEnabled")
     let tabMemoryLimitGB = Setting(key: "memory.tabLimitGB")
+    let automationEnabled = Setting(key: "automation.enabled")
 
     // MARK: - Helpers
 
@@ -178,6 +179,7 @@ class AppSettings {
                 // Reflect a notifications-enabled toggle into the "Allow Notifications…" menu item.
                 SystemNotificationForwarder.shared.refreshAuthorization()
                 TabUsageTracker.shared.settingsDidChange()
+                AutomationServer.shared.settingsDidChange()
                 for wc in WindowController.allControllers {
                     wc.objectWillChange.send()
                 }
