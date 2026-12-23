@@ -87,8 +87,11 @@ try {
   // -Dstrip=false keeps DWARF in the static library (`fast` strips by default), so the
   // Deepscape dSYM that release.sh archives resolves Ghostty's frames in hang reports instead
   // of only its nearest exported ghostty_* symbol. The shipped binary is stripped either way.
-  run("zig", ["build", "-Doptimize=fast", "-Dstrip=false", "-Demit-xcframework=true",
-    "-Demit-macos-app=false", "-Dxcframework-target=native"]);
+  // -Dsentry=false leaves out Ghostty's crash handler (on by default for macOS). It catches
+  // crashes of the whole host process, and a stack overflow in Deepscape left only its empty
+  // dump and no macOS crash report.
+  run("zig", ["build", "-Doptimize=fast", "-Dstrip=false", "-Dsentry=false",
+    "-Demit-xcframework=true", "-Demit-macos-app=false", "-Dxcframework-target=native"]);
 } finally {
   restoreUpstream();
 }
