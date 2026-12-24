@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+
+	"github.com/iafan/deepscape-pluginkit"
 )
 
 // settings is what the app remembers for all drawings.
@@ -46,5 +48,5 @@ func (s *settingsStore) save(changed settings) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return writeFile(s.path, append(data, '\n'), 0o600)
+	return pluginkit.WriteFile(s.path, append(data, '\n'), 0o600)
 }

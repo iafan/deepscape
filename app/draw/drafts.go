@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+
+	"github.com/iafan/deepscape-pluginkit"
 )
 
 // draft is what the app keeps of a tab beyond its file: the view, and the
@@ -75,5 +77,5 @@ func (d *draftStore) save(id string, changed draft) error {
 	if err != nil {
 		return err
 	}
-	return writeFile(d.path(id), data, 0o600)
+	return pluginkit.WriteFile(d.path(id), data, 0o600)
 }

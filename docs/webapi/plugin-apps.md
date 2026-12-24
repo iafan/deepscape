@@ -92,7 +92,8 @@ The app tracks its own active sessions. When the last session is closed, it prin
 
 Deepscape pipes stdin to managed apps and uses it to send structured events (see **Stdin Events** below). When stdin reaches EOF (meaning Deepscape exited, including via `kill -9`), the app must shut down promptly. This ensures no orphan processes are left behind.
 
-The app should handle `SIGTERM` gracefully.
+The app should handle `SIGTERM` gracefully, saving what it hasn't: Deepscape sends it to stop an idle app, and to
+replace a rebuilt one while its tabs are open. In Go, `pluginkit.Hooks.OnExit` runs in both cases and at EOF.
 
 ### Stdout Events
 

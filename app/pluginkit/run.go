@@ -10,7 +10,10 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"sync"
+	"syscall"
 	"time"
 )
 
@@ -24,15 +27,17 @@ type Hooks struct {
 	// OnHostEvent runs for each Deepscape event of a type the app's manifest
 	// lists in `events` (the stdin `host` event).
 	OnHostEvent func(HostEvent)
-	// OnExit runs once Deepscape has gone, before the HTTP server shuts down,
-	// to release what the app holds beyond its sessions (e.g. file watchers).
+	// OnExit runs once, before the app exits: when Deepscape has gone, and when it
+	// stops the app while it runs on itself, as it does to replace a rebuilt one with
+	// tabs open. The app saves what it hasn't, and releases what it holds beyond its
+	// sessions (e.g. file watchers).
 	OnExit func()
 }
 
 // Run serves an app for its whole life and never returns: it takes the
 // `--port`/`--token` launch flags, builds the app with `setup(token)`, serves
 // its handler on the port, reports "ready", dispatches stdin events to its
-// hooks, and exits when stdin reaches EOF.
+// hooks, and exits when stdin reaches EOF or on SIGTERM.
 func Run(setup func(token string) (http.Handler, Hooks)) {
 	port := flag.Int("port", 0, "port to listen on")
 	token := flag.String("token", "", "security token")
@@ -58,14 +63,29 @@ func Run(setup func(token string) (http.Handler, Hooks)) {
 			os.Exit(1)
 		}
 	}()
+
+	// Stopping can come both ways at once, as Deepscape quits; the second waits
+	// for the first to finish.
+	onExit := sync.OnceFunc(func() {
+		if hooks.OnExit != nil {
+			hooks.OnExit()
+		}
+	})
+	terminated := make(chan os.Signal, 1)
+	signal.Notify(terminated, syscall.SIGTERM)
+	go func() {
+		<-terminated
+		onExit()
+		// Without waiting for requests in progress: Deepscape has moved on from
+		// this instance.
+		os.Exit(0)
+	}()
 	Status("ready")
 
 	readEvents(hooks)
 
 	// EOF: Deepscape exited (even via kill -9), so don't linger as an orphan.
-	if hooks.OnExit != nil {
-		hooks.OnExit()
-	}
+	onExit()
 	srv.Shutdown(context.Background())
 	os.Exit(0)
 }

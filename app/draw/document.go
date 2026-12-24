@@ -131,7 +131,7 @@ func (d *document) moveTo(path string, u update) error {
 	defer d.mu.Unlock()
 	// Whatever the file holds is replaced: the user agreed to it in the save dialog.
 	data := []byte(*u.SVG)
-	if err := writeFile(path, data, 0o644); err != nil {
+	if err := pluginkit.WriteFile(path, data, 0o644); err != nil {
 		return err
 	}
 	d.quiet = true
@@ -183,7 +183,7 @@ func (d *document) save() {
 		return
 	}
 	if err == nil && onDisk != written {
-		err = writeFile(d.draft.File, data, 0o644)
+		err = pluginkit.WriteFile(d.draft.File, data, 0o644)
 	}
 	if err != nil {
 		d.tell(pageMessage{Type: "saveFailed", Error: err.Error()})

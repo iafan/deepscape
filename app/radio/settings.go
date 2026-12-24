@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+
+	"github.com/iafan/deepscape-pluginkit"
 )
 
 // radioSettings is what the Settings window edits, saved as settings.json beside the
@@ -70,8 +72,6 @@ func (s *settingsStore) load() (radioSettings, error) {
 	return saved, nil
 }
 
-// save writes the settings through a temporary file, so a crash mid-write can't leave
-// settings.json half written.
 func (s *settingsStore) save(settings radioSettings) error {
 	data, err := json.MarshalIndent(settings, "", "    ")
 	if err != nil {
@@ -79,11 +79,7 @@ func (s *settingsStore) save(settings radioSettings) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, append(data, '\n'), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.path)
+	return pluginkit.WriteFile(s.path, append(data, '\n'), 0o644)
 }
 
 // resetStations brings back the built-in stations, keeping the other settings. With nothing
