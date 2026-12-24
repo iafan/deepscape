@@ -31,7 +31,13 @@ export class NoteEditor implements DocumentEditor<PmNode> {
   }
 
   text() {
-    return this.editor.getMarkdown()
+    // TipTap keeps an empty paragraph after a closing list or code block, for the cursor to go
+    // to. In Markdown it would be a line with `&nbsp;`, so blank paragraphs at the end are left out.
+    const { doc } = this.editor.state
+    let end = doc.childCount
+    while (end > 0 && isBlankParagraph(doc.child(end - 1))) end--
+    const content = doc.content.toJSON()?.slice(0, end) ?? []
+    return this.editor.markdown!.serialize({ type: 'doc', content })
   }
 
   parse(text: string): PmNode {
@@ -63,4 +69,8 @@ export class NoteEditor implements DocumentEditor<PmNode> {
     if (!tr.doc.eq(note)) tr = state.tr.replaceWith(0, state.doc.content.size, note.content)
     view.dispatch(closeHistory(tr))
   }
+}
+
+function isBlankParagraph(node: PmNode) {
+  return node.type.name === 'paragraph' && node.childCount === 0
 }
