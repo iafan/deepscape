@@ -30,6 +30,7 @@ struct FindBar: View {
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
                 .focused($isFocused)
+                .singleLineInput($query)
                 .onSubmit {
                     let shift = NSApp.currentEvent?.modifierFlags.contains(.shift) == true
                     onCommit(reverseControls ? !shift : shift)

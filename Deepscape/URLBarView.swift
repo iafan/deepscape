@@ -130,7 +130,7 @@ struct URLBarView: View {
 
             TextField("Search or enter URL", text: textBinding)
                 .textFieldStyle(.plain)
-                .lineLimit(1)
+                .singleLineInput(textBinding, keeping: .firstLine)
                 .font(.system(size: 13, weight: .light))
                 .foregroundStyle(theme.fg.opacity(0.8))
                 .padding(.horizontal, 12)

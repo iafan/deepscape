@@ -97,16 +97,10 @@ final class AddressFieldModel: ObservableObject {
 
     // MARK: - Editing
 
-    /// The user changed the field's text. A pasted multi-line value collapses to its first
-    /// non-empty line, so a URL wrapped in whitespace/newlines lands clean. Any edit — including
-    /// one to a previewed suggestion's URL — makes the text the query, so there's no typed text
-    /// to go back to, and the highlight is dropped so Return submits what was edited.
-    func userEdited(_ newValue: String) {
-        let value = newValue.contains(where: \.isNewline)
-            ? newValue.split(whereSeparator: \.isNewline).lazy
-                .map { $0.trimmingCharacters(in: .whitespaces) }
-                .first { !$0.isEmpty } ?? ""
-            : newValue
+    /// The user changed the field's text. Any edit — including one to a previewed suggestion's
+    /// URL — makes the text the query, so there's no typed text to go back to, and the highlight
+    /// is dropped so Return submits what was edited.
+    func userEdited(_ value: String) {
         guard value != text else { return }
         editedText = value
         typedText = nil

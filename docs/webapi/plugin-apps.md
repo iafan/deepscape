@@ -50,7 +50,7 @@ Each entry in `properties` declares one argument a user can edit from a tab's **
 |---------------|----------|-------------|
 | `key`         | string   | The `args` key this property reads and writes. |
 | `label`       | string   | Field label; defaults to `key`. |
-| `type`        | string   | `string` (default), `file`, `folder`, `bool`, `number`, `enum`, `time`, `rgbColor`, `rgbaColor`, or `font`. |
+| `type`        | string   | `string` (the default, a single line of text), `file`, `folder`, `bool`, `number`, `enum`, `time`, `rgbColor`, `rgbaColor`, or `font`. |
 | `default`     | string   | Seed value when the tab has no value for `key` yet. |
 | `placeholder` | string   | Placeholder shown while the field is empty. |
 | `options`     | object[] | Choices for an `enum` field, each `{ "value": …, "label": … }`: the stored value and the text shown for it. Omit them to have the app supply the choices (see [Runtime properties](#runtime-properties)). |

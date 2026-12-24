@@ -107,6 +107,7 @@ struct MessageSheet: View {
                 TextField("", text: $fieldText)
                     .textFieldStyle(.roundedBorder)
                     .focused($fieldFocused)
+                    .singleLineInput($fieldText)
                     .onSubmit { onConfirm(fieldText) }
             }
 

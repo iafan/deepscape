@@ -27,6 +27,7 @@ struct PathField: View {
     var body: some View {
         HStack {
             TextField(placeholder, text: $text)
+                .singleLineInput($text, keeping: .firstLine)
             Button("Choose…", action: choose)
         }
     }

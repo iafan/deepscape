@@ -71,8 +71,9 @@ struct TabEditSheet: View {
         self.dismiss = dismiss
 
         // An auto-titled tab leaves the field blank so the auto title shows as the
-        // placeholder; a sticky (user-chosen) title is shown as the editable value.
-        _titleText = State(initialValue: autoTitle ? "" : title)
+        // placeholder; a sticky (user-chosen) title is shown as the editable value. Its lines
+        // are joined here because `singleLineInput` acts only on changes, not the initial value.
+        _titleText = State(initialValue: autoTitle ? "" : title.joiningLines())
         _propertyValues = State(initialValue: [:])
         switch mode {
         case let .browser(initialURL, _, autoOpen):
@@ -109,6 +110,7 @@ struct TabEditSheet: View {
                      link: titleLinkVisible ? ("Use current title", { titleText = currentTitle }) : nil) {
                 TextField(currentTitle, text: $titleText)
                     .focused($titleFocused)
+                    .singleLineInput($titleText)
             }
 
             switch mode {
@@ -116,6 +118,7 @@ struct TabEditSheet: View {
                 fieldRow(label: "Initial URL:",
                          link: currentURL.isEmpty || urlText == currentURL ? nil : ("Use current URL", { urlText = currentURL })) {
                     TextField(currentURL, text: $urlText)
+                        .singleLineInput($urlText, keeping: .firstLine)
                 }
                 Toggle("Auto-open", isOn: $autoOpen)
 
@@ -128,6 +131,8 @@ struct TabEditSheet: View {
                 }
                 fieldRow(label: "Command:", link: nil) {
                     TextField("", text: $commandText)
+                        // Joining a script's lines would run them as one, different command.
+                        .singleLineInput($commandText, keeping: .firstLine)
                 }
                 Toggle("Auto-run on open", isOn: $autorun)
 

@@ -54,9 +54,11 @@ struct AuthChallengeView: View {
             VStack(spacing: 8) {
                 TextField("Username", text: $username)
                     .focused($focusedField, equals: .username)
+                    .singleLineInput($username, keeping: .firstLine)
                     .onSubmit { focusedField = .password }
                 SecureField("Password", text: $password)
                     .focused($focusedField, equals: .password)
+                    .singleLineInput($password, keeping: .firstLine)
                     .onSubmit { submit() }
             }
             .textFieldStyle(.roundedBorder)

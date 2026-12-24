@@ -137,6 +137,8 @@ struct AppPropertyFields: View {
         case .string, .number:
             EditFieldRow(label: property.displayLabel + ":") {
                 TextField(property.placeholder ?? "", text: binding(for: property.key))
+                    .singleLineInput(binding(for: property.key),
+                                     keeping: property.type == .number ? .firstLine : .joinedLines)
                 helpText(property)
             }
         }
