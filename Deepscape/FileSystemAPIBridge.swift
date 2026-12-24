@@ -16,6 +16,12 @@ import UniformTypeIdentifiers
 class FileSystemAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
     weak var webView: WKWebView?
 
+    /// The plugin app page this bridge serves; nil in a browser tab. The app's own page is told
+    /// the path of a file the user picks (`window.deepscape.getPathForFile`), so the app can
+    /// keep working with the file itself. A website gets only its name: a path gives away the
+    /// user's name and folders.
+    weak var appPage: AppPage?
+
     /// A file a panel returned, plus whether writes to it are authorized.
     /// Open-picker handles start read-only; save-picker handles are writable
     /// (the user chose where to save). A read-only handle can be upgraded via
@@ -29,11 +35,16 @@ class FileSystemAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
     /// getFile/write can resolve a handle after the picker closed.
     private var handles: [String: Handle] = [:]
 
-    static let userScript = WKUserScript(
-        source: JSPreprocessor.loadScript("file-system-api"),
-        injectionTime: .atDocumentStart,
-        forMainFrameOnly: false
-    )
+    static let userScript = makeUserScript(appPage: false)
+    static let appPageUserScript = makeUserScript(appPage: true)
+
+    private static func makeUserScript(appPage: Bool) -> WKUserScript {
+        WKUserScript(
+            source: JSPreprocessor.loadScript("file-system-api", defines: ["APP_PAGE": appPage]),
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: false
+        )
+    }
 
     func userContentController(
         _ controller: WKUserContentController,
@@ -62,9 +73,12 @@ class FileSystemAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
             return
         }
 
+        let revealsPath = appPage?.isMainFrame(message.frameInfo) ?? false
         switch action {
-        case "showOpenFilePicker": showOpenFilePicker(body, reply: replyHandler)
-        case "showSaveFilePicker": showSaveFilePicker(body, reply: replyHandler)
+        case "showOpenFilePicker":
+            showOpenFilePicker(body, revealsPath: revealsPath, reply: replyHandler)
+        case "showSaveFilePicker":
+            showSaveFilePicker(body, revealsPath: revealsPath, reply: replyHandler)
         case "getFile": getFile(body, reply: replyHandler)
         case "write": write(body, reply: replyHandler)
         case "queryPermission": queryPermission(body, reply: replyHandler)
@@ -75,7 +89,8 @@ class FileSystemAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
 
     // MARK: - Pickers
 
-    private func showOpenFilePicker(_ body: [String: Any], reply: @escaping (Any?, String?) -> Void) {
+    private func showOpenFilePicker(_ body: [String: Any], revealsPath: Bool,
+                                    reply: @escaping (Any?, String?) -> Void) {
         let panel = NSOpenPanel()
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
@@ -88,15 +103,14 @@ class FileSystemAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
                 return
             }
             let handleList: [[String: String]] = panel.urls.map { url in
-                let id = UUID().uuidString
-                self.handles[id] = Handle(url: url, writable: false)
-                return ["id": id, "name": url.lastPathComponent]
+                self.addHandle(url, writable: false, revealsPath: revealsPath)
             }
             reply(["handles": handleList], nil)
         }
     }
 
-    private func showSaveFilePicker(_ body: [String: Any], reply: @escaping (Any?, String?) -> Void) {
+    private func showSaveFilePicker(_ body: [String: Any], revealsPath: Bool,
+                                    reply: @escaping (Any?, String?) -> Void) {
         let panel = NSSavePanel()
         if let name = body["suggestedName"] as? String, !name.isEmpty {
             panel.nameFieldStringValue = name
@@ -111,10 +125,17 @@ class FileSystemAPIBridge: NSObject, WKScriptMessageHandlerWithReply {
                 reply(["aborted": true], nil)
                 return
             }
-            let id = UUID().uuidString
-            self.handles[id] = Handle(url: url, writable: true)
-            reply(["handle": ["id": id, "name": url.lastPathComponent]], nil)
+            reply(["handle": self.addHandle(url, writable: true, revealsPath: revealsPath)], nil)
         }
+    }
+
+    /// Registers a picked file, and returns what the page's script makes its handle from.
+    private func addHandle(_ url: URL, writable: Bool, revealsPath: Bool) -> [String: String] {
+        let id = UUID().uuidString
+        handles[id] = Handle(url: url, writable: writable)
+        var description = ["id": id, "name": url.lastPathComponent]
+        if revealsPath { description["path"] = url.path }
+        return description
     }
 
     // MARK: - Read / Write

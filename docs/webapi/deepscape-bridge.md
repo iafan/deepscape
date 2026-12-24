@@ -11,6 +11,10 @@ plugin app frontends), backed natively by `Deepscape/DeepscapeBridge.swift`.
   bridge is not defined and every native call is rejected with `"Access denied"`.
 - **Frame:** main frame only.
 
+A plugin app's page has a `window.deepscape` of its own, with other members:
+[`surfaces`](owned-surfaces.md), [`getPathForFile`](file-system-access-api.md#the-files-path-for-plugin-apps)
+and, for a wallpaper, [`wallpaperMode` and `wallpaperInsets`](plugin-apps.md#running-as-a-wallpaper).
+
 This scoping is enforced on both sides: the injected script bails out unless
 `window.location.protocol === 'deepscape:'`, and the native handler re-checks the
 frame's URL scheme and main-frame status on every message.

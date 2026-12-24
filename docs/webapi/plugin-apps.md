@@ -242,6 +242,13 @@ A tab whose title is automatic — not set in its config or its **Edit…** dial
 
 An app's page behaves like a page in a browser tab. A link it opens with `target="_blank"`, a middle- or ⌘-click, and the link context menu's **Open Link in New Window** open a new tab or window, and so does a `window.open()` pop-up. `window.close()` closes the tab, web notifications and JavaScript dialogs reach the tab, and printing opens the PDF in a new window. A plain link to another site opens in a new tab too, so the page stays the app's. The page's own navigations — to its other URLs, or a reload — stay in place.
 
+## Files the user picks
+
+An app's page can show native open and save dialogs with the [File System Access
+API](file-system-access-api.md), and ask `window.deepscape.getPathForFile(handle)` for a picked file's path to
+pass to the app. The bundled `draw` app saves that path as the tab's `file` arg, so the tab opens the
+same file next time.
+
 ## Driving other panes
 
 An app's page can load pages — including sites it can't embed in an `<iframe>` — and other app views into panes of their own, with `<a target="name">` links and `window.open(url, "name", features)`. The first open under a name creates the pane (as a tab, a split beside the app, or a window), and later opens reuse it; the name is saved, so it survives relaunches and moving the pane. A `deepscape://app/<name>/?<args>` URL opens an app view. See [Named Targets](named-targets.md).

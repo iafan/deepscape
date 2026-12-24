@@ -118,7 +118,7 @@ enum WebView {
     }
 
     /// `appPage` picks the plugin-app variant of scripts that trust an app's own page (see
-    /// `NamedTargetBridge`).
+    /// `NamedTargetBridge`, `FileSystemAPIBridge`).
     private static func addAllScripts(to controller: WKUserContentController, injectScripts: [URL],
                                       extraUserScripts: [WKUserScript], appPage: Bool) {
         if sendConsoleMessagesToHost {
@@ -127,7 +127,7 @@ enum WebView {
         controller.addUserScript(PageFind.userScript)
         controller.addUserScript(dragShieldScript)
         controller.addUserScript(DeepscapeBridge.userScript)
-        controller.addUserScript(FileSystemAPIBridge.userScript)
+        controller.addUserScript(appPage ? FileSystemAPIBridge.appPageUserScript : FileSystemAPIBridge.userScript)
         controller.addUserScript(NotificationAPIBridge.userScript)
         // Opt-in Bluetooth-buzz workaround: force browser-side echo cancellation / noise
         // suppression off so WebKit stays off macOS's VoiceProcessingIO path (see

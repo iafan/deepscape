@@ -46,7 +46,16 @@ final class AppPage {
         (container, _, coordinator) = WebView.createWebView(schemeHandler: schemeHandler,
                                                             extraUserScripts: extraUserScripts,
                                                             appPage: true)
+        coordinator.fileSystemBridge.appPage = self
         SurfaceRegistry.shared.update(surfaceID) { $0.appPage = self }
+    }
+
+    /// Whether `frame` is this view's main frame, showing a page of the app's current instance —
+    /// what a bridge checks before giving a message's sender more than a website gets.
+    func isMainFrame(_ frame: WKFrameInfo) -> Bool {
+        guard frame.isMainFrame, let base = baseURL, let url = frame.request.url else { return false }
+        let root = base.absoluteString.hasSuffix("/") ? base.absoluteString : base.absoluteString + "/"
+        return url.absoluteString.hasPrefix(root)
     }
 
     /// Gives the page the browser panes its app may own (`OwnedPanes`), if the app declares

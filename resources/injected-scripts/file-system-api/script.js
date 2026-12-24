@@ -1,6 +1,6 @@
 // File System Access API polyfill (showOpenFilePicker / showSaveFilePicker). See
 // Deepscape/FileSystemAPIBridge.swift for the header and the native handler. Loaded from the
-// bundle via JSPreprocessor (no debug regions).
+// bundle via JSPreprocessor; the APP_PAGE region is kept only in a plugin app's page.
 (function() {
     if (window.showOpenFilePicker) return;
     // Secure contexts only (native side enforces this too).
@@ -161,6 +161,25 @@
         async isSameEntry(other) { return !!other && other._id === this._id; }
     }
 
+    function makeHandle(description) {
+        var handle = new FileSystemFileHandle(description.id, description.name);
+        //#if APP_PAGE
+        if (description.path) paths.set(handle, description.path);
+        //#endif
+        return handle;
+    }
+
+    //#if APP_PAGE
+    // The paths of picked files, which native sends only to the app's own page, in the main
+    // frame (see FileSystemAPIBridge.appPage). Kept beside the handles, which stay standard.
+    var paths = new WeakMap();
+    if (window === window.top) {
+        window.deepscape = Object.assign(window.deepscape || {}, {
+            getPathForFile: function(handle) { return paths.get(handle) || null; }
+        });
+    }
+    //#endif
+
     window.showOpenFilePicker = async function(options) {
         requireUserActivation();
         options = options || {};
@@ -171,7 +190,7 @@
             excludeAcceptAllOption: !!options.excludeAcceptAllOption
         });
         if (!res || res.aborted) throw abortError();
-        return (res.handles || []).map(function(h) { return new FileSystemFileHandle(h.id, h.name); });
+        return (res.handles || []).map(makeHandle);
     };
 
     window.showSaveFilePicker = async function(options) {
@@ -184,7 +203,7 @@
             excludeAcceptAllOption: !!options.excludeAcceptAllOption
         });
         if (!res || res.aborted || !res.handle) throw abortError();
-        return new FileSystemFileHandle(res.handle.id, res.handle.name);
+        return makeHandle(res.handle);
     };
 
     window.FileSystemFileHandle = FileSystemFileHandle;

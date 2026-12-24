@@ -70,6 +70,21 @@ The native `write` handler enforces this regardless of the JS layer: a write to 
 handle that has not been authorized is rejected, so a page cannot bypass the
 prompt by patching the injected script.
 
+## The file's path, for plugin apps
+
+As in the standard API, a page learns a picked file's name but not where it is. A [plugin
+app](plugin-apps.md)'s own page can ask: `window.deepscape.getPathForFile(handle)` returns the full
+path of a file a picker returned, or `null` for anything else. The page can pass the path to the app,
+which reads and writes the file itself and can save the path as one of the tab's args. That lets a
+file picked in one session be used in the next, which a handle can't.
+
+```js
+const handle = await window.showSaveFilePicker({ suggestedName: 'drawing.svg' });
+const path = window.deepscape.getPathForFile(handle);  // "/Users/me/project/drawing.svg"
+```
+
+Pages the app embeds in frames, and other sites, don't have the function.
+
 ## What's not supported
 
 - **`showDirectoryPicker`** — intentionally left `undefined` so feature detection

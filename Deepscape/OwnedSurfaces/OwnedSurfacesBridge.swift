@@ -30,7 +30,7 @@ final class OwnedSurfacesBridge: NSObject, WKScriptMessageHandlerWithReply {
                                replyHandler: @escaping (Any?, String?) -> Void) {
         // Any page script can post here directly, bypassing the injected API, so every field is
         // checked as untrusted input.
-        guard let panes, let page = panes.page, isAppPage(message.frameInfo, page),
+        guard let panes, let page = panes.page, page.isMainFrame(message.frameInfo),
               let body = message.body as? [String: Any], let op = body["op"] as? String else {
             replyHandler(nil, "Access denied")
             return
@@ -112,12 +112,5 @@ final class OwnedSurfacesBridge: NSObject, WKScriptMessageHandlerWithReply {
             return .split(edge)
         }
         return body["window"] as? Bool == true ? .window : .tab
-    }
-
-    /// The frame is the page's main frame, showing a page of the app's current instance.
-    private func isAppPage(_ frame: WKFrameInfo, _ page: AppPage) -> Bool {
-        guard frame.isMainFrame, let base = page.baseURL, let url = frame.request.url else { return false }
-        let root = base.absoluteString.hasSuffix("/") ? base.absoluteString : base.absoluteString + "/"
-        return url.absoluteString.hasPrefix(root)
     }
 }
