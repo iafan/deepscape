@@ -570,7 +570,7 @@ struct PaneView: View, ThemeResolvingHost {
                                             windowController.showDetachedContent(linkID: link)
                                         }
                                     },
-                                    PlaceholderButton(title: "Bring it back") {
+                                    PlaceholderButton(title: "Bring it back", isDefault: true) {
                                         if let link = tab.detachLinkID {
                                             windowController.bringBackDetachedContent(linkID: link)
                                         }

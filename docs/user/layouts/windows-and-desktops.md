@@ -36,7 +36,8 @@ There are two ways:
 - **Pop it out with <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> Enter.** The focused tab opens in a centered window sized by
   **Settings → Detached Window → Size** (95% of the screen by default). Its old place shows a
   placeholder, *Content is open in another window*, with **Show** to bring that window forward and
-  **Bring it back** to return the tab. Closing the popped-out window also returns the tab.
+  **Bring it back** to return the tab (or double-click anywhere on the placeholder). Closing the
+  popped-out window also returns the tab.
   Pressing <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> Enter again on the placeholder raises the popped-out window.
 
 Popping out suits a quick closer look — reading a long page at full size, say — when you want the

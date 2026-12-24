@@ -41,6 +41,11 @@ on many routers and home servers — shows an error with **Continue Anyway**. Ch
 exact certificate for that address until Deepscape quits; if the site later presents a different
 certificate, the error comes back.
 
+A page that fails to load — the site can’t be reached, or the request timed out — shows an error
+with **Reload**; double-click anywhere on it to reload. A load that’s still waiting on a blank tab
+shows *Still connecting…* with **Retry**, which a double-click runs too. Continue Anyway is never
+chosen by a double-click.
+
 As you type, the bar suggests pages you’ve visited before. Several words in any order each match
 the start of any part of a page’s address or title, and the pages you visit most rise to the top.
 Use ↑ and ↓ to pick one — the bar shows its address while the list stays matched to what you

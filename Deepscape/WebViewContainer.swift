@@ -216,7 +216,7 @@ class WebViewContainer: NSView {
             // Reload retries the failing URL directly (see Coordinator.reload), which clears the
             // error and, on success, dismisses this overlay. reload() raises onRetryStarted, which
             // keeps the web view hidden through the retry so the stale page doesn't flash.
-            buttons.append(PlaceholderButton(title: "Reload") { [weak self] in
+            buttons.append(PlaceholderButton(title: "Reload", isDefault: true) { [weak self] in
                 self?.coordinator?.reload()
             })
         }
@@ -254,7 +254,9 @@ class WebViewContainer: NSView {
                 text: "Still connecting…",
                 detail: host,
                 buttons: [
-                    PlaceholderButton(title: "Retry") { [weak self] in self?.coordinator?.reload() },
+                    PlaceholderButton(title: "Retry", isDefault: true) { [weak self] in
+                        self?.coordinator?.reload()
+                    },
                     PlaceholderButton(title: "Stop") { [weak self] in self?.coordinator?.stopLoading() },
                 ]
             )

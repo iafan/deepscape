@@ -22,11 +22,33 @@ struct PlaceholderPanel<Content: View>: View {
 struct PlaceholderButton: Identifiable {
     let id = UUID()
     var title: String
+    /// The message's main action: drawn bold, and run by double-clicking anywhere on the pane.
+    /// Left off where a double-click must not decide for the user (trusting a rejected
+    /// certificate, widening a page's file access).
+    var isDefault = false
     var action: () -> Void
 }
 
+extension View {
+    /// Runs `action` on a double-click anywhere in the space this view is offered, empty
+    /// area included — a pane's whole surface becomes the target, not just its centered
+    /// content. Shared by `LaunchCard` and `PlaceholderMessage`.
+    func activatesOnDoubleClick(_ action: (() -> Void)?) -> some View {
+        Group {
+            if let action {
+                frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                    .onTapGesture(count: 2, perform: action)
+            } else {
+                self
+            }
+        }
+    }
+}
+
 /// A centered message card with an image, a label, an optional selectable detail
-/// line, and any number of action buttons laid out in a row.
+/// line, and any number of action buttons laid out in a row. Double-clicking anywhere
+/// on the pane runs the default button (`PlaceholderButton.isDefault`), if any.
 struct PlaceholderMessage: View {
     var systemImage: String
     var text: String
@@ -59,7 +81,7 @@ struct PlaceholderMessage: View {
                         // than the system accent (which rendered white text).
                         Button(action: button.action) {
                             Text(button.title)
-                                .font(.system(size: 12))
+                                .font(.system(size: 12, weight: button.isDefault ? .semibold : .regular))
                                 .foregroundStyle(fgColor.opacity(0.75))
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 5)
@@ -79,6 +101,7 @@ struct PlaceholderMessage: View {
                 .padding(.top, 4)
             }
         }
+        .activatesOnDoubleClick(buttons.first(where: \.isDefault)?.action)
     }
 }
 
@@ -88,6 +111,10 @@ struct PlaceholderMessage: View {
             systemImage: "exclamationmark.triangle",
             text: "File not found",
             detail: "/Users/john-doe/Documents/missing-file.md",
+            buttons: [
+                PlaceholderButton(title: "Reload", isDefault: true) {},
+                PlaceholderButton(title: "Go Back") {},
+            ],
             fgColor: .white
         )
     }
