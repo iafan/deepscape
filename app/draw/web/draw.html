@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Draw</title>
+<link rel="stylesheet" href="deepscape://theme.css">
+<link rel="stylesheet" href="{{.Root}}static/draw.css">
+</head>
+<body>
+
+<div class="stage" id="stage">
+  <canvas id="scene"></canvas>
+  <canvas id="live"></canvas>
+</div>
+
+<div class="toolbar" id="toolbar" role="toolbar" aria-label="Drawing tools">
+  <div class="swatches" id="swatches"></div>
+  <!-- Lucide eraser icon (see THIRD_PARTY_NOTICES.md). -->
+  <button class="tool" id="eraser" title="Eraser (Space)" aria-label="Eraser">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+  </button>
+  <!-- Lucide mouse-pointer-2 icon (see THIRD_PARTY_NOTICES.md). -->
+  <button class="tool" id="select" title="Select (V)" aria-label="Select">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"/></svg>
+  </button>
+  <button class="tool" id="grid" title="Dot grid (G)" aria-label="Dot grid">
+    <svg viewBox="0 0 24 24" fill="currentColor">
+      <g class="grid-none"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="m7 17 10-10" stroke="currentColor" stroke-width="1.75"/></g>
+      <g class="grid-small"><circle cx="5" cy="5" r="1.6"/><circle cx="12" cy="5" r="1.6"/><circle cx="19" cy="5" r="1.6"/><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/><circle cx="5" cy="19" r="1.6"/><circle cx="12" cy="19" r="1.6"/><circle cx="19" cy="19" r="1.6"/></g>
+      <g class="grid-large"><circle cx="6" cy="6" r="1.9"/><circle cx="18" cy="6" r="1.9"/><circle cx="6" cy="18" r="1.9"/><circle cx="18" cy="18" r="1.9"/></g>
+    </svg>
+  </button>
+</div>
+
+<script>window.DRAW = {{.Config}};</script>
+<script type="module" src="{{.Root}}static/js/main.js"></script>
+</body>
+</html>

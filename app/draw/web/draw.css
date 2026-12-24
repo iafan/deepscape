@@ -1,0 +1,51 @@
+/* Colors come from Deepscape's theme (deepscape://theme.css); the fallbacks keep the
+   page legible when opened outside Deepscape. The strokes' own colors are in palette.js. */
+:root { color-scheme: light dark; }
+:root[data-theme="light"] { color-scheme: light; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+body {
+  background: var(--deepscape-bg, Canvas); color: var(--deepscape-fg, CanvasText);
+  user-select: none; -webkit-user-select: none;
+}
+
+.stage { position: absolute; inset: 0; touch-action: none; }
+/* Both canvases fill the stage, which takes the input. */
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* A picture of the pointer (see pointer.js). */
+.still-pointer { position: absolute; pointer-events: none; }
+.still-pointer svg { display: block; overflow: visible; }
+
+/* Faint until the pointer reaches it, and gone during a drag on the canvas. */
+.toolbar {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 4px; padding: 4px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--deepscape-bg, Canvas) 88%, var(--deepscape-fg, CanvasText));
+  opacity: 0.4; transition: opacity 0.2s;
+}
+.toolbar:hover { opacity: 1; }
+.busy .toolbar { opacity: 0; pointer-events: none; }
+
+.swatches { display: flex; }
+.toolbar button {
+  display: grid; place-items: center; width: 26px; height: 26px; padding: 0;
+  border: 0; border-radius: 50%; background: none; color: inherit; cursor: default;
+}
+
+/* The ring around the pen's color stands clear of the dot, so it reads on any theme. */
+.swatch::before {
+  content: ""; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--swatch); outline: 1.5px solid transparent; outline-offset: 2.5px;
+}
+.swatch[aria-pressed="true"]::before { outline-color: var(--swatch); }
+
+.tool svg { width: 16px; height: 16px; }
+.tool { opacity: 0.6; }
+.tool:hover, .tool[aria-pressed="true"] { opacity: 1; }
+.tool[aria-pressed="true"] { background: color-mix(in srgb, currentColor 16%, transparent); }
+
+#grid g { display: none; }
+#grid[data-grid="none"] .grid-none,
+#grid[data-grid="small"] .grid-small,
+#grid[data-grid="large"] .grid-large { display: block; }

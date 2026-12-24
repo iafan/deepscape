@@ -1,0 +1,13 @@
+{
+    "name": "draw",
+    "command": "./ds-draw",
+    "properties": [
+        {
+            "key": "file",
+            "label": "File",
+            "type": "file",
+            "placeholder": "drawing.svg",
+            "help": "SVG file to draw on; created if it doesn't exist"
+        }
+    ]
+}

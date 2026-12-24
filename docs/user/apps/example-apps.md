@@ -20,6 +20,7 @@ build` there first.
 | `file-browser` | Lists a folder; opening a file shows it in a `preview` pane split off beside the list, and later files load into that same pane, whose **Root folder** is the list’s folder | **Folder**, **Show hidden files** |
 | `git-diff` | Lists a repository’s uncommitted changes; clicking a file opens its diff in a pane beside the list | **Repository folder** |
 | `notes` | A WYSIWYG Markdown editor that saves plain Markdown files | **File** |
+| `draw` | Freehand drawing on an infinite canvas, on a blank page or over an existing SVG; reloads the file when it changes | **File** |
 | `statusbar` | A one-line status bar of widgets — project path, git branch, change counts, text — updating live | **Project folder**, **Widgets**, **Font**, **Font size** |
 
 ## Reading and listening
@@ -60,6 +61,8 @@ These can also fill a window’s tab bar background (**Personalize… → Wallpa
   wallpapers in its Edit dialog.
 - **App-owned panes** — `radio` and `surfaces-demo`.
 - **A bundled frontend build** — `preview`, `notes` and `codespace` embed a compiled frontend.
+- **File dialogs** — `draw` opens and saves files with the [File System Access
+  API](../../webapi/file-system-access-api.md).
 - **Host events** — `event-listener` subscribes to every event type in its manifest;
   `agent-tower` only to terminal programs’ status (`programStatus`).
 
