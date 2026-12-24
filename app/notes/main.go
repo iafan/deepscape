@@ -2,45 +2,43 @@ package main
 
 import (
 	"embed"
-	"io"
 	"io/fs"
-	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/iafan/deepscape-pluginkit"
+	"github.com/iafan/deepscape-pluginkit/document"
 )
 
 //go:embed frontend/dist/*
 var frontendFS embed.FS
 
-// server holds all state for the notes app. A tab's `file` arg is the note it
-// edits.
+// server serves the notes app. A tab's note is its document.
 type server struct {
 	token  string
-	tabs   *pluginkit.ArgsStore
+	notes  *document.Store
+	page   []byte
 	assets http.Handler
 }
 
-func newServer(tok string) *server {
+func newServer(token, draftDir string) (*server, error) {
 	// Strip the "frontend/dist" prefix so files are served from root.
 	sub, err := fs.Sub(frontendFS, "frontend/dist")
 	if err != nil {
-		log.Fatalf("failed to create sub FS: %v", err)
+		return nil, err
 	}
-
+	page, err := fs.ReadFile(sub, "index.html")
+	if err != nil {
+		return nil, err
+	}
 	return &server{
-		token:  tok,
-		tabs:   pluginkit.NewArgsStore(nil),
-		assets: http.FileServer(http.FS(sub)),
-	}
-}
-
-// filePath returns the note a tab edits; false when the tab isn't open.
-func (s *server) filePath(uuid string) (string, bool) {
-	args, ok := s.tabs.Args(uuid)
-	return args["file"], ok
+		token:  token,
+		notes:  document.NewStore(draftDir, ".md"),
+		page:   page,
+		assets: http.FileServerFS(sub),
+	}, nil
 }
 
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -50,91 +48,32 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	uuid, sub, ok := pluginkit.SplitPath(r, s.token)
+	uuid, rest, ok := pluginkit.SplitPath(r, s.token)
 	if !ok {
 		http.NotFound(w, r)
 		return
 	}
-
-	switch sub {
-	case "", "/":
-		s.handlePage(w, r, uuid)
-	case "load":
-		s.handleLoad(w, r, uuid)
-	case "save":
-		s.handleSave(w, r, uuid)
-	default:
+	if rest == "" {
+		s.notes.Open(uuid, pluginkit.QueryArgs(r))
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write(s.page)
+	} else if !s.notes.Serve(w, r, uuid, rest) {
 		http.NotFound(w, r)
 	}
-}
-
-func (s *server) handlePage(w http.ResponseWriter, r *http.Request, uuid string) {
-	args := pluginkit.QueryArgs(r)
-	if args["file"] == "" {
-		http.Error(w, "missing file param", http.StatusBadRequest)
-		return
-	}
-
-	s.tabs.Set(uuid, args)
-
-	// Serve index.html from embedded frontend.
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	data, err := frontendFS.ReadFile("frontend/dist/index.html")
-	if err != nil {
-		http.Error(w, "frontend not found", http.StatusInternalServerError)
-		return
-	}
-	w.Write(data)
-}
-
-func (s *server) handleLoad(w http.ResponseWriter, r *http.Request, uuid string) {
-	filePath, ok := s.filePath(uuid)
-	if !ok {
-		http.NotFound(w, r)
-		return
-	}
-
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-
-	data, err := os.ReadFile(filePath)
-	if err != nil {
-		// File doesn't exist yet — return empty content.
-		w.Write([]byte(""))
-		return
-	}
-	w.Write(data)
-}
-
-func (s *server) handleSave(w http.ResponseWriter, r *http.Request, uuid string) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-
-	filePath, ok := s.filePath(uuid)
-	if !ok {
-		http.NotFound(w, r)
-		return
-	}
-
-	body, err := io.ReadAll(r.Body)
-	if err != nil {
-		http.Error(w, "failed to read body", http.StatusInternalServerError)
-		return
-	}
-
-	if err := os.WriteFile(filePath, body, 0644); err != nil {
-		log.Printf("save error: %v", err)
-		http.Error(w, "failed to save", http.StatusInternalServerError)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
 }
 
 func main() {
 	pluginkit.Run(func(token string) (http.Handler, pluginkit.Hooks) {
-		srv := newServer(token)
-		return srv, pluginkit.Hooks{OnClose: srv.tabs.Remove}
+		home, err := os.UserHomeDir()
+		if err != nil {
+			pluginkit.Error("no home folder to keep drafts in: " + err.Error())
+			os.Exit(1)
+		}
+		srv, err := newServer(token, filepath.Join(home, ".deepscape", "notes"))
+		if err != nil {
+			pluginkit.Error("frontend not found: " + err.Error())
+			os.Exit(1)
+		}
+		return srv, srv.notes.Hooks()
 	})
 }

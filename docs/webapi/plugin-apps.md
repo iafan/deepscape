@@ -247,8 +247,8 @@ An app's page behaves like a page in a browser tab. A link it opens with `target
 
 An app's page can show native open and save dialogs with the [File System Access
 API](file-system-access-api.md), and ask `window.deepscape.getPathForFile(handle)` for a picked file's path to
-pass to the app. The bundled `draw` app saves that path as the tab's `file` arg, so the tab opens the
-same file next time.
+pass to the app. The bundled `draw` and `notes` apps save that path as the tab's `file` arg, so the tab
+opens the same file next time; Go apps can get this from `app/pluginkit/document`.
 
 ## Driving other panes
 

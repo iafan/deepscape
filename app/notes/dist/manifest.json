@@ -6,9 +6,8 @@
             "key": "file",
             "label": "File",
             "type": "file",
-            "required": true,
             "placeholder": "notes.md",
-            "help": "Markdown file to edit"
+            "help": "Markdown file to edit; created if it doesn't exist"
         }
     ]
 }

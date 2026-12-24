@@ -1,14 +1,16 @@
-// Puts the page together: the drawing, its view and file, and the input that acts on them.
+// Puts the page together: the drawing, its view and file, and the input that acts on them. The
+// scripts in ../document/ are from app/pluginkit/document.
 //
 // `window.DRAW`, embedded in the page, has the settings kept for all drawings (settings.go).
+import { DocumentSync } from '../document/document-sync.js';
+import { FileDialogs } from '../document/file-dialogs.js';
 import { Drawing } from './drawing.js';
-import { FileDialogs } from './file-dialogs.js';
 import { EraserGesture, PanGesture, PenGesture, SelectGesture, isOverSelection, strokeAt } from './gestures.js';
 import { onSchemeChange, palette, showOnLight } from './palette.js';
 import { Pointer } from './pointer.js';
 import { Renderer } from './renderer.js';
 import { Selection } from './selection.js';
-import { Sync } from './sync.js';
+import { fromSVG, toSVG } from './svg.js';
 import { Toolbar } from './toolbar.js';
 import { View } from './view.js';
 
@@ -30,9 +32,29 @@ const drawing = new Drawing(edit => {
   // An emptied canvas has nothing left to erase or select.
   if (edit.removed.length && !drawing.strokes.length && tool.mode !== 'pen') setMode('pen');
 });
-const view = new View(changed);
-const sync = new Sync({ drawing, view, whenIdle, onStatus: showTitle });
-const fileDialogs = new FileDialogs(drawing, sync);
+const view = new View(() => {
+  renderer.refresh();
+  pointer.refresh();
+});
+// The drawing as the document that `DocumentSync` keeps in the tab's file.
+const editor = {
+  get revision() { return drawing.revision; },
+  get edited() { return drawing.edited; },
+  get isEmpty() { return !drawing.extent; },
+  markSaved: revision => drawing.markSaved(revision),
+  text: () => toSVG(drawing),
+  parse: fromSVG,
+  load(contents) {
+    drawing.load(contents);
+    showWholeDrawing();
+  },
+  replace: contents => drawing.replace(contents),
+};
+const sync = new DocumentSync({ editor, whenIdle, onStatus: showTitle });
+const fileDialogs = new FileDialogs({
+  sync, editor, draftName: 'Drawing.svg',
+  types: [{ description: 'SVG drawing', accept: { 'image/svg+xml': ['.svg'] } }],
+});
 const renderer = new Renderer(drawing, view, selection, document.getElementById('scene'),
   document.getElementById('live'));
 const pointer = new Pointer(stage, lookAt);
@@ -48,7 +70,6 @@ function changed() {
   renderer.refresh();
   pointer.refresh();
   sync.schedule();
-  showTitle();
 }
 
 /** Names the file, with a dot while it can't be saved. */
@@ -96,14 +117,14 @@ function cycleGrid() {
   gridTimer = setTimeout(() => fetch('grid', { method: 'POST', body: tool.grid }).catch(() => {}), 400);
 }
 
+// A tab opened in the background has no size to fit the drawing to until it is shown.
+let fitWhenSized = false;
+
 function showWholeDrawing() {
+  fitWhenSized = !stage.clientWidth;
+  if (fitWhenSized) return;
   // Artwork can be in any units, such as an icon 24 across, so it fills the page.
   view.show(drawing.extent, stage.clientWidth, stage.clientHeight, drawing.background ? Infinity : 1);
-}
-
-function save(elsewhere) {
-  if (sync.path && !elsewhere) sync.save();
-  else fileDialogs.save();
 }
 
 function zoomAtCenter(factor) {
@@ -230,7 +251,7 @@ function shortcut(e) {
   if (zoom) return zoom;
   if (e.metaKey) {
     if (isLetter(e, 'z')) return () => e.shiftKey ? drawing.redo() : drawing.undo();
-    if (isLetter(e, 's')) return () => { if (!e.repeat) save(e.shiftKey); };
+    if (isLetter(e, 's')) return () => { if (!e.repeat) fileDialogs.save(e.shiftKey); };
     if (e.shiftKey) return;
     if (isLetter(e, 'o')) return () => { if (!e.repeat) fileDialogs.open(); };
     return;
@@ -265,30 +286,8 @@ document.addEventListener('keydown', e => {
 
 // ── Page ───────────────────────────────────────────────────────
 
-addEventListener('message', async e => {
-  // Deepscape posts into this window itself; ignore anything else.
-  if (e.source !== window || !e.data) return;
-  switch (e.data.type) {
-    case 'url':
-      history.replaceState(history.state, '', '?' + e.data.query);
-      break;
-    case 'args':
-      // The tab gets another file; the page starts over with it (see pluginkit.ArgsChanged).
-      await sync.flush();
-      location.replace('?' + e.data.query);
-      break;
-    default:
-      sync.receive(e.data);
-  }
-});
-
-// A tab opened in the background has no size to fit the drawing to until it is shown.
-let fitWhenSized = false;
 new ResizeObserver(() => {
-  if (fitWhenSized && stage.clientWidth) {
-    fitWhenSized = false;
-    showWholeDrawing();
-  }
+  if (fitWhenSized) showWholeDrawing();
   renderer.refresh();
 }).observe(stage);
 onSchemeChange(showTools);
@@ -302,10 +301,6 @@ onSchemeChange(showTools);
 })();
 
 showTools();
-sync.load().then(hadView => {
-  if (hadView) return;
-  if (stage.clientWidth) showWholeDrawing();
-  else fitWhenSized = true;
-}).catch(error => {
+sync.load().catch(error => {
   alert(`This tab’s drawing couldn’t be loaded, so what you draw here is kept only if you save it. ${error.message}`);
 });

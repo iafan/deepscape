@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/iafan/deepscape-pluginkit"
+	"github.com/iafan/deepscape-pluginkit/document"
 )
 
 func main() {
@@ -15,7 +16,12 @@ func main() {
 			pluginkit.Error("no home folder to keep drafts in: " + err.Error())
 			os.Exit(1)
 		}
-		srv := newServer(token, filepath.Join(home, ".deepscape", "draw"))
-		return srv, pluginkit.Hooks{OnClose: srv.closeTab, OnArgs: srv.setArgs, OnExit: srv.saveAll}
+		dir := filepath.Join(home, ".deepscape", "draw")
+		srv := &server{
+			token:    token,
+			drawings: document.NewStore(dir, ".svg"),
+			settings: newSettingsStore(dir),
+		}
+		return srv, srv.drawings.Hooks()
 	})
 }

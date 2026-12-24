@@ -39,14 +39,14 @@ export class Drawing {
   }
 
   /** Starts over with other contents and no history. */
-  load({ strokes, background }, { edited = false } = {}) {
+  load({ strokes, background }) {
     const removed = this.strokes;
     this.strokes = strokes;
     this.background = background;
     this.#done = [];
     this.#undone = [];
     this.#baseRevision = this.#nextRevision++;
-    this.#savedRevision = edited ? -1 : this.#baseRevision;
+    this.#savedRevision = this.#baseRevision;
     this.#onChange({ removed, added: strokes });
   }
 
