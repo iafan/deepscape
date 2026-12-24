@@ -23,6 +23,9 @@ struct DraggableTabBar: View {
     var base: TabBar
     /// Stable tab ids, parallel to `base.items` — the drag payload and drop-index vocabulary.
     var tabIDs: [UUID]
+    /// Double-clicking the tab at the given index. The drag layer owns left-clicks on the
+    /// pills, so the double-click is recognized there rather than by the dumb `TabBar`.
+    var onDoubleClick: ((Int) -> Void)?
     /// Whether the dragged tab may be dropped onto this strip; a refused drop does nothing.
     var canDropTab: (UUID) -> Bool = { _ in true }
     /// A tab was dropped onto this strip at the given insertion index — perform the move.
@@ -54,6 +57,7 @@ struct DraggableTabBar: View {
                         axis: base.axis,
                         indicatorColor: NSColor(base.selectionColor),
                         onSelect: base.onSelect,
+                        onDoubleClick: onDoubleClick,
                         canDropTab: canDropTab,
                         onDropTab: onDropTab,
                         onDropFiles: onDropFiles,
@@ -118,9 +122,9 @@ enum TabDragPasteboard {
 /// Transparent AppKit overlay covering the tab strip that turns a left-drag on a tab
 /// into an `NSDraggingSession` (the source) and accepts drops of tabs and files (the
 /// destination).
-/// It also owns plain left-clicks (forwarding them to `onSelect`), since it sits above the
-/// SwiftUI tab buttons and consumes their left mouse events. Right-clicks and scroll fall
-/// through to the layers below.
+/// It also owns plain left-clicks (forwarding them to `onSelect`, or a double-click's second
+/// click to `onDoubleClick`), since it sits above the SwiftUI tab buttons and consumes their
+/// left mouse events. Right-clicks and scroll fall through to the layers below.
 private struct TabDragArea: NSViewRepresentable {
     var tabFrames: [Int: CGRect]
     var tabIDs: [UUID]
@@ -133,6 +137,7 @@ private struct TabDragArea: NSViewRepresentable {
     /// than read from AppSettings) so this file stays independent of app state.
     var indicatorColor: NSColor
     var onSelect: (Int) -> Void
+    var onDoubleClick: ((Int) -> Void)?
     var canDropTab: (UUID) -> Bool
     var onDropTab: (UUID, Int) -> Void
     var onDropFiles: (([URL], Int) -> Void)?
@@ -157,6 +162,7 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
     private var cutouts: [DragStripCutout] = []
     private var axis: Axis = .horizontal
     private var onSelect: ((Int) -> Void)?
+    private var onDoubleClick: ((Int) -> Void)?
     private var canDropTab: ((UUID) -> Bool)?
     private var onDropTab: ((UUID, Int) -> Void)?
     private var onDropFiles: (([URL], Int) -> Void)?
@@ -200,6 +206,7 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
         axis = config.axis
         indicatorColor = config.indicatorColor
         onSelect = config.onSelect
+        onDoubleClick = config.onDoubleClick
         canDropTab = config.canDropTab
         onDropTab = config.onDropTab
         onDropFiles = config.onDropFiles
@@ -262,7 +269,13 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
         let threshold: CGFloat = 4
         while let next = window?.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
             if next.type == .leftMouseUp {
-                onSelect?(index)   // released without moving → a plain click
+                // Released without moving → a click. The first click of a double-click has
+                // already selected the tab, so the second one only runs the double-click.
+                if event.clickCount == 2, let onDoubleClick {
+                    onDoubleClick(index)
+                } else {
+                    onSelect?(index)
+                }
                 return
             }
             let p = next.locationInWindow

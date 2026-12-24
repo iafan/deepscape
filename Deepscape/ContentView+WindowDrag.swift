@@ -14,8 +14,8 @@
 //  names that space, collects the cutouts as they bubble up, and overlays the drag strip with
 //  them. The strip knows nothing about tabs or URL bars specifically; anything that can surface
 //  under the window's top edge opts in the same way. Scroll-clipping (a tab scrolled out of its
-//  strip) is done locally by the tab strip before it publishes, so the collection here is a
-//  plain union with no per-control special cases.
+//  strip) is done by the tab strip as its tabs' cutouts pass up through it, so the collection
+//  here is a plain union with no per-control special cases.
 //
 
 import SwiftUI
@@ -77,7 +77,7 @@ private struct WindowDragStripModifier: ViewModifier {
 
     /// The overlay's holes: every published cutout that reaches the drag band (the window's top
     /// `bandHeight` strip). Cutouts from controls in lower panes sit below the band and drop out
-    /// here; scroll-clipping is already applied by each tab strip before publishing.
+    /// here; scroll-clipping is already applied by each tab strip.
     private var holes: [DragStripCutout] {
         let band = WindowDragStripBar.bandHeight
         return cutouts.filter { $0.rect.width > 0 && $0.rect.height > 0 && $0.rect.minY < band && $0.rect.maxY > 0 }

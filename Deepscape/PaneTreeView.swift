@@ -710,6 +710,10 @@ struct PaneView: View, ThemeResolvingHost {
                     }
                     group.select(group.tabs[index].id)
                 },
+                // The same dialog as the tab menu's Edit…
+                onDoubleClick: { index in
+                    windowController.editTab(id: group.tabs[index].id, in: group)
+                },
                 onRightClick: { index, view, event in
                     windowController.showPaneTabContextMenu(group: group, tabIndex: index, from: view, event: event)
                 },

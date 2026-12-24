@@ -6,7 +6,7 @@ where, and it’s protected from being closed by accident.
 
 ## Setting one up
 
-Right-click the tab and choose **Edit…**:
+Double-click the tab, or right-click it and choose **Edit…**:
 
 - **Command** — what to run. It runs through your login shell, exactly as if you had typed it at
   the prompt, so everything on your usual `PATH` and your shell’s aliases are available. Clear it

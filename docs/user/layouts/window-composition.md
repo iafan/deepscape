@@ -15,8 +15,8 @@ A **tab** holds one thing:
 - or a **layout** of its own, described below in [A tab can hold a layout](#a-tab-can-hold-a-layout).
 
 A tab’s label follows its content — a web page’s title, for example. To give it a fixed name, use
-**Edit…** on the tab menu (right-click the tab). Clearing the name there makes the label follow the
-content again.
+**Edit…** on the tab menu (right-click the tab), or double-click the tab. Clearing the name there
+makes the label follow the content again.
 
 Tabs you open on the spot show a close button (✕) when you point at them. Tabs you’ve set up
 deliberately don’t: one you’ve named, a browser tab with a starting URL, or a terminal with a

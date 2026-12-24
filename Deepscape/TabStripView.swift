@@ -44,6 +44,8 @@ struct TabStripView: View {
     /// Selecting an existing tab at the given index. Fires on every click, including a
     /// click on the already-selected tab (so a container tab can re-activate its pane).
     var onSelect: (Int) -> Void
+    /// Double-clicking the tab at the given index.
+    var onDoubleClick: ((Int) -> Void)? = nil
     /// Right-clicking the tab at the given index.
     var onRightClick: (Int, NSView, NSEvent) -> Void
     /// Right-clicking the tab bar background (not on a tab).
@@ -185,6 +187,9 @@ struct TabStripView: View {
                 contentInset: contentInset
             ),
             tabIDs: tabs.map(\.id),
+            onDoubleClick: onDoubleClick.map { handler in
+                { index in if index >= 0, index < tabs.count { handler(index) } }
+            },
             canDropTab: canDropTab,
             onDropTab: onDropTab,
             onDropFiles: onDropFiles,

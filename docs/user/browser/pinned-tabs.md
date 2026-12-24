@@ -6,7 +6,7 @@ and it’s protected from being closed by accident.
 
 ## Setting one up
 
-Right-click the tab and choose **Edit…**:
+Double-click the tab, or right-click it and choose **Edit…**:
 
 - **Initial URL** — the tab’s starting URL. **Use current URL** fills in the address the tab is
   showing now, so you can browse to the right page first and then pin it.

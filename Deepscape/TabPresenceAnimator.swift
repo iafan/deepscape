@@ -148,7 +148,7 @@ struct TabPresenceModifier: ViewModifier, Animatable {
             .allowsHitTesting(!closing)
             .transformPreference(TabFramePreference.self) { if closing { $0 = [:] } }
             .transformPreference(TabButtonCutoutPreference.self) { if closing { $0 = [] } }
-            .transformPreference(TabHoleFramePreference.self) { if closing { $0 = [] } }
+            .transformPreference(DragStripCutoutPreference.self) { if closing { $0 = [] } }
     }
 }
 
