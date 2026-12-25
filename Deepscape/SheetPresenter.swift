@@ -28,10 +28,12 @@ enum SheetPresenter {
     /// callback. Attaches as a document-modal sheet when `parent` is non-nil; otherwise shows
     /// a centered standalone window (used by flows with no owning window, e.g. the updater,
     /// which the app-modal NSAlerts it replaces did not have one either). The first `finish`
-    /// call wins; later ones are ignored.
+    /// call wins; later ones are ignored. `onOpen` receives the dialog's window, for a caller
+    /// that needs to bring it forward again while it waits for the answer.
     @MainActor
     static func present<Content: View, Result>(
         on parent: NSWindow?,
+        onOpen: ((NSWindow) -> Void)? = nil,
         @ViewBuilder _ content: @escaping (@escaping (Result) -> Void) -> Content
     ) async -> Result {
         await withCheckedContinuation { continuation in
@@ -58,6 +60,7 @@ enum SheetPresenter {
                 sheet = NSWindow(contentViewController: hosting)
                 presentStandalone(sheet)
             }
+            onOpen?(sheet)
         }
     }
 

@@ -34,6 +34,8 @@ final class Updater {
     private var channel: UpdateChannel { UpdateChannel(setting: AppSettings.shared.updateChannel.stringValue) }
     private let progress = ThemedProgressPanel()
     private var isChecking = false
+    /// The open message dialog (up to date, ready to install, error), if any.
+    private weak var dialog: NSWindow?
 
     // MARK: Cache paths (single slot)
 
@@ -48,9 +50,13 @@ final class Updater {
     // MARK: Entry point
 
     /// Check for updates. `userInitiated` reserved for a future silent/background mode; today it's
-    /// always true (the menu item).
+    /// always true (the menu item). A check lasts until its last dialog is answered; asking again
+    /// before that brings its window forward, since it may be buried under the app's other windows.
     func checkForUpdates(userInitiated: Bool = true) {
-        guard !isChecking else { return }
+        guard !isChecking else {
+            bringForward()
+            return
+        }
         isChecking = true
         Task {
             await runCheck()
@@ -168,16 +174,33 @@ final class Updater {
 
     // MARK: UI
 
-    // Update prompts are app-level, not tied to any particular document window. Presenting them
-    // with `on: nil` gives each one its own independent, centered window (via SheetPresenter),
-    // rather than latching onto whatever window happens to be frontmost — an About box, a tool
-    // window — the way attaching them as a sheet on the key window would.
+    /// Present an update prompt and await its answer, keeping its window in `dialog` meanwhile.
+    /// Update prompts are app-level, not tied to any particular document window: `on: nil` gives
+    /// each one its own independent, centered window (via SheetPresenter), rather than latching onto
+    /// whatever window happens to be frontmost — an About box, a tool window — the way attaching
+    /// them as a sheet on the key window would.
+    private func presentDialog<Result>(
+        _ content: @escaping (@escaping (Result) -> Void) -> MessageSheet
+    ) async -> Result {
+        defer { dialog = nil }
+        return await SheetPresenter.present(on: nil, onOpen: { self.dialog = $0 }, content)
+    }
+
+    /// Raise whichever window the running check is showing. The initial manifest fetch has none.
+    private func bringForward() {
+        if let dialog {
+            NSApp.activate(ignoringOtherApps: true)
+            dialog.makeKeyAndOrderFront(nil)
+        } else {
+            progress.bringForward()
+        }
+    }
 
     private func showUpToDate() async {
-        await SheetPresenter.present(on: nil) { (finish: @escaping () -> Void) -> MessageSheet in
+        await presentDialog { (finish: @escaping (()) -> Void) in
             MessageSheet(title: "You're using the latest version.",
                          detail: BuildDescriptor.current.multilineString,
-                         onConfirm: { _ in finish() })
+                         onConfirm: { _ in finish(()) })
         }
     }
 
@@ -186,7 +209,7 @@ final class Updater {
         if let notes = manifest.notes, !notes.isEmpty {
             info += "\n\n" + notes
         }
-        let install: Bool = await SheetPresenter.present(on: nil) { finish in
+        let install: Bool = await presentDialog { finish in
             MessageSheet(title: "A new version is ready to install.",
                          detail: info, confirmTitle: "Install now", cancelTitle: "Cancel",
                          onConfirm: { _ in finish(true) }, onCancel: { finish(false) })
@@ -206,9 +229,9 @@ final class Updater {
 
     private func showError(_ error: Error) async {
         let message = (error as? UpdateError)?.message ?? error.localizedDescription
-        await SheetPresenter.present(on: nil) { (finish: @escaping () -> Void) -> MessageSheet in
+        await presentDialog { (finish: @escaping (()) -> Void) in
             MessageSheet(title: "Couldn't check for updates.", message: message, kind: .error,
-                         onConfirm: { _ in finish() })
+                         onConfirm: { _ in finish(()) })
         }
     }
 }

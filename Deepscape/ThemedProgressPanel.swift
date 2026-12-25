@@ -79,6 +79,11 @@ final class ThemedProgressPanel {
         panel = p
     }
 
+    /// Raise the panel above other windows if it's showing.
+    func bringForward() {
+        panel?.orderFrontRegardless()
+    }
+
     /// Update the reported status line and progress (nil = indeterminate).
     func update(status: String, progress: Double?) {
         model.status = status
