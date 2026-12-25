@@ -1,7 +1,8 @@
-// Draws the grid, the artwork and the strokes, from their vectors at whatever zoom the view has. The stroke
-// under the pen and the selection's boxes have a canvas of their own, so a pen move doesn't
-// redraw the rest.
-import { selectionColor, shownColor } from './palette.js';
+// Draws the grid and the items, vectors at whatever zoom the view has. The stroke under the pen
+// and the selection's boxes have a canvas of their own, so a pen move doesn't redraw the rest.
+import { identity, multiply, translation } from './matrix.js';
+import { contrastColor, selectionColor, shownColor } from './palette.js';
+import { Picture } from './picture.js';
 import { tracePath } from './stroke.js';
 
 // Distance between dots, in canvas units at full size.
@@ -9,7 +10,10 @@ const gridSpacing = { small: 24, large: 96 };
 const dotSize = 1.5, dotOpacity = 0.2;
 const markedOpacity = 0.2;
 // On-screen sizes of what shows the selection.
-const haloWidth = 3, boxMargin = 6;
+const haloWidth = 3, haloOpacity = 0.35, boxOpacity = 0.6;
+/** How far outside the selected items the box around them is. */
+export const boxMargin = 6;
+const handleSize = 8;
 
 export class Renderer {
   grid = 'none';
@@ -17,6 +21,8 @@ export class Renderer {
   marked = new Set();
   /** The stroke under the pen — { color, width, points } — or null. */
   live = null;
+  /** Whether the selection's box has squares at its corners, which resize it. */
+  hasHandles = false;
   /** The box a drag is selecting in, or null. */
   marquee = null;
 
@@ -57,61 +63,98 @@ export class Renderer {
     this.#drawGrid(ctx, width, height, scale);
 
     const { x, y, zoom } = this.#view;
-    const { background } = this.#drawing;
-    if (background) {
-      const { box, image } = background;
-      const s = zoom * scale;
-      ctx.setTransform(s, 0, 0, s, (box.left - x) * s, (box.top - y) * s);
-      ctx.drawImage(image, 0, 0, box.right - box.left, box.bottom - box.top);
-    }
     const right = x + width / zoom, bottom = y + height / zoom;
-    const { strokes: selected, offset } = this.#selection;
+    const { items: selected, shift } = this.#selection;
     // Room for the halo, which reaches past a stroke's bounds.
     const halo = haloWidth / zoom;
-    for (const stroke of this.#drawing.strokes) {
-      const { bounds } = stroke;
-      const isSelected = selected.has(stroke);
-      const [dx, dy] = isSelected ? offset : [0, 0];
-      if (bounds.right + dx + halo < x || bounds.left + dx - halo > right ||
-          bounds.bottom + dy + halo < y || bounds.top + dy - halo > bottom) continue;
-      if (isSelected) {
-        ctx.globalAlpha = 0.35;
-        const outline = { color: selectionColor, width: stroke.width + 2 * halo, points: stroke.points };
-        this.#drawStroke(ctx, scale, outline, stroke.path, dx, dy);
+    for (const item of this.#drawing.items) {
+      const isSelected = selected.has(item);
+      const { bounds } = item;
+      const isMoving = isSelected && shift.matrix !== identity;
+      if (!isMoving && (bounds.right + halo < x || bounds.left - halo > right ||
+                        bounds.bottom + halo < y || bounds.top - halo > bottom)) continue;
+      const matrix = isMoving ? multiply(shift.matrix, item.matrix) : item.matrix;
+      // In the item's own units, which its scale enlarges.
+      const itemHalo = isSelected ? halo / item.scale / shift.scale : 0;
+      if (item instanceof Picture) {
+        this.#drawPicture(ctx, scale, item, matrix, itemHalo);
+        continue;
       }
-      ctx.globalAlpha = this.marked.has(stroke) ? markedOpacity : 1;
-      this.#drawStroke(ctx, scale, stroke, stroke.path, dx, dy);
+      if (isSelected) {
+        ctx.globalAlpha = haloOpacity;
+        const outline = { color: selectionColor, width: item.width + 2 * itemHalo, points: item.points };
+        this.#drawStroke(ctx, scale, outline, item.path, matrix);
+      }
+      ctx.globalAlpha = this.marked.has(item) ? markedOpacity : 1;
+      this.#drawStroke(ctx, scale, item, item.path, matrix);
     }
   }
 
   #drawLive() {
     const { ctx, scale } = prepare(this.#liveCanvas);
     if (this.live) this.#drawStroke(ctx, scale, this.live, tracePath(this.live.points));
-    const selected = this.#selection.bounds;
-    if (selected) this.#drawBox(ctx, scale, selected, boxMargin);
-    if (this.marquee) this.#drawBox(ctx, scale, this.marquee, 0, 0.1);
+    const { frame } = this.#selection;
+    if (frame) this.#drawFrame(ctx, scale, frame);
+    if (this.marquee) this.#drawMarquee(ctx, scale, this.marquee);
   }
 
-  /** Outlines a box, `margin` page pixels outside it, filled at `opacity`. */
-  #drawBox(ctx, scale, { left, top, right, bottom }, margin, opacity = 0) {
+  #drawFrame(ctx, scale, { center: [centerX, centerY], halfWidth, halfHeight, angle }) {
+    const { x, y, zoom } = this.#view;
+    ctx.setTransform(scale, 0, 0, scale, (centerX - x) * zoom * scale, (centerY - y) * zoom * scale);
+    ctx.rotate(angle * Math.PI / 180);
+    const across = halfWidth * zoom + boxMargin, down = halfHeight * zoom + boxMargin;
+    ctx.strokeStyle = shownColor(selectionColor);
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = boxOpacity;
+    ctx.strokeRect(-across, -down, 2 * across, 2 * down);
+    ctx.globalAlpha = 1;
+    if (!this.hasHandles || this.marquee) return;
+    ctx.fillStyle = contrastColor();
+    ctx.lineWidth = 1.5;
+    for (const cornerX of [-across, across]) {
+      for (const cornerY of [-down, down]) {
+        const handle = [cornerX - handleSize / 2, cornerY - handleSize / 2, handleSize, handleSize];
+        ctx.fillRect(...handle);
+        ctx.strokeRect(...handle);
+      }
+    }
+  }
+
+  #drawMarquee(ctx, scale, { left, top, right, bottom }) {
     const { x, y, zoom } = this.#view;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    ctx.beginPath();
-    ctx.rect((left - x) * zoom - margin, (top - y) * zoom - margin,
-             (right - left) * zoom + 2 * margin, (bottom - top) * zoom + 2 * margin);
+    const box = [(left - x) * zoom, (top - y) * zoom, (right - left) * zoom, (bottom - top) * zoom];
     ctx.fillStyle = ctx.strokeStyle = shownColor(selectionColor);
     ctx.lineWidth = 1;
-    ctx.globalAlpha = opacity;
-    ctx.fill();
-    ctx.globalAlpha = 0.6;
-    ctx.stroke();
+    ctx.globalAlpha = 0.1;
+    ctx.fillRect(...box);
+    ctx.globalAlpha = boxOpacity;
+    ctx.strokeRect(...box);
     ctx.globalAlpha = 1;
   }
 
-  #drawStroke(ctx, scale, { color, width, points }, path, dx = 0, dy = 0) {
+  /** Draws a picture through its `matrix`, with an outline `halo` wide unless that is 0. */
+  #drawPicture(ctx, scale, { box: { left, top, width, height }, image }, matrix, halo) {
+    this.#placeAt(ctx, scale, matrix, left, top);
+    ctx.globalAlpha = 1;
+    ctx.drawImage(image.element, 0, 0, width, height);
+    if (!halo) return;
+    ctx.globalAlpha = haloOpacity;
+    ctx.strokeStyle = shownColor(selectionColor);
+    ctx.lineWidth = halo;
+    ctx.lineJoin = 'miter';
+    ctx.strokeRect(-halo / 2, -halo / 2, width + halo, height + halo);
+  }
+
+  /** Sets up the canvas to draw through `matrix` from the point (originX, originY) on. */
+  #placeAt(ctx, scale, matrix, originX, originY) {
     const { x, y, zoom } = this.#view;
     const s = zoom * scale;
-    ctx.setTransform(s, 0, 0, s, (points[0] + dx - x) * s, (points[1] + dy - y) * s);
+    ctx.setTransform(...multiply([s, 0, 0, s, -x * s, -y * s], multiply(matrix, translation(originX, originY))));
+  }
+
+  #drawStroke(ctx, scale, { color, width, points }, path, matrix = identity) {
+    this.#placeAt(ctx, scale, matrix, points[0], points[1]);
     if (points.length === 2) {
       // A canvas draws nothing for a line of no length, so a dot is a filled circle.
       ctx.fillStyle = shownColor(color);

@@ -168,7 +168,7 @@ func (d *document) close() (recovered string) {
 	if d.unsaved == nil {
 		return ""
 	}
-	recovered = d.store.newDraft()
+	recovered = d.store.newDraft("")
 	if err := d.write(recovered, []byte(*d.unsaved)); err != nil {
 		pluginkit.Info(fmt.Sprintf("changes to %s lost: %v", d.file, err))
 		return ""
@@ -201,6 +201,24 @@ func (d *document) moveTo(file, text string) (left string, err error) {
 	d.stopTimer()
 	d.file, d.base, d.unsaved = file, versionOf(data), nil
 	return left, nil
+}
+
+// continueInDraft makes a new draft the document's file, with the text of `u`. The
+// file it leaves isn't written. A document that is a draft already takes the text
+// as any change.
+func (d *document) continueInDraft(draft string, u update) (file string) {
+	d.mu.Lock()
+	if d.store.isDraft(d.file) {
+		file = d.file
+		d.mu.Unlock()
+		d.apply(u)
+		return file
+	}
+	defer d.mu.Unlock()
+	d.file, d.base = draft, ""
+	d.unsaved, d.revision = u.Text, u.Revision
+	d.save()
+	return draft
 }
 
 func (d *document) currentFile() string {

@@ -1,18 +1,20 @@
-// A stroke: a color number, a width and the points the pen passed, in canvas coordinates.
-// Everything else — the curve drawn, its bounds, its SVG path — is derived from the points.
+// A stroke: a color number, a width and the points the pen passed. Everything else — the curve
+// drawn, its bounds, its SVG path — is derived from them.
 //
 // The curve runs through the midpoints between neighboring points, each point being the
 // control point of the quadratic segment around it. That rounds off the corners of a sampled
 // line, and lets `parsePath` read the points back out of an SVG path exactly.
 
-let nextOrder = 0;
+import { Item, centerOf } from './item.js';
+import { apply } from './matrix.js';
 
-export class Stroke {
+export class Stroke extends Item {
   #path;
   #data;
 
   /** `points` is a flat [x0, y0, x1, y1, …], rounded here to what its file will hold. */
-  constructor(color, width, points) {
+  constructor(color, width, points, placing) {
+    super(placing);
     this.color = color;
     this.width = Number(width.toPrecision(4));
     // Hundredths of the stroke's own width or finer: a stroke drawn zoomed far in is tiny,
@@ -22,9 +24,18 @@ export class Stroke {
     // A line whose ends round to the same point is a dot; as a line it would draw nothing.
     const [x, y, endX, endY] = this.points;
     if (this.points.length === 4 && x === endX && y === endY) this.points.length = 2;
-    // Strokes stack in the order they were drawn, which an undone erase restores.
-    this.order = nextOrder++;
-    this.bounds = boundsOf(this.points, this.width / 2);
+
+    const shape = boundsOf(this.points, this.width / 2);
+    this.center = centerOf(shape);
+    this.halfSize = [(shape.right - shape.left) / 2, (shape.bottom - shape.top) / 2];
+    /** The points and width on the canvas, with the stroke turned and resized. */
+    this.shown = { points: this.points, width: this.width * this.scale };
+    this.bounds = shape;
+    if (this.angle || this.scale !== 1) {
+      const { matrix } = this;
+      this.shown.points = this.points.flatMap((v, i) => (i % 2 ? [] : apply(matrix, v, this.points[i + 1])));
+      this.bounds = boundsOf(this.shown.points, this.shown.width / 2);
+    }
   }
 
   /**
@@ -35,13 +46,19 @@ export class Stroke {
     return this.#path ??= tracePath(this.points);
   }
 
-  /** The same stroke elsewhere, at the same place in the stack. */
-  movedBy(dx, dy) {
+  with({ dx = 0, dy = 0, angle = this.angle, scale = this.scale, order = this.order }) {
     // Rounded first, so rounding shifts every point alike and the shape stays exact.
     const [x, y] = [dx, dy].map(v => Number(v.toFixed(this.decimals)));
-    const moved = new Stroke(this.color, this.width, this.points.map((v, i) => v + (i % 2 ? y : x)));
-    moved.order = this.order;
-    return moved;
+    const points = this.points.map((v, i) => v + (i % 2 ? y : x));
+    return new Stroke(this.color, this.width, points, { id: this.id, order, angle, scale });
+  }
+
+  isAt(x, y, reach) {
+    return crosses(this, x, y, x, y, reach);
+  }
+
+  isPickedBy(box) {
+    return touches(this, box);
   }
 
   /** The SVG path data. Kept, since a drawing is written out after every stroke. */
@@ -57,17 +74,6 @@ function boundsOf(points, margin) {
     top = Math.min(top, points[i + 1]); bottom = Math.max(bottom, points[i + 1]);
   }
   return { left: left - margin, top: top - margin, right: right + margin, bottom: bottom + margin };
-}
-
-/** The box around all of `strokes`, or null when there are none. */
-export function boxAround(strokes) {
-  let box = null;
-  for (const { bounds } of strokes) {
-    box ??= { ...bounds };
-    box.left = Math.min(box.left, bounds.left); box.right = Math.max(box.right, bounds.right);
-    box.top = Math.min(box.top, bounds.top); box.bottom = Math.max(box.bottom, bounds.bottom);
-  }
-  return box;
 }
 
 /** Walks the curve through `points`, calling `moveTo`, `lineTo` and `quadraticCurveTo` on `sink`. */
@@ -126,10 +132,10 @@ export function parsePath(d) {
 
 /** Whether the segment (ax, ay)–(bx, by) comes within `reach` of the stroke's edge. */
 export function crosses(stroke, ax, ay, bx, by, reach) {
-  const { bounds, points } = stroke;
+  const { bounds, shown: { points, width } } = stroke;
   if (Math.max(ax, bx) + reach < bounds.left || Math.min(ax, bx) - reach > bounds.right ||
       Math.max(ay, by) + reach < bounds.top || Math.min(ay, by) - reach > bounds.bottom) return false;
-  const distance = reach + stroke.width / 2;
+  const distance = reach + width / 2;
   if (points.length === 2) return pointToSegment(points[0], points[1], ax, ay, bx, by) <= distance;
   for (let i = 0; i + 3 < points.length; i += 2) {
     const px = points[i], py = points[i + 1], qx = points[i + 2], qy = points[i + 3];
@@ -143,8 +149,8 @@ export function crosses(stroke, ax, ay, bx, by, reach) {
 }
 
 /** Whether any of the stroke is inside `box`. */
-export function touches(stroke, { left, top, right, bottom }) {
-  const { bounds, points } = stroke;
+function touches(stroke, { left, top, right, bottom }) {
+  const { bounds, shown: { points } } = stroke;
   if (bounds.left > right || bounds.right < left || bounds.top > bottom || bounds.bottom < top) return false;
   for (let i = 0; i < points.length; i += 2) {
     if (points[i] >= left && points[i] <= right && points[i + 1] >= top && points[i + 1] <= bottom) return true;

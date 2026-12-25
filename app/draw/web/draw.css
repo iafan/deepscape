@@ -2,6 +2,7 @@
    page legible when opened outside Deepscape. The strokes' own colors are in palette.js. */
 :root { color-scheme: light dark; }
 :root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
 body {
   background: var(--deepscape-bg, Canvas); color: var(--deepscape-fg, CanvasText);
@@ -49,3 +50,19 @@ body {
 #grid[data-grid="none"] .grid-none,
 #grid[data-grid="small"] .grid-small,
 #grid[data-grid="large"] .grid-large { display: block; }
+
+.menu {
+  position: absolute; min-width: 180px; padding: 5px; border-radius: 8px;
+  background: var(--deepscape-bg, Canvas);
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
+  font: 13px/1 system-ui;
+}
+.menu button {
+  display: flex; justify-content: space-between; gap: 24px; width: 100%; padding: 6px 10px;
+  border: 0; border-radius: 5px; background: none; color: inherit; font: inherit; cursor: default;
+}
+.menu button:hover:enabled { background: color-mix(in srgb, currentColor 12%, transparent); }
+.menu button:disabled { opacity: 0.4; }
+.menu kbd { font: inherit; opacity: 0.5; }
+.menu hr { margin: 5px 10px; border: 0; border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent); }

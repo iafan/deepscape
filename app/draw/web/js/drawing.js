@@ -1,12 +1,19 @@
-// The drawing: its strokes, the artwork under them and the undo history. Every edit takes some
-// strokes out and puts others in — a move does both — so undoing one is making the opposite
-// change.
-import { boxAround } from './stroke.js';
+// The drawing: its items (see item.js), its paper and the undo history. Every edit takes some
+// items out and puts others in — a move does both — so undoing one is making the opposite change.
+import { boxAround } from './item.js';
+import { Picture } from './picture.js';
+import { Stroke } from './stroke.js';
+
+/** Sorts items as they're stacked: pictures under strokes, each in their own order. */
+function byStacking(a, b) {
+  return (a instanceof Stroke) - (b instanceof Stroke) || a.order - b.order;
+}
 
 export class Drawing {
-  strokes = [];
-  /** The artwork the strokes are on top of (see background.js), or null. */
-  background = null;
+  /** From the bottom of the stack to the top. */
+  items = [];
+  /** The paper chosen for it, 'light' or 'dark', or null to follow the tab's theme. */
+  paper = null;
   #undone = [];
   #done = [];
   #nextRevision = 1;
@@ -15,7 +22,7 @@ export class Drawing {
   #onChange;
 
   /**
-   * `onChange` runs after the strokes, or whether they're saved, change, with the strokes
+   * `onChange` runs after the items, or whether they're saved, change, with the items
    * `{ removed, added }`.
    */
   constructor(onChange) {
@@ -39,58 +46,66 @@ export class Drawing {
   }
 
   /** Starts over with other contents and no history. */
-  load({ strokes, background }) {
-    const removed = this.strokes;
-    this.strokes = strokes;
-    this.background = background;
+  load({ items, paper }) {
+    const removed = this.items;
+    this.items = items;
+    this.paper = paper;
     this.#done = [];
     this.#undone = [];
     this.#baseRevision = this.#nextRevision++;
     this.#savedRevision = this.#baseRevision;
-    this.#onChange({ removed, added: strokes });
+    this.#onChange({ removed, added: items });
   }
 
   /** Changes to other contents, as an edit that can be undone. */
-  replace({ strokes, background }) { this.#edit(this.strokes, strokes, background); }
-  add(strokes) { this.#edit([], strokes); }
-  remove(strokes) { this.#edit(strokes, []); }
-  move(strokes, dx, dy) { this.#edit(strokes, strokes.map(s => s.movedBy(dx, dy))); }
+  replace({ items, paper }) { this.#edit(this.items, items, paper); }
+  add(items) { this.#edit([], items); }
+  remove(items) { this.#edit(items, []); }
+  move(items, dx, dy) { this.change(items.map(item => [item, item.movedBy(dx, dy)])); }
+  usePaper(paper) { this.#edit([], [], paper); }
+
+  /** Puts changed items in place of others; `changes` are `[before, after]` pairs. */
+  change(changes) {
+    if (changes.length) this.#edit(changes.map(([before]) => before), changes.map(([, after]) => after));
+  }
 
   undo() {
     const edit = this.#done.pop();
     if (!edit) return;
     this.#undone.push(edit);
-    this.#apply(edit.added, edit.removed, edit.oldBackground);
+    this.#apply(edit.added, edit.removed, edit.oldPaper);
   }
 
   redo() {
     const edit = this.#undone.pop();
     if (!edit) return;
     this.#done.push(edit);
-    this.#apply(edit.removed, edit.added, edit.background);
+    this.#apply(edit.removed, edit.added, edit.paper);
   }
 
-  #edit(removed, added, background = this.background) {
-    this.#done.push({ removed, added, background, oldBackground: this.background, revision: this.#nextRevision++ });
+  #edit(removed, added, paper = this.paper) {
+    this.#done.push({ removed, added, paper, oldPaper: this.paper, revision: this.#nextRevision++ });
     this.#undone = [];
-    this.#apply(removed, added, background);
+    this.#apply(removed, added, paper);
   }
 
-  #apply(removed, added, background) {
+  #apply(removed, added, paper) {
     const gone = new Set(removed);
-    this.strokes = this.strokes.filter(s => !gone.has(s)).concat(added).sort((a, b) => a.order - b.order);
-    this.background = background;
+    this.items = this.items.filter(item => !gone.has(item)).concat(added).sort(byStacking);
+    this.paper = paper;
     this.#onChange({ removed, added });
   }
 
-  /** The box around all strokes, or null without any. */
-  get bounds() {
-    return boxAround(this.strokes);
+  get strokes() {
+    return this.items.filter(item => item instanceof Stroke);
   }
 
-  /** The box around the strokes and the artwork under them, or null for an empty drawing. */
-  get extent() {
-    const boxes = [this.bounds, this.background?.box].filter(Boolean);
-    return boxAround(boxes.map(bounds => ({ bounds })));
+  get pictures() {
+    return this.items.filter(item => item instanceof Picture);
+  }
+
+  /** The box around everything, or null for an empty drawing. */
+  get bounds() {
+    return boxAround(this.items);
   }
 }

@@ -2,11 +2,12 @@
 import { palette, shownColor } from './palette.js';
 
 export class Toolbar {
-  #swatches; #eraser; #select; #grid;
+  #swatches; #eraser; #select; #paper; #grid;
 
-  constructor({ onColor, onEraser, onSelect, onGrid }) {
+  constructor({ onColor, onEraser, onSelect, onPaper, onGrid }) {
     this.#eraser = document.getElementById('eraser');
     this.#select = document.getElementById('select');
+    this.#paper = document.getElementById('paper');
     this.#grid = document.getElementById('grid');
     this.#swatches = palette.map(({ name }, index) => {
       const button = document.createElement('button');
@@ -19,6 +20,7 @@ export class Toolbar {
     document.getElementById('swatches').append(...this.#swatches);
     this.#eraser.addEventListener('click', onEraser);
     this.#select.addEventListener('click', onSelect);
+    this.#paper.addEventListener('click', onPaper);
     this.#grid.addEventListener('click', onGrid);
     // Keeps a clicked button from taking the keyboard focus, and with it the Space key.
     document.getElementById('toolbar').addEventListener('mousedown', e => e.preventDefault());

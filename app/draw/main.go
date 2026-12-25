@@ -20,8 +20,15 @@ func main() {
 		srv := &server{
 			token:    token,
 			drawings: document.NewStore(dir, ".svg"),
+			images:   &imageStore{tabs: map[string]*tabImages{}},
 			settings: newSettingsStore(dir),
 		}
-		return srv, srv.drawings.Hooks()
+		hooks := srv.drawings.Hooks()
+		closeDrawing := hooks.OnClose
+		hooks.OnClose = func(tab string) {
+			closeDrawing(tab)
+			srv.images.close(tab)
+		}
+		return srv, hooks
 	})
 }

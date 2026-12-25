@@ -21,6 +21,7 @@ var drawPage = template.Must(template.ParseFS(webFS, "web/draw.html"))
 type server struct {
 	token    string
 	drawings *document.Store
+	images   *imageStore
 	settings *settingsStore
 }
 
@@ -30,7 +31,9 @@ type server struct {
 //	static/<file>           the page's own scripts and styles
 //	<uuid>/?<args>          the app's tab
 //	<uuid>/grid             POST: save the grid picked in the page for the next tabs
-//	<uuid>/<name>           the tab's document (see document.Store.Serve)
+//	<uuid>/image            POST: an image pasted into the drawing; answers its id
+//	<uuid>/image/<id>       an image's data
+//	<uuid>/<name>           the tab's document (see serveDocument)
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	first, rest, ok := pluginkit.SplitPath(r, s.token)
 	if !ok {
@@ -51,8 +54,24 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.handlePage(w, r, first)
 	case rest == "grid":
 		s.handleGrid(w, r)
-	case !s.drawings.Serve(w, r, first, rest):
+	default:
+		s.serveTab(w, r, first, rest)
+	}
+}
+
+// serveTab serves what belongs to an open tab's drawing.
+func (s *server) serveTab(w http.ResponseWriter, r *http.Request, tab, name string) {
+	images := s.images.of(tab)
+	if images == nil {
 		http.NotFound(w, r)
+		return
+	}
+	if name == "image" {
+		handleNewImage(w, r, images)
+	} else if id, ok := strings.CutPrefix(name, "image/"); ok {
+		handleImage(w, r, images, id)
+	} else {
+		s.serveDocument(w, r, tab, name, images)
 	}
 }
 
@@ -62,6 +81,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (s *server) handlePage(w http.ResponseWriter, r *http.Request, uuid string) {
 	const root = "../"
 	s.drawings.Open(uuid, pluginkit.QueryArgs(r))
+	s.images.open(uuid)
 	config, _ := json.Marshal(s.settings.load())
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")

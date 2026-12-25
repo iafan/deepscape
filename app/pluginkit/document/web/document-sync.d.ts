@@ -7,6 +7,8 @@ export interface DocumentEditor<Contents> {
   parse(text: string): Contents | Promise<Contents>
   load(contents: Contents): void
   replace(contents: Contents): void
+  owns?(contents: Contents): boolean
+  annotatedName?(fileName: string): string
 }
 
 export class DocumentSync<Contents> {
@@ -20,6 +22,7 @@ export class DocumentSync<Contents> {
   readonly isDraft: boolean
   readonly blocked: boolean
   readonly fileName: string
+  readonly suggestedName: string
   load(): Promise<void>
   schedule(): void
   flush(): Promise<void>

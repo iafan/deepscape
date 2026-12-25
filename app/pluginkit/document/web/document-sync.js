@@ -14,6 +14,8 @@ export class DocumentSync {
 
   #editor; #whenIdle; #onStatus; #sendDelay;
   #loaded = false;
+  // Whether changes go to the document's file; if not, the first one starts a draft.
+  #ownsFile = true;
   // The revision the app has, or the file.
   #sentRevision = null;
   #timer = 0;
@@ -35,7 +37,10 @@ export class DocumentSync {
    * - `text()` is what goes into the file;
    * - `parse(text)` reads a file's text, and may be async and throw an error with a message
    *   for the user. The result goes to `load`, which starts over with it, or to `replace`,
-   *   which makes it an edit that undo takes back. Both count as saved.
+   *   which makes it an edit that undo takes back. Both count as saved;
+   * - `owns(contents)`, optional, is whether a file parsed to `contents` is one to save changes
+   *   to. If not, the file is never written: the first change moves the tab to a new draft,
+   *   which is offered for saving as `annotatedName(fileName)`.
    *
    * `whenIdle()` resolves once the document can be replaced, `onStatus` runs when `blocked` or
    * the file changes, and `sendDelay` is how many milliseconds of changes go out together.
@@ -58,6 +63,18 @@ export class DocumentSync {
     return this.isDraft ? '' : this.path.split('/').at(-1);
   }
 
+  /** The name to offer when the document is saved elsewhere, empty for a plain draft. */
+  get suggestedName() {
+    if (!this.#ownsFile) return this.#editor.annotatedName(this.fileName);
+    // A draft that continues a file has the name after its id (see newDraft in store.go).
+    if (this.isDraft) return /^[0-9a-f]{16}-(.+)$/.exec(this.path.split('/').at(-1))?.[1] ?? '';
+    return this.fileName;
+  }
+
+  #setOwnsFile(contents) {
+    this.#ownsFile = this.isDraft || (this.#editor.owns?.(contents) ?? true);
+  }
+
   get #quotedName() {
     return this.isDraft ? 'This draft' : `“${this.fileName}”`;
   }
@@ -75,6 +92,7 @@ export class DocumentSync {
       contents = await this.#editor.parse('');
     }
     this.#editor.load(contents);
+    this.#setOwnsFile(contents);
     this.#editor.markSaved(this.#editor.revision);
     this.#sentRevision = this.#editor.revision;
     this.#loaded = true;
@@ -132,6 +150,7 @@ export class DocumentSync {
     this.#loaded = true;
     this.path = path;
     this.isDraft = false;
+    this.#ownsFile = true;
     this.#sentRevision = revision;
     this.#seen = this.#declined = null;
     this.#editor.markSaved(revision);
@@ -214,6 +233,8 @@ export class DocumentSync {
     }
     await this.#whenIdle();
     const { edited } = this.#editor;
+    // The changes are on their way to a draft, so they don't concern this file.
+    if (edited && !this.#ownsFile) return;
 
     if (unreadable) {
       // It may be half way through a merge, say, so an unchanged document just waits.
@@ -234,6 +255,7 @@ export class DocumentSync {
       return;
     }
     this.#editor.replace(contents);
+    this.#setOwnsFile(contents);
     this.#editor.markSaved(this.#editor.revision);
     this.#sentRevision = this.#editor.revision;
     this.#setBlocked(false);
@@ -259,16 +281,35 @@ export class DocumentSync {
     const fields = this.#fields;
     this.#fields = {};
     const { revision } = this.#editor;
+    if (!this.#ownsFile && revision !== this.#sentRevision) return this.#sendToDraft(revision, leaving);
     const message = { ...fields, revision };
     // Replacing the file, or saving it, takes the text itself even if the app has had it.
     if (fields.save || revision !== this.#sentRevision) message.text = this.#editor.text();
-    const body = JSON.stringify(message);
-    // WebKit refuses a larger body on a request that outlives its page.
-    const keepalive = leaving && body.length < 60_000;
-    const sent = await fetch('document', { method: 'POST', body, keepalive }).then(r => r.ok, () => false);
+    const sent = !!await this.#request('document', message, leaving);
     if (sent) this.#sentRevision = revision;
     else this.#fields = { ...fields, ...this.#fields };
     return sent;
+  }
+
+  /** Moves the document to a new draft, which leaves its file as it is. */
+  async #sendToDraft(revision, leaving) {
+    const name = this.#editor.annotatedName(this.fileName);
+    const response = await this.#request('draft', { revision, name, text: this.#editor.text() }, leaving);
+    if (!response) return false;
+    this.path = (await response.json()).path;
+    this.isDraft = this.#ownsFile = true;
+    this.#sentRevision = revision;
+    this.#seen = this.#declined = null;
+    this.#onStatus();
+    return true;
+  }
+
+  /** Posts a message to the app; resolves to its response, or null when it didn't take it. */
+  #request(name, message, leaving) {
+    const body = JSON.stringify(message);
+    // WebKit refuses a larger body on a request that outlives its page.
+    const keepalive = leaving && body.length < 60_000;
+    return fetch(name, { method: 'POST', body, keepalive }).then(r => r.ok ? r : null, () => null);
   }
 
   // A page about to go can't wait for its turn.

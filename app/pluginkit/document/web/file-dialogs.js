@@ -9,7 +9,7 @@ export class FileDialogs {
   /**
    * `sync` is the page's `DocumentSync` and `editor` the one it has, which here also tells
    * whether the document `isEmpty`. `types` are the pickers' file types, and `draftName` is the
-   * name offered for a draft.
+   * name offered for a draft that has none of its own.
    */
   constructor({ sync, editor, types, draftName }) {
     this.#sync = sync;
@@ -20,13 +20,15 @@ export class FileDialogs {
 
   /** Saves the document, asking where when it is a draft or `elsewhere` is set. */
   async save(elsewhere = false) {
+    // The latest change may be the one that moves the tab to a draft.
+    if (!this.#sync.isDraft) await this.#sync.flush();
     if (!elsewhere && !this.#sync.isDraft) {
       this.#sync.save();
       return;
     }
     await this.#run('The file couldn’t be saved.', async () => {
       const handle = await showSaveFilePicker({
-        suggestedName: this.#sync.fileName || this.#draftName, types: this.#types, excludeAcceptAllOption: true,
+        suggestedName: this.#sync.suggestedName || this.#draftName, types: this.#types, excludeAcceptAllOption: true,
       });
       await this.#sync.saveTo(window.deepscape.getPathForFile(handle));
     });

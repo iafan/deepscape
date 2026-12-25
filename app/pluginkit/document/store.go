@@ -82,7 +82,7 @@ func (s *Store) Open(tab string, args map[string]string) {
 		// A page reloaded before it got its draft into its URL arrives without one.
 		known, _ := s.tabs.Args(tab)
 		if file = known[fileArg]; file == "" {
-			file = s.newDraft()
+			file = s.newDraft("")
 		}
 		args = withFile(args, file)
 		pluginkit.SaveArgs(tab, args)
@@ -101,11 +101,20 @@ func withFile(args map[string]string, file string) map[string]string {
 	return changed
 }
 
-// newDraft names a draft. Its file comes with the first change.
-func (s *Store) newDraft() string {
+// maxDraftName leaves room for the id in a file name, which can have 255 bytes.
+const maxDraftName = 200
+
+// newDraft names a draft. Its file comes with the first change. `name`, if any,
+// is the file name to offer when the user saves it; the page reads it back from
+// the draft's own name (see `suggestedName` in document-sync.js).
+func (s *Store) newDraft(name string) string {
 	b := make([]byte, 8)
 	rand.Read(b)
-	return filepath.Join(s.draftDir, hex.EncodeToString(b)+s.draftExt)
+	id := hex.EncodeToString(b)
+	if name == "" || name != filepath.Base(name) || len(name) > maxDraftName {
+		return filepath.Join(s.draftDir, id+s.draftExt)
+	}
+	return filepath.Join(s.draftDir, id+"-"+name)
 }
 
 func (s *Store) isDraft(file string) bool {
@@ -173,7 +182,7 @@ func (s *Store) setArgs(tab string, args map[string]string) {
 	if args[fileArg] == "" {
 		// The file was cleared in the Edit dialog. Deepscape answers this with
 		// another `args` event.
-		pluginkit.SaveArgs(tab, withFile(args, s.newDraft()))
+		pluginkit.SaveArgs(tab, withFile(args, s.newDraft("")))
 		return
 	}
 	if args[fileArg] != known[fileArg] {
@@ -209,6 +218,30 @@ func (s *Store) saveTo(tab string, doc *document, choice fileChoice) error {
 		}
 	}
 	return nil
+}
+
+// draftChoice asks for the tab to go on in a new draft, with the page's changed
+// document. Name is the file name to offer for it.
+type draftChoice struct {
+	update
+	Name string `json:"name"`
+}
+
+// continueInDraft moves a tab to a new draft and returns the draft's path. As
+// with saveTo, the page stays.
+func (s *Store) continueInDraft(tab string, doc *document, choice draftChoice) (string, error) {
+	if choice.Text == nil {
+		return "", errors.New("no text")
+	}
+	args, ok := s.tabs.Args(tab)
+	if !ok {
+		return "", errors.New("the tab is closed")
+	}
+	draft := doc.continueInDraft(s.newDraft(choice.Name), choice.update)
+	args = withFile(args, draft)
+	s.tabs.Set(tab, args)
+	pluginkit.SaveArgs(tab, args)
+	return draft, nil
 }
 
 func (s *Store) isOpen(file string) bool {
@@ -256,8 +289,9 @@ type fileChoice struct {
 //	document  GET: what the page starts from (see contents)
 //	          POST: a change the page reports (see update)
 //	file      POST: another file for the tab (see fileChoice)
+//	draft     POST: a change that goes to a new draft (see draftChoice)
 func (s *Store) Serve(w http.ResponseWriter, r *http.Request, tab, name string) bool {
-	if name != "document" && name != "file" {
+	if name != "document" && name != "file" && name != "draft" {
 		return false
 	}
 	doc := s.document(tab)
@@ -289,6 +323,16 @@ func (s *Store) Serve(w http.ResponseWriter, r *http.Request, tab, name string) 
 		} else if !s.tabs.Save(tab, map[string]string{fileArg: choice.Path}) {
 			// Args saved with another file reload the page (see setArgs).
 			err = errors.New("the tab is closed")
+		}
+	case name == "draft" && r.Method == http.MethodPost:
+		var choice draftChoice
+		if err = decode(w, r, &choice); err != nil {
+			break
+		}
+		var path string
+		if path, err = s.continueInDraft(tab, doc, choice); err == nil {
+			pluginkit.WriteJSON(w, map[string]string{"path": path})
+			return true
 		}
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)

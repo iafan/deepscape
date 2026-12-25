@@ -1,46 +1,67 @@
-// The selected strokes, and how far a drag in progress has moved them. The strokes themselves
-// change only when the drag ends.
-import { boxAround } from './stroke.js';
+// The selected items, and how a drag in progress has moved, resized or turned them. The items
+// themselves change only when the drag ends.
+import { frameAround } from './frame.js';
+import { apply, identity, similarity, translation } from './matrix.js';
+
+const unshifted = { matrix: identity, scale: 1, angle: 0 };
 
 export class Selection {
-  strokes = new Set();
-  /** The drag's distance, in canvas units. */
-  offset = [0, 0];
+  items = new Set();
+  /** What the drag does to the items: a matrix, and the scale and angle in it. */
+  shift = unshifted;
+  #frame = null;
   #onChange;
 
   constructor(onChange) {
     this.#onChange = onChange;
   }
 
-  set(strokes) {
-    this.strokes = new Set(strokes);
-    this.offset = [0, 0];
-    this.#onChange();
+  set(items) {
+    this.items = new Set(items);
+    this.#frame = frameAround([...this.items]);
+    this.#shiftBy(unshifted);
   }
 
   moveTo(dx, dy) {
-    this.offset = [dx, dy];
+    this.#shiftBy({ ...unshifted, matrix: translation(dx, dy) });
+  }
+
+  /** The items as `drawing` stacks them, which their order of selection doesn't tell. */
+  stackedIn(drawing) {
+    return drawing.items.filter(item => this.items.has(item));
+  }
+
+  /** Resizes by `scale` and turns by `angle` around the point (x, y). */
+  transformTo({ scale = 1, angle = 0 }, x, y) {
+    this.#shiftBy({ matrix: similarity(scale, angle, x, y), scale, angle });
+  }
+
+  #shiftBy(shift) {
+    this.shift = shift;
     this.#onChange();
   }
 
-  /** The box around the selected strokes where they're shown, or null when there are none. */
-  get bounds() {
-    const box = boxAround(this.strokes);
-    if (!box) return null;
-    const [dx, dy] = this.offset;
-    return { left: box.left + dx, top: box.top + dy, right: box.right + dx, bottom: box.bottom + dy };
+  /** The box around the items where they're shown (see frame.js), or null when there are none. */
+  get frame() {
+    if (!this.#frame) return null;
+    const { center, halfWidth, halfHeight, angle } = this.#frame;
+    const { matrix, scale, angle: turned } = this.shift;
+    return {
+      center: apply(matrix, ...center),
+      halfWidth: halfWidth * scale, halfHeight: halfHeight * scale, angle: angle + turned,
+    };
   }
 
   /**
-   * Keeps up with an edit of the drawing, undone and redone ones included: a moved stroke is
-   * replaced by one of the same order, which takes its place in the selection.
+   * Keeps up with an edit of the drawing, undone and redone ones included: a changed item is
+   * replaced by one of the same id, which takes its place in the selection.
    */
   follow({ removed, added }) {
-    const gone = removed.filter(s => this.strokes.has(s));
+    const gone = removed.filter(item => this.items.has(item));
     if (!gone.length) return;
-    const orders = new Set(gone.map(s => s.order));
-    const kept = new Set(this.strokes);
-    gone.forEach(s => kept.delete(s));
-    this.set([...kept, ...added.filter(s => orders.has(s.order))]);
+    const ids = new Set(gone.map(item => item.id));
+    const kept = new Set(this.items);
+    gone.forEach(item => kept.delete(item));
+    this.set([...kept, ...added.filter(item => ids.has(item.id))]);
   }
 }
