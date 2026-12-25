@@ -57,6 +57,10 @@ struct TabEditSheetPreview: View {
         .environment(\.colorScheme, scheme)
     }
 
+    private func report(_ properties: TabProperties) {
+        lastAction = "title=\(properties.title) \(properties.content)"
+    }
+
     @ViewBuilder
     private var sheet: some View {
         switch mode {
@@ -64,26 +68,21 @@ struct TabEditSheetPreview: View {
             TabEditSheet(
                 mode: .browser(initialURL: "https://example.com",
                                currentURL: "https://example.com/deep/path?ref=1", autoOpen: true),
-                title: "My tab", autoTitle: false, currentTitle: "Example Domain",
+                title: "My tab", currentTitle: "Example Domain",
                 resolveURL: { input in URL(string: input).map { ($0, "Example") } },
-                onBrowserSubmit: { url, title, auto, open in
-                    lastAction = "Browser: url=\(url?.absoluteString ?? "nil") title=\(title) auto=\(auto) open=\(open)"
-                }
+                onSubmit: report
             )
         case .terminal:
             TabEditSheet(
                 mode: .terminal(initialDirectory: "", defaultDirectory: "~/Projects/Deepscape",
                                 currentDirectory: "~/Projects/Deepscape/app", command: "npm run dev", autorun: true),
-                title: "", autoTitle: true, currentTitle: "Terminal",
-                onTerminalSubmit: { title, dir, cmd, run, auto in
-                    lastAction = "Terminal: title=\(title) dir=\(dir ?? "nil") cmd=\(cmd ?? "nil") run=\(run) auto=\(auto)"
-                }
+                title: "", currentTitle: "Terminal",
+                onSubmit: report
             )
         case .titleOnly:
             TabEditSheet(
-                mode: .titleOnly, title: "Group", autoTitle: false,
-                currentTitle: "Group",
-                onTitleSubmit: { title, auto in lastAction = "Title: \(title) auto=\(auto)" }
+                mode: .titleOnly, title: "Group", currentTitle: "Group",
+                onSubmit: report
             )
         }
     }

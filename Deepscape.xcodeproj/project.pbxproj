@@ -93,6 +93,7 @@
 				TabBar.swift,
 				TabEditSheet.swift,
 				TabPresenceAnimator.swift,
+				TabProperties.swift,
 				TabTypeSelectorPane.swift,
 				TabUsageIndicator.swift,
 				TabWidthStabilizer.swift,

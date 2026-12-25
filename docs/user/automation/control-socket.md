@@ -47,8 +47,8 @@ if it runs in a Deepscape terminal, the tab it’s in.
 - **Don’t Allow** disconnects the program and blocks it until you quit Deepscape or turn the setting
   off and on.
 
-An allowed program can see the titles and addresses of your tabs, and can run commands, since a
-layout it opens may hold terminals. It can’t see or change anything in a
+An allowed program can see the titles, addresses and settings of your tabs, and can run commands,
+since it can open terminals and change what they run. It can’t see or change anything in a
 [privacy window](../browser/privacy-mode.md).
 
 ## Sending commands from a script
@@ -106,6 +106,8 @@ Each message is a JSON object on a line of its own.
 | `open-layout` | `layout`, `group`, `baseDir` | Opens a layout as new windows, or as a new tab in `group` |
 | `select-tab` | `tab` | Shows a tab, selecting the tabs around it too |
 | `move-tab` | `tab`, `group`, `index` | Moves a tab to another group, or to another place in its own |
+| `edit-tab` | `tab`, and the properties to change | Changes what **Edit…** on the tab menu does: title, address, command and so on |
+| `close-tab` | `tab` | Closes a tab |
 | `close-window` | `window` | Closes a window |
 
 Windows, groups and tabs are named by the ids in the `tree` reply. A group’s or tab’s id changes when
@@ -154,6 +156,46 @@ The result holds the new `tab`’s id, or the ids of the new `windows`.
   tab. The default is after the last.
 
 The result holds the `group` and the tab’s `index` in it.
+
+### `edit-tab`
+
+`tab` is the tab to edit. Beside it, give the properties to change:
+
+| Property | Tabs | Meaning |
+|---|---|---|
+| `title` | all | A fixed label. `null` makes the label automatic |
+| `initialUrl` | browser | The starting URL, which an open page goes to at once. Text that isn’t an address is searched for |
+| `autoOpen` | browser | Whether the page loads as soon as the tab opens |
+| `command` | terminal | The command to run. `null` makes the tab an interactive shell |
+| `initialDir` | terminal | The folder to start in: a full path, or one starting with `~` |
+| `autorun` | terminal | Whether the command starts as soon as the tab opens |
+| `args` | app | The app’s settings to change: `{"root": "~/Projects", "hidden": true}`. On/off settings are `true` or `false`, number settings are numbers, and the rest are strings |
+
+Properties you leave out, and settings you leave out of `args`, keep their values; `null` clears one.
+If any value is wrong, nothing changes.
+
+```json
+{"cmd": "edit-tab", "tab": "…", "title": "Tests", "command": "npm test", "autorun": true}
+```
+
+A terminal that’s already running keeps going, and uses the new settings the next time it starts.
+
+The result holds all of the tab’s properties, so `edit-tab` with only `tab` reads them.
+
+### `close-tab`
+
+`tab` is the tab to close, with everything inside it. This works like **Close Tab** on the tab menu,
+so Deepscape may ask you first if the tab holds several others. The result’s `status` says what
+happened:
+
+| `status` | Meaning |
+|---|---|
+| `closed` | The tab closed |
+| `asking` | Deepscape is asking you whether to close the tabs inside it |
+| `cleared` | It was the last tab, and a New Tab took its place |
+| `window-closed` | It was the last tab, and its window closed too |
+
+A tab holding a privacy tab can’t be closed this way.
 
 ### `close-window`
 

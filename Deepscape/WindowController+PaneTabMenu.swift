@@ -10,7 +10,6 @@
 
 import AppKit
 import WebKit
-import SwiftUI
 
 extension WindowController {
 
@@ -196,22 +195,6 @@ extension WindowController {
         group.tabs[i].title = title
     }
 
-    /// The Edit dialog's title placeholder, shown while the title is automatic: what the tab
-    /// shows then — its live page's title (see `WebView.Coordinator.currentAutoTitle`), else
-    /// the kind's default name, or "Group" for a container tab (`Tab.displayTitle`'s fallback).
-    private func autoTitlePlaceholder(for tab: Tab) -> String {
-        if let live = tabViewStore?.coordinator(for: tab.surfaceID)?.currentAutoTitle, !live.isEmpty {
-            return live
-        }
-        return tab.surface.map { PaneBuilder.defaultTitle(forKind: $0.app) } ?? PaneBuilder.defaultContainerTitle
-    }
-
-    /// Relabel a tab just made automatic in the Edit dialog from its live page right away: the
-    /// page is already loaded, so no title change will fire. No-op for a surface without a page.
-    private func pullAutoTitle(forSurface surfaceID: UUID?) {
-        tabViewStore?.coordinator(for: surfaceID)?.emitAutoTitle()
-    }
-
     /// Save args a plugin app asked to keep for its surface's tab, just as the Edit dialog's
     /// submit does — so the app gets them echoed back as the stdin `args` event, confirming
     /// the save. Ignored unless the tab runs that app, so one app can't rewrite another's tab.
@@ -349,139 +332,6 @@ extension WindowController {
         guard tabViewStore?.suspendView(for: group.tabs[index], projectDir: initialDir) == true else { return false }
         group.tabs[index].suspension = reason
         return true
-    }
-
-    func editTab(id tabID: UUID, in group: TabGroup) {
-        guard let window,
-              let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
-        let tab = group.tabs[index]
-        group.selectedTabID = tabID
-
-        // Browser tabs (which have a URL) edit both URL and title. Terminal tabs edit
-        // title + command + auto-run. Split-container tabs only edit the title.
-        if tab.surface?.app == .browser {
-            // The dialog edits the tab's *initial* (seed) URL — the field shows that (blank
-            // when the user never set one), not the live page. The live URL (or a failing
-            // one) is offered separately via the "Use current URL" link so the user can adopt
-            // where they've navigated as the new initial URL.
-            let initialURL = tab.surface?.browser?.initialUrl
-            let coordinator = tabViewStore?.coordinator(for: tab.surfaceID)
-            let liveURL = coordinator?.displayURL
-            let onBrowserSubmit: (URL?, String, Bool, Bool) -> Void = { [weak self, weak group] url, title, autoTitle, autoOpen in
-                guard let group,
-                      let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
-                let surfaceID = group.tabs[i].surfaceID
-                sessionLog("WindowController: edit browser tab [\(title)] autoTitle=\(autoTitle) autoOpen=\(autoOpen)")
-                group.tabs[i].title = title
-                group.tabs[i].autoTitle = autoTitle
-                // Turning auto-open off leaves a live page open (see `Tab.awaitsOpen`).
-                let live = self?.tabViewStore?.hasBrowserView(for: surfaceID) == true
-                group.tabs[i].updateSurface {
-                    $0.browser?.autoOpen = autoOpen
-                    if live { $0.browser?.startOpened = true }
-                }
-                // Re-seed only when the initial URL actually changed, so editing just the
-                // title doesn't reload. Setting a new seed also clears the saved live
-                // location so the tab resets to it (TabViewStore.updateView reloads to the
-                // seed); clearing the seed leaves the live page where it is.
-                if url != initialURL {
-                    group.tabs[i].updateSurface {
-                        $0.browser?.initialUrl = url
-                        if url != nil { $0.browser?.currentUrl = nil }
-                    }
-                }
-                if autoTitle { self?.pullAutoTitle(forSurface: surfaceID) }
-            }
-            SheetPresenter.present(on: window) { dismiss in
-                TabEditSheet(
-                    mode: .browser(initialURL: initialURL?.absoluteString ?? "",
-                                   currentURL: liveURL?.absoluteString ?? "",
-                                   autoOpen: tab.surface?.browser?.autoOpen ?? false),
-                    title: tab.title, autoTitle: tab.autoTitle,
-                    currentTitle: autoTitlePlaceholder(for: tab),
-                    resolveURL: { InputResolver.resolve($0).map { ($0.url, $0.defaultTitle) } },
-                    onBrowserSubmit: onBrowserSubmit,
-                    dismiss: dismiss
-                )
-            }
-        } else if tab.surface?.app == .terminal {
-            let onTerminalSubmit: (String, String?, String?, Bool, Bool) -> Void = { [weak group] title, initialDirectory, command, autorun, autoTitle in
-                guard let group,
-                      let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
-                group.tabs[i].title = title
-                group.tabs[i].autoTitle = autoTitle
-                group.tabs[i].updateSurface {
-                    $0.terminal?.initialDir = initialDirectory
-                    $0.terminal?.command = command
-                    $0.terminal?.autorun = autorun
-                }
-            }
-            SheetPresenter.present(on: window) { dismiss in
-                TabEditSheet(
-                    mode: .terminal(initialDirectory: tab.surface?.terminal?.initialDir ?? "",
-                                    defaultDirectory: initialDir ?? "",
-                                    // Live cwd when the terminal is running, else the directory
-                                    // persisted from the last session (an inactive tab has no
-                                    // live surface yet).
-                                    currentDirectory: tabViewStore?.terminalContainer(for: tab.surfaceID)?.currentPwd
-                                        ?? tab.surface?.terminal?.currentDir ?? "",
-                                    command: tab.surface?.terminal?.command ?? "",
-                                    autorun: tab.surface?.terminal?.autorun ?? false),
-                    title: tab.title, autoTitle: tab.autoTitle,
-                    currentTitle: PaneBuilder.defaultTitle(forKind: .terminal),
-                    onTerminalSubmit: onTerminalSubmit,
-                    dismiss: dismiss
-                )
-            }
-        } else if case .plugin(let name) = tab.surface?.app,
-                  case let properties = PluginManager.shared.properties(appName: name, projectDir: initialDir),
-                  !properties.isEmpty {
-            // A plugin tab with declared properties edits Title + one field per property,
-            // reading and writing the surface's args. New args are piped to the running app (see
-            // TabViewStore.updateView). A plugin without properties falls through to titleOnly.
-            let onPluginSubmit: (String, Bool, [String: String]) -> Void = { [weak self, weak group] newTitle, autoTitle, args in
-                guard let group,
-                      let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
-                sessionLog("WindowController: edit plugin tab [\(newTitle)] args=\(args)")
-                group.tabs[i].title = newTitle
-                group.tabs[i].autoTitle = autoTitle
-                group.tabs[i].updateSurface { $0.args = args }
-                if autoTitle { self?.pullAutoTitle(forSurface: group.tabs[i].surfaceID) }
-            }
-            // Runtime properties come from the running app (see `AppPropertyFields`).
-            let projectDir = initialDir
-            let appOverrides = tabViewStore?.appOverrides
-            let loadProperties: (String, [String: String]) async -> [AppProperty.Patch]? = { app, values in
-                await PluginManager.shared.fetchProperties(appName: app, args: values,
-                                                           projectDir: projectDir, appOverrides: appOverrides)
-            }
-            SheetPresenter.present(on: window) { dismiss in
-                TabEditSheet(
-                    mode: .plugin(app: name, properties: properties, values: tab.surface?.args ?? [:]),
-                    title: tab.title, autoTitle: tab.autoTitle,
-                    currentTitle: autoTitlePlaceholder(for: tab),
-                    loadProperties: loadProperties,
-                    onPluginSubmit: onPluginSubmit,
-                    dismiss: dismiss
-                )
-            }
-        } else {
-            let onTitleSubmit: (String, Bool) -> Void = { [weak self, weak group] newTitle, autoTitle in
-                guard let group,
-                      let i = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
-                group.tabs[i].title = newTitle
-                group.tabs[i].autoTitle = autoTitle
-                if autoTitle { self?.pullAutoTitle(forSurface: group.tabs[i].surfaceID) }
-            }
-            SheetPresenter.present(on: window) { dismiss in
-                TabEditSheet(
-                    mode: .titleOnly, title: tab.title, autoTitle: tab.autoTitle,
-                    currentTitle: autoTitlePlaceholder(for: tab),
-                    onTitleSubmit: onTitleSubmit,
-                    dismiss: dismiss
-                )
-            }
-        }
     }
 
     /// Detach a tab into its own new window, keeping its surface live. Creates the new

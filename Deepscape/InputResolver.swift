@@ -23,6 +23,11 @@ enum InputResolver {
             return fileResolution(urlString: trimmed, path: String(trimmed.dropFirst(7)))
         }
 
+        // Inline content, which has no host for the checks below to recognize it by.
+        if trimmed.lowercased().hasPrefix("data:"), let url = URL(string: trimmed) {
+            return Resolution(url: url, defaultTitle: "Inline content")
+        }
+
         if let schemeEnd = trimmed.range(of: "://") {
             // Explicit scheme (e.g. https://, http://, ftp://)
             let scheme = trimmed[..<schemeEnd.lowerBound].lowercased()

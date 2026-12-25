@@ -115,6 +115,14 @@ class TabViewStore {
         }
     }
 
+    /// `focusView`, only when the surface's tab is the active pane's selected one: a tab edited in
+    /// the background (the automation socket's `edit-tab`) must not take focus from the pane
+    /// being typed in.
+    private func focusViewIfActive(for surfaceID: UUID) {
+        guard reg.hostController(forSurface: surfaceID)?.activeGroup.selectedTab?.surfaceID == surfaceID else { return }
+        focusView(for: surfaceID)
+    }
+
     func reloadView(for tab: Tab, projectDir: String?, fromOrigin: Bool = false) {
         guard case .surface(let surface) = tab.pane, reg.view(for: surface.id) != nil else { return }
         switch surface.app {
@@ -320,7 +328,7 @@ class TabViewStore {
                 sessionLog("TabViewStore: updating webview URL for \(tab.title): \(newURL.absoluteString)")
                 coordinator.currentURL = newURL
                 WebView.load(newURL, in: webView)
-                focusView(for: key)
+                focusViewIfActive(for: key)
             }
 
         case .terminal:
@@ -343,7 +351,7 @@ class TabViewStore {
                     host.launch(spec)
                     // Focus only a terminal that started; re-arming the run card shouldn't
                     // pull focus to the card.
-                    if host.terminal.hasSurface { focusView(for: key) }
+                    if host.terminal.hasSurface { focusViewIfActive(for: key) }
                 }
             }
 

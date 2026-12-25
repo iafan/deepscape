@@ -126,6 +126,23 @@ final class PaneConfigTests: XCTestCase {
         XCTAssertEqual(group.selected, 0)
     }
 
+    // MARK: - App settings
+
+    func testArgsTakeBooleansAndNumbers() throws {
+        let config = try decodeConfig("""
+        {
+          "scene": {
+            "type": "surface", "kind": "file-browser",
+            "args": { "on": true, "whole": 5, "part": 0.5, "text": "true" }
+          }
+        }
+        """)
+        guard case .surface(let surface) = config.sceneNode else {
+            return XCTFail("expected a surface")
+        }
+        XCTAssertEqual(surface.args, ["on": "true", "whole": "5", "part": "0.5", "text": "true"])
+    }
+
     // MARK: - Round trip
 
     func testSplitRoundTrips() throws {

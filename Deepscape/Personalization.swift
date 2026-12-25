@@ -51,7 +51,7 @@ struct AppWallpaper: Codable, Equatable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         app = try c.decode(String.self, forKey: .app)
-        args = try c.decodeIfPresent([String: String].self, forKey: .args) ?? [:]
+        args = try c.decodeArgsIfPresent(forKey: .args) ?? [:]
     }
 
     func encode(to encoder: Encoder) throws {

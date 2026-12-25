@@ -143,7 +143,7 @@ indirect enum PaneConfig: Codable, Equatable {
             title = try container.decodeIfPresent(String.self, forKey: .title)
             autoTitle = try container.decodeIfPresent(Bool.self, forKey: .autoTitle)
             id = try container.decodeIfPresent(String.self, forKey: .id)
-            args = try container.decodeIfPresent([String: String].self, forKey: .args)
+            args = try container.decodeArgsIfPresent(forKey: .args)
             style = try container.decodeIfPresent(String.self, forKey: .style)
             detachLinkID = try container.decodeIfPresent(String.self, forKey: .detachLinkID)
             targetScope = try container.decodeIfPresent(String.self, forKey: .targetScope)
