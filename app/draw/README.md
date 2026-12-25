@@ -26,7 +26,7 @@ The page (`web/`) is embedded into the binary, so rebuild after changing it. `di
 | Drag from just outside such a corner | Turn the selection; ⇧ stops at every 15° |
 | Right-click the selection, with the select tool | Menu: cut, copy, delete, rotate, go back to the size or angle things were drawn or pasted at, and reorder pictures |
 | P | Switch between light and dark paper |
-| G | Cycle the dot grid: none, small, large |
+| G | Show or hide the dot grid |
 | Esc | Drop the stroke, erase or move in progress; otherwise clear the selection |
 | Scroll, ⌥-drag, middle-button drag | Pan |
 | Pinch, ⌘-scroll, + / - | Zoom |
@@ -45,7 +45,7 @@ The pen is equally wide on screen at any zoom, so a stroke drawn zoomed in is fi
 |--------|--------|-------------|
 | `file` | path   | The SVG file to draw on, created with the first change if it doesn't exist. Without one the app gives the tab a draft, `~/.deepscape/draw/<id>.svg`. |
 
-The dot grid isn't an arg: the last one picked is what the next tabs open with, kept in `~/.deepscape/draw/settings.json`.
+The dot grid isn't an arg: new tabs show or hide it as it was last set, which is kept in `~/.deepscape/draw/settings.json`.
 
 ## Pictures
 

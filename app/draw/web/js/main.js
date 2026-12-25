@@ -21,7 +21,6 @@ import { Toolbar } from './toolbar.js';
 import { View } from './view.js';
 
 const stage = document.getElementById('stage');
-const grids = ['none', 'small', 'large'];
 // `mode` is 'pen', 'eraser' or 'select'.
 const tool = { mode: 'pen', color: 0, grid: window.DRAW.grid };
 
@@ -73,7 +72,7 @@ const toolbar = new Toolbar({
   onEraser: toggleEraser,
   onSelect: () => setMode(tool.mode === 'select' ? 'pen' : 'select'),
   onPaper: switchPaper,
-  onGrid: cycleGrid,
+  onGrid: toggleGrid,
 });
 
 function changed() {
@@ -91,7 +90,7 @@ function showTitle() {
 // ── Tools ──────────────────────────────────────────────────────
 
 function showTools() {
-  renderer.grid = tool.grid;
+  renderer.hasGrid = tool.grid === 'dots';
   renderer.hasHandles = tool.mode === 'select';
   renderer.refresh();
   toolbar.show(tool);
@@ -125,10 +124,10 @@ function switchPaper() {
 }
 
 let gridTimer = 0;
-function cycleGrid() {
-  tool.grid = grids[(grids.indexOf(tool.grid) + 1) % grids.length];
+function toggleGrid() {
+  tool.grid = tool.grid === 'none' ? 'dots' : 'none';
   showTools();
-  // Kept for tabs opened later, once the cycling stops.
+  // Kept for tabs opened later, once the switching stops.
   clearTimeout(gridTimer);
   gridTimer = setTimeout(() => fetch('grid', { method: 'POST', body: tool.grid }).catch(() => {}), 400);
 }
@@ -320,7 +319,7 @@ function shortcut(e) {
   }
   if (isLetter(e, 'v')) return () => setMode('select');
   if (isLetter(e, 'p')) return () => { if (!e.repeat) switchPaper(); };
-  if (isLetter(e, 'g')) return () => { if (!e.repeat) cycleGrid(); };
+  if (isLetter(e, 'g')) return () => { if (!e.repeat) toggleGrid(); };
   // The physical key, since some layouts type digits only with Shift.
   const digit = Number(/^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1]);
   if (palette[digit - 1]) return () => pickColor(digit - 1);

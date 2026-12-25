@@ -5,8 +5,8 @@ import { contrastColor, selectionColor, shownColor } from './palette.js';
 import { Picture } from './picture.js';
 import { tracePath } from './stroke.js';
 
-// Distance between dots, in canvas units at full size.
-const gridSpacing = { small: 24, large: 96 };
+// Distance between the grid's dots, in canvas units at full size.
+const gridSpacing = 24;
 const dotSize = 1.5, dotOpacity = 0.2;
 const markedOpacity = 0.2;
 // On-screen sizes of what shows the selection.
@@ -16,7 +16,7 @@ export const boxMargin = 6;
 const handleSize = 8;
 
 export class Renderer {
-  grid = 'none';
+  hasGrid = false;
   /** Strokes an erase in progress has marked, shown faded. */
   marked = new Set();
   /** The stroke under the pen — { color, width, points } — or null. */
@@ -172,12 +172,11 @@ export class Renderer {
   // Zooming out would crowd the dots together, so each halving of the zoom doubles their
   // spacing. The dots about to go (every other row and column) fade out on the way.
   #drawGrid(ctx, width, height, scale) {
-    const base = gridSpacing[this.grid];
-    if (!base) return;
+    if (!this.hasGrid) return;
     const { x, y, zoom } = this.#view;
     const closest = 0.6;
-    const spacing = base * 2 ** Math.ceil(Math.log2(closest / zoom));
-    const fade = Math.min(1, (spacing * zoom / base - closest) / 0.3);
+    const spacing = gridSpacing * 2 ** Math.ceil(Math.log2(closest / zoom));
+    const fade = Math.min(1, (spacing * zoom / gridSpacing - closest) / 0.3);
 
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.fillStyle = shownColor(0);

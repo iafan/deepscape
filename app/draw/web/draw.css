@@ -46,10 +46,9 @@ body {
 .tool:hover, .tool[aria-pressed="true"] { opacity: 1; }
 .tool[aria-pressed="true"] { background: color-mix(in srgb, currentColor 16%, transparent); }
 
-#grid g { display: none; }
-#grid[data-grid="none"] .grid-none,
-#grid[data-grid="small"] .grid-small,
-#grid[data-grid="large"] .grid-large { display: block; }
+/* Without the grid, a line replaces the dots on the diagonal and crosses out the others. */
+#grid[data-grid="none"] .grid-diagonal, #grid[data-grid="dots"] .grid-line { display: none; }
+#grid[data-grid="none"] .grid-around { opacity: 0.45; }
 
 .menu {
   position: absolute; min-width: 180px; padding: 5px; border-radius: 8px;

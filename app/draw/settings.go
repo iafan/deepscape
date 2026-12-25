@@ -11,11 +11,11 @@ import (
 
 // settings is what the app remembers for all drawings.
 type settings struct {
-	// Grid is the dot grid a tab opens with: "none", "small" or "large".
+	// Grid is the dot grid a tab opens with: "none" or "dots".
 	Grid string `json:"grid"`
 }
 
-var grids = map[string]bool{"none": true, "small": true, "large": true}
+var grids = map[string]bool{"none": true, "dots": true}
 
 type settingsStore struct {
 	mu   sync.Mutex
@@ -36,7 +36,7 @@ func (s *settingsStore) load() settings {
 		json.Unmarshal(data, &saved)
 	}
 	if !grids[saved.Grid] {
-		saved.Grid = "small"
+		saved.Grid = "dots"
 	}
 	return saved
 }
