@@ -140,8 +140,8 @@ enum URLHistoryRanker {
     private static func matchKind(_ word: String, host: String, title: String, url: String) -> MatchKind? {
         if host.hasPrefix(word) { return .hostPrefix }
         if title.hasPrefix(word) { return .titlePrefix }
-        if host.containsWordPrefix(word) { return .hostWordPrefix }
-        if title.containsWordPrefix(word) { return .titleWordPrefix }
+        if host.rangeOfWordStart(word) != nil { return .hostWordPrefix }
+        if title.rangeOfWordStart(word) != nil { return .titleWordPrefix }
         if host.contains(word) { return .hostContains }
         if url.contains(word) { return .urlContains }
         if title.contains(word) { return .titleContains }
@@ -153,20 +153,5 @@ private extension String {
     /// The host without a leading `www.`, so a prefix query matches the bare domain.
     var deletingWWWPrefix: String {
         hasPrefix("www.") ? String(dropFirst(4)) : self
-    }
-
-    /// Whether `word` occurs at the start of a segment — right after any non-alphanumeric
-    /// separator (".", "-", " ", "/", …). Position 0 is excluded: the caller checks the whole
-    /// field's prefix separately, at a higher weight.
-    func containsWordPrefix(_ word: String) -> Bool {
-        var searchStart = startIndex
-        while let range = range(of: word, range: searchStart..<endIndex) {
-            if range.lowerBound > startIndex {
-                let before = self[index(before: range.lowerBound)]
-                if !before.isLetter && !before.isNumber { return true }
-            }
-            searchStart = index(after: range.lowerBound)
-        }
-        return false
     }
 }

@@ -161,17 +161,21 @@ struct URLBarView: View {
                 // bar, positioned under this field.
                 .background(
                     SuggestionsAnchor(
-                        entries: field.suggestions,
-                        selectedIndex: field.selectedIndex,
                         isVisible: showSuggestions,
-                        fg: theme.fg,
-                        bg: theme.bg,
-                        onHover: { field.selectedIndex = $0 },
-                        onSelect: { choose($0) },
                         // A click in the text places the caret or starts a selection, so it
                         // closes the popup like the caret keys (see the ← / → handler).
                         onFieldMouseDown: { field.dismissSuggestions() }
-                    )
+                    ) {
+                        URLSuggestionsView(
+                            entries: field.suggestions,
+                            selectedIndex: field.selectedIndex,
+                            fg: theme.fg,
+                            bg: theme.bg,
+                            font: .system(size: 13, weight: .light),
+                            onHover: { field.selectedIndex = $0 },
+                            onSelect: { choose($0) }
+                        )
+                    }
                 )
                 // Focusing alone doesn't open the popup — only editing does — so clicking into a
                 // bar that already holds a URL just selects it, without a redundant self-match
@@ -257,160 +261,6 @@ struct URLBarView: View {
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
-    }
-}
-
-/// Hosts the predictive-lookup popup in a borderless child panel anchored under the URL
-/// field. A SwiftUI overlay wouldn't do: the popup must float above the `WKWebView` that
-/// sits below the bar, which an earlier-sibling overlay renders behind. This representable
-/// is an invisible view filling the field's background — it measures the field's on-screen
-/// frame and drives a child `NSPanel` (positioned, sized, shown/hidden) hosting the dumb
-/// `URLSuggestionsView`.
-private struct SuggestionsAnchor: NSViewRepresentable {
-    var entries: [URLHistoryEntry]
-    var selectedIndex: Int?
-    var isVisible: Bool
-    var fg: Color
-    var bg: Color
-    var onHover: (Int) -> Void
-    var onSelect: (URLHistoryEntry) -> Void
-    /// A mouse-down landed on the field while the popup is showing.
-    var onFieldMouseDown: () -> Void
-
-    func makeNSView(context: Context) -> NSView {
-        let view = NSView()
-        context.coordinator.anchor = view
-        return view
-    }
-
-    func updateNSView(_ nsView: NSView, context: Context) {
-        let c = context.coordinator
-        c.entries = entries
-        c.selectedIndex = selectedIndex
-        c.fg = fg
-        c.bg = bg
-        c.onHover = onHover
-        c.onSelect = onSelect
-        c.onFieldMouseDown = onFieldMouseDown
-        // Defer so the field has a settled frame (and window) this render pass.
-        DispatchQueue.main.async { c.sync(visible: isVisible) }
-    }
-
-    static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) {
-        coordinator.teardown()
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
-    /// Owns the child panel and its SwiftUI host, and keeps both in step with the anchor.
-    final class Coordinator {
-        weak var anchor: NSView?
-        var entries: [URLHistoryEntry] = []
-        var selectedIndex: Int?
-        var fg: Color = .primary
-        var bg: Color = .white
-        var onHover: (Int) -> Void = { _ in }
-        var onSelect: (URLHistoryEntry) -> Void = { _ in }
-        var onFieldMouseDown: () -> Void = {}
-
-        private var panel: NSPanel?
-        private var host: NSHostingController<URLSuggestionsView>?
-        /// Watches for mouse-downs on the field while the panel is shown. A local monitor only
-        /// observes the click, leaving caret placement and drag selection to the field editor.
-        private var mouseMonitor: Any?
-
-        /// Show + position the panel (rebuilding its content), or hide it.
-        func sync(visible: Bool) {
-            guard visible, !entries.isEmpty, let anchor, let window = anchor.window else {
-                hide()
-                return
-            }
-            let host = ensurePanel(parent: window)
-            host.rootView = suggestionsView()
-
-            // Field frame → screen coords, so the panel drops directly under the field and
-            // matches its width.
-            let inWindow = anchor.convert(anchor.bounds, to: nil)
-            let onScreen = window.convertToScreen(inWindow)
-            let width = onScreen.width
-            let fittingHeight = host.view.fittingSize.height
-            let gap: CGFloat = 4
-            let origin = NSPoint(x: onScreen.minX, y: onScreen.minY - fittingHeight - gap)
-            panel?.setFrame(NSRect(x: origin.x, y: origin.y, width: width, height: fittingHeight),
-                            display: true)
-
-            if panel?.parent == nil {
-                window.addChildWindow(panel!, ordered: .above)
-            }
-            panel?.orderFront(nil)
-            installMouseMonitor()
-        }
-
-        private func installMouseMonitor() {
-            guard mouseMonitor == nil else { return }
-            mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
-                // The anchor fills the field's background, so its bounds are the field's pill.
-                if let self, let anchor = self.anchor, event.window === anchor.window,
-                   anchor.bounds.contains(anchor.convert(event.locationInWindow, from: nil)) {
-                    // Deferred so the click reaches the field editor before the state change.
-                    DispatchQueue.main.async { self.onFieldMouseDown() }
-                }
-                return event
-            }
-        }
-
-        private func removeMouseMonitor() {
-            guard let mouseMonitor else { return }
-            NSEvent.removeMonitor(mouseMonitor)
-            self.mouseMonitor = nil
-        }
-
-        private func ensurePanel(parent: NSWindow) -> NSHostingController<URLSuggestionsView> {
-            if let host { return host }
-            let controller = NSHostingController(rootView: suggestionsView())
-            controller.view.wantsLayer = true
-            controller.view.layer?.backgroundColor = .clear
-
-            // Borderless + nonactivating so it floats above web content without stealing key
-            // focus from the URL field (the user keeps typing / arrowing).
-            let panel = NSPanel(contentRect: .zero,
-                                styleMask: [.borderless, .nonactivatingPanel],
-                                backing: .buffered, defer: true)
-            panel.isFloatingPanel = true
-            panel.hidesOnDeactivate = false
-            panel.isOpaque = false
-            panel.backgroundColor = .clear
-            panel.hasShadow = false          // the SwiftUI view draws its own shadow
-            panel.contentViewController = controller
-            self.panel = panel
-            self.host = controller
-            return controller
-        }
-
-        private func suggestionsView() -> URLSuggestionsView {
-            URLSuggestionsView(
-                entries: entries,
-                selectedIndex: selectedIndex,
-                fg: fg,
-                bg: bg,
-                font: .system(size: 13, weight: .light),
-                onHover: { [weak self] in self?.onHover($0) },
-                onSelect: { [weak self] in self?.onSelect($0) }
-            )
-        }
-
-        private func hide() {
-            removeMouseMonitor()
-            guard let panel else { return }
-            panel.parent?.removeChildWindow(panel)
-            panel.orderOut(nil)
-        }
-
-        func teardown() {
-            hide()
-            panel = nil
-            host = nil
-        }
     }
 }
 

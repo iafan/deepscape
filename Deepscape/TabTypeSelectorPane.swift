@@ -1,40 +1,74 @@
 import SwiftUI
 
-/// The blank tab's Browser / Terminal chooser. It only draws and takes clicks: its host
-/// (`NewTabHostView`) holds the tab's keyboard focus and handles its `b` / `t` keys.
+/// The blank tab's chooser: Browser, Terminal, or an app found by name. It only draws and takes
+/// clicks: its host (`NewTabHostView`) holds the tab's keyboard focus and handles its `b` / `t`
+/// / `a` keys, except while the app search is open, when the search's field has the focus.
 struct TabTypeSelectorPane: View {
+    var bgColor: Color
     var fgColor: Color
     /// Whether the window this chooser belongs to is a privacy (incognito) window. Shows a
     /// marker above the selection buttons; tabs created here share the privacy session.
     var privacyMode: Bool = false
-    /// The content region's resolved color scheme, so the privacy marker picks the light or
-    /// dark icon variant matching this window/tab's theme (not the OS appearance).
-    var colorScheme: ColorScheme = .dark
+    @ObservedObject var appSearch: AppSearchModel
     var onBrowser: () -> Void
     var onTerminal: () -> Void
+    var onOpenApp: (String) -> Void
+    var onCancelSearch: () -> Void
 
     var body: some View {
         VStack(spacing: 52) {
             if privacyMode {
                 privacyBadge
             }
-            HStack(spacing: 32) {
-                button(label: "Browser", shortcut: "B", action: onBrowser) {
-                    let globeSize: CGFloat = 36 * 0.8
-                    ZStack {
-                        Image(systemName: "rectangle")
-                            .font(.system(size: 36, weight: .light))
-                        Image(systemName: "globe")
-                            .font(.system(size: globeSize, weight: .light))
-                            .offset(y: globeSize * 0.3)
-                            .frame(width: globeSize, height: globeSize)
-                            .clipped()
-                    }
-                }
-                button(label: "Terminal", shortcut: "T", action: onTerminal) {
-                    Image(systemName: "terminal")
+            chooser
+        }
+    }
+
+    /// The buttons, or the app search in their place: they fade out as its field fades in,
+    /// and fade back in when it closes.
+    private var chooser: some View {
+        ZStack {
+            // Hidden rather than removed, so the chooser keeps its size and the privacy badge
+            // above stays put.
+            kindButtons
+                .opacity(appSearch.isOpen ? 0 : 1)
+                .allowsHitTesting(!appSearch.isOpen)
+                .accessibilityHidden(appSearch.isOpen)
+            if appSearch.isOpen {
+                AppSearchField(model: appSearch, fg: fgColor, bg: bgColor,
+                               onOpenApp: onOpenApp, onCancel: onCancelSearch)
+                    .frame(width: 280)
+                    // Above the buttons' center, leaving room for the dropdown below.
+                    .offset(y: -60)
+                    // Removed at once: a field lingering to fade out would keep its dropdown
+                    // on screen after the search has closed.
+                    .transition(.asymmetric(insertion: .opacity, removal: .identity))
+            }
+        }
+        .animation(.easeOut(duration: AppSearchField.fadeIn), value: appSearch.isOpen)
+    }
+
+    private var kindButtons: some View {
+        HStack(spacing: 32) {
+            button(label: "Browser", shortcut: "B", action: onBrowser) {
+                let globeSize: CGFloat = 36 * 0.8
+                ZStack {
+                    Image(systemName: "rectangle")
                         .font(.system(size: 36, weight: .light))
+                    Image(systemName: "globe")
+                        .font(.system(size: globeSize, weight: .light))
+                        .offset(y: globeSize * 0.3)
+                        .frame(width: globeSize, height: globeSize)
+                        .clipped()
                 }
+            }
+            button(label: "Terminal", shortcut: "T", action: onTerminal) {
+                Image(systemName: "terminal")
+                    .font(.system(size: 36, weight: .light))
+            }
+            button(label: "App", shortcut: "A", action: { appSearch.open() }) {
+                Image(systemName: "puzzlepiece")
+                    .font(.system(size: 36, weight: .light))
             }
         }
     }
@@ -78,11 +112,16 @@ struct TabTypeSelectorPane: View {
 }
 
 #Preview {
+    let search = AppSearchModel { ["calendar", "file-browser", "live-wallpapers", "notes"] }
     PlaceholderPanel(bgColor: Color(white: 0.1)) {
         TabTypeSelectorPane(
+            bgColor: Color(white: 0.1),
             fgColor: .white,
+            appSearch: search,
             onBrowser: { print("Browser") },
-            onTerminal: { print("Terminal") }
+            onTerminal: { print("Terminal") },
+            onOpenApp: { print($0) },
+            onCancelSearch: { search.close() }
         )
     }
     .preferredColorScheme(.dark)

@@ -623,11 +623,16 @@ class TabViewStore {
         let surfaceID = surface.id
         switch surface.app {
         case .new:
-            // A blank tab shows its Browser / Terminal chooser; a pick goes through its window.
+            // A blank tab shows its chooser; a pick goes through its window.
             let host = NewTabHostView()
             reg.acceptFileDrops(on: host, surfaceID: surfaceID)
             let isPrivacy = SurfaceRegistry.shared.hostController(forSurface: surfaceID)?.isPrivacy ?? false
-            host.showChooser(privacyMode: isPrivacy) { choice in
+            // The window is looked up on each use, since the tab may move to another one.
+            let installedApps = {
+                let controller = SurfaceRegistry.shared.hostController(forSurface: surfaceID)
+                return PluginManager.shared.installedApps(projectDir: controller?.initialDir)
+            }
+            host.showChooser(privacyMode: isPrivacy, installedApps: installedApps) { choice in
                 SurfaceRegistry.shared.hostController(forSurface: surfaceID)?
                     .chooseNewTab(choice, forSurface: surfaceID)
             }

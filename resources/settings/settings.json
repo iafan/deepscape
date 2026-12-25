@@ -220,9 +220,9 @@
       {
         "key": "newWindowTab",
         "name": "New windows open with",
-        "description": "Choose what opens when you press ⌘N for a new window — a browser tab, a terminal, or a page that lets you pick one or the other.",
+        "description": "Choose what opens when you press ⌘N for a new window — a browser tab, a terminal, or a New Tab page that lets you pick one of them or an app.",
         "control": "picker",
-        "default": "browser",
+        "default": "ask",
         "options": [
           {
             "label": "Browser",

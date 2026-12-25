@@ -15,7 +15,7 @@ Undo covers changes to the arrangement of your windows:
 - splitting, wrapping and closing,
 - renaming a tab,
 - changing a tab bar’s size, position or visibility,
-- turning a New Tab into a browser or terminal,
+- turning a New Tab into a browser, terminal or app,
 - opening and closing windows.
 
 One history covers every window, so you can also bring back a closed window or return a detached

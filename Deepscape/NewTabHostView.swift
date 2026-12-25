@@ -2,11 +2,11 @@
 //  NewTabHostView.swift
 //  Deepscape
 //
-//  A blank (`.new`) tab's registered surface view: its Browser / Terminal chooser
+//  A blank (`.new`) tab's registered surface view: its Browser / Terminal / App chooser
 //  (`StartPane`) as the card, with no content. Hosting the chooser here, like a launch card
 //  (see `SurfaceHostView`), makes the blank tab a keyboard-focus stop — Tab reaches it and
-//  its pane follows — and its keys (`b`, `t`, ⌘O, ⌘V) are handled by the view holding that
-//  focus.
+//  its pane follows — and its keys (`b`, `t`, `a`, ⌘O, ⌘V) are handled by the view holding
+//  that focus.
 //
 
 import AppKit
@@ -16,6 +16,8 @@ import SwiftUI
 enum NewTabChoice {
     case browser
     case terminal
+    /// An installed plugin app, by name.
+    case app(String)
     /// Load a saved layout file into the tab (⌘O).
     case loadLayout
     /// Paste a layout from the clipboard into the tab (⌘V).
@@ -23,20 +25,50 @@ enum NewTabChoice {
 }
 
 final class NewTabHostView: SurfaceHostView {
-    /// Show the chooser. `privacyMode` marks a privacy window's chooser; `onChoose` carries out
-    /// a pick — a click on a kind or its key.
-    func showChooser(privacyMode: Bool, onChoose: @escaping (NewTabChoice) -> Void) {
+    private var appSearch: AppSearchModel?
+
+    /// Show the chooser. `privacyMode` marks a privacy window's chooser; `installedApps` lists
+    /// what its app search finds; `onChoose` carries out a pick — a click on a kind or its key,
+    /// or an app picked in the search.
+    func showChooser(privacyMode: Bool, installedApps: @escaping () -> [String],
+                     onChoose: @escaping (NewTabChoice) -> Void) {
+        let search = AppSearchModel(loadApps: installedApps)
+        appSearch = search
         let onKey: (NSEvent) -> Bool = { event in
+            if Self.opensAppSearch(event) {
+                search.open()
+                return true
+            }
             guard let choice = Self.choice(for: event) else { return false }
             onChoose(choice)
             return true
         }
-        showCard(onActivate: nil, onKey: onKey) { theme, _ in
+        showCard(onActivate: nil, onKey: onKey) { [weak self] theme, _ in
             AnyView(StartPane(bgColor: theme.bg, fgColor: theme.fg, privacyMode: privacyMode,
-                              colorScheme: theme.scheme,
+                              appSearch: search,
                               onBrowser: { onChoose(.browser) },
-                              onTerminal: { onChoose(.terminal) }))
+                              onTerminal: { onChoose(.terminal) },
+                              onOpenApp: { onChoose(.app($0)) },
+                              onCancelSearch: { self?.cancelAppSearch() }))
         }
+    }
+
+    /// Close the app search and take keyboard focus back from its field, so the chooser's keys
+    /// work again. Focus moves a turn later, once the field's own key handling has returned.
+    private func cancelAppSearch() {
+        appSearch?.close()
+        DispatchQueue.main.async { [weak self] in self?.focusContent() }
+    }
+
+    // A tab switched away while searching comes back with its buttons.
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        if newWindow == nil { appSearch?.close() }
+    }
+
+    private static func opensAppSearch(_ event: NSEvent) -> Bool {
+        event.modifierFlags.isDisjoint(with: [.command, .control, .option])
+            && event.charactersIgnoringModifiers?.lowercased() == "a"
     }
 
     /// The chooser's keys: `b` / `t` pick a kind, ⌘O / ⌘V load or paste a layout.

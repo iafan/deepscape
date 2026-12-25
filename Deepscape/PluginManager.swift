@@ -260,10 +260,20 @@ class PluginManager {
         }
     }
 
+    /// The names of the installed apps that can run, for the New Tab chooser's app search.
+    func installedApps(projectDir: String?) -> [String] {
+        registrations(projectDir: projectDir).map(\.name)
+    }
+
     /// The apps that can run as a toolbar wallpaper (their manifest's `wallpaperMode`), for
-    /// the Personalize dialog: global and project-local apps, each name resolved as
-    /// `resolveApp` resolves it (a project app shadows a global one), sorted by name.
+    /// the Personalize dialog.
     func wallpaperApps(projectDir: String?) -> [String] {
+        registrations(projectDir: projectDir).filter(\.wallpaperMode).map(\.name)
+    }
+
+    /// Every installed app, global and project-local, each name resolved as `resolveApp`
+    /// resolves it (a project app shadows a global one), sorted by name.
+    private func registrations(projectDir: String?) -> [AppRegistration] {
         var dirs = [AppEnvironment.supportDir.appendingPathComponent("apps").path]
         if let projectDir {
             dirs.append(((projectDir as NSString).appendingPathComponent(".deepscape") as NSString)
@@ -271,7 +281,7 @@ class PluginManager {
         }
         let names = Set(dirs.flatMap { (try? FileManager.default.contentsOfDirectory(atPath: $0)) ?? [] })
             .filter { !$0.hasPrefix(".") }
-        return names.filter { resolveApp(name: $0, projectDir: projectDir)?.wallpaperMode == true }.sorted()
+        return names.sorted().compactMap { resolveApp(name: $0, projectDir: projectDir) }
     }
 
     /// The app's `surfaces` declaration, with its directory, which tells a project app from a

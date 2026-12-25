@@ -201,13 +201,13 @@ class WindowManager {
 
     /// Open a plain new window — ⌘N, and the blank window the app falls back to when none is on
     /// screen — starting on the tab chosen in **Settings → Tab Management → New windows open
-    /// with**: a browser, a terminal, or ("Ask each time") the New Tab page offering both.
+    /// with**: a browser, a terminal, or ("Ask each time") the New Tab chooser.
     func createNewWindow() {
         let content: PaneConfig.SurfaceConfig.Content
         switch AppSettings.shared.newWindowTab.stringValue {
         case "terminal": content = .terminal(.init())
-        case "ask": content = .new
-        default: content = .browser(.init())
+        case "browser": content = .browser(.init())
+        default: content = .new
         }
         createWindow(config: singleTabConfig(content))
     }

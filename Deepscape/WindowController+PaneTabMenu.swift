@@ -301,22 +301,38 @@ extension WindowController {
     /// navigates (see `applyAutoTitle`) instead of staying stuck on "Browser". A title the
     /// user gave the blank tab is kept. Choosing Browser commits the tab to the window's
     /// default profile, so a browser tab born in a privacy window is private (and stays
-    /// private if moved).
+    /// private if moved). An app with a required setting has nothing to show without it, so its
+    /// Edit dialog opens right away; cancelling leaves the app tab as it is.
     func chooseNewTab(_ choice: NewTabChoice, forSurface surfaceID: UUID) {
         guard let (group, index) = tabLocation(forSurface: surfaceID) else { return }
         switch choice {
-        case .browser, .terminal:
-            if group.tabs[index].autoTitle { group.tabs[index].title = "" }
+        case .browser:
             let profileKind = profile.kind
-            group.tabs[index].updateSurface {
-                if choice == .browser { $0.profileKind = profileKind }
-                $0.app = choice == .browser ? .browser : .terminal
+            fillBlankTab(at: index, in: group) {
+                $0.profileKind = profileKind
+                $0.app = .browser
+            }
+        case .terminal:
+            fillBlankTab(at: index, in: group) { $0.app = .terminal }
+        case .app(let name):
+            fillBlankTab(at: index, in: group) { $0.app = .plugin(name) }
+            let properties = PluginManager.shared.properties(appName: name, projectDir: initialDir)
+            if properties.contains(where: { $0.required == true }) {
+                let tabID = group.tabs[index].id
+                // Deferred past the search field's key or click handling that made the pick.
+                DispatchQueue.main.async { [weak self] in self?.editTab(id: tabID, in: group) }
             }
         case .loadLayout:
             loadLayoutIntoTab(in: group)
         case .pasteLayout:
             pasteLayoutIntoTab(in: group)
         }
+    }
+
+    /// Turn the blank tab at `index` into the kind `change` sets, clearing its auto-managed title.
+    private func fillBlankTab(at index: Int, in group: TabGroup, _ change: (inout Surface) -> Void) {
+        if group.tabs[index].autoTitle { group.tabs[index].title = "" }
+        group.tabs[index].updateSurface(change)
     }
 
     /// Recycle the tab owning `surfaceID` in place (the memory-limit banner's Recycle action),

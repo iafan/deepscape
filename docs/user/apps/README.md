@@ -32,9 +32,21 @@ Deepscape notices a rebuilt executable and restarts the app, refreshing its open
 
 ## Opening an app tab
 
-The New Tab chooser offers only a browser or a terminal, so an app tab is opened from a short
-description of the tab, written as JSON. For example, to preview a project’s README with the
-`preview` app:
+To open an installed app:
+
+1. Press **⌘T** for a new tab, then **A** (or click **App**). A search field opens with the list
+   of your apps.
+2. Type the beginnings of words in the app’s name, separated by spaces — *li wa* finds
+   `live-wallpapers`.
+3. Pick an app with **↑** / **↓** and press **Enter**, or click it. The tab becomes that app.
+   **Esc** closes the search instead.
+
+An app opened this way starts with its default settings. If it needs one from you before it has
+something to show, such as the file for `preview`, a dialog asks for it first. You can change the
+settings later with **Edit…** on the tab menu.
+
+You can also open an app with its settings in place, from a short description of the tab written as
+JSON. For example, to preview a project’s README with the `preview` app:
 
 1. Copy this text:
 

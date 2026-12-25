@@ -35,56 +35,31 @@ struct URLSuggestionsView: View {
         if entries.isEmpty {
             EmptyView()
         } else {
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-                    row(entry, isSelected: index == selectedIndex)
-                        .contentShape(Rectangle())
-                        .onHover { if $0 { onHover(index) } }
-                        .onTapGesture { onSelect(entry) }
-                }
+            SuggestionsList(items: entries, selectedIndex: selectedIndex, fg: fg, bg: bg,
+                            onHover: onHover, onSelect: onSelect) { entry in
+                row(entry)
             }
-            .padding(.vertical, 4)
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(bg)
-                    .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(fg.opacity(0.12), lineWidth: 1)
-            )
         }
     }
 
-    /// One suggestion row: title (or the URL when untitled) with the URL dimmed beside it.
-    /// The highlighted row gets a subtle fill.
-    private func row(_ entry: URLHistoryEntry, isSelected: Bool) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "clock.arrow.circlepath")
+    /// One suggestion row: title (or the URL when untitled) with the URL dimmed below it.
+    @ViewBuilder
+    private func row(_ entry: URLHistoryEntry) -> some View {
+        Image(systemName: "clock.arrow.circlepath")
+            .font(.system(size: 11))
+            .foregroundStyle(fg.opacity(0.4))
+            .frame(width: 16)
+
+        VStack(alignment: .leading, spacing: 1) {
+            Text(displayTitle(entry))
+                .font(font)
+                .foregroundStyle(fg.opacity(0.9))
+                .lineLimit(1)
+            Text(displayURL(entry.url))
                 .font(.system(size: 11))
-                .foregroundStyle(fg.opacity(0.4))
-                .frame(width: 16)
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text(displayTitle(entry))
-                    .font(font)
-                    .foregroundStyle(fg.opacity(0.9))
-                    .lineLimit(1)
-                Text(displayURL(entry.url))
-                    .font(.system(size: 11))
-                    .foregroundStyle(fg.opacity(0.5))
-                    .lineLimit(1)
-            }
-
-            Spacer(minLength: 8)
+                .foregroundStyle(fg.opacity(0.5))
+                .lineLimit(1)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(
-            RoundedRectangle(cornerRadius: 5)
-                .fill(isSelected ? fg.opacity(0.1) : .clear)
-                .padding(.horizontal, 4)
-        )
     }
 
     /// The title if the page has one, else the URL sans scheme so the row is never blank.
