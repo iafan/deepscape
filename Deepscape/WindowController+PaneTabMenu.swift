@@ -306,9 +306,9 @@ extension WindowController {
                 DispatchQueue.main.async { [weak self] in self?.editTab(id: tabID, in: group) }
             }
         case .loadLayout:
-            loadLayoutIntoTab(in: group)
+            importTabLayout(in: group)
         case .pasteLayout:
-            pasteLayoutIntoTab(in: group)
+            pasteTabLayout(in: group)
         }
     }
 

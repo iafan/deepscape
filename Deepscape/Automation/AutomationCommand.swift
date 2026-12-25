@@ -21,6 +21,7 @@ struct AutomationError: Error {
 enum AutomationCommand: String {
     case tree
     case openLayout = "open-layout"
+    case saveLayout = "save-layout"
     case selectTab = "select-tab"
     case moveTab = "move-tab"
     case editTab = "edit-tab"
@@ -31,6 +32,7 @@ enum AutomationCommand: String {
         switch self {
         case .tree: return AutomationTree.describe()
         case .openLayout: return try Self.openLayout(parameters)
+        case .saveLayout: return try Self.saveLayout(parameters)
         case .selectTab: return try Self.selectTab(parameters)
         case .moveTab: return try Self.moveTab(parameters)
         case .editTab: return try Self.editTab(parameters)

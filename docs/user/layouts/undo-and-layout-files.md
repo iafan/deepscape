@@ -55,7 +55,8 @@ folder, for a pasted layout), so a layout can travel together with the files it 
 Opening a layout adds to what’s open and never closes anything:
 
 - a **window** layout opens as a new window — a copy, even if the original window is still open;
-- a **tab** layout opens as a new tab in the focused group;
+- a **tab** layout opens as a new tab in the focused group, or in place of its current tab if
+  that’s a blank New Tab;
 - a **session**’s windows open next to the ones already open. If the file contains a window that’s
   still open (because it was exported from this session), that window is updated to match the file
   instead.
@@ -63,8 +64,7 @@ Opening a layout adds to what’s open and never closes anything:
 The levels mix: a window layout opened as a tab becomes that tab’s content, and a tab layout opened
 as a window becomes the only tab of the new window.
 
-A **New Tab** chooser accepts a layout too: press **⌘O** to pick a file or **⌘V** to paste one, and
-the layout replaces the New Tab.
+On a **New Tab**, you can also press **⌘O** to pick a file or **⌘V** to paste a layout.
 
 Saved layouts use the same format as Deepscape’s session file and project configurations, described
 in [Session / layout config file format](../technical/config-file-format.md).

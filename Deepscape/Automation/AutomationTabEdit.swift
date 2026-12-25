@@ -13,6 +13,8 @@
 import Foundation
 
 enum AutomationTabEdit {
+    private typealias Value = AutomationValue
+
     /// Request keys that aren't properties.
     private static let envelope: Set<String> = ["id", "cmd", "tab"]
 
@@ -23,19 +25,19 @@ enum AutomationTabEdit {
         for (key, value) in parameters where !envelope.contains(key) {
             switch (key, properties.content) {
             case ("title", _):
-                properties.title = try text(value, key)?.joiningLines() ?? ""
+                properties.title = try Value.text(value, key)?.joiningLines() ?? ""
             case ("initialUrl", .browser(_, let autoOpen)):
-                let url = try text(value, key).flatMap { InputResolver.resolve($0)?.url }
+                let url = try Value.text(value, key).flatMap { InputResolver.resolve($0)?.url }
                 properties.content = .browser(initialUrl: url, autoOpen: autoOpen)
             case ("autoOpen", .browser(let url, _)):
-                properties.content = .browser(initialUrl: url, autoOpen: try flag(value, key))
+                properties.content = .browser(initialUrl: url, autoOpen: try Value.flag(value, key))
             case ("initialDir", .terminal(_, let command, let autorun)):
-                let dir = try text(value, key).map { try absolutePath($0, key) }
+                let dir = try Value.text(value, key).map { try Value.absolutePath($0, key) }
                 properties.content = .terminal(initialDir: dir, command: command, autorun: autorun)
             case ("command", .terminal(let dir, _, let autorun)):
-                properties.content = .terminal(initialDir: dir, command: try text(value, key), autorun: autorun)
+                properties.content = .terminal(initialDir: dir, command: try Value.text(value, key), autorun: autorun)
             case ("autorun", .terminal(let dir, let command, _)):
-                properties.content = .terminal(initialDir: dir, command: command, autorun: try flag(value, key))
+                properties.content = .terminal(initialDir: dir, command: command, autorun: try Value.flag(value, key))
             case ("args", .plugin(let args)):
                 properties.content = .plugin(args: try merge(value, into: args, settings))
             default:
@@ -79,7 +81,7 @@ enum AutomationTabEdit {
     /// `changes` laid over `args`, as the args the Edit dialog would store.
     private static func merge(_ changes: Any, into args: [String: String],
                               _ declared: [AppProperty]) throws -> [String: String] {
-        guard let changes = changes as? [String: Any] else { throw badValue("args", "an object") }
+        guard let changes = changes as? [String: Any] else { throw Value.badValue("args", "an object") }
         var values = AppPropertyFields.seed(declared, from: args)
         for (key, value) in changes {
             guard let property = declared.first(where: { $0.key == key }) else {
@@ -115,12 +117,14 @@ enum AutomationTabEdit {
         if json is NSNull { return "" }
         switch property.type {
         case .bool:
-            return String(try flag(json, property.key))
+            return String(try Value.flag(json, property.key))
         case .number:
-            guard let number = json as? NSNumber, !isBoolean(json) else { throw badValue(property.key, "a number") }
+            guard let number = json as? NSNumber, !Value.isBoolean(json) else {
+                throw Value.badValue(property.key, "a number")
+            }
             return number.stringValue
         default:
-            return try text(json, property.key).map { try check($0, for: property) } ?? ""
+            return try Value.text(json, property.key).map { try check($0, for: property) } ?? ""
         }
     }
 
@@ -131,50 +135,21 @@ enum AutomationTabEdit {
         case .enum, .font:
             let choices = property.choices.map(\.value)
             guard property.hasDynamicOptions || choices.contains(value) else {
-                throw badValue(property.key, "one of: " + choices.joined(separator: ", "))
+                throw Value.badValue(property.key, "one of: " + choices.joined(separator: ", "))
             }
         case .file, .folder:
-            return try absolutePath(value, property.key)
+            return try Value.absolutePath(value, property.key)
         case .time:
             guard value.wholeMatch(of: /([01][0-9]|2[0-3]):[0-5][0-9]/) != nil else {
-                throw badValue(property.key, "a time as HH:MM")
+                throw Value.badValue(property.key, "a time as HH:MM")
             }
         case .rgbColor:
-            guard value.wholeMatch(of: /#[0-9a-fA-F]{6}/) != nil else { throw badValue(property.key, "#rrggbb") }
+            guard value.wholeMatch(of: /#[0-9a-fA-F]{6}/) != nil else { throw Value.badValue(property.key, "#rrggbb") }
         case .rgbaColor:
-            guard value.wholeMatch(of: /#[0-9a-fA-F]{8}/) != nil else { throw badValue(property.key, "#rrggbbaa") }
+            guard value.wholeMatch(of: /#[0-9a-fA-F]{8}/) != nil else {
+                throw Value.badValue(property.key, "#rrggbbaa")
+            }
         }
         return value
-    }
-
-    // MARK: - Values
-
-    /// Trimmed text; nil for `null` or blank text, which clear a property.
-    private static func text(_ value: Any, _ key: String) throws -> String? {
-        if value is NSNull { return nil }
-        guard let text = value as? String else { throw badValue(key, "a string or null") }
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
-    }
-
-    private static func flag(_ value: Any, _ key: String) throws -> Bool {
-        guard isBoolean(value), let flag = value as? Bool else { throw badValue(key, "true or false") }
-        return flag
-    }
-
-    /// Tells `true` from `1`, which both cast to `Bool` and to `NSNumber`.
-    private static func isBoolean(_ value: Any) -> Bool {
-        CFGetTypeID(value as CFTypeRef) == CFBooleanGetTypeID()
-    }
-
-    /// A program's relative path would resolve against Deepscape's own working directory.
-    private static func absolutePath(_ path: String, _ key: String) throws -> String {
-        let expanded = (path as NSString).expandingTildeInPath
-        guard expanded.hasPrefix("/") else { throw badValue(key, "a full path, or one starting with ~") }
-        return expanded
-    }
-
-    private static func badValue(_ key: String, _ expected: String) -> AutomationError {
-        AutomationError(code: "bad-value", message: "“\(key)” must be \(expected)")
     }
 }

@@ -103,7 +103,8 @@ Each message is a JSON object on a line of its own.
 | Command | Parameters | What it does |
 |---|---|---|
 | `tree` | — | Lists your windows and everything in them |
-| `open-layout` | `layout`, `group`, `baseDir` | Opens a layout as new windows, or as a new tab in `group` |
+| `open-layout` | `layout` or `file`, `group`, `baseDir` | Opens a layout as new windows, or as a tab in `group` |
+| `save-layout` | `window` or `tab`, `file`, `overwrite` | Gives you the layout of a window or tab, or saves it to a file |
 | `select-tab` | `tab` | Shows a tab, selecting the tabs around it too |
 | `move-tab` | `tab`, `group`, `index` | Moves a tab to another group, or to another place in its own |
 | `edit-tab` | `tab`, and the properties to change | Changes what **Edit…** on the tab menu does: title, address, command and so on |
@@ -136,13 +137,30 @@ Privacy windows are left out. A privacy tab in a regular window is listed as `{"
 
 - `layout` — a window or tab layout, in the [Session / layout config file
   format](../technical/config-file-format.md). **Layout → Current Tab → Copy** and **Layout → Window
-  → Copy** give you one to start from.
-- `group` — optional: the group to add the layout to, as one new tab at the end. Without it, the
+  → Copy** give you one to start from, and so does [`save-layout`](#save-layout).
+- `file` — instead of `layout`: a file to read it from, as a full path or one starting with `~`.
+- `group` — optional: the group to open the layout in, as one tab. It takes the place of the
+  selected tab if that’s a blank New Tab, and is added at the end otherwise. Without `group`, the
   layout opens as new windows.
-- `baseDir` — optional: the folder that relative paths in the layout start from. The default is your
-  home folder.
+- `baseDir` — optional: the folder that relative paths in the layout start from. The default is the
+  file’s folder, or your home folder for a `layout`.
 
 The result holds the new `tab`’s id, or the ids of the new `windows`.
+
+### `save-layout`
+
+- `window` or `tab` — what to save, with everything inside it. One that is or holds a privacy tab
+  can’t be saved.
+- `file` — optional: the file to save to, as a full path or one starting with `~`. Its folder has to
+  exist.
+- `overwrite` — optional: `true` replaces a file that already exists. Without it, the command fails.
+
+The result holds the `layout` itself, ready for `open-layout`, or the path of the saved `file`.
+
+```json
+{"cmd": "save-layout", "tab": "…", "file": "~/layouts/dev.json"}
+{"cmd": "open-layout", "file": "~/layouts/dev.json", "group": "…"}
+```
 
 ### `select-tab`
 

@@ -6,7 +6,7 @@
 //  pane tree back into the same `Workspace` / `PaneConfig` shape used by
 //  workspace configs (capturing navigated browser URLs and live split ratios);
 //  import reads either form back (see `LayoutFile`) and builds new windows or a
-//  new tab.
+//  tab.
 //
 
 import AppKit
@@ -62,12 +62,13 @@ extension WindowController {
         presentSavePanel(data: data, suggestedName: sanitizedFileName(tab.title, fallback: "tab-layout"))
     }
 
-    /// Open any JSON layout file as a new tab in the active pane. Accepts a bare
-    /// tab/pane layout or a full window layout (whose scene becomes the tab's content).
-    func importTabLayout() {
+    /// Open any JSON layout file as a tab of `group`, by default the active one (see
+    /// `openTab(with:in:)`). Accepts a bare tab/pane layout or a full window layout (whose scene
+    /// becomes the tab's content).
+    func importTabLayout(in group: TabGroup? = nil) {
         presentOpenPanel { [weak self] data, baseDir in
             guard let self, let pane = LayoutFile.decode(from: data, baseDir: baseDir)?.asTabContent else { return }
-            self.addTab(with: pane, to: self.activeGroup)
+            self.openTab(with: pane, in: group ?? self.activeGroup)
         }
     }
 
@@ -106,57 +107,30 @@ extension WindowController {
         writeLayoutToPasteboard(data)
     }
 
-    /// Paste a layout from the clipboard as a new tab in the active pane. Accepts a bare
-    /// tab/pane layout or a full window layout (whose scene becomes the tab's content).
-    func pasteTabLayout() {
+    /// Paste a layout from the clipboard as a tab; mirrors `importTabLayout`.
+    func pasteTabLayout(in group: TabGroup? = nil) {
         guard let data = readLayoutFromPasteboard(),
               let pane = LayoutFile.decode(from: data, baseDir: NSHomeDirectory())?.asTabContent else { return }
-        addTab(with: pane, to: activeGroup)
+        openTab(with: pane, in: group ?? activeGroup)
     }
 
-    /// Paste a layout from the clipboard into `group`'s selected tab, replacing that
-    /// tab's content in place. Used from the blank start pane (Cmd+V).
-    func pasteLayoutIntoTab(in group: TabGroup) {
-        guard let data = readLayoutFromPasteboard(),
-              let pane = LayoutFile.decode(from: data, baseDir: NSHomeDirectory())?.asTabContent else { return }
-        replaceSelectedTab(in: group, with: pane)
-    }
-
-    /// Open a JSON layout file and load it into `group`'s selected tab, replacing that
-    /// tab's content in place. Used from the blank start pane (Cmd+O). Accepts a bare
-    /// tab/pane layout or a full window layout (whose scene becomes the tab's content).
-    func loadLayoutIntoTab(in group: TabGroup) {
-        presentOpenPanel { [weak self] data, baseDir in
-            guard let self, let pane = LayoutFile.decode(from: data, baseDir: baseDir)?.asTabContent else { return }
-            self.replaceSelectedTab(in: group, with: pane)
-        }
-    }
-
-    /// Replace `group`'s selected tab with one built from `config`, or append if there is
-    /// no current selection.
-    private func replaceSelectedTab(in group: TabGroup, with config: PaneConfig) {
-        guard let index = group.tabs.firstIndex(where: { $0.id == group.selectedTabID }) else {
-            addTab(with: config, to: group)
-            return
-        }
+    /// Open a layout as a tab of `group` and select it: in place of the selected tab when that's
+    /// a blank New Tab, else as a new tab at the end, so it never replaces any content. Returns the
+    /// tab's id.
+    @discardableResult
+    func openTab(with config: PaneConfig, in group: TabGroup) -> UUID {
         let tab = PaneBuilder.buildTab(config, defaults: buildDefaults)
-        group.tabs[index] = tab
+        if let index = group.tabs.firstIndex(where: { $0.id == group.selectedTabID }), group.tabs[index].isNewTab {
+            group.tabs[index] = tab
+        } else {
+            group.tabs.append(tab)
+        }
         group.selectedTabID = tab.id
         // The imported tab may contain nested groups; re-observe so their changes
         // propagate, and bump the token so surface bookkeeping refreshes.
         observeGroups()
         rootPaneToken = UUID()
-    }
-
-    /// Append a tab whose content is built from `config` and select it.
-    func addTab(with config: PaneConfig, to group: TabGroup) {
-        let tab = PaneBuilder.buildTab(config, defaults: buildDefaults)
-        group.tabs.append(tab)
-        group.selectedTabID = tab.id
-        // The imported tab may contain nested groups; re-observe so their changes
-        // propagate, and bump the token so surface bookkeeping refreshes.
-        observeGroups()
-        rootPaneToken = UUID()
+        return tab.id
     }
 
     /// Duplicate the tab, inserting an independent copy immediately to its right and
@@ -255,7 +229,7 @@ extension WindowController {
 
     /// Serialize a tab (a group child) into a config labeled with the tab's title and
     /// carrying its per-tab style override.
-    private func tabConfig(from tab: Tab) -> PaneConfig {
+    func tabConfig(from tab: Tab) -> PaneConfig {
         switch tab.pane {
         case .surface(let surface):
             return .surface(surfaceConfig(from: surface, title: tab.title, autoTitle: tab.autoTitle, tabID: tab.id, style: tab.styleOverride, detachLinkID: tab.detachLinkID?.uuidString))
