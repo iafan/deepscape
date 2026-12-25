@@ -13,7 +13,7 @@ import Foundation
 ///
 /// `horizontal` places panes side by side (left→right); ratios divide the width.
 /// `vertical` stacks panes (top→bottom); ratios divide the height.
-enum PaneOrientation: String, Codable {
+enum PaneOrientation: String, Codable, CaseIterable {
     case horizontal
     case vertical
 }
@@ -302,7 +302,7 @@ indirect enum PaneConfig: Codable, Equatable {
     }
 
     private enum TypeKey: String, CodingKey { case type }
-    private enum NodeType: String, Codable { case surface, split, group }
+    enum NodeType: String, Codable, CaseIterable { case surface, split, group }
 
     init(from decoder: Decoder) throws {
         let typeContainer = try decoder.container(keyedBy: TypeKey.self)

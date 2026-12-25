@@ -89,11 +89,12 @@ Every field is optional.
 
 ## Nodes
 
-`scene` is a tree of nodes. Every node has a `type`: `surface`, `group` or `split`.
+`scene` is a tree of nodes, with a group or a split at the top. Every node has a `type`: `surface`,
+`group` or `split`.
 
 - A **group** is a tab bar with tabs; each of its `children` is one tab.
-- A **split** lays its `children` side by side or stacked. Its children are normally groups or
-  splits — a bare surface needs a group around it to have a tab.
+- A **split** lays its `children` side by side or stacked. Each one is a group or another split; a
+  surface needs a group around it to have a tab.
 - A **surface** is the content itself: a web page, terminal, plugin app or New Tab.
 
 Since a group’s children can be any node, a tab can hold a whole layout of its own.

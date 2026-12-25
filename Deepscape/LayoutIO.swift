@@ -48,10 +48,7 @@ extension WindowController {
     /// Open a JSON layout file as brand-new windows. Accepts a workspace or a bare tab/pane
     /// layout (which becomes the only tab of the new window).
     func importWindowLayout() {
-        presentOpenPanel { [weak self] data, baseDir in
-            guard let self, let windows = LayoutFile.decode(from: data, baseDir: baseDir)?.asWindows else { return }
-            Self.openAsNewWindows(windows)
-        }
+        presentOpenPanel { Self.openAsNewWindows($0.asWindows) }
     }
 
     /// Save the current (selected) tab's content — a surface, or a nested split/group —
@@ -66,9 +63,9 @@ extension WindowController {
     /// `openTab(with:in:)`). Accepts a bare tab/pane layout or a full window layout (whose scene
     /// becomes the tab's content).
     func importTabLayout(in group: TabGroup? = nil) {
-        presentOpenPanel { [weak self] data, baseDir in
-            guard let self, let pane = LayoutFile.decode(from: data, baseDir: baseDir)?.asTabContent else { return }
-            self.openTab(with: pane, in: group ?? self.activeGroup)
+        presentOpenPanel { [weak self] layout in
+            guard let self else { return }
+            openTab(with: layout.asTabContent, in: group ?? activeGroup)
         }
     }
 
@@ -83,9 +80,8 @@ extension WindowController {
     /// Paste a layout from the clipboard as brand-new windows. Accepts a workspace or a bare
     /// tab/pane layout (which becomes the only tab of the new window).
     func pasteWindowLayout() {
-        guard let data = readLayoutFromPasteboard(),
-              let windows = LayoutFile.decode(from: data, baseDir: NSHomeDirectory())?.asWindows else { return }
-        Self.openAsNewWindows(windows)
+        guard let layout = readLayoutFromPasteboard() else { return }
+        Self.openAsNewWindows(layout.asWindows)
     }
 
     /// Open each window as a copy: its id is dropped, so a layout copied from an open window
@@ -110,9 +106,8 @@ extension WindowController {
 
     /// Paste a layout from the clipboard as a tab; mirrors `importTabLayout`.
     func pasteTabLayout(in group: TabGroup? = nil) {
-        guard let data = readLayoutFromPasteboard(),
-              let pane = LayoutFile.decode(from: data, baseDir: NSHomeDirectory())?.asTabContent else { return }
-        openTab(with: pane, in: group ?? activeGroup)
+        guard let layout = readLayoutFromPasteboard() else { return }
+        openTab(with: layout.asTabContent, in: group ?? activeGroup)
     }
 
     /// Open a layout as a tab of `group` and select it: in place of the selected tab when that's
@@ -322,12 +317,17 @@ extension WindowController {
         sessionLog("WindowController: copied layout to clipboard")
     }
 
-    private func readLayoutFromPasteboard() -> Data? {
-        guard let string = NSPasteboard.general.string(forType: .string) else {
-            sessionLog("WindowController: clipboard has no text to paste as a layout")
+    /// The clipboard's layout, or nil once the user is told what's wrong with it.
+    private func readLayoutFromPasteboard() -> LayoutFile? {
+        do {
+            guard let string = NSPasteboard.general.string(forType: .string) else {
+                throw LayoutError(message: "There’s no text on the clipboard.")
+            }
+            return try LayoutFile.decode(from: Data(string.utf8), baseDir: NSHomeDirectory())
+        } catch {
+            LayoutErrorDialog.show(error, file: nil, on: window)
             return nil
         }
-        return string.data(using: .utf8)
     }
 
     /// Strip path separators from a tab title so it's usable as a suggested file name.
@@ -356,20 +356,20 @@ extension WindowController {
         }
     }
 
-    /// Asks for a layout file and hands back its contents and the folder it's in, which its
-    /// relative paths resolve against.
-    private func presentOpenPanel(completion: @escaping (_ data: Data, _ baseDir: String) -> Void) {
+    /// Asks for a layout file and hands it over, or tells the user why it can't be opened.
+    private func presentOpenPanel(completion: @escaping (LayoutFile) -> Void) {
         guard let window else { return }
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = false
         panel.beginSheetModal(for: window) { response in
             guard response == .OK, let url = panel.url else { return }
-            guard let data = try? Data(contentsOf: url) else {
-                sessionLog("WindowController: could not read layout file at \(url.path)")
-                return
+            do {
+                let data = try Data(contentsOf: url)
+                completion(try LayoutFile.decode(from: data, baseDir: url.deletingLastPathComponent().path))
+            } catch {
+                LayoutErrorDialog.show(error, file: url.path, on: window)
             }
-            completion(data, url.deletingLastPathComponent().path)
         }
     }
 }

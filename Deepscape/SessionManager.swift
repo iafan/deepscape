@@ -174,13 +174,11 @@ final class SessionManager {
         panel.allowsMultipleSelection = false
         let complete: (NSApplication.ModalResponse) -> Void = { response in
             guard response == .OK, let url = panel.url else { return }
-            guard let data = try? Data(contentsOf: url) else {
-                sessionLog("SessionManager: could not read session file at \(url.path)")
-                return
-            }
-            guard let session = try? JSONDecoder().decode(Workspace.self, from: data) else {
-                sessionLog("SessionManager: ignoring invalid session file at \(url.path)")
-                return
+            let session: Workspace
+            do {
+                session = try Workspace.read(from: Data(contentsOf: url))
+            } catch {
+                return LayoutErrorDialog.show(error, file: url.path, on: NSApp.keyWindow)
             }
             let opened = WindowManager.shared.open(session.windows).count
             sessionLog("SessionManager: imported \(opened) window(s) from \(url.path)")

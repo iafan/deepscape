@@ -17,7 +17,7 @@ class ConfigFileHandler {
     func handleOpen(_ url: URL) {
         sessionLog("ConfigFileHandler: handleOpen received \(url.absoluteString)")
         guard let target = URLResolver.shared.resolve(url) else { return }
-        let windows = target.configPaths.flatMap { Workspace.loadConfigFile(at: $0) ?? [] }
+        let windows = loadWindows(target.configPaths)
         sessionLog("ConfigFileHandler: loaded \(windows.count) window(s) from \(target.configPaths.count) config(s)")
 
         if windows.isEmpty {
@@ -39,6 +39,18 @@ class ConfigFileHandler {
     func handleClose(_ url: URL) {
         sessionLog("ConfigFileHandler: handleClose received \(url.absoluteString)")
         guard let target = URLResolver.shared.resolve(url) else { return }
-        WindowManager.shared.close(target.configPaths.flatMap { Workspace.loadConfigFile(at: $0) ?? [] })
+        WindowManager.shared.close(loadWindows(target.configPaths))
+    }
+
+    /// The windows of the configs at `paths`. A bad config is reported and the others still load.
+    private func loadWindows(_ paths: [String]) -> [WindowConfig] {
+        paths.flatMap { path -> [WindowConfig] in
+            do {
+                return try Workspace.loadConfigFile(at: path)
+            } catch {
+                LayoutErrorDialog.show(error, file: path, on: nil)
+                return []
+            }
+        }
     }
 }

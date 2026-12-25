@@ -28,8 +28,11 @@ private struct ArgText: Decodable {
             text = String(whole)
         } else if let number = try? container.decode(Double.self) {
             text = String(number)
+        } else if let string = try? container.decode(String.self) {
+            text = string
         } else {
-            text = try container.decode(String.self)
+            throw DecodingError.dataCorruptedError(
+                in: container, debugDescription: "Expected a string, a number, true or false.")
         }
     }
 }

@@ -19,8 +19,11 @@ extension AutomationCommand {
         let (data, defaultDir) = try layoutSource(parameters)
         let baseDir = try parameters["baseDir"].flatMap { try Value.text($0, "baseDir") }
             .map { try Value.absolutePath($0, "baseDir") }
-        guard let layout = LayoutFile.decode(from: data, baseDir: baseDir ?? defaultDir) else {
-            throw AutomationError(code: "bad-layout", message: "not a window or tab layout")
+        let layout: LayoutFile
+        do {
+            layout = try LayoutFile.decode(from: data, baseDir: baseDir ?? defaultDir)
+        } catch {
+            throw AutomationError(code: "bad-layout", message: error.localizedDescription)
         }
         let isPrivate = try parameters["private"].map { try Value.flag($0, "private") } ?? false
         if parameters["group"] != nil {
@@ -29,10 +32,7 @@ extension AutomationCommand {
                                       message: "“private” opens windows, so it can’t go with “group”")
             }
             let (controller, group) = try session.findGroup(parameters)
-            guard let content = layout.asTabContent else {
-                throw AutomationError(code: "bad-layout", message: "the layout has no windows")
-            }
-            return ["tab": controller.openTab(with: content, in: group).uuidString]
+            return ["tab": controller.openTab(with: layout.asTabContent, in: group).uuidString]
         }
         let ids = WindowController.openAsNewWindows(
             layout.asWindows, profile: isPrivate ? session.privateProfile : nil

@@ -18,9 +18,8 @@ enum LayoutFile {
     /// Decode a layout, resolved against `baseDir` (see `WindowConfig.resolveForLayout`): the
     /// layout file's folder, or the home folder for the clipboard. Every opener opens the
     /// layout as a copy, so its named-target scopes are made fresh (see
-    /// `withFreshTargetScopes`). Returns nil and logs the reason when the data isn't a valid
-    /// layout, so callers do nothing.
-    static func decode(from data: Data, baseDir: String) -> LayoutFile? {
+    /// `withFreshTargetScopes`). Throws a `LayoutError` when the data isn't a valid layout.
+    static func decode(from data: Data, baseDir: String) throws -> LayoutFile {
         var freshScopes: [String: String] = [:]
         func settle(_ window: WindowConfig) -> WindowConfig {
             var window = window
@@ -28,17 +27,13 @@ enum LayoutFile {
             window.scene = window.scene?.withFreshTargetScopes(&freshScopes)
             return window
         }
-        do {
-            if topLevelIsPaneConfig(data) {
-                let pane = try JSONDecoder().decode(PaneConfig.self, from: data)
-                // Resolution works on a window; a tab's content is resolved as a window's scene.
-                return .tab(settle(WindowConfig(scene: pane)).sceneNode)
-            }
-            return .windows(try JSONDecoder().decode(Workspace.self, from: data).windows.map(settle))
-        } catch {
-            sessionLog("LayoutFile: ignoring invalid layout: \(error)")
-            return nil
+        if topLevelIsPaneConfig(data) {
+            // Resolution works on a window; a tab's content is resolved as a window's scene.
+            return .tab(settle(WindowConfig(scene: try PaneConfig.read(from: data))).sceneNode)
         }
+        let windows = try Workspace.read(from: data).windows
+        guard !windows.isEmpty else { throw LayoutError(message: "It has no windows.") }
+        return .windows(windows.map(settle))
     }
 
     /// The layout as windows to open. A tab's content opens as the one tab of a new window's
@@ -52,14 +47,10 @@ enum LayoutFile {
     }
 
     /// The layout as one tab's content; a window layout contributes its first window's scene.
-    var asTabContent: PaneConfig? {
+    var asTabContent: PaneConfig {
         switch self {
         case .windows(let windows):
-            guard let window = windows.first else {
-                sessionLog("LayoutFile: ignoring layout with no windows")
-                return nil
-            }
-            return window.sceneNode
+            return (windows.first ?? WindowConfig()).sceneNode
         case .tab(let pane):
             return pane
         }

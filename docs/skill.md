@@ -73,7 +73,7 @@ A config file holds a `windows` array, back-to-front (the last window ends up on
 - **`group`** — a tab group; its `children` are the tabs (each child's `title` is the tab label).
 - **`split`** — tiled panes; its `children` are laid out side by side or stacked with draggable dividers.
 
-The tree is recursive: a `group`'s tab or a `split`'s pane can be any node, so a tab can contain sub-tabs (a nested `group`) or a split, to any depth. A common window is a single `group` of surfaces.
+The tree is recursive: a `group`'s tab can be any node, so a tab can contain sub-tabs (a nested `group`) or a split, to any depth. A `split`'s pane, and the `scene` itself, must be a `group` or a `split`: a `surface` needs a `group` around it to have a tab, and a config without one is refused with an error. A common window is a single `group` of surfaces.
 
 ### `surface` nodes
 
@@ -170,7 +170,7 @@ terminal.json  → { "placements": [{ "x": "50%",  "y": "50%",   "width": "50%",
 
 ## Split Views (Panes)
 
-Besides tiling separate windows, a **single** window can be split into panes. Make `scene` a `split` node (or nest a `split` anywhere in the tree). Each pane is usually a `group` (its own tab bar and tabs); any surface kind can go in any pane. Splits nest freely.
+Besides tiling separate windows, a **single** window can be split into panes. Make `scene` a `split` node (or nest a `split` anywhere in the tree). Each pane is a `group` (its own tab bar and tabs) or another `split`; any surface kind can go in a pane's `group`. Splits nest freely.
 
 ```json
 {

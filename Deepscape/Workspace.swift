@@ -11,21 +11,12 @@ struct Workspace: Codable {
     var windows: [WindowConfig]
 
     /// The windows of the config file at `path`, each settled against the file (see
-    /// `WindowConfig.resolveForConfigFile`). Nil, and logged, when the file is missing or invalid.
-    static func loadConfigFile(at path: String) -> [WindowConfig]? {
-        guard let data = FileManager.default.contents(atPath: path) else {
-            sessionLog("Workspace: config file missing: \(path)")
-            return nil
-        }
-        do {
-            return try JSONDecoder().decode(Workspace.self, from: data).windows.map { window in
-                var window = window
-                window.resolveForConfigFile(at: path, pathKeysForApp: PluginManager.shared.pathKeys)
-                return window
-            }
-        } catch {
-            sessionLog("Workspace: failed to parse config at \(path): \(error)")
-            return nil
+    /// `WindowConfig.resolveForConfigFile`). Throws when the file can't be read or is invalid.
+    static func loadConfigFile(at path: String) throws -> [WindowConfig] {
+        try read(from: Data(contentsOf: URL(fileURLWithPath: path))).windows.map { window in
+            var window = window
+            window.resolveForConfigFile(at: path, pathKeysForApp: PluginManager.shared.pathKeys)
+            return window
         }
     }
 }

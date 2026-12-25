@@ -143,6 +143,48 @@ final class PaneConfigTests: XCTestCase {
         XCTAssertEqual(surface.args, ["on": "true", "whole": "5", "part": "0.5", "text": "true"])
     }
 
+    // MARK: - Checks
+
+    private func layoutError(_ json: String) -> String? {
+        do {
+            _ = try LayoutFile.decode(from: Data(json.utf8), baseDir: "/")
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    func testSurfaceNeedsAGroup() {
+        let surface = #"{"type": "surface", "kind": "terminal"}"#
+        let group = #"{"type": "group", "children": [\#(surface)]}"#
+        func split(_ child: String) -> String {
+            #"{"type": "split", "orientation": "horizontal", "children": [\#(group), \#(child)]}"#
+        }
+        XCTAssertNil(layoutError(surface))
+        XCTAssertNil(layoutError(split(group)))
+        XCTAssertEqual(layoutError(split(surface))?.hasPrefix("children[1] is a surface"), true)
+        XCTAssertEqual(layoutError(#"{"windows": [{"scene": \#(split(split(surface)))}]}"#)?
+            .hasPrefix("windows[0].scene.children[1].children[1] is a surface"), true)
+        XCTAssertEqual(layoutError(#"{"windows": [{"scene": \#(surface)}]}"#)?
+            .hasPrefix("windows[0].scene is a surface"), true)
+    }
+
+    func testErrorsSayWhereAndWhat() {
+        XCTAssertEqual(layoutError("""
+        {
+          "type": "group",
+          "children": [
+            { "type": "surface", "title": "a \\"] }" },
+            { "type": "surfce" }
+          ]
+        }
+        """), "Line 5: children[1].type can’t be \"surfce\". Use \"surface\", \"split\" or \"group\".")
+        XCTAssertEqual(layoutError(#"{"type": "split", "children": []}"#),
+                       "The layout has no “orientation”. Use \"horizontal\" or \"vertical\".")
+        XCTAssertEqual(layoutError(#"{"type": "surface", "kind": "terminal", "autorun": "yes"}"#),
+                       "autorun must be true or false, not \"yes\".")
+    }
+
     // MARK: - Round trip
 
     func testSplitRoundTrips() throws {

@@ -30,7 +30,7 @@ enum SendStep: Equatable, Codable {
         } else {
             throw DecodingError.dataCorrupted(
                 DecodingError.Context(codingPath: decoder.codingPath,
-                                      debugDescription: "Unknown SendStep type"))
+                                      debugDescription: "Expected one of text, press, keydown, keyup or pause."))
         }
     }
 
