@@ -462,7 +462,7 @@ class PersonalizationDialog: NSPanel, NSWindowDelegate {
         // lights with its own padding. Without this, a shown panel's hosting view reserves the
         // title bar's height as a safe-area inset, which pushes the card down and adds to
         // `fittingSize` — so a `refit()` would grow the panel and leave the title bar area
-        // uncovered (mirrors `SheetPresenter.presentStandalone`).
+        // uncovered (mirrors `SheetPresenter.fillStandalone`).
         let hostingView = NSHostingView(rootView: PersonalizationView(model: model))
         hostingView.safeAreaRegions = []
         contentView = hostingView

@@ -173,10 +173,6 @@ final class AutomationConnection {
             closeIfFinished()
         case .denied:
             refuse(.init(code: "denied", message: "you weren’t allowed to control Deepscape"))
-        case .noWindow:
-            refuse(.init(code: "no-window", message: "Deepscape has no open window to ask for permission on"))
-        case .interrupted:
-            refuse(.init(code: "interrupted", message: "the window asking for permission was closed"))
         }
     }
 

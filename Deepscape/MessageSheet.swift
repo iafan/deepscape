@@ -130,9 +130,8 @@ struct MessageSheet: View {
         // width clamped to this range — narrow for a short line, wider (and wrapping) for a long
         // message — and the hosting window sizes to fit.
         .frame(minWidth: 280, maxWidth: 520)
-        // Fill whatever the hosting window gives: a standalone dialog's window can come out
-        // taller than the content, which would otherwise sit centered with untinted strips
-        // above and below it.
+        // Fill whatever the hosting window gives, so one that isn't an exact fit has no untinted
+        // strips around the content.
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // A subtle wash over the whole dialog for warning/error kinds; normal leaves the
         // default window background.

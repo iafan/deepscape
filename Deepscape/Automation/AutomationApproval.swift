@@ -8,19 +8,12 @@
 //  Deepscape quits or automation is turned off.
 //
 
-import AppKit
 import SwiftUI
 
 final class AutomationApproval {
     static let shared = AutomationApproval()
 
-    enum Answer {
-        case allowed, denied
-        /// There's no window to ask on.
-        case noWindow
-        /// The window asking was closed, which isn't an answer.
-        case interrupted
-    }
+    enum Answer { case allowed, denied }
 
     private struct Question {
         let id: UUID
@@ -31,7 +24,6 @@ final class AutomationApproval {
     private var waiting: [Question] = []
     private var current: Question?
     private var dismissCurrent: (() -> Void)?
-    private var windowCloseObserver: NSObjectProtocol?
     private var blocked: Set<String> = []
 
     private init() {}
@@ -64,25 +56,15 @@ final class AutomationApproval {
             question.completion(.denied)
             return showNext()
         }
-        guard let window = window(for: caller) else {
-            question.completion(.noWindow)
-            return showNext()
-        }
         current = question
-        windowCloseObserver = NotificationCenter.default.addObserver(
-            forName: NSWindow.willCloseNotification, object: window, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.answer(question, .interrupted) }
-        }
         sessionLog("AutomationApproval: asking about \(caller.path)")
-        SheetPresenter.present(on: window) { dismiss in
-            sheet(for: question, dismiss: dismiss)
+        // Floating, so a program can't take the user's focus by asking.
+        SheetPresenter.presentFloating { dismiss in
+            dialog(for: question, dismiss: dismiss)
         }
-        // The prompt never activates the app: a program could otherwise take the user's focus.
-        if !NSApp.isActive { NSApp.requestUserAttention(.informationalRequest) }
     }
 
-    private func sheet(for question: Question, dismiss: @escaping () -> Void) -> MessageSheet {
+    private func dialog(for question: Question, dismiss: @escaping () -> Void) -> MessageSheet {
         dismissCurrent = dismiss
         let caller = question.caller
         let place = caller.location.map { "It’s running in “\($0)”. " } ?? ""
@@ -110,18 +92,7 @@ final class AutomationApproval {
 
     private func endCurrent() {
         current = nil
-        if let windowCloseObserver { NotificationCenter.default.removeObserver(windowCloseObserver) }
-        windowCloseObserver = nil
         dismissCurrent?()
         dismissCurrent = nil
-    }
-
-    /// The window the caller's tab is in, else the frontmost one.
-    private func window(for caller: AutomationCaller) -> NSWindow? {
-        let own = caller.surfaceID.flatMap { id in
-            WindowController.allControllers.first { $0.rootPane.allSurfaceIDs.contains(id) }?.window
-        }
-        if let own, own.isVisible, !own.isMiniaturized { return own }
-        return (WindowController.frontmost ?? WindowController.frontToBack.first)?.window
     }
 }

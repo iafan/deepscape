@@ -39,8 +39,9 @@ Press **⌃C** to disconnect.
 
 ## Permission
 
-Deepscape asks about a program when it sends its first command. The question names the program and,
-if it runs in a Deepscape terminal, the tab it’s in.
+Deepscape asks about a program when it sends its first command, in a dialog that stays on top of
+whatever app you’re using. The question names the program and, if it runs in a Deepscape terminal,
+the tab it’s in.
 
 - **Allow** lasts until the program disconnects. The next connection asks again, so a script that
   sends several commands should keep one connection open.
