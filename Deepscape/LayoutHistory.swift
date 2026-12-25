@@ -39,6 +39,8 @@ struct WindowLayoutSnapshot {
     var styleOverride: String?
     var personalization: Personalization?
     var apps: [String: AppOverride]?
+    /// Read only when the window is recreated: a privacy window must not come back a regular one.
+    var profileKind: ProfileKind
 
     /// A structural fingerprint of the tree: node types, split orientations + child counts,
     /// a surface's id + kind (so changing a blank chooser into a browser/terminal counts),

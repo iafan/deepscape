@@ -220,12 +220,13 @@ class WindowManager {
     }
 
     /// Recreate a window closed (or detached-away) since a layout snapshot, restoring its
-    /// stable id, frame, and captured tree. Used by app-wide layout undo/redo.
+    /// stable id, frame, profile, and captured tree. Used by app-wide layout undo/redo.
     @discardableResult
     func createWindowForRestore(_ snapshot: WindowLayoutSnapshot) -> NSWindow {
         createWindow(
             frame: snapshot.frame,
             windowID: snapshot.windowID,
+            profile: ProfileManager.shared.profile(for: snapshot.profileKind),
             install: { $0.installWindowSnapshot(snapshot, applyFrame: false) }
         )
     }

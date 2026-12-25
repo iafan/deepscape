@@ -192,9 +192,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     /// Open a link handed to us by another app, or activated in one of our own panes (see
     /// `LinkRouter`): as a new tab in the active group of the frontmost window on this Space
     /// (`WindowController.frontmost`), raised so the tab is seen even when a utility window
-    /// such as About holds key; otherwise in a fresh browser window.
+    /// such as About holds key; otherwise in a fresh browser window. A program's private window
+    /// is passed over: the program could see the link there.
     func openInBrowser(_ url: URL) {
-        if let controller = WindowController.frontmost {
+        if let controller = WindowController.frontmost, !controller.profile.kind.isAutomation {
             controller.openURL(url)
             controller.window?.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)

@@ -48,8 +48,9 @@ if it runs in a Deepscape terminal, the tab it’s in.
   off and on.
 
 An allowed program can see the titles, addresses and settings of your tabs, and can run commands,
-since it can open terminals and change what they run. It can’t see or change anything in a
-[privacy window](../browser/privacy-mode.md).
+since it can open terminals and change what they run. It can’t see or change anything in your
+[privacy windows](../browser/privacy-mode.md), only in [private windows it opens
+itself](#private-windows).
 
 ## Sending commands from a script
 
@@ -103,7 +104,7 @@ Each message is a JSON object on a line of its own.
 | Command | Parameters | What it does |
 |---|---|---|
 | `tree` | — | Lists your windows and everything in them |
-| `open-layout` | `layout` or `file`, `group`, `baseDir` | Opens a layout as new windows, or as a tab in `group` |
+| `open-layout` | `layout` or `file`, `group`, `private`, `baseDir` | Opens a layout as new windows, or as a tab in `group` |
 | `save-layout` | `window` or `tab`, `file`, `overwrite` | Gives you the layout of a window or tab, or saves it to a file |
 | `select-tab` | `tab` | Shows a tab, selecting the tabs around it too |
 | `move-tab` | `tab`, `group`, `index` | Moves a tab to another group, or to another place in its own |
@@ -123,6 +124,7 @@ The result holds `windows`, each with:
 | `id`, `title` | The window’s id and title |
 | `frontmost` | Whether it’s the front window |
 | `activeGroup` | The id of the group you’re working in |
+| `private` | `true` for a [private window](#private-windows) the program opened |
 | `content` | What the window shows: one of the items below |
 
 | Item | Fields |
@@ -131,7 +133,8 @@ The result holds `windows`, each with:
 | `"type": "split"` | `orientation` (`horizontal` or `vertical`) and `children` |
 | `"type": "surface"` | `kind` (`browser`, `terminal`, `app`, `new` or `detached`), a browser’s `url`, an app’s `app` name |
 
-Privacy windows are left out. A privacy tab in a regular window is listed as `{"private": true}`.
+Your privacy windows are left out, and a privacy tab in a regular window is listed as just
+`{"private": true}`. The program’s own private tabs are listed in full, with `"private": true` added.
 
 ### `open-layout`
 
@@ -142,6 +145,8 @@ Privacy windows are left out. A privacy tab in a regular window is listed as `{"
 - `group` — optional: the group to open the layout in, as one tab. It takes the place of the
   selected tab if that’s a blank New Tab, and is added at the end otherwise. Without `group`, the
   layout opens as new windows.
+- `private` — optional: `true` opens the new windows as [private windows](#private-windows). It can’t
+  go with `group`: a tab opened in a private window’s group is private anyway.
 - `baseDir` — optional: the folder that relative paths in the layout start from. The default is the
   file’s folder, or your home folder for a `layout`.
 
@@ -149,7 +154,7 @@ The result holds the new `tab`’s id, or the ids of the new `windows`.
 
 ### `save-layout`
 
-- `window` or `tab` — what to save, with everything inside it. One that is or holds a privacy tab
+- `window` or `tab` — what to save, with everything inside it. One that is or holds a private tab
   can’t be saved.
 - `file` — optional: the file to save to, as a full path or one starting with `~`. Its folder has to
   exist.
@@ -213,7 +218,7 @@ happened:
 | `cleared` | It was the last tab, and a New Tab took its place |
 | `window-closed` | It was the last tab, and its window closed too |
 
-A tab holding a privacy tab can’t be closed this way.
+A tab holding one of your privacy tabs can’t be closed this way.
 
 ### `close-window`
 
@@ -226,6 +231,24 @@ first. The result’s `status` says what happened:
 | `asking` | Deepscape is asking you whether to close its tabs |
 | `cleared` | The tabs closed, and the window stayed open on a New Tab |
 
-A window holding a privacy tab can’t be closed this way.
+A window holding one of your privacy tabs can’t be closed this way.
+
+## Private windows
+
+A program can open private windows of its own, to test a site as a new visitor sees it, for example:
+
+```json
+{"cmd": "open-layout", "private": true, "layout": {"type": "surface", "kind": "browser", "initialUrl": "https://example.com", "autoOpen": true}}
+```
+
+They work like [privacy windows](../browser/privacy-mode.md), with a throwaway session that belongs to
+the connection:
+
+- Windows opened over one connection share cookies and sign-ins with each other, but not with your
+  tabs, your privacy windows or another connection. To act as two separate visitors, open two
+  connections.
+- Only that connection can see and control them, wherever their tabs are moved.
+- They stay open when the program disconnects, out of reach of any program. To leave nothing behind,
+  close them with [`close-window`](#close-window) first.
 
 Next: [Apps (Plugins)](../apps/README.md)

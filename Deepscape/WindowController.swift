@@ -410,14 +410,15 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     weak var tabViewStore: TabViewStore?
 
     /// The profile new tabs in this window get by default. A normal window uses the default
-    /// persistent profile; a privacy window uses the shared ephemeral one. Assigned once at
+    /// persistent profile; a privacy window uses the shared ephemeral one, and an automation
+    /// connection's private window that connection's own. Assigned once at
     /// creation by `WindowManager`. It only seeds *new* tabs — each tab then carries its own
     /// profile (see `Surface.profileKind`), so a moved tab keeps its own.
     var profile: Profile = ProfileManager.shared.defaultProfile
 
     /// Whether this window creates private tabs by default. Drives the privacy-mode marker in
     /// the new-tab chooser.
-    var isPrivacy: Bool { profile.kind == .privacy }
+    var isPrivacy: Bool { profile.kind.isPrivate }
 
     private var focusObservers: [NSObjectProtocol] = []
     var toolbarMenuItems: [String: NSMenuItem] = [:]
@@ -598,7 +599,8 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             toolbarHidden: false,
             toolbarStyle: ToolbarStyle(rawValue: AppSettings.shared.toolbarStyle.stringValue) ?? .large,
             toolbarPosition: .top,
-            toolbarWidth: TabGroup.defaultToolbarWidth
+            toolbarWidth: TabGroup.defaultToolbarWidth,
+            profileKind: profile.kind
         )
     }
 
@@ -644,9 +646,9 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         switch child {
         case .surface(let surface):
             // A config-built surface inherits this window's default browsing profile. Safe on
-            // reload: only default-profile windows are config-backed (privacy windows are never
-            // config-driven), so this is a no-op there; it's what stamps a privacy window's
-            // initial tab (and a `createBrowserWindow` tab) with its profile.
+            // reload: only default-profile windows are reloaded from a config, so this is a no-op
+            // there; it's what stamps a private window's initial tabs (and a
+            // `createBrowserWindow` tab) with its profile.
             var tab = Tab(id: id, from: surface, configKey: configKey)
             tab.updateSurface { $0.profileKind = profile.kind }
             return tab

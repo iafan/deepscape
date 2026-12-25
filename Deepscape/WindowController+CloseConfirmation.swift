@@ -114,11 +114,12 @@ extension WindowController {
     // MARK: - Quit
 
     /// Tabs with content that quitting would lose. Only privacy windows lose theirs: every
-    /// other window is restored at the next launch (see `SessionManager`).
+    /// other window is restored at the next launch (see `SessionManager`). A program's private
+    /// windows aren't the user's to lose, so they don't count.
     static var contentTabsLostOnQuit: Int {
         allControllers
             // A closed window's controller can outlive it briefly; only open windows count.
-            .filter { $0.isPrivacy && ($0.window.map { $0.isVisible || $0.isMiniaturized } ?? false) }
+            .filter { $0.profile.kind == .privacy && ($0.window.map { $0.isVisible || $0.isMiniaturized } ?? false) }
             .reduce(0) { $0 + $1.contentTabCount(in: $1.rootPane) }
     }
 

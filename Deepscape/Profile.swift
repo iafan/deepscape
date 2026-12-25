@@ -22,12 +22,28 @@ import WebKit
 /// - `default`:  the normal, persistent profile shared by ordinary tabs.
 /// - `privacy`:  an ephemeral profile — nothing is written to disk, isolated from normal
 ///               browsing (incognito / private mode).
+/// - `automation`: an ephemeral profile of one automation connection's private windows
+///               (`AutomationSession`), isolated from the user's private browsing too.
 /// - `named`:    a distinct persistent profile identified by name (multiple profiles).
 ///               Not yet surfaced in the UI; reserved for future work.
 enum ProfileKind: Hashable {
     case `default`
     case privacy
+    case automation(UUID)
     case named(String)
+
+    /// Whether the profile keeps nothing on disk and its tabs are never saved.
+    var isPrivate: Bool {
+        switch self {
+        case .privacy, .automation: return true
+        case .default, .named: return false
+        }
+    }
+
+    var isAutomation: Bool {
+        if case .automation = self { return true }
+        return false
+    }
 }
 
 /// The browser-domain session inside a profile: the state a set of browser tabs share.
@@ -47,7 +63,7 @@ final class BrowserSession {
         switch kind {
         case .default, .named:
             self.websiteDataStore = .default()
-        case .privacy:
+        case .privacy, .automation:
             self.websiteDataStore = .nonPersistent()
         }
     }
@@ -66,7 +82,7 @@ final class Profile {
 
     /// True when this profile keeps nothing on disk (its work evaporates when released, and it
     /// is never serialized). Drives history suppression and session-restore exclusion.
-    var isEphemeral: Bool { kind == .privacy }
+    var isEphemeral: Bool { kind.isPrivate }
 
     init(kind: ProfileKind) {
         self.kind = kind
@@ -84,10 +100,10 @@ extension Profile {
 /// Owns the app's profiles and vends them by kind. A window looks up its default profile
 /// here; a tab's own profile is looked up by its `Surface.profileKind`.
 ///
-/// The privacy profile is created on first use and retained for the app's lifetime, so all
+/// A profile is created on first use and retained for the app's lifetime. So all the user's
 /// private tabs share one ephemeral (in-memory) profile — matching how Safari/Chrome private
-/// windows share a session with each other but not with normal browsing. It never touches
-/// disk regardless.
+/// windows share a session with each other but not with normal browsing — and an automation
+/// connection's private windows keep theirs after it ends. Neither ever touches disk.
 final class ProfileManager {
     static let shared = ProfileManager()
 

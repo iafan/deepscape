@@ -46,7 +46,8 @@ extension WindowController {
             trafficLightsHidden: trafficLightsHidden,
             styleOverride: styleOverride,
             personalization: personalization,
-            apps: apps
+            apps: apps,
+            profileKind: profile.kind
         )
     }
 

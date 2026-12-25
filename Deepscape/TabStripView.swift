@@ -147,7 +147,7 @@ struct TabStripView: View {
                 items: tabs.map { tab in
                     // A browser tab carries the privacy-mode badge when its own profile is private —
                     // per-tab, so it follows the tab when moved to another window.
-                    let badge: (any TabBar.TabBadge)? = (tab.surface?.app == .browser && tab.surface?.profileKind == .privacy)
+                    let badge: (any TabBar.TabBadge)? = (tab.surface?.app == .browser && tab.surface?.profileKind.isPrivate == true)
                         ? PrivacyBadge() : nil
                     return .init(content: .text(tab.displayTitle), leadingBadge: badge,
                                  trailingStatuses: mediaStatuses(tab), usage: usageLevels[tab.id], id: tab.id)

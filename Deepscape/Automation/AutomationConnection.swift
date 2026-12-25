@@ -36,6 +36,7 @@ final class AutomationConnection {
     private let pid: pid_t
     private let onClose: (AutomationConnection) -> Void
 
+    private let session = AutomationSession()
     private var permission = Permission.notAsked
     private var waiting: [Request] = []
     private var input = Data()
@@ -195,7 +196,7 @@ final class AutomationConnection {
 
     private func run(_ request: Request) {
         do {
-            let result = try request.command.run(request.parameters)
+            let result = try request.command.run(request.parameters, in: session)
             var message: [String: Any] = ["ok": true, "result": result]
             message["id"] = request.id
             send(message)

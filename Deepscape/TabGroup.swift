@@ -157,11 +157,14 @@ enum PaneNode: Identifiable, Equatable {
 
     /// Every surface (leaf) id in this subtree, depth-first — the keys under which this
     /// pane's live views live in `SurfaceRegistry`.
-    var allSurfaceIDs: [UUID] {
+    var allSurfaceIDs: [UUID] { allSurfaces.map(\.id) }
+
+    /// Every surface in this subtree, including a split's bare ones, which no tab stands for.
+    var allSurfaces: [Surface] {
         switch self {
-        case .surface(let surface): return [surface.id]
-        case .group(let group): return group.tabs.flatMap { $0.pane.allSurfaceIDs }
-        case .split(let node): return node.children.flatMap { $0.allSurfaceIDs }
+        case .surface(let surface): return [surface]
+        case .group(let group): return group.tabs.flatMap { $0.pane.allSurfaces }
+        case .split(let node): return node.children.flatMap { $0.allSurfaces }
         }
     }
 
@@ -245,13 +248,14 @@ enum PaneBuilder {
     }
 
     /// The window-level chrome defaults a container tab inherits when its config doesn't
-    /// override them. Passed as one value through the build/reconcile paths instead of
+    /// override them, and the profile of the window's new tabs, which configs never set. Passed as one value through the build/reconcile paths instead of
     /// spread across four arguments at every call site.
     struct BuildDefaults {
         var toolbarHidden: Bool
         var toolbarStyle: ToolbarStyle
         var toolbarPosition: ToolbarPosition
         var toolbarWidth: CGFloat
+        var profileKind: ProfileKind
     }
 
     /// Build a live pane tree from a parsed PaneConfig. `defaults` are the window-level
@@ -259,7 +263,9 @@ enum PaneBuilder {
     static func build(_ config: PaneConfig, defaults: BuildDefaults) -> PaneNode {
         switch config {
         case .surface(let cfg):
-            return .surface(Surface(from: cfg))
+            var surface = Surface(from: cfg)
+            surface.profileKind = defaults.profileKind
+            return .surface(surface)
         case .group(let cfg):
             var tabs = cfg.children.map { buildTab($0, defaults: defaults) }
             // A group is never empty: an empty group in a config falls back to a single
@@ -292,7 +298,9 @@ enum PaneBuilder {
     static func buildTab(_ config: PaneConfig, defaults: BuildDefaults) -> Tab {
         switch config {
         case .surface(let cfg):
-            return Tab(from: cfg, configKey: "")  // configKey assigned by reconcile
+            var tab = Tab(from: cfg, configKey: "")  // configKey assigned by reconcile
+            tab.updateSurface { $0.profileKind = defaults.profileKind }
+            return tab
         case .split, .group:
             let pane = build(config, defaults: defaults)
             // A config with an explicit title but no flag is user-chosen (sticky); a

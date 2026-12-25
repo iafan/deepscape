@@ -89,13 +89,14 @@ extension WindowController {
     }
 
     /// Open each window as a copy: its id is dropped, so a layout copied from an open window
-    /// duplicates it instead of updating it in place. Returns the new windows' controllers.
+    /// duplicates it instead of updating it in place. Their tabs get `profile`, by default the
+    /// regular one. Returns the new windows' controllers.
     @discardableResult
-    static func openAsNewWindows(_ windows: [WindowConfig]) -> [WindowController] {
+    static func openAsNewWindows(_ windows: [WindowConfig], profile: Profile? = nil) -> [WindowController] {
         let opened = windows.map { config -> NSWindow in
             var config = config
             config.id = nil
-            return WindowManager.shared.createWindow(config: config)
+            return WindowManager.shared.createWindow(config: config, profile: profile)
         }
         NSApp.activate(ignoringOtherApps: true)
         return opened.compactMap { window in allControllers.first { $0.window === window } }
@@ -148,7 +149,7 @@ extension WindowController {
         // A tab whose page is already loaded should duplicate into a loaded tab, even when
         // its Auto-open setting is off (the config path serializes the setting, not the live
         // "is opened" state). Seed the copy's already-loaded browsers as opened.
-        tab.pane = seedLoadedBrowsersOpen(source: group.tabs[index].pane, copy: tab.pane)
+        tab.pane = carryingRuntimeState(source: group.tabs[index].pane, copy: tab.pane)
         group.tabs.insert(tab, at: index + 1)
         group.selectedTabID = tab.id
         // The copied tab may contain nested groups; re-observe so their changes
@@ -160,23 +161,25 @@ extension WindowController {
     /// Walk a freshly-duplicated pane tree (`copy`) in lockstep with its source and mark each
     /// browser surface whose source counterpart currently has a live web view as `startOpened`,
     /// so the copy loads its page immediately instead of showing the deferred "click to open"
-    /// card. `source` and `copy` are structurally identical (the copy is a fresh-id clone), so
-    /// they descend together. Returns the (possibly mutated) copy node.
-    private func seedLoadedBrowsersOpen(source: PaneNode, copy: PaneNode) -> PaneNode {
+    /// card. Each surface also takes its source's profile, which can differ from the window's
+    /// that `PaneBuilder` gave it. `source` and `copy` are structurally identical (the copy is a
+    /// fresh-id clone), so they descend together. Returns the (possibly mutated) copy node.
+    private func carryingRuntimeState(source: PaneNode, copy: PaneNode) -> PaneNode {
         switch (source, copy) {
         case (.surface(let src), .surface(var dst)):
+            dst.profileKind = src.profileKind
             if dst.browser != nil, tabViewStore?.hasBrowserView(for: src.id) == true {
                 dst.browser?.startOpened = true
             }
             return .surface(dst)
         case (.split(let s), .split(let c)):
             for i in c.children.indices where s.children.indices.contains(i) {
-                c.children[i] = seedLoadedBrowsersOpen(source: s.children[i], copy: c.children[i])
+                c.children[i] = carryingRuntimeState(source: s.children[i], copy: c.children[i])
             }
             return .split(c)
         case (.group(let s), .group(let c)):
             for i in c.tabs.indices where s.tabs.indices.contains(i) {
-                c.tabs[i].pane = seedLoadedBrowsersOpen(source: s.tabs[i].pane, copy: c.tabs[i].pane)
+                c.tabs[i].pane = carryingRuntimeState(source: s.tabs[i].pane, copy: c.tabs[i].pane)
             }
             return .group(c)
         default:
@@ -244,7 +247,7 @@ extension WindowController {
         // serialized (session file, export, or clipboard). Emit a blank chooser in its place so
         // the layout's shape is preserved without persisting anything private. (Session restore
         // also skips whole privacy windows; this covers a private tab dragged into a normal one.)
-        if surface.profileKind == .privacy {
+        if surface.profileKind.isPrivate {
             return PaneConfig.SurfaceConfig(title: title, autoTitle: autoTitle ? true : nil,
                                             style: style, detachLinkID: detachLinkID, content: .new)
         }

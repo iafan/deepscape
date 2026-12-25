@@ -90,7 +90,8 @@ final class AutomationApproval {
             title: "Allow “\(caller.name)” to control Deepscape?",
             message: place + "Until it disconnects, it can see your windows and the titles, addresses and settings "
                 + "of your tabs, open, edit, move and close tabs, save layouts to files, "
-                + "and run commands in terminals. Privacy windows stay hidden from it.",
+                + "and run commands in terminals. It can open private windows of its own, "
+                + "but yours stay hidden from it.",
             detail: caller.interpreter.map { "\(caller.path)\nrun by \($0)" } ?? caller.path,
             kind: .warning, confirmTitle: "Allow", cancelTitle: "Don’t Allow", returnConfirms: false,
             onConfirm: { [weak self] _ in self?.answer(question, .allowed) },
