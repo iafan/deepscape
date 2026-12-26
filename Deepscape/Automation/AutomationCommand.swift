@@ -9,7 +9,8 @@
 //
 //  The user's private browsing is out of reach (see `AutomationSession`): a privacy window is left
 //  out, and a privacy tab in a regular window appears only as `{"private": true}`, which keeps the
-//  positions of the tabs around it.
+//  positions of the tabs around it. Pages are guarded further: a program controls one in a regular
+//  tab only once the user allows that tab.
 //
 
 import Foundation
@@ -32,17 +33,25 @@ enum AutomationCommand: String {
     case editTab = "edit-tab"
     case closeTab = "close-tab"
     case closeWindow = "close-window"
+    case runScript = "run-script"
 
-    func run(_ parameters: [String: Any], in session: AutomationSession) throws -> [String: Any] {
+    /// What a command comes to: a result right away, or work that waits — for the user or a page.
+    enum Work {
+        case finished([String: Any])
+        case running(() async throws -> [String: Any])
+    }
+
+    func start(_ parameters: [String: Any], in session: AutomationSession) throws -> Work {
         switch self {
-        case .tree: return AutomationTree.describe(session)
-        case .openLayout: return try Self.openLayout(parameters, session)
-        case .saveLayout: return try Self.saveLayout(parameters, session)
-        case .selectTab: return try Self.selectTab(parameters, session)
-        case .moveTab: return try Self.moveTab(parameters, session)
-        case .editTab: return try Self.editTab(parameters, session)
-        case .closeTab: return try Self.closeTab(parameters, session)
-        case .closeWindow: return try Self.closeWindow(parameters, session)
+        case .tree: return .finished(AutomationTree.describe(session))
+        case .openLayout: return .finished(try Self.openLayout(parameters, session))
+        case .saveLayout: return .finished(try Self.saveLayout(parameters, session))
+        case .selectTab: return .finished(try Self.selectTab(parameters, session))
+        case .moveTab: return .finished(try Self.moveTab(parameters, session))
+        case .editTab: return .finished(try Self.editTab(parameters, session))
+        case .closeTab: return .finished(try Self.closeTab(parameters, session))
+        case .closeWindow: return .finished(try Self.closeWindow(parameters, session))
+        case .runScript: return try Self.runScript(parameters, session)
         }
     }
 }

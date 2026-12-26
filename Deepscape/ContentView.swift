@@ -168,8 +168,7 @@ struct ContentView: View, ThemeResolvingHost {
             if let tag = options.tag { payload["tag"] = tag }
             if let category = options.category { payload["category"] = category }
 
-            let onActiveTab = windowController?.selectedSurfaceID == surfaceID
-                && windowController?.isWindowFocused == true
+            let onActiveTab = windowController?.isInUse(surfaceID) == true
             if transient, onActiveTab {
                 // You're already looking at the tab, so it never needs a highlight ring. Whether
                 // a system banner still fires is the user's choice: "Allow system notifications
@@ -206,8 +205,7 @@ struct ContentView: View, ThemeResolvingHost {
             // SystemNotificationForwarder ignores it, so an un-consented alert()/confirm()/prompt()
             // never becomes a system banner. The ring clears once the tab is seen
             // (`clearVisibleTabAttention`), by which point the deferred overlay has appeared.
-            let onActiveTab = windowController?.selectedSurfaceID == surfaceID
-                && windowController?.isWindowFocused == true
+            let onActiveTab = windowController?.isInUse(surfaceID) == true
             guard !onActiveTab else { return }
             EventBus.shared.post(
                 type: "dialog",

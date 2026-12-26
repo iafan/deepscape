@@ -26,8 +26,9 @@ accident.
 ## Automatic suspension
 
 Deepscape also suspends tabs on its own. It only ever picks a tab that has been **off screen for at
-least a minute** and isn’t using the microphone, camera or playing sound. The tab’s card says why
-it was suspended, so it doesn’t look crashed.
+least a minute**, isn’t using the microphone, camera or playing sound, and has no program [running a
+command in its page](../automation/control-socket.md#controlling-a-page). The tab’s card says why it
+was suspended, so it doesn’t look crashed.
 
 - **When memory runs critically low**, Deepscape suspends the largest such tabs, one at a time,
   until macOS reports that memory has recovered. Turn this off with **Settings → Memory → Suspend

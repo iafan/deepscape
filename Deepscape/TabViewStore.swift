@@ -548,6 +548,11 @@ class TabViewStore {
         }
         coordinator.observeAutoTitle()
         reg.update(surfaceID) { $0.coordinator = coordinator }
+        // Only for a controlled one: a popup shares its opener's preferences, so a page nobody
+        // controls would slow the page that opened it.
+        if SurfaceControlStore.shared.isControlled(surfaceID) {
+            SurfaceControlStore.shared.applyTimerSpeed(to: surfaceID)
+        }
     }
 
     /// Build a live web view for a `window.open()` popup from the child `configuration`
@@ -654,6 +659,7 @@ class TabViewStore {
             let host = WebHostView()
             if surface.app == .browser { reg.acceptFileDrops(on: host, surfaceID: surfaceID) }
             syncWebHost(host, for: tab, surface: surface, projectDir: projectDir)
+            AutomationTabApproval.shared.attach(to: host, surfaceID: surfaceID)
             return host
 
         case .terminal:

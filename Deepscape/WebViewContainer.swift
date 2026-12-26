@@ -29,17 +29,16 @@ class WebViewContainer: NSView {
     /// The "still connecting" cover over a stalled load with no page committed beneath it.
     private var stallOverlay: NSView?
     private var authOverlay: NSView?
-    private var _blockingOverlay: PaneBlockingOverlay?
-    /// This pane's blocking overlay: shows a modal SwiftUI overlay over the web view and blocks its
-    /// events while up (`blockingOverlay.present { … }` / `.dismiss()`; see
-    /// WebView+BlockingOverlay.swift). Created on first use so panes that never raise one pay
-    /// nothing; it cleans up its own window when this container is released. The lifecycle hooks
-    /// poke `_blockingOverlay?.sync()` directly so they don't force it into existence.
-    var blockingOverlay: PaneBlockingOverlay {
-        if let _blockingOverlay { return _blockingOverlay }
-        let overlay = PaneBlockingOverlay(host: self)
-        _blockingOverlay = overlay
-        return overlay
+    /// Dialogs raised before the page has a host (see `dialogs`).
+    private var ownDialogs: PaneDialogs?
+    /// Where the page's dialogs show: its tab's queue, or its own while no tab holds it, which
+    /// shows them once one does.
+    var dialogs: PaneDialogs {
+        if let host = superview as? WebHostView { return host.dialogs }
+        if let ownDialogs { return ownDialogs }
+        let dialogs = PaneDialogs(host: self)
+        ownDialogs = dialogs
+        return dialogs
     }
     /// The pane's status bar (bottom-left), fed by the coordinator's status slot (link hover,
     /// and any future producer via `setStatus(_:from:)`). It floats over the web view without
@@ -96,9 +95,8 @@ class WebViewContainer: NSView {
         for subview in subviews {
             subview.frame = bounds
         }
-        // Keep any blocking overlay glued to this pane as it resizes (window resize, split
-        // drag).
-        _blockingOverlay?.sync()
+        // Keep a dialog glued to this pane as it resizes (window resize, split drag).
+        ownDialogs?.sync()
         statusBubble.layout()
     }
 
@@ -121,10 +119,10 @@ class WebViewContainer: NSView {
         super.viewDidMoveToWindow()
         scheduleReparentRepaint()
         // This pane's surface is shared and moves between windows/panes: when it leaves the
-        // window (its tab is unselected) hide any blocking overlay; when it re-enters,
-        // re-parent it to the new window and show it. That also defers a background tab's dialog
-        // until the tab is shown, matching how a browser handles a background-tab dialog.
-        _blockingOverlay?.sync()
+        // window (its tab is unselected) hide any dialog; when it re-enters, re-parent it to the
+        // new window and show it. That also defers a background tab's dialog until the tab is
+        // shown, matching how a browser handles a background-tab dialog.
+        ownDialogs?.sync()
     }
 
     private func scheduleReparentRepaint() {
@@ -303,40 +301,11 @@ class WebViewContainer: NSView {
         window?.makeFirstResponder(hosting)
     }
 
-    // MARK: - JavaScript Dialog
+    // MARK: - Dialogs
 
-    /// Present a page-originated dialog (window.alert / confirm / prompt) as a pane-scoped modal:
-    /// a dimmed scrim with a MessageSheet card near the top of the pane, via this pane's blocking
-    /// overlay. The caller builds the MessageSheet with callbacks that resolve WebKit's completion
-    /// handler and dismiss. Passes down this pane's own corner rounding so the overlay's dim
-    /// matches it.
-    func presentJavaScriptDialog(_ sheet: MessageSheet) {
-        // Let the host ring this pane's tab when it isn't the one in view (a background tab or a
-        // backgrounded window) — the overlay itself is deferred until the tab is shown, so the
-        // ring is the only cue that a dialog is waiting.
-        coordinator?.onJavaScriptDialogPresented?()
-        blockingOverlay.present(cornerRadii: paneCornerRadii,
-                                layout: { overlay, card in
-                                    // Centered horizontally, a constant gap below the pane's top.
-                                    CGPoint(x: (overlay.width - card.width) / 2, y: 40)
-                                },
-                                animation: sheetPaneOverlayAnimation) {
-            JavaScriptDialogCard(theme: ThemeContext(scheme: colorScheme)) { sheet }
-        }
-    }
-
-    /// This pane's surface corner rounding, matching `RoundedPaneClip` in PaneTreeView — uniform
-    /// on all four corners, zero when the `roundedPaneCorners` setting is off.
-    private var paneCornerRadii: RectangleCornerRadii {
-        let r = AppSettings.shared.roundedPaneCorners.boolValue ? PaneView.paneCornerRadius : 0
-        return RectangleCornerRadii(topLeading: r, bottomLeading: r, bottomTrailing: r, topTrailing: r)
-    }
-
-    func dismissJavaScriptDialog() {
-        _blockingOverlay?.dismiss()
-        // Return keyboard focus to this surface (in place, no window raise): that makes its tab
-        // the active one, which is what clears the pending-dialog highlight.
-        coordinator?.onJavaScriptDialogDismissed?()
+    /// Settles the page's open dialogs before the page is torn down.
+    func closeDialogs() {
+        ownDialogs?.pageClosed()
+        (superview as? WebHostView)?.dialogs.pageClosed()
     }
 }
-

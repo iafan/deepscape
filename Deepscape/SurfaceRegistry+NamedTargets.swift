@@ -22,9 +22,10 @@ extension SurfaceRegistry {
             return
         }
         let target = NamedTarget(scope: scope, name: name)
+        let background = opensBehind(openerID, in: openerHost)
         if let (host, surfaceID) = targetSurface(target, preferring: openerHost) {
             sessionLog("SurfaceRegistry: target \"\(name)\" → existing \(surfaceID.uuidString.prefix(4))")
-            host.loadTarget(surfaceID, content: content, focus: features.focus)
+            host.loadTarget(surfaceID, content: content, focus: features.focus, background: background)
             return
         }
         // Beside the `of` pane when it exists (in whichever window it's in), else the opener.
@@ -34,7 +35,7 @@ extension SurfaceRegistry {
         let profileKind = openerHost.allTabs.first { $0.surfaceID == openerID }?.surface?.profileKind ?? .default
         sessionLog("SurfaceRegistry: target \"\(name)\" → new pane, \(features.placement)")
         anchorHost.createTarget(target, content: content, features: features,
-                                beside: anchorID, profileKind: profileKind)
+                                beside: anchorID, profileKind: profileKind, background: background)
     }
 
     /// The window and surface of the pane named `target`, searching `host` first.

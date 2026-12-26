@@ -10,11 +10,26 @@
 //  reaches them. Access goes by a page's profile rather than its window, so it follows a private
 //  tab that's moved. The windows outlive the connection, and nothing reaches them then.
 //
+//  Reaching a tab isn't controlling its page. In a private tab of its own a connection may; in a
+//  regular one, where the page has the user's sign-ins, the user is asked about each tab first
+//  (`findPage`).
+//
 
 import AppKit
+import WebKit
 
 final class AutomationSession {
-    private let profileKind = ProfileKind.automation(UUID())
+    private let id = UUID()
+    private lazy var profileKind = ProfileKind.automation(id)
+
+    /// The program, as the questions about tabs name it. Set once the first question is asked.
+    var caller: AutomationCaller?
+    /// Called with the tab when the user is asked about it, and with nil once that's settled.
+    var onAsking: ((_ tab: UUID?) -> Void)?
+    /// The user's answers, by surface, so they follow a tab that's moved. A page that navigates
+    /// elsewhere stays allowed: the question covers the tab.
+    private var allowed: Set<UUID> = []
+    private var refused: Set<UUID> = []
 
     var privateProfile: Profile { ProfileManager.shared.profile(for: profileKind) }
 
@@ -67,5 +82,54 @@ final class AutomationSession {
             }
         }
         throw AutomationError.notFound("tab", id)
+    }
+
+    // MARK: - Pages
+
+    /// The browser tab a request names, by its surface, once the program may control its page: asks
+    /// the user about a regular tab the first time. Every page command finds its page here.
+    func findPage(_ parameters: [String: Any]) async throws -> (WindowController, UUID) {
+        let (_, surface, tabID) = try pageSurface(parameters)
+        if surface.profileKind != profileKind, !allowed.contains(surface.id) {
+            guard !refused.contains(surface.id), let caller else { throw Self.refusal }
+            onAsking?(tabID)
+            defer { onAsking?(nil) }
+            switch await AutomationTabApproval.shared.ask(about: surface.id, for: caller) {
+            case .allowed: allowed.insert(surface.id)
+            case .denied:
+                refused.insert(surface.id)
+                throw Self.refusal
+            case .withdrawn:
+                try Task.checkCancellation()
+                throw AutomationError(code: "not-found", message: "the tab closed")
+            }
+        }
+        // Found again: the tab may have moved, or its page changed, while the user was asked.
+        let (controller, current, _) = try pageSurface(parameters)
+        guard current.id == surface.id else { throw AutomationError(code: "not-found", message: "the tab changed") }
+        SurfaceControlStore.shared.add(surface.id, session: id)
+        return (controller, current.id)
+    }
+
+    /// Ends the program's control of every page, as its connection closes.
+    func end() { SurfaceControlStore.shared.remove(session: id) }
+
+    private static let refusal = AutomationError(code: "not-allowed", message: "you weren’t allowed to control this tab")
+
+    /// The browser surface of the tab a request names. Deepscape's own pages don't qualify: they
+    /// can change any setting, this feature's included.
+    private func pageSurface(_ parameters: [String: Any]) throws -> (WindowController, Surface, tab: UUID) {
+        let (controller, _, tab) = try findTab(parameters)
+        guard let surface = tab.surface, surface.app == .browser else {
+            throw AutomationError(code: "not-a-page", message: "the tab isn’t a browser tab")
+        }
+        // Both the page showing and one on its way: `url` is already the new address during a load,
+        // while scripts still run in the old page.
+        let webView = SurfaceRegistry.shared.coordinator(for: surface.id)?.wkWebView
+        let addresses = webView.map { [$0.url, $0.backForwardList.currentItem?.url] } ?? [surface.browserURL]
+        guard !addresses.contains(where: { $0?.scheme?.lowercased() == "deepscape" }) else {
+            throw AutomationError(code: "not-a-page", message: "Deepscape’s own pages can’t be controlled")
+        }
+        return (controller, surface, tab.id)
     }
 }

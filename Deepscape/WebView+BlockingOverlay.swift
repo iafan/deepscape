@@ -3,9 +3,9 @@
 //  Deepscape
 //
 //  A reusable way to put a modal SwiftUI overlay over a single browser pane while blocking mouse
-//  and scroll events from reaching the web view beneath it. A browser surface owns one
-//  `PaneBlockingOverlay` (its `blockingOverlay`): call `present { someCard }` to show an overlay
-//  and block the pane, `dismiss()` to remove it, and read `isActive`.
+//  and scroll events from reaching the web view beneath it. Call `PaneBlockingOverlay.present
+//  { someCard }` to show an overlay and block the pane, `dismiss()` to remove it, and read
+//  `isActive`.
 //
 //  The crucial constraint: a sibling NSView layered over a WKWebView does NOT stop the web
 //  content from receiving mouse events — WebKit picks them up through a path that ignores the
@@ -25,7 +25,7 @@
 //  SwiftUI state (e.g. a half-typed prompt). Callers can supply an animation to fade or slide the
 //  card in on show and out on dismiss — the overlay bakes in none (see `PaneOverlayAnimation`).
 //
-//  First use: the window.alert / confirm / prompt dialogs (see `presentJavaScriptDialog`), but
+//  A browser pane's dialogs go through its `PaneDialogs`, which shows them one at a time, but
 //  anything that needs a pane-scoped, event-blocking overlay (a permission prompt, an inline
 //  confirmation, a plain shield) can reuse the same object.
 //
@@ -63,8 +63,7 @@ struct PaneOverlayAnimation {
     let exit: Exit
 }
 
-/// Manages a pane-scoped, event-blocking overlay for one browser surface. Held by the surface as
-/// `blockingOverlay`; the surface drives `sync()` from its `layout` / `viewDidMoveToWindow` so the
+/// Manages a pane-scoped, event-blocking overlay for one browser surface. The surface drives `sync()` from its `layout` / `viewDidMoveToWindow` so the
 /// overlay stays glued to the pane as it resizes, moves between windows, and shows/hides with its
 /// tab. Frees its window automatically when the surface (and thus this object) is released.
 final class PaneBlockingOverlay {
@@ -90,6 +89,10 @@ final class PaneBlockingOverlay {
     init(host: NSView) {
         self.host = host
     }
+
+    /// When the overlay last came on screen, which for a background tab's is when the tab is shown;
+    /// nil while it isn't.
+    private(set) var shownAt: Date?
 
     /// Whether an overlay is currently up (and thus the pane's events are blocked).
     var isActive: Bool { window != nil }
@@ -169,6 +172,7 @@ final class PaneBlockingOverlay {
     private func tearDown() {
         guard let panel = window else { return }
         window = nil
+        shownAt = nil
         scrim = nil
         card = nil
         animation = nil
@@ -195,6 +199,7 @@ final class PaneBlockingOverlay {
             // overlay alive to reappear when the tab is shown again.
             panel.parent?.removeChildWindow(panel)
             panel.orderOut(nil)
+            shownAt = nil
             return
         }
         let paneSize = host.bounds.size
@@ -229,6 +234,7 @@ final class PaneBlockingOverlay {
         guard panel.parent !== parent else { return }
         panel.parent?.removeChildWindow(panel)
         parent.addChildWindow(panel, ordered: .above)
+        shownAt = Date()
 
         // Take keyboard focus into the card — but only when this pane's own surface currently holds
         // it in the frontmost window. `addChildWindow` above already shows the overlay above its

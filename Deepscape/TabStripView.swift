@@ -71,6 +71,7 @@ struct TabStripView: View {
 
     @ObservedObject private var eventBus = EventBus.shared
     @ObservedObject private var mediaStore = SurfaceMediaStateStore.shared
+    @ObservedObject private var controlStore = SurfaceControlStore.shared
 
     /// Each tab's usage-indicator level by tab id, its share of this strip's tabs' total; a tab
     /// without one shows no indicator. Held as state, not observed from `TabUsageTracker`, so a
@@ -107,26 +108,27 @@ struct TabStripView: View {
         tab.subtreeTabs.contains { hasAttention($0.id) }
     }
 
-    /// The first surface at or beneath `tab` whose media state has the given signal on — the
-    /// tab's own surface first, then its descendants (a group/split tab reflects what its hidden
-    /// children are doing), in `Tab.subtreeTabs` order. `nil` if none, so a non-nil result both
-    /// means "show this icon" and names where a click should navigate.
-    private func firstSurface(in tab: Tab, producing signal: KeyPath<SurfaceMediaState, Bool>) -> UUID? {
-        tab.subtreeTabs.lazy.compactMap(\.surfaceID).first { mediaStore.state(for: $0)[keyPath: signal] }
+    /// The first surface at or beneath `tab` that `matches` — the tab's own surface first, then its
+    /// descendants (a group/split tab reflects what its hidden children are doing), in
+    /// `Tab.subtreeTabs` order. `nil` if none, so a non-nil result both means "show this icon" and
+    /// names where a click should navigate.
+    private func firstSurface(in tab: Tab, where matches: (UUID) -> Bool) -> UUID? {
+        tab.subtreeTabs.lazy.compactMap(\.surfaceID).first(where: matches)
     }
 
-    /// The clickable status glyphs for a tab's media activity, in a stable order. Each carries
-    /// the surface a click should navigate to.
-    private func mediaStatuses(_ tab: Tab) -> [TabBar.StatusIcon] {
+    /// The clickable status glyphs for what a tab is doing — controlled by a program, using media —
+    /// in a stable order. Each carries the surface a click should navigate to.
+    private func statuses(_ tab: Tab) -> [TabBar.StatusIcon] {
         var statuses: [TabBar.StatusIcon] = []
-        func add(_ signal: KeyPath<SurfaceMediaState, Bool>, _ symbol: String) {
-            if let sid = firstSurface(in: tab, producing: signal) {
-                statuses.append(.init(symbol: symbol, surfaceID: sid))
+        func add(_ glyph: RoundGlyphButton.Glyph, where matches: (UUID) -> Bool) {
+            if let sid = firstSurface(in: tab, where: matches) {
+                statuses.append(.init(glyph: glyph, surfaceID: sid))
             }
         }
-        add(\.microphone, "mic.fill")
-        add(\.camera, "video.fill")
-        add(\.playingAudio, "speaker.wave.2.fill")
+        add(.asset("ControlledTab")) { controlStore.isControlled($0) }
+        add(.symbol("mic.fill")) { mediaStore.state(for: $0).microphone }
+        add(.symbol("video.fill")) { mediaStore.state(for: $0).camera }
+        add(.symbol("speaker.wave.2.fill")) { mediaStore.state(for: $0).playingAudio }
         return statuses
     }
 
@@ -150,7 +152,7 @@ struct TabStripView: View {
                     let badge: (any TabBar.TabBadge)? = (tab.surface?.app == .browser && tab.surface?.profileKind.isPrivate == true)
                         ? PrivacyBadge() : nil
                     return .init(content: .text(tab.displayTitle), leadingBadge: badge,
-                                 trailingStatuses: mediaStatuses(tab), usage: usageLevels[tab.id], id: tab.id)
+                                 trailingStatuses: statuses(tab), usage: usageLevels[tab.id], id: tab.id)
                 },
                 selectedIndex: tabs.firstIndex { $0.id == selectedTabID },
                 highlightBgColor: highlightActive ? theme.color("colors.selectionBg") : nil,

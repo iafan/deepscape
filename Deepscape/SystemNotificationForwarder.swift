@@ -153,7 +153,7 @@ final class SystemNotificationForwarder: NSObject, UNUserNotificationCenterDeleg
             // a tag, each notification is unique.
             let requestID: String
             if let tag, let surfaceID {
-                requestID = "tag:\(surfaceID.uuidString):\(tag)"
+                requestID = Self.requestID(surfaceID: surfaceID, tag: tag)
             } else {
                 requestID = UUID().uuidString
             }
@@ -241,6 +241,19 @@ final class SystemNotificationForwarder: NSObject, UNUserNotificationCenterDeleg
     /// Withdraw a still-showing banner when the page calls `notification.close()`.
     func withdraw(webNotificationId jsId: String) {
         guard let requestID = requestForJSId.removeValue(forKey: jsId) else { return }
+        withdraw(requestID: requestID)
+    }
+
+    /// Withdraw the banner posted for a surface with `tag`, once what it was about is settled.
+    func withdraw(surfaceID: UUID, tag: String) {
+        withdraw(requestID: Self.requestID(surfaceID: surfaceID, tag: tag))
+    }
+
+    private static func requestID(surfaceID: UUID, tag: String) -> String {
+        "tag:\(surfaceID.uuidString):\(tag)"
+    }
+
+    private func withdraw(requestID: String) {
         routes.removeValue(forKey: requestID)
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [requestID])

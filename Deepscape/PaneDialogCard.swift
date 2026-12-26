@@ -1,9 +1,9 @@
 //
-//  JavaScriptDialogCard.swift
+//  PaneDialogCard.swift
 //  Deepscape
 //
-//  The card content of a page-originated dialog — window.alert / confirm / prompt. Just the
-//  styled card (an ordinary MessageSheet on a window-colored, rounded, shadowed panel); the
+//  The card content of a dialog over a pane (see `PaneDialogs`): window.alert / confirm / prompt, or
+//  a question about the tab. Just the styled card (an ordinary MessageSheet on a window-colored, rounded, shadowed panel); the
 //  pane blocking overlay places it over the originating pane, dims the pane behind it, and blocks
 //  the web view's events (see PaneBlockingOverlay). Keeping the scrim out of here lets the card
 //  overflow a small pane without the dim bleeding past the pane's rounded corners.
@@ -11,7 +11,7 @@
 
 import SwiftUI
 
-struct JavaScriptDialogCard<Content: View>: View {
+struct PaneDialogCard<Content: View>: View {
     let theme: ThemeContext
     @ViewBuilder var content: Content
 
@@ -32,7 +32,7 @@ struct JavaScriptDialogCard<Content: View>: View {
 }
 
 #Preview("Alert") {
-    JavaScriptDialogCard(theme: ThemeContext(scheme: .dark)) {
+    PaneDialogCard(theme: ThemeContext(scheme: .dark)) {
         MessageSheet(title: "This page says",
                      message: "This is a window.alert() message.")
     }
@@ -40,7 +40,7 @@ struct JavaScriptDialogCard<Content: View>: View {
 }
 
 #Preview("Prompt") {
-    JavaScriptDialogCard(theme: ThemeContext(scheme: .light)) {
+    PaneDialogCard(theme: ThemeContext(scheme: .light)) {
         MessageSheet(title: "This page says", message: "What is your name?",
                      promptDefault: "Anonymous", cancelTitle: "Cancel")
     }

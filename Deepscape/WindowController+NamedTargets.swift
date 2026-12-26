@@ -28,8 +28,9 @@ extension WindowController {
         return scope
     }
 
-    /// Load `content` into the existing target pane `surfaceID` and bring it into view.
-    func loadTarget(_ surfaceID: UUID, content: TargetContent, focus: Bool) {
+    /// Load `content` into the existing target pane `surfaceID` and, unless `background`, bring it
+    /// into view.
+    func loadTarget(_ surfaceID: UUID, content: TargetContent, focus: Bool, background: Bool) {
         guard let (group, index) = tabLocation(forSurface: surfaceID),
               let surface = group.tabs[index].surface else { return }
         if group.tabs[index].suspension != nil {
@@ -63,18 +64,24 @@ extension WindowController {
                 $0.args = args
             }
         }
-        showTarget(tabID: group.tabs[index].id, in: group, focus: focus)
+        if !background { showTarget(tabID: group.tabs[index].id, in: group, focus: focus) }
     }
 
     /// Create the pane named `target` showing `content`, placed per `features` beside the pane
     /// showing `anchorID` (the opener, or the `of` pane). It takes the opener's profile, so a
-    /// private opener's targets stay private.
+    /// private opener's targets stay private. In the `background` it's a tab left unselected,
+    /// whatever the features ask for.
     func createTarget(_ target: NamedTarget, content: TargetContent, features: TargetFeatures,
-                      beside anchorID: UUID, profileKind: ProfileKind) {
+                      beside anchorID: UUID, profileKind: ProfileKind, background: Bool) {
         let (surfaceContent, args) = content.surfaceContent
         var surface = Surface(content: surfaceContent, args: args, profileKind: profileKind)
         surface.target = target
-        placeNewTab(Tab(title: "", surface: surface), placement: features.placement, focus: features.focus,
+        let tab = Tab(title: "", surface: surface)
+        if background, let anchor = tabLocation(forSurface: anchorID) {
+            anchor.group.tabs.insert(tab, at: anchor.index + 1)
+            return
+        }
+        placeNewTab(tab, placement: features.placement, focus: features.focus,
                     beside: anchorID, profileKind: profileKind)
     }
 

@@ -15,7 +15,7 @@
 //      into a system that is short of memory.
 //
 //  A tab is only ever suspended automatically while it is off screen, past a grace window,
-//  and not using the microphone, camera, or audio.
+//  not using the microphone, camera, or audio, and not being worked in by a program.
 //
 
 import AppKit
@@ -104,11 +104,12 @@ final class MemoryGuard {
     }
 
     /// Whether `tab` may be suspended without the user asking: off screen past the grace
-    /// window, and not using the microphone, camera, or audio.
+    /// window, not using the microphone, camera, or audio, and with no program's command at work.
     private func isEligible(_ tab: WebTab, now: Date) -> Bool {
         guard !tab.onScreen else { return false }
         if let seen = lastOnScreen[tab.surfaceID], now.timeIntervalSince(seen) < Self.visibleGrace { return false }
         return !SurfaceMediaStateStore.shared.state(for: tab.surfaceID).isActive
+            && !SurfaceControlStore.shared.isBusy(tab.surfaceID)
     }
 
     /// A window's content is on screen: shown, not minimized, and not fully covered (or hidden

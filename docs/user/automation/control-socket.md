@@ -53,6 +53,25 @@ since it can open terminals and change what they run. It can’t see or change a
 [privacy windows](../browser/privacy-mode.md), only in [private windows it opens
 itself](#private-windows).
 
+### Controlling a page
+
+A page in one of your tabs can hold your mail or your bank account, so a program has to ask again
+before it controls one. The question shows over the tab itself, and Deepscape highlights the tab and
+sends a notification that leads to it.
+
+- **Allow** covers that one tab until the program disconnects, including any other site the program
+  opens in it, signed in as you.
+- **Don’t Allow** keeps the program out of that tab until it disconnects. It can ask about others.
+
+A tab that a program controls shows a small pointer icon until the program disconnects, and so do the
+tabs around it. Click the icon to go to the controlled tab.
+
+A program needs no permission for the pages in [private windows it opens itself](#private-windows),
+which hold nothing of yours. It can never control Deepscape’s own pages, such as Settings.
+
+What a page says isn’t always what you want: text on a page can try to give instructions to a coding
+agent that reads it. For testing a site, private windows are the safer choice.
+
 ## Sending commands from a script
 
 This Node.js script opens a page as a new tab in the group you’re working in:
@@ -96,9 +115,9 @@ Each message is a JSON object on a line of its own.
 | Command | `{"id": 1, "cmd": "select-tab", "tab": "…"}` — a command’s parameters sit beside `cmd` |
 | Reply | `{"id": 1, "ok": true, "result": {…}}` |
 | Failure | `{"id": 1, "ok": false, "error": {"code": "not-found", "message": "…"}}` |
-| Waiting for you | `{"status": "waiting-for-approval"}`, sent once while Deepscape asks for permission |
+| Waiting for you | `{"status": "waiting-for-approval"}`, sent when Deepscape asks for permission. With a `tab`, the question is about controlling that tab |
 
-`id` is any value you choose; the reply repeats it.
+`id` is any value you choose; the reply repeats it. Commands run one at a time, in the order you send them.
 
 ## Commands
 
@@ -112,6 +131,7 @@ Each message is a JSON object on a line of its own.
 | `edit-tab` | `tab`, and the properties to change | Changes what **Edit…** on the tab menu does: title, address, command and so on |
 | `close-tab` | `tab` | Closes a tab |
 | `close-window` | `window` | Closes a window |
+| `run-script` | `tab`, `script`, `args`, `world`, `timeout` | Runs JavaScript in a browser tab’s page |
 
 Windows, groups and tabs are named by the ids in the `tree` reply. A group’s or tab’s id changes when
 Deepscape restarts.
@@ -233,6 +253,39 @@ first. The result’s `status` says what happened:
 | `cleared` | The tabs closed, and the window stayed open on a New Tab |
 
 A window holding one of your privacy tabs can’t be closed this way.
+
+### `run-script`
+
+Runs JavaScript in the page of a browser tab, after [asking you](#controlling-a-page) if the tab is one
+of yours. The tab doesn’t have to be showing, and a page that isn’t loaded yet is loaded first.
+
+- `script` — the code, as the body of an async function: use `return` to give back a value, and
+  `await` to wait for something.
+- `args` — optional: an object whose entries become variables in the script.
+- `world` — optional: `page` (the default) shares the site’s own variables; `isolated` sees the same
+  page but not its variables.
+- `timeout` — optional: how long to wait, in milliseconds, up to 300000 (5 minutes). The default is
+  30000. The script itself keeps running after that.
+
+```json
+{"cmd": "run-script", "tab": "…", "script": "return document.querySelector(name).textContent", "args": {"name": "h1"}}
+```
+
+The result’s `value` is what the script returned, as JSON, or `null` if it returned nothing.
+
+| Error | Meaning |
+|---|---|
+| `not-allowed` | You didn’t allow the program to control this tab |
+| `not-a-page` | The tab isn’t a browser tab, or shows one of Deepscape’s own pages |
+| `load-failed` | The page couldn’t be loaded |
+| `script-error` | The script failed, or its value can’t be written as JSON |
+| `timeout` | The page or the script took too long |
+
+In a tab that isn’t showing, a page’s animations stand still, so a site that waits for one to finish may
+need its tab selected with [`select-tab`](#select-tab).
+
+A pop-up the script opens becomes a tab next to the page’s, without being selected. In one of your
+windows, the program has to ask about it like any other tab.
 
 ## Private windows
 

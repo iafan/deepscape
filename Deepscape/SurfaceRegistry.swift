@@ -275,6 +275,14 @@ final class SurfaceRegistry {
         return nil
     }
 
+    /// Whether what a surface's page opens stays behind the selected tab: a program controls the
+    /// page, and opened it through a command or while the user is elsewhere. A link the user
+    /// clicks in a controlled tab opens as usual.
+    func opensBehind(_ surfaceID: UUID, in host: WindowController) -> Bool {
+        let control = SurfaceControlStore.shared
+        return control.isControlled(surfaceID) && (control.isBusy(surfaceID) || !host.isInUse(surfaceID))
+    }
+
     /// Open `url` in a new tab next to the source surface, in whichever window currently
     /// hosts it (surfaces can move between windows). Dropped if no window references it.
     /// `background` opens the tab without selecting it (middle-/command-click).
@@ -283,7 +291,7 @@ final class SurfaceRegistry {
             sessionLog("SurfaceRegistry: new-tab request for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
             return
         }
-        host.tabViewStore?.onOpenNewTab?(surfaceID, url, background)
+        host.tabViewStore?.onOpenNewTab?(surfaceID, url, background || opensBehind(surfaceID, in: host))
     }
 
     /// Open dropped `files` in new browser tabs next to the source surface, in whichever window
@@ -307,14 +315,17 @@ final class SurfaceRegistry {
 
     /// Adopt a popup's already-live tab (`window.open()`) into the window hosting the opener
     /// surface — next to it as a new tab, or as its own window when the page requested an
-    /// explicit size. Its surface is already registered here, so it reparents with no reload,
-    /// keeping the opener link intact. Dropped if no window references the opener.
+    /// explicit size and it needn't stay behind (`opensBehind`). Its surface is already registered
+    /// here, so it reparents with no reload, keeping the opener link intact. Dropped if no window
+    /// references the opener.
     func openPopup(fromSurface surfaceID: UUID, liveTab: Tab, asNewWindow: Bool, features: WKWindowFeatures) {
         guard let host = hostController(forSurface: surfaceID) else {
             sessionLog("SurfaceRegistry: popup request for \(surfaceID.uuidString.prefix(4)) dropped — no host window")
             return
         }
-        host.adoptPopupTab(liveTab, fromSurface: surfaceID, asNewWindow: asNewWindow, features: features)
+        let background = opensBehind(surfaceID, in: host)
+        host.adoptPopupTab(liveTab, fromSurface: surfaceID, asNewWindow: asNewWindow && !background,
+                           features: features, background: background)
     }
 
     /// A surface's page called `window.close()`: close the tab that owns it (or its window,
@@ -408,6 +419,10 @@ final class SurfaceRegistry {
             // this coordinator would otherwise pick up its `about:blank` as the tab's address.
             coordinator.onDisplayURLChanged = nil
             coordinator.addressBar = nil
+            // A suspended or recycled page has left its container's host by now; the host is
+            // reached by surface instead.
+            (webView.superview as? WebViewContainer)?.closeDialogs()
+            (view(for: surfaceID) as? WebHostView)?.dialogs.pageClosed()
             WebView.destroy(webView)
             coordinator.wkWebView = nil
         }

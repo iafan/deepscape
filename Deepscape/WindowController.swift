@@ -344,6 +344,14 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// `ContentView.clearVisibleTabAttention` clears its cue.
     var visibleTabIDs: [UUID] { visibleLeafGroups.compactMap { $0.selectedTab?.id } }
 
+    /// Whether the user is working in the tab showing `surfaceID`: it's the active pane's, in the
+    /// key window. A dialog over a pane is a window of its own that takes key from this one, and
+    /// the user answering it is still here.
+    func isInUse(_ surfaceID: UUID) -> Bool {
+        guard selectedSurfaceID == surfaceID else { return false }
+        return isWindowFocused || window?.childWindows?.contains(where: \.isKeyWindow) == true
+    }
+
     /// The tab (across all panes) that currently owns the surface with `surfaceID`, if
     /// any. Bridges store callbacks — which speak surface ids — back to the tab-id-keyed
     /// find bar and notification routing. A surface belongs to exactly one tab at a time.

@@ -5,7 +5,8 @@
 //  One program's connection to the automation socket: a JSON object per line in each direction.
 //  A request is `{"id": …, "cmd": "tree", …}` and its reply `{"id": …, "ok": true, "result": …}`
 //  or `{"id": …, "ok": false, "error": {"code": …, "message": …}}`. The first valid request asks
-//  the user for permission (`AutomationApproval`); requests wait, in order, for the answer.
+//  the user for permission (`AutomationApproval`); requests wait, in order, for the answer. Commands
+//  run in order too, so those after one that takes time wait for it.
 //
 //  The peer may finish sending before it has its replies (`echo … | nc -U`), so the end of its
 //  input closes the connection only once every request is answered.
@@ -39,6 +40,8 @@ final class AutomationConnection {
     private let session = AutomationSession()
     private var permission = Permission.notAsked
     private var waiting: [Request] = []
+    /// The command being carried out, when it takes time.
+    private var running: Task<Void, Never>?
     private var input = Data()
     private var output = Data()
 
@@ -56,6 +59,7 @@ final class AutomationConnection {
         self.descriptor = descriptor
         self.pid = pid
         self.onClose = onClose
+        session.onAsking = { [weak self] in self?.askingAboutTab($0) }
         let reader = DispatchSource.makeReadSource(fileDescriptor: descriptor, queue: .main)
         reader.setEventHandler { [weak self] in self?.read() }
         self.reader = reader
@@ -68,6 +72,9 @@ final class AutomationConnection {
         isClosed = true
         if case .asking(let question) = permission { AutomationApproval.shared.cancel(question) }
         waiting = []
+        running?.cancel()
+        running = nil
+        session.end()
         reader?.cancel()
         writer?.cancel()
         exitWatcher?.cancel()
@@ -132,11 +139,11 @@ final class AutomationConnection {
         }
         let request = Request(id: object["id"], command: command, parameters: object)
         switch permission {
-        case .granted:
+        case .granted where running == nil:
             run(request)
-        case .asking:
+        case .granted, .asking:
             guard waiting.count < Self.maxWaiting else {
-                return refuse(.init(code: "too-many-requests", message: "too many requests before an answer"))
+                return refuse(.init(code: "too-many-requests", message: "too many requests waiting"))
             }
             waiting.append(request)
         case .notAsked:
@@ -148,29 +155,45 @@ final class AutomationConnection {
     // MARK: - Permission
 
     private func askPermission() {
-        permission = .asking(AutomationApproval.shared.ask(about: AutomationCaller(pid: pid)) { [weak self] in
+        let caller = AutomationCaller(pid: pid)
+        session.caller = caller
+        permission = .asking(AutomationApproval.shared.ask(about: caller) { [weak self] in
             self?.permissionAnswered($0)
         })
-        // The end of input doesn't tell a peer that finished sending from one that's gone, so the
-        // process is watched too: its prompt would otherwise outlive it.
+        watchPeer()
+        send(["status": "waiting-for-approval"])
+    }
+
+    /// `tab` is the one the user is asked about, or nil once that question is settled.
+    private func askingAboutTab(_ tab: UUID?) {
+        guard !isClosed else { return }
+        guard let tab else { return unwatchPeer() }
+        watchPeer()
+        send(["status": "waiting-for-approval", "tab": tab.uuidString])
+    }
+
+    /// Closes the connection when its process exits, while a question shows. The end of input
+    /// doesn't tell a peer that finished sending from one that's gone, whose question would
+    /// otherwise outlive it.
+    private func watchPeer() {
         let watcher = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: .main)
         watcher.setEventHandler { [weak self] in self?.close() }
         watcher.activate()
         exitWatcher = watcher
-        send(["status": "waiting-for-approval"])
+    }
+
+    private func unwatchPeer() {
+        exitWatcher?.cancel()
+        exitWatcher = nil
     }
 
     private func permissionAnswered(_ answer: AutomationApproval.Answer) {
-        exitWatcher?.cancel()
-        exitWatcher = nil
+        unwatchPeer()
         permission = .notAsked
         switch answer {
         case .allowed:
             permission = .granted
-            let requests = waiting
-            waiting = []
-            for request in requests where !isClosed { run(request) }
-            closeIfFinished()
+            runWaiting()
         case .denied:
             refuse(.init(code: "denied", message: "you weren’t allowed to control Deepscape"))
         }
@@ -192,14 +215,39 @@ final class AutomationConnection {
 
     private func run(_ request: Request) {
         do {
-            let result = try request.command.run(request.parameters, in: session)
-            var message: [String: Any] = ["ok": true, "result": result]
-            message["id"] = request.id
-            send(message)
-        } catch let error as AutomationError {
-            reply(id: request.id, error: error)
+            switch try request.command.start(request.parameters, in: session) {
+            case .finished(let result):
+                reply(id: request.id, result: .success(result))
+            case .running(let work):
+                running = Task { [weak self] in
+                    let result: Result<[String: Any], Error>
+                    do { result = .success(try await work()) } catch { result = .failure(error) }
+                    guard let self, !isClosed else { return }
+                    running = nil
+                    reply(id: request.id, result: result)
+                    runWaiting()
+                }
+            }
         } catch {
-            reply(id: request.id, error: .init(code: "failed", message: error.localizedDescription))
+            reply(id: request.id, result: .failure(error))
+        }
+    }
+
+    /// Runs the waiting requests, up to one that takes time.
+    private func runWaiting() {
+        while running == nil, !isClosed, !waiting.isEmpty { run(waiting.removeFirst()) }
+        closeIfFinished()
+    }
+
+    private func reply(id: Any?, result: Result<[String: Any], Error>) {
+        switch result {
+        case .success(let result):
+            var message: [String: Any] = ["ok": true, "result": result]
+            message["id"] = id
+            send(message)
+        case .failure(let error):
+            reply(id: id, error: error as? AutomationError
+                ?? .init(code: "failed", message: error.localizedDescription))
         }
     }
 
@@ -249,7 +297,7 @@ final class AutomationConnection {
 
     private func closeIfFinished() {
         if case .asking = permission { return }
-        if inputEnded, waiting.isEmpty, output.isEmpty { close() }
+        if inputEnded, running == nil, waiting.isEmpty, output.isEmpty { close() }
     }
 
     private func activate(_ source: DispatchSourceProtocol) {

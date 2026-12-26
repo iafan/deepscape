@@ -126,9 +126,10 @@ extension WindowController {
 
     /// Adopt a popup's already-live tab (`window.open()`). With an explicit requested size it
     /// opens as its own window (auth dialogs, "open in new window"); otherwise it lands as a
-    /// selected tab next to the opener. The tab keeps its surface id, so the shared registry
-    /// reuses its live web view — no reload, `window.opener` stays wired.
-    func adoptPopupTab(_ tab: Tab, fromSurface sourceSurfaceID: UUID, asNewWindow: Bool, features: WKWindowFeatures) {
+    /// tab next to the opener, selected unless `background`. The tab keeps its surface id, so the
+    /// shared registry reuses its live web view — no reload, `window.opener` stays wired.
+    func adoptPopupTab(_ tab: Tab, fromSurface sourceSurfaceID: UUID, asNewWindow: Bool,
+                       features: WKWindowFeatures, background: Bool) {
         if asNewWindow {
             let contentSize = Self.popupContentSize(features: features)
             let openerScreen = window?.screen
@@ -164,6 +165,12 @@ extension WindowController {
             return
         }
         group.tabs.insert(tab, at: sourceIndex + 1)
+        if background {
+            if let surfaceID = tab.surfaceID, let view = SurfaceRegistry.shared.view(for: surfaceID) {
+                sizeHiddenPage(view, in: group)
+            }
+            return
+        }
         group.selectedTabID = tab.id
         activeGroupID = group.id
     }
@@ -276,6 +283,28 @@ extension WindowController {
         sessionLog("WindowController: opening waiting tab \(group.tabs[index].displayTitle)")
         group.tabs[index].suspension = nil
         group.tabs[index].updateSurface { $0.browser?.startOpened = true }
+    }
+
+    /// Load the page of the browser tab owning `surfaceID` without selecting the tab, which is
+    /// what otherwise loads it: opens it from its card if it waits on one, and builds its page at
+    /// its pane's size. No-op for a page that's loaded.
+    func loadPage(ofSurface surfaceID: UUID) {
+        guard let (group, index) = tabLocation(forSurface: surfaceID), let tabViewStore else { return }
+        if group.tabs[index].awaitsOpen { openWaitingTab(surfaceID) }
+        let tab = group.tabs[index]
+        let view = tabViewStore.view(for: tab, projectDir: initialDir)
+        sizeHiddenPage(view, in: group)
+        tabViewStore.updateView(for: tab, projectDir: initialDir)
+    }
+
+    /// Give a page that was never shown its pane's size: without one it lays out at 0×0, where
+    /// nothing can be drawn or clicked.
+    private func sizeHiddenPage(_ view: NSView, in group: TabGroup) {
+        guard view.window == nil, view.frame.isEmpty else { return }
+        // A group that was never on screen has no measured pane; the window's size is close.
+        let pane = group.contentFrameInWindow.size
+        view.setFrameSize(pane == .zero ? window?.contentView?.bounds.size ?? pane : pane)
+        view.layoutSubtreeIfNeeded()
     }
 
     /// Carry out a pick on the blank tab owning `surfaceID` (its chooser, `NewTabHostView`).

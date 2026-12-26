@@ -2,8 +2,7 @@
 //  SheetPaneOverlayAnimation.swift
 //  Deepscape
 //
-//  The entrance/exit animation our page-originated JS dialogs (window.alert / confirm / prompt) use
-//  when their card is shown over and dismissed from a pane. It's a `PaneOverlayAnimation` (see
+//  The entrance/exit animation the dialogs over a pane (`PaneDialogs`) use when their card is shown over and dismissed from a pane. It's a `PaneOverlayAnimation` (see
 //  WebView+BlockingOverlay.swift) — external to the overlay itself, which bakes in no animation and
 //  just hands it the card's and scrim's already-framed backing layers.
 //

@@ -80,7 +80,7 @@ struct TabWidthPreview: View {
                 style: style,
                 items: tabs.map { tab in
                     .init(content: .text(tab.title),
-                          trailingStatuses: tab.statuses.map { .init(symbol: $0, surfaceID: tab.id) },
+                          trailingStatuses: tab.statuses.map { .init(glyph: .symbol($0), surfaceID: tab.id) },
                           id: tab.id)
                 },
                 selectedIndex: selectedIndex,

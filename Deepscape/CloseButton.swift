@@ -18,7 +18,7 @@ struct CloseButton: View {
     var action: () -> Void
 
     var body: some View {
-        RoundGlyphButton(symbol: "xmark", diameter: diameter, color: color, action: action)
+        RoundGlyphButton(glyph: .symbol("xmark"), diameter: diameter, color: color, action: action)
     }
 }
 

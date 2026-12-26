@@ -44,10 +44,10 @@ struct TabBar: View {
         var id: UUID? = nil
     }
 
-    /// A small, clickable status glyph on a tab: an SF Symbol plus the surface a click should
+    /// A small, clickable status icon on a tab: its glyph and the surface a click should
     /// navigate to (the first descendant actually producing that signal).
     struct StatusIcon: Equatable {
-        var symbol: String
+        var glyph: RoundGlyphButton.Glyph
         var surfaceID: UUID
     }
 
@@ -625,7 +625,7 @@ struct TabBar: View {
     /// lets the click through to this button rather than selecting the tab (like the close X).
     private func statusIcon(_ status: StatusIcon, color: Color) -> some View {
         let diameter = Self.closeButtonDiameter(for: style)
-        return RoundGlyphButton(symbol: status.symbol, diameter: diameter, color: color) {
+        return RoundGlyphButton(glyph: status.glyph, diameter: diameter, color: color) {
             onStatusClick?(status.surfaceID)
         }
         .disabled(onStatusClick == nil)
@@ -918,11 +918,11 @@ private struct TabBarPreview: View {
     }
 
     /// Representative trailing status glyphs per tab, applied when "Show status icons" is on:
-    /// one lone glyph, a stacked pair, then another lone one — so the preview shows both the
-    /// single-icon and multi-icon layouts, and (against the icon-free tab) the label centering.
-    static let statusSets: [[String]] = [
-        ["mic.fill"],
-        ["video.fill", "speaker.wave.2.fill"],
+    /// two pairs and a tab without any — so the preview shows every kind of glyph and (against the
+    /// icon-free tab) the label centering.
+    static let statusSets: [[RoundGlyphButton.Glyph]] = [
+        [.asset("ControlledTab"), .symbol("mic.fill")],
+        [.symbol("video.fill"), .symbol("speaker.wave.2.fill")],
         [],
     ]
 
@@ -990,7 +990,7 @@ private struct TabBarPreview: View {
             var item = item
             if showStatusIcons, index < Self.statusSets.count {
                 item.trailingStatuses = Self.statusSets[index].map {
-                    .init(symbol: $0, surfaceID: UUID())
+                    .init(glyph: $0, surfaceID: UUID())
                 }
             }
             if showUsageIndicators, index < Self.usageLevels.count {

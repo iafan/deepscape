@@ -62,6 +62,11 @@ class EventBus: ObservableObject {
         events.removeAll { $0.id == id }
     }
 
+    /// Clears what was posted with `tag` in its payload.
+    func clear(tag: String) {
+        events.removeAll { $0.payload["tag"] == tag }
+    }
+
     func clear(sourceTabID: UUID, type: String? = nil) {
         events.removeAll { event in
             event.sourceTabID == sourceTabID
