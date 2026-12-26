@@ -94,12 +94,13 @@ indirect enum PaneConfig: Codable, Equatable {
         /// A terminal config's fields.
         struct Terminal: Equatable {
             var command: String?
-            /// Terminal current directory (absolute path). Written automatically on save,
-            /// capturing the shell's live directory; restores a session where it was left.
+            /// Terminal current directory, resolved like `initialDir`. Written automatically on
+            /// save, capturing the shell's live directory; restores a session where it was left.
             /// Used only when `initialDir` is unset (and omitted on save when it is set).
             var currentDir: String?
-            /// Terminal initial directory (absolute path), set explicitly by the user. When
-            /// set it always wins: the session starts here and `currentDir` is omitted on save.
+            /// Terminal initial directory, set explicitly by the user; may be relative to the
+            /// config file's folder (see `WindowConfig.resolveForConfigFile`). When set it always
+            /// wins: the session starts here and `currentDir` is omitted on save.
             var initialDir: String?
             /// When a `command` is set, whether it runs immediately on surface creation.
             /// Defaults to false (omitted): the terminal shows a "click to run" card and

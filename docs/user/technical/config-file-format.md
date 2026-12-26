@@ -119,7 +119,7 @@ Since a group’s children can be any node, a tab can hold a whole layout of its
 | `injectScripts` | browser | JavaScript files run in the page at document start, relative to the config’s folder; `https://` URLs load as external scripts. Wrap each in a function to avoid clashing with the page |
 | `command` | terminal | A command to run instead of an interactive shell, through your login shell |
 | `autorun` | terminal | Run `command` as soon as the tab opens. Default `false`: the command waits behind a card |
-| `initialDir` | terminal | Where the terminal starts; always wins over `currentDir` |
+| `initialDir` | terminal | Where the terminal starts, relative to the config’s folder; always wins over `currentDir` |
 | `currentDir` | terminal | Where the shell was; written by Deepscape on save |
 | `sendSequence` | terminal | Keystrokes to send once the terminal starts (see below) |
 | `args` | plugin app | The app’s settings by name: `true` or `false` for an on/off setting, a number for a number setting, and a string for the rest. Deepscape saves them all as strings, and reads those too. Values of path settings resolve against the config’s folder |
@@ -226,6 +226,7 @@ example — at that address, including its token. Deepscape then doesn’t launc
 
 ## Paths
 
-Relative paths in a config resolve against the config file’s folder: `initialUrl` file paths,
-`injectScripts`, path settings in `args`, a personalization image, and `initialDir`. A layout pasted
-from the clipboard resolves them against your home folder.
+Relative paths in a config resolve against the config file’s folder: file paths in `initialUrl` and
+`currentUrl`, `injectScripts`, a window’s or terminal’s `initialDir`, `currentDir`, path settings in
+`args` (a wallpaper app’s included), and a personalization image. A layout pasted from the clipboard
+resolves them against your home folder. A path starting with `~` is always in your home folder.

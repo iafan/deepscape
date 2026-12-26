@@ -258,27 +258,21 @@ struct WindowConfig: Codable {
         scene ?? .group(PaneConfig.GroupConfig(children: []))
     }
 
-    /// Resolves a URL that may be relative to the config directory.
+    /// Resolves a URL that may be a bare file path, as `resolvePath` does; one with a scheme
+    /// is returned as-is.
     private static func resolveURL(_ url: URL, configDir: String) -> URL {
         guard url.scheme == nil else { return url }
         let rawPath = url.relativeString.removingPercentEncoding
             ?? url.relativeString
-        let absolutePath: String
-        if rawPath.hasPrefix("/") {
-            absolutePath = rawPath
-        } else {
-            absolutePath = ((configDir as NSString)
-                .appendingPathComponent(rawPath) as NSString)
-                .standardizingPath
-        }
-        return URL(fileURLWithPath: absolutePath)
+        return URL(fileURLWithPath: resolvePath(rawPath, configDir: configDir))
     }
 
     /// Settles a window loaded from the config file at `configPath`: fills the title (the file
     /// name) and `initialDir` (the parent of `.deepscape/`) when omitted, resolves a relative
     /// `initialDir`, expands {{DS_FOLDER_ID}} and {{DS_PORT_BASE}} macros against the project,
     /// and resolves paths given relative to the config file's directory: tab URLs,
-    /// inject-script paths, path args, and the personalization image.
+    /// inject-script paths, terminal directories, path args, and the personalization's image or
+    /// wallpaper app.
     mutating func resolveForConfigFile(
         at configPath: String,
         pathKeysForApp: (_ appName: String, _ projectDir: String?) -> [String] = { _, _ in [] }
@@ -307,7 +301,8 @@ struct WindowConfig: Codable {
     }
 
     /// Expands macros and resolves paths relative to `configDir` in every surface — tab URLs,
-    /// inject-script paths, path args — and in the personalization image.
+    /// inject-script paths, terminal directories, path args — and in the personalization's image
+    /// or wallpaper app.
     private mutating func resolveContents(
         configDir: String,
         projectDir: String,
@@ -320,8 +315,15 @@ struct WindowConfig: Codable {
         if let scene {
             self.scene = scene.mappingSurfaces(resolve)
         }
-        if case .image(let path)? = personalization?.background {
+        switch personalization?.background {
+        case .image(let path)?:
             personalization?.background = .image(Self.resolvePath(path, configDir: configDir))
+        case .wallpaper(var wallpaper)?:
+            wallpaper.args = Self.resolveArgs(wallpaper.args, configDir: configDir, projectDir: projectDir,
+                                              pathKeys: pathKeysForApp(wallpaper.app, projectDir))
+            personalization?.background = .wallpaper(wallpaper)
+        default:
+            break
         }
     }
 
@@ -336,8 +338,24 @@ struct WindowConfig: Codable {
         return (joined as NSString).standardizingPath
     }
 
-    /// Expands macros and resolves relative URLs, script paths, and path-typed args
-    /// for a single surface config, relative to the config file's directory.
+    /// Expands macros in a plugin app's args and resolves those that hold paths (`pathKeys`).
+    private static func resolveArgs(
+        _ args: [String: String],
+        configDir: String,
+        projectDir: String,
+        pathKeys: [String]
+    ) -> [String: String] {
+        var resolved = args.mapValues { MacroExpander.expandMacros(in: $0, folderPath: projectDir) }
+        for key in pathKeys {
+            if let path = resolved[key] {
+                resolved[key] = resolvePath(path, configDir: configDir)
+            }
+        }
+        return resolved
+    }
+
+    /// Expands macros and resolves relative URLs, script paths, terminal directories, and
+    /// path-typed args for a single surface config, relative to the config file's directory.
     private static func resolveSurfaceConfig(
         _ surface: PaneConfig.SurfaceConfig,
         configDir: String,
@@ -354,26 +372,27 @@ struct WindowConfig: Codable {
         if let url = resolved.browser?.initialUrl {
             resolved.browser?.initialUrl = Self.resolveURL(url, configDir: configDir).canonicalizedForBrowser
         }
+        if let url = surface.browser?.currentUrl {
+            resolved.browser?.currentUrl = Self.resolveURL(url, configDir: configDir)
+        }
         if let scripts = surface.browser?.injectScripts {
             resolved.browser?.injectScripts = scripts.map { Self.resolveURL($0, configDir: configDir) }
         }
-        // Resolve args: expand macros and resolve declared path args
+        if let dir = surface.terminal?.initialDir {
+            resolved.terminal?.initialDir = Self.resolvePath(dir, configDir: configDir)
+        }
+        if let dir = surface.terminal?.currentDir {
+            resolved.terminal?.currentDir = Self.resolvePath(dir, configDir: configDir)
+        }
         if let args = resolved.args {
-            let pathKeys: Set<String>
+            let pathKeys: [String]
             if case .plugin(let name) = surface.kind {
-                pathKeys = Set(pathKeysForApp(name, projectDir))
+                pathKeys = pathKeysForApp(name, projectDir)
             } else {
                 pathKeys = []
             }
-            var resolvedArgs: [String: String] = [:]
-            for (key, value) in args {
-                var v = MacroExpander.expandMacros(in: value, folderPath: projectDir)
-                if pathKeys.contains(key) {
-                    v = Self.resolvePath(v, configDir: configDir)
-                }
-                resolvedArgs[key] = v
-            }
-            resolved.args = resolvedArgs
+            resolved.args = Self.resolveArgs(args, configDir: configDir, projectDir: projectDir,
+                                             pathKeys: pathKeys)
         }
         return resolved
     }
