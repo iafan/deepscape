@@ -297,6 +297,17 @@ extension WindowController {
         tabViewStore.updateView(for: tab, projectDir: initialDir)
     }
 
+    /// Build the page of a browser tab that has none, for a program to take to `url`. Returns whether
+    /// it's on its way there: a tab with no address of its own starts at `url`, while any other
+    /// starts where it would, which brings back a suspended tab's history.
+    func startPage(ofSurface surfaceID: UUID, at url: URL) -> Bool {
+        guard let (group, index) = tabLocation(forSurface: surfaceID) else { return false }
+        let isBlank = group.tabs[index].surface?.browserURL == nil && group.tabs[index].suspension == nil
+        if isBlank { group.tabs[index].updateSurface { $0.browser?.currentUrl = url } }
+        loadPage(ofSurface: surfaceID)
+        return isBlank
+    }
+
     /// Give a page that was never shown its pane's size: without one it lays out at 0×0, where
     /// nothing can be drawn or clicked.
     private func sizeHiddenPage(_ view: NSView, in group: TabGroup) {

@@ -131,7 +131,17 @@ Each message is a JSON object on a line of its own.
 | `edit-tab` | `tab`, and the properties to change | Changes what **Edit…** on the tab menu does: title, address, command and so on |
 | `close-tab` | `tab` | Closes a tab |
 | `close-window` | `window` | Closes a window |
-| `run-script` | `tab`, `script`, `args`, `world`, `timeout` | Runs JavaScript in a browser tab’s page |
+
+These work inside the page of a browser tab (see [Working in a page](#working-in-a-page)):
+
+| Command | Parameters | What it does |
+|---|---|---|
+| `navigate` | `tab`, `url` or `action`, `wait` | Goes to an address, or back, forward or reload |
+| `wait-for` | `tab`, `selector`, `text`, `url` or `state`, `gone` | Waits until something is on the page |
+| `read-page` | `tab`, `format`, `selector` | Gives you what the page says |
+| `run-script` | `tab`, `script`, `args`, `world` | Runs JavaScript in the page |
+| `screenshot` | `tab`, `selector`, `file`, `overwrite`, `format` | Takes a picture of the page |
+| `answer-dialog` | `tab`, `accept`, `text` | Answers a dialog the page opened |
 
 Windows, groups and tabs are named by the ids in the `tree` reply. A group’s or tab’s id changes when
 Deepscape restarts.
@@ -254,38 +264,134 @@ first. The result’s `status` says what happened:
 
 A window holding one of your privacy tabs can’t be closed this way.
 
-### `run-script`
+## Working in a page
 
-Runs JavaScript in the page of a browser tab, after [asking you](#controlling-a-page) if the tab is one
-of yours. The tab doesn’t have to be showing, and a page that isn’t loaded yet is loaded first.
+These commands work in browser tabs. Deepscape [asks you](#controlling-a-page) before a program’s first
+one in each of your tabs. The tab doesn’t have to be showing, and a page that isn’t loaded yet is loaded
+first.
 
-- `script` — the code, as the body of an async function: use `return` to give back a value, and
-  `await` to wait for something.
-- `args` — optional: an object whose entries become variables in the script.
-- `world` — optional: `page` (the default) shares the site’s own variables; `isolated` sees the same
-  page but not its variables.
+All of them take:
+
+- `tab` — the tab to work in.
 - `timeout` — optional: how long to wait, in milliseconds, up to 300000 (5 minutes). The default is
-  30000. The script itself keeps running after that.
+  30000. The time you take to answer Deepscape’s question doesn’t count.
 
-```json
-{"cmd": "run-script", "tab": "…", "script": "return document.querySelector(name).textContent", "args": {"name": "h1"}}
-```
-
-The result’s `value` is what the script returned, as JSON, or `null` if it returned nothing.
+They can fail with:
 
 | Error | Meaning |
 |---|---|
 | `not-allowed` | You didn’t allow the program to control this tab |
 | `not-a-page` | The tab isn’t a browser tab, or shows one of Deepscape’s own pages |
 | `load-failed` | The page couldn’t be loaded |
-| `script-error` | The script failed, or its value can’t be written as JSON |
-| `timeout` | The page or the script took too long |
+| `timeout` | What the command was waiting for took too long |
+| `navigated` | The page went away while the command was working in it |
+| `dialog-open` | The page has a dialog open, which has to be [answered](#answer-dialog) first |
+
+Where a command works on one element, its `selector` has to match exactly one. The error is `not-found`
+when nothing matches, and `ambiguous` when several do.
 
 In a tab that isn’t showing, a page’s animations stand still, so a site that waits for one to finish may
 need its tab selected with [`select-tab`](#select-tab).
 
-A pop-up the script opens becomes a tab next to the page’s, without being selected. In one of your
+A pop-up a program opens becomes a tab next to the page’s, without being selected. In one of your
 windows, the program has to ask about it like any other tab.
+
+### `navigate`
+
+- `url` — the address to go to, in full: `https://example.com`.
+- `action` — instead of `url`: `back`, `forward` or `reload`.
+- `wait` — optional: `false` returns at once. Otherwise, the reply comes when the page has loaded.
+
+The result holds the page’s `url` and `title`, and the `status` its server answered with, such as 200
+or 404. Going back or forward with nowhere to go gives the error `not-found`.
+
+### `wait-for`
+
+Give one of:
+
+- `selector` — a CSS selector: waits for a visible element that matches it.
+- `text` — waits for this text on the page.
+- `url` — waits until the page’s address contains this.
+- `state` — `loaded`: waits until the page has finished loading.
+
+With `gone` set to `true`, it waits until the element, text or address is no longer there.
+
+```json
+{"cmd": "wait-for", "tab": "…", "text": "Order confirmed"}
+```
+
+It keeps waiting if the page leads to another one. The result holds the page’s `url` and `title`.
+
+### `read-page`
+
+- `format` — optional:
+  - `outline` (the default) lists what a person would see: headings, text, links, buttons and fields.
+  - `text` is the page’s plain text.
+  - `html` is its HTML.
+- `selector` — optional: a CSS selector for the one element to read, instead of the whole page.
+
+The result holds the page’s `url` and `title`, and the `content`. A page over 100,000 characters is cut
+short, and `truncated` is `true`.
+
+An outline looks like this:
+
+```
+# Sign in
+[e1] textbox (email) "Email" (required) = "ann@example.com"
+[e2] textbox (password) "Password" = (hidden)
+[e3] checkbox "Remember me" (checked)
+[e4] button "Sign in"
+[e5] link "Forgot your password?" → /reset
+```
+
+Frames from another site are mentioned, but not listed.
+
+### `run-script`
+
+- `script` — the code, as the body of an async function: use `return` to give back a value, and
+  `await` to wait for something.
+- `args` — optional: an object whose entries become variables in the script.
+- `world` — optional: `page` (the default) shares the site’s own variables; `isolated` sees the same
+  page but not its variables.
+
+```json
+{"cmd": "run-script", "tab": "…", "script": "return document.querySelector(name).textContent", "args": {"name": "h1"}}
+```
+
+The result’s `value` is what the script returned, as JSON, or `null` if it returned nothing. A script
+that fails gives the error `script-error`. One that times out, or opens a dialog, keeps running, but its
+value is lost.
+
+### `screenshot`
+
+Takes a picture of the part of the page that’s in view, or would be if its tab were showing.
+
+- `selector` — optional: a CSS selector for one element to take a picture of. The page scrolls to it
+  first.
+- `file` — optional: the file to save the picture to, as a full path or one starting with `~`. Its
+  folder has to exist.
+- `overwrite` — optional: `true` replaces a file that already exists. Without it, the command fails.
+- `format` — optional: `png` or `jpeg`. The default follows the file’s name, and is `png` otherwise.
+
+```json
+{"cmd": "screenshot", "tab": "…", "selector": "#chart", "file": "~/Desktop/chart.png"}
+```
+
+The result holds the picture’s `width` and `height` in pixels and the path of the saved `file`. Without
+`file`, it holds the `image` itself, as base64. `cropped` is `true` when the element is larger than the
+page’s view, so only part of it is in the picture.
+
+### `answer-dialog`
+
+A page stands still while a dialog it opened with `alert`, `confirm` or `prompt` is up, and other
+commands fail with `dialog-open`. That error has a `dialog` with its `type`, `message` and, for a prompt,
+the `defaultText`.
+
+- `accept` — optional: `false` is Cancel. The default is OK.
+- `text` — optional: what to answer a `prompt` with, instead of its default text.
+
+You can still answer the dialog yourself; the first answer counts. The result describes the dialog, and
+`no-dialog` is the error when there’s none.
 
 ## Private windows
 

@@ -252,7 +252,8 @@ final class AutomationConnection {
     }
 
     private func reply(id: Any?, error: AutomationError) {
-        var message: [String: Any] = ["ok": false, "error": ["code": error.code, "message": error.message]]
+        let details = error.details.merging(["code": error.code, "message": error.message]) { $1 }
+        var message: [String: Any] = ["ok": false, "error": details]
         message["id"] = id
         send(message)
     }

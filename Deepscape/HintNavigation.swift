@@ -61,14 +61,16 @@ enum HintNavigation {
     /// Injected dormant at document start into every frame: it defines `window.__dsHints` and
     /// registers the frame with native; the overlay is built lazily when native calls `paint`.
     /// Built once, lazily, on first access — that's `WebView.addAllScripts` reading it — by loading
-    /// `resources/injected-scripts/hint-navigation/script.js` and stripping its `//#if …` debug
+    /// `resources/injected-scripts/hint-navigation/script.js`, after the rules for what's clickable
+    /// that it shares with `AutomationPageScript`, and stripping its `//#if …` debug
     /// regions per the flags below (see `JSPreprocessor`), so a page receives the explain/activate
     /// trace code only when its switch is on rather than an inert copy on every load.
     static let userScript = WKUserScript(
-        source: JSPreprocessor.loadScript("hint-navigation", defines: [
-            "DEBUG_EXPLAIN": DEBUG_EXPLAIN_HINTS,
-            "DEBUG_ACTIVATE": DEBUG_HINT_ACTIVATION,
-        ]),
+        source: (JSPreprocessor.load("shared/clickable.js") ?? "")
+            + JSPreprocessor.loadScript("hint-navigation", defines: [
+                "DEBUG_EXPLAIN": DEBUG_EXPLAIN_HINTS,
+                "DEBUG_ACTIVATE": DEBUG_HINT_ACTIVATION,
+            ]),
         injectionTime: .atDocumentStart,
         forMainFrameOnly: false,
         in: world

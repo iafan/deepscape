@@ -18,6 +18,8 @@ import Foundation
 struct AutomationError: Error {
     let code: String
     let message: String
+    /// More fields for the error in the reply.
+    var details: [String: Any] = [:]
 
     static func notFound(_ kind: String, _ id: String?) -> AutomationError {
         AutomationError(code: "not-found", message: id.map { "no \(kind) with id \($0)" } ?? "“\(kind)” is missing")
@@ -33,7 +35,12 @@ enum AutomationCommand: String {
     case editTab = "edit-tab"
     case closeTab = "close-tab"
     case closeWindow = "close-window"
+    case navigate
+    case waitFor = "wait-for"
+    case readPage = "read-page"
     case runScript = "run-script"
+    case screenshot
+    case answerDialog = "answer-dialog"
 
     /// What a command comes to: a result right away, or work that waits — for the user or a page.
     enum Work {
@@ -51,7 +58,12 @@ enum AutomationCommand: String {
         case .editTab: return .finished(try Self.editTab(parameters, session))
         case .closeTab: return .finished(try Self.closeTab(parameters, session))
         case .closeWindow: return .finished(try Self.closeWindow(parameters, session))
+        case .navigate: return try Self.navigate(parameters, session)
+        case .waitFor: return try Self.waitFor(parameters, session)
+        case .readPage: return try Self.readPage(parameters, session)
         case .runScript: return try Self.runScript(parameters, session)
+        case .screenshot: return try Self.screenshot(parameters, session)
+        case .answerDialog: return try Self.answerDialog(parameters, session)
         }
     }
 }

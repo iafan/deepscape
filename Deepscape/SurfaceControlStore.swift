@@ -51,6 +51,16 @@ final class SurfaceControlStore: ObservableObject {
             .setSlowsHiddenTimers(!isControlled(surfaceID))
     }
 
+    // MARK: - Element refs
+
+    /// The first number free for naming an element in each surface's page (see `read-page`). Kept
+    /// across pages, so a name from an earlier one can't come to mean an element of the next.
+    private var nextRefs: [UUID: Int] = [:]
+
+    func nextRef(_ surfaceID: UUID) -> Int { nextRefs[surfaceID] ?? 1 }
+
+    func setNextRef(_ next: Int, _ surfaceID: UUID) { nextRefs[surfaceID] = next }
+
     // MARK: - Commands
 
     /// Whether a command is at work in the page.

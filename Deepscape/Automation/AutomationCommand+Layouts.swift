@@ -48,7 +48,7 @@ extension AutomationCommand {
             else { throw Value.badValue("layout", "a window or tab layout") }
             return (data, NSHomeDirectory())
         case (nil, let file?):
-            let path = try filePath(file)
+            let path = try AutomationFile.path(file)
             do {
                 return (try Data(contentsOf: URL(fileURLWithPath: path)), (path as NSString).deletingLastPathComponent)
             } catch {
@@ -80,19 +80,8 @@ extension AutomationCommand {
         guard let file = parameters["file"] else {
             return ["layout": try JSONSerialization.jsonObject(with: data)]
         }
-        let path = try filePath(file)
-        let overwrite = try parameters["overwrite"].map { try Value.flag($0, "overwrite") } ?? false
-        do {
-            try data.write(to: URL(fileURLWithPath: path), options: overwrite ? .atomic : .withoutOverwriting)
-        } catch CocoaError.fileWriteFileExists {
-            throw AutomationError(code: "file-exists", message: "\(path) exists; “overwrite” replaces it")
-        } catch CocoaError.fileNoSuchFile {
-            // The system's own message says the file is what's missing.
-            let folder = (path as NSString).deletingLastPathComponent
-            throw AutomationError(code: "file-error", message: "there’s no folder \(folder)")
-        } catch {
-            throw AutomationError(code: "file-error", message: error.localizedDescription)
-        }
+        let path = try AutomationFile.path(file)
+        try AutomationFile.write(data, to: path, overwrite: AutomationFile.overwrites(parameters))
         return ["file": path]
     }
 
@@ -100,12 +89,5 @@ extension AutomationCommand {
         guard !pane.allSurfaces.contains(where: \.profileKind.isPrivate) else {
             throw AutomationError(code: "not-allowed", message: "private tabs can’t be saved")
         }
-    }
-
-    private static func filePath(_ value: Any) throws -> String {
-        guard let path = try Value.text(value, "file") else {
-            throw Value.badValue("file", "a path")
-        }
-        return try Value.absolutePath(path, "file")
     }
 }

@@ -664,6 +664,16 @@ enum WebView {
         /// in `TabViewStore.wireWebSurface`.
         var onJavaScriptDialogPresented: (() -> Void)?
 
+        /// The JS dialogs the page is waiting on, oldest first (see `PageDialog`).
+        var openDialogs: [PageDialog] = []
+
+        /// How many main-frame loads have started and committed, and the HTTP status of the latest
+        /// one's response, nil when no server answered. For telling a load that was just asked for
+        /// from what came before it (`AutomationPage.navigate`).
+        var startedLoads = 0
+        var committedLoads = 0
+        var responseStatus: Int?
+
         /// Fired (tab surfaces) when a JS dialog is dismissed, so the host can return keyboard
         /// focus to the owning surface in place (without raising its window). That re-focus is
         /// what makes its tab the active one and clears the pending-dialog highlight. Wired in
@@ -1227,6 +1237,7 @@ enum WebView {
                 // The server answered, so the upgraded host is reachable over https.
                 cancelUpgradeTimeout()
                 let status = (navigationResponse.response as? HTTPURLResponse)?.statusCode
+                responseStatus = status
                 sessionLog("WebView: response (status=\(status.map(String.init) ?? "?"), canShowMIME=\(navigationResponse.canShowMIMEType)) – \(Coordinator.redactedURL(navigationResponse.response.url))")
             }
             downloadManager.handleNavigationResponse(navigationResponse, decisionHandler: decisionHandler)

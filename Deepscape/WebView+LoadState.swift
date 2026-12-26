@@ -33,6 +33,8 @@ extension WebView.Coordinator {
     /// and arms the stall timer.
     func noteLoadStarted(_ navigation: WKNavigation?, url: URL?) {
         stopRequested = false
+        startedLoads += 1
+        responseStatus = nil
         uncommittedLoad = (navigation, url)
         armStallTimer(for: navigation)
     }
@@ -46,6 +48,7 @@ extension WebView.Coordinator {
 
     /// The page committed: nothing is left to retry, and `committedURL` is where reload goes.
     func noteLoadCommitted() {
+        committedLoads += 1
         uncommittedLoad = nil
         clearStall()
     }
