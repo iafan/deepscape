@@ -2,8 +2,8 @@
 //  SuggestionsList.swift
 //  Deepscape
 //
-//  The look and mouse handling of a dropdown under a text field: a bordered, shadowed menu of
-//  rows with one highlighted. What a row shows is up to its user — `URLSuggestionsView` and
+//  The look and mouse handling of a dropdown under a text field: a bordered menu of rows with
+//  one highlighted. What a row shows is up to its user — `URLSuggestionsView` and
 //  `AppSuggestionsView`. Purely presentational; `SuggestionsAnchor` floats it under the field.
 //
 
@@ -66,12 +66,13 @@ struct SuggestionsList<Item: Identifiable, Row: View>: View {
 }
 
 extension View {
-    /// The dropdown's filled, bordered and shadowed background.
+    /// The dropdown's filled and bordered background. Its shadow is the panel's own (see
+    /// `SuggestionsAnchor`): the panel is exactly this size, so one drawn here would be cut off
+    /// at its edges, leaving dark squares behind the rounded corners.
     func suggestionsPanel(fg: Color, bg: Color) -> some View {
         background(
             RoundedRectangle(cornerRadius: 8)
                 .fill(bg)
-                .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 8)

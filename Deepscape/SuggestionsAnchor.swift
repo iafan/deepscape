@@ -91,6 +91,9 @@ struct SuggestionsAnchor<Content: View>: NSViewRepresentable {
                 }
             }
             panel.orderFront(nil)
+            // The system shapes the shadow from what the panel has drawn. Deferred until SwiftUI
+            // has drawn this content, or it could keep the outline of a longer or shorter list.
+            DispatchQueue.main.async { [weak panel] in panel?.invalidateShadow() }
             installMouseMonitor()
         }
 
@@ -128,7 +131,7 @@ struct SuggestionsAnchor<Content: View>: NSViewRepresentable {
             panel.hidesOnDeactivate = false
             panel.isOpaque = false
             panel.backgroundColor = .clear
-            panel.hasShadow = false          // the SwiftUI view draws its own shadow
+            panel.hasShadow = true
             panel.contentViewController = controller
             self.panel = panel
             self.host = controller
