@@ -4,7 +4,13 @@
 
 <a href="https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/main.webp"><img src="https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/main-thumb.webp" alt="A Deepscape window with browser and terminal panes tiled side by side"></a>
 
-More screenshots: [Theme preview](https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/theme-preview.webp) · [Settings](https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/settings.webp) · [Hacker News app (light theme)](https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/hacker-news.webp)
+<p>
+<a href="https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/theme-preview.webp"><img src="https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/theme-preview-thumb.webp" height="110" alt="Theme preview" title="Theme preview"></a>
+<a href="https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/settings.webp"><img src="https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/settings-thumb.webp" height="110" alt="Settings" title="Settings"></a>
+<a href="https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/hacker-news.webp"><img src="https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/hacker-news-thumb.webp" height="110" alt="Hacker News app (light theme)" title="Hacker News app (light theme)"></a>
+<a href="https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/window-menu.webp"><img src="https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/window-menu-thumb.webp" height="110" alt="Window menu" title="Window menu"></a>
+<a href="https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/personalize.webp"><img src="https://pub-3c12ebf9075f4c48986e5c8efbc87c09.r2.dev/screenshots/personalize-thumb.webp" height="110" alt="Personalize panel with live wallpaper settings" title="Personalize panel with live wallpaper settings"></a>
+</p>
 
 Deepscape is a layout manager + browser + terminal emulator for macOS that helps you organize any kind of work.
 
