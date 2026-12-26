@@ -68,7 +68,8 @@ the wait again.
 ## Links
 
 - A link that asks for a new tab opens next to the current one. **⌘-click** or **middle-click**
-  opens it in a background tab instead.
+  opens it in a background tab instead. Its page loads when you first select the tab, or at once with
+  **Settings → Browser → Load background tabs right away** (off by default).
 - **Open Link in New Window** on a link’s context menu opens it in a new window.
 - A pop-up that asks for a size of its own — a sign-in dialog, for instance — opens as its own
   window without a tab bar, still connected to the page that opened it.

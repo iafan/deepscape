@@ -108,7 +108,10 @@ extension WindowController {
                 : url.port.map { "\(url.host ?? "New Tab"):\($0)" } ?? url.host ?? "New Tab"
             let tab = Tab(title: title, surface: surface, styleOverride: styleOverride)
             group.tabs.insert(tab, at: min(index, group.tabs.count))
-            guard !background else { return }
+            guard !background else {
+                if AppSettings.shared.loadBackgroundTabs.boolValue { self.loadPage(ofSurface: surface.id) }
+                return
+            }
             group.selectedTabID = tab.id
             self.activeGroupID = group.id
         }

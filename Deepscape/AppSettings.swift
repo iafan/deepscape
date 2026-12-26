@@ -42,6 +42,7 @@ class AppSettings {
     let enableAdblock = Setting(key: "enableAdblock")
     let unwrapTrackingURLs = Setting(key: "unwrapTrackingURLs")
     let showLinkURLOnHover = Setting(key: "showLinkURLOnHover")
+    let loadBackgroundTabs = Setting(key: "loadBackgroundTabs")
     let tabFocusesLinks = Setting(key: "tabFocusesLinks")
     let tabCyclesWithinTab = Setting(key: "tabCyclesWithinTab")
     let keyboardHintNavigation = Setting(key: "keyboardHintNavigation")

@@ -298,6 +298,13 @@
         "default": true
       },
       {
+        "key": "loadBackgroundTabs",
+        "name": "Load background tabs right away",
+        "description": "Start loading a page as soon as its tab opens in the background, such as when you ⌘-click a link. When off, it loads when you first select the tab. Tabs restored at launch, and tabs that wait for Enter to open, still load when you open them.",
+        "control": "toggle",
+        "default": false
+      },
+      {
         "key": "tabFocusesLinks",
         "name": "Press Tab to highlight each item",
         "description": "In a browser tab, the Tab key moves focus through links and buttons as well as form fields. When off, Tab visits only form fields and Option-Tab reaches everything.",
