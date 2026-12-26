@@ -40,6 +40,15 @@ const server = createServer((request, response) => {
     : path === "/changing" ? `<p id="old">Old</p><script>setTimeout(() => { old.remove(); document.body.insertAdjacentHTML("beforeend", "<p id=new>Brand new</p>"); }, 700); setTimeout(() => location.href = "/arrived", 1800)</script>`
     : path === "/greeting" ? `<script>alert("Hello")</script>` : path === "/acting" ? actingPage : path === "/picture" ? `<style>body{padding:0!important;margin:0;background:#fff}h1{display:none}div{position:absolute}</style><div style="left:10px;top:10px;width:120px;height:50px;background:#f00" id="box"></div><div id="far" style="top:3000px;width:80px;height:40px;background:#00f"></div><div id="tall" style="top:4000px;left:200px;width:60px;height:9000px;background:#030"></div><img id="late" loading="lazy" src="/late.svg" width="60" height="60" style="position:absolute;top:11000px;left:20px"><div id="icon" style="top:5000px;left:20px;width:60px;height:60px;background:#00f;-webkit-mask-image:linear-gradient(90deg,#000 50%,transparent 50%)"></div><i id="none" style="display:none">x</i>`
     : path === "/shifting" ? `<style>body{margin:0;background:#fff}</style><div id="spacer"></div><div id="shifting" style="width:60px;height:2000px;background:#f00"></div><script>let n = 0; const t = setInterval(() => { spacer.style.height = 150 * ++n + "px"; if (n === 15) clearInterval(t); }, 40)</script>`
+    : path === "/noisy" ? `<script>
+console.debug("a debug"); console.log("a log", 5, null); console.info("an info"); console.warn("a warning"); console.error("an error");
+console.log({ a: 1, list: [1, { deep: true }] }, ["x"], new Map([["k", 1]]));
+function broken() { missingFunction(); } setTimeout(broken, 10);
+Promise.reject(new Error("rejected"));
+</script><img src="http://127.0.0.1:9/none.png"><iframe src="http://localhost:${server.address().port}/framed"></iframe>`
+    : path === "/framed" ? `<script>console.log("from another site")</script>`
+    : path === "/chatty" ? `<script>for (let i = 1; i <= 300; i++) console.log("n" + i)</script>`
+    : path === "/stopping" ? `<script>passes = 0; console.log("stopping"); setInterval(() => { debugger; passes++; }, 5)</script>`
     : path === "/linking" ? `<p><a href="/linked" target="_blank">Click this link</a></p>` : path === "/alerting"
     ? "<p>An alert opens after 2 seconds.</p><script>setTimeout(() => alert('Wait 10 seconds, then click OK.'), 2000)</script>" : ""));
   path === "/slow" ? setTimeout(send, 1500) : send();
@@ -390,6 +399,45 @@ check("enter submits a form", await say("wait-for", { url: "/submitted?q=hi" }, 
 await say("navigate", { action: "back" }, path);
 await act("click", { selector: "#link" });
 check("a link", await say("wait-for", { url: "/arrived" }, path), "/arrived");
+await say("navigate", { url: `${base}/noisy` }, path);
+await new Promise((resolve) => setTimeout(resolve, 500));
+const windowsBefore = (await client.send("tree")).result.windows.map((w) => [w.id, w.frontmost]);
+const noisy = await client.send("read-console", { tab: T });
+const written = noisy.result?.messages ?? [];
+const wrote = (name, wanted) => {
+  const passed = written.some((message) => Object.entries(wanted).every(([key, value]) => value instanceof RegExp ? value.test(message[key]) : isDeepStrictEqual(message[key], value)));
+  check(`console: ${name}`, passed ? { ok: true, result: { value: true } } : { ok: false, error: { code: "missing" }, written: noisy.error ?? written }, true);
+};
+wrote("a debug message", { level: "debug", text: "a debug", source: "console" });
+wrote("several values", { level: "log", text: "a log 5 null" });
+wrote("an info", { level: "info", text: "an info" });
+wrote("a warning", { level: "warning", text: "a warning" });
+wrote("an error, with its place", { level: "error", text: "an error", line: 2, url: `${base}/noisy` });
+wrote("objects, with their contents", { text: /^\{a: 1, list: \[1, \{deep: true\}\]\} \["x"\] Map.*"k" => 1/ });
+wrote("an uncaught error, with its stack", { level: "error", source: "exception", text: /missingFunction/, line: 4 });
+check("console: that stack names the function", { ok: true, result: { value: written.find((m) => /missingFunction/.test(m.text))?.stack?.[0]?.startsWith(`broken (${base}/noisy:4:`) } }, true);
+wrote("a rejected promise", { level: "error", text: /rejected/ });
+wrote("a blocked request", { level: "error", text: /port 9/ });
+wrote("a frame from another site", { text: "from another site" });
+check("console: oldest first", { ok: true, result: { value: written.every((m, i) => !i || m.time >= written[i - 1].time) } }, true);
+check("console: only errors", await say("read-console", { level: "error" }, (r) => [...new Set(r.messages.map((m) => m.level))]), ["error"]);
+check("console: nothing new", await say("read-console", { since: noisy.result?.time }, (r) => r.messages), []);
+await run(T, "console.log('later')");
+check("console: only what's new", await say("read-console", { since: noisy.result?.time }, (r) => r.messages.map((m) => m.text)), ["later"]);
+check("console: a bad level", await say("read-console", { level: "loud" }, () => 0), "bad-value");
+await say("navigate", { url: `${base}/chatty` }, path);
+check("console: the last of many", await say("read-console", {}, (r) => [r.messages.at(-1).text, r.messages.length + r.dropped, r.messages.length > 50]), ["n300", 300, true]);
+await say("navigate", { url: `${base}/stopping` }, path);
+for (const round of [1, 2]) {
+  check(`console: a page with a debugger line, read ${round}`, await say("read-console", {}, (r) => r.messages.map((m) => m.text)), ["stopping"]);
+  check("console: it keeps running", await run(T, "const a = passes; await new Promise(r => setTimeout(r, 200)); return passes > a", { timeout: 3000 }), true);
+}
+for (const delay of [0, 40, 100, 160, 250]) {
+  await run(T, `setTimeout(() => location.reload(), ${delay})`);
+  check(`console: while the page loads again, ${delay} ms on`, await say("read-console", {}, (r) => r.messages.map((m) => m.text)), ["stopping"]);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+}
+check("console: no window came or moved", { ok: true, result: { value: (await client.send("tree")).result.windows.map((w) => [w.id, w.frontmost]) } }, windowsBefore);
 const order = [];
 await Promise.all([
   run(own.tabs.private, "await new Promise(r => setTimeout(r, 500)); return 1").then(() => order.push("slow")),

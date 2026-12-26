@@ -38,6 +38,7 @@ enum AutomationCommand: String {
     case navigate
     case waitFor = "wait-for"
     case readPage = "read-page"
+    case readConsole = "read-console"
     case runScript = "run-script"
     case screenshot
     case click, type
@@ -64,6 +65,7 @@ enum AutomationCommand: String {
         case .navigate: return try Self.navigate(parameters, session)
         case .waitFor: return try Self.waitFor(parameters, session)
         case .readPage: return try Self.readPage(parameters, session)
+        case .readConsole: return try Self.readConsole(parameters, session)
         case .runScript: return try Self.runScript(parameters, session)
         case .screenshot: return try Self.screenshot(parameters, session)
         case .click: return try Self.click(parameters, session)

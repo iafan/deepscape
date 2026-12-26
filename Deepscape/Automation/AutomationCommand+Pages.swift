@@ -83,6 +83,22 @@ extension AutomationCommand {
         return try onPage(parameters, session) { try await $0.read(format, of: target) }
     }
 
+    /// Returns the latest messages in the console of the page of `tab`: those of `level` and above,
+    /// and after `since`, a time from an earlier result.
+    static func readConsole(_ parameters: [String: Any], _ session: AutomationSession) throws -> Work {
+        guard let level = (parameters["level"] ?? "debug") as? String,
+              let level = AutomationPage.ConsoleLevel(rawValue: level) else {
+            throw Value.badValue("level", "“debug”, “log”, “info”, “warning” or “error”")
+        }
+        let since = try parameters["since"].map { value in
+            guard !Value.isBoolean(value), let since = value as? Double else {
+                throw Value.badValue("since", "the “time” of an earlier result")
+            }
+            return since
+        }
+        return try onPage(parameters, session) { try await $0.readConsole(level: level, since: since) }
+    }
+
     /// Runs `script` in the page of `tab`, as the body of an async function with `args` as its
     /// variables. `world` is `page`, to reach the site's own variables, or `isolated`.
     static func runScript(_ parameters: [String: Any], _ session: AutomationSession) throws -> Work {

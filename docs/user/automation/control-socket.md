@@ -139,6 +139,7 @@ These work inside the page of a browser tab (see [Working in a page](#working-in
 | `navigate` | `tab`, `url` or `action`, `wait` | Goes to an address, or back, forward or reload |
 | `wait-for` | `tab`, `selector`, `text`, `url` or `state`, `gone` | Waits until something is on the page |
 | `read-page` | `tab`, `format`, `selector` or `ref` | Gives you what the page says |
+| `read-console` | `tab`, `level`, `since` | Gives you the page’s console messages and errors |
 | `click` | `tab`, `selector` or `ref`, `count`, `modifiers` | Clicks something |
 | `type` | `tab`, `text`, `selector` or `ref`, `clear` | Types text |
 | `press-key` | `tab`, `key`, `selector` or `ref` | Presses a key |
@@ -359,6 +360,35 @@ An outline looks like this:
 ```
 
 Frames from another site are mentioned, but not listed.
+
+### `read-console`
+
+Gives you what the page wrote to its console, along with its errors and failed requests. That includes
+messages from before the program connected, so it can look into something that just went wrong.
+
+- `level` — optional: the least serious messages to include: `debug` (the default, which is all of
+  them), `log`, `info`, `warning` or `error`.
+- `since` — optional: the `time` of an earlier result, for only what’s new.
+
+```json
+{"cmd": "read-console", "tab": "…", "level": "error"}
+```
+
+The result holds the page’s `url` and `title`, the `time` to use as `since`, and the `messages`, oldest
+first:
+
+| Field | Meaning |
+|---|---|
+| `level`, `text` | How serious it is, and what it says |
+| `source` | `console` for the page’s own messages, `exception` for errors in its code, or what else reported it, such as `network` or `security` |
+| `time` | When it was written, in seconds since 1970 |
+| `url`, `line`, `column` | Where in the page’s code it comes from, if known |
+| `repeat` | How many times in a row, if more than once |
+| `stack` | For errors: the calls that led to it |
+
+Only about the last 100 messages of the current page are available. `dropped` says how many earlier ones
+are gone. If you have Web Inspector open on the page, it stays as it is. The error `failed` means that this
+version of macOS doesn’t let Deepscape read the console.
 
 ### `click`
 
