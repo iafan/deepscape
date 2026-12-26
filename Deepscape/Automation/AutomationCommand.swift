@@ -40,6 +40,9 @@ enum AutomationCommand: String {
     case readPage = "read-page"
     case runScript = "run-script"
     case screenshot
+    case click, type
+    case pressKey = "press-key"
+    case selectOption = "select-option"
     case answerDialog = "answer-dialog"
 
     /// What a command comes to: a result right away, or work that waits — for the user or a page.
@@ -63,6 +66,10 @@ enum AutomationCommand: String {
         case .readPage: return try Self.readPage(parameters, session)
         case .runScript: return try Self.runScript(parameters, session)
         case .screenshot: return try Self.screenshot(parameters, session)
+        case .click: return try Self.click(parameters, session)
+        case .type: return try Self.type(parameters, session)
+        case .pressKey: return try Self.pressKey(parameters, session)
+        case .selectOption: return try Self.selectOption(parameters, session)
         case .answerDialog: return try Self.answerDialog(parameters, session)
         }
     }

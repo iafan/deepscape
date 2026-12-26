@@ -72,15 +72,15 @@ extension AutomationCommand {
         return try onPage(parameters, session) { try await $0.wait(for: condition, gone: gone) }
     }
 
-    /// Returns what the page of `tab` says, or the one element of it matching `selector`: as an
+    /// Returns what the page of `tab` says, or one element of it: as an
     /// `outline`, plain `text` or `html`.
     static func readPage(_ parameters: [String: Any], _ session: AutomationSession) throws -> Work {
         guard let format = (parameters["format"] ?? "outline") as? String,
               let format = AutomationPage.Format(rawValue: format) else {
             throw Value.badValue("format", "“outline”, “text” or “html”")
         }
-        let selector = try parameters["selector"].flatMap { try Value.text($0, "selector") }
-        return try onPage(parameters, session) { try await $0.read(format, selector: selector) }
+        let target = try target(parameters)
+        return try onPage(parameters, session) { try await $0.read(format, of: target) }
     }
 
     /// Runs `script` in the page of `tab`, as the body of an async function with `args` as its
@@ -101,10 +101,15 @@ extension AutomationCommand {
         }
     }
 
-    /// Takes a picture of the page of `tab`, or of the one element of it matching `selector`, as `png`
-    /// or `jpeg`. Saves it to `file`, or returns it as base64.
+    /// Takes a picture of what's in view of the page of `tab`, of all of it (`full`), or of one
+    /// element, as `png` or `jpeg`. Saves it to `file`, or returns it as base64.
     static func screenshot(_ parameters: [String: Any], _ session: AutomationSession) throws -> Work {
-        let selector = try parameters["selector"].flatMap { try Value.text($0, "selector") }
+        let target = try target(parameters)
+        let isFull = try parameters["full"].map { try Value.flag($0, "full") } ?? false
+        guard target == nil || !isFull else {
+            throw AutomationError(code: "bad-request", message: "“full” is for the page; an element is always whole")
+        }
+        let subject = target.map { AutomationPage.Subject.element($0) } ?? (isFull ? .page : .view)
         let file = try parameters["file"].map { try AutomationFile.path($0) }
         let overwrite = try AutomationFile.overwrites(parameters)
         var format = AutomationPage.ImageFormat(fileName: file ?? "")
@@ -115,8 +120,8 @@ extension AutomationCommand {
             format = given
         }
         return try onPage(parameters, session) { page in
-            let picture = try await page.screenshot(of: selector, format: format)
-            var result: [String: Any] = ["width": picture.width, "height": picture.height, "cropped": picture.isCropped]
+            let picture = try await page.screenshot(of: subject, format: format)
+            var result: [String: Any] = ["width": picture.width, "height": picture.height]
             if let file {
                 try AutomationFile.write(picture.data, to: file, overwrite: overwrite)
                 result["file"] = file
@@ -134,28 +139,125 @@ extension AutomationCommand {
     /// As base64, this still fits in what a connection may hold for its program to read.
     private static let maxImage = 16 << 20
 
-    /// Answers the dialog the page of `tab` is waiting on: OK or, with `accept` false, Cancel.
-    /// `text` is a prompt's answer; without it, the prompt's own default counts.
+    /// Clicks an element of the page of `tab`, `count` times, holding `modifiers`.
+    static func click(_ parameters: [String: Any], _ session: AutomationSession) throws -> Work {
+        let target = try requiredTarget(parameters)
+        let count = parameters["count"] ?? 1
+        guard !Value.isBoolean(count), let count = count as? Int, (1...3).contains(count) else {
+            throw Value.badValue("count", "1, 2 or 3")
+        }
+        guard let names = (parameters["modifiers"] ?? [String]()) as? [String] else {
+            throw Value.badValue("modifiers", "a list")
+        }
+        let modifiers = names.compactMap { AutomationKeys.modifier(named: $0) }
+        // ⌃-click asks for the context menu, which would open over whatever the user is doing.
+        guard modifiers.count == names.count, !modifiers.contains(.control) else {
+            throw Value.badValue("modifiers", "a list of “cmd”, “shift” and “option”")
+        }
+        return try onPage(parameters, session) {
+            try await $0.click(target, count: count, modifiers: NSEvent.ModifierFlags(modifiers))
+        }
+    }
+
+    /// Types `text` in the page of `tab`: into an element or, without one, where the caret is.
+    static func type(_ parameters: [String: Any], _ session: AutomationSession) throws -> Work {
+        guard let text = parameters["text"] as? String else { throw Value.badValue("text", "a string") }
+        let target = try target(parameters)
+        let clear = try parameters["clear"].map { try Value.flag($0, "clear") } ?? false
+        guard !clear || target != nil else {
+            throw AutomationError(code: "bad-request", message: "“clear” needs a “selector” or “ref”")
+        }
+        return try onPage(parameters, session) { try await $0.type(text, into: target, clear: clear) }
+    }
+
+    /// Presses `key` in the page of `tab`, in an element or, without one, wherever its focus is.
+    static func pressKey(_ parameters: [String: Any], _ session: AutomationSession) throws -> Work {
+        guard let name = parameters["key"] as? String, let key = AutomationKeys.press(named: name) else {
+            throw Value.badValue("key", "a character or a key’s name, such as “enter” or “cmd+a”")
+        }
+        let target = try target(parameters)
+        return try onPage(parameters, session) { try await $0.press(key, in: target) }
+    }
+
+    /// Picks the option with `value` or `label` in a `<select>` of the page of `tab`.
+    static func selectOption(_ parameters: [String: Any], _ session: AutomationSession) throws -> Work {
+        let target = try requiredTarget(parameters)
+        let given = ["value", "label"].filter { parameters[$0] != nil }
+        guard let key = given.first, given.count == 1 else {
+            throw AutomationError(code: "bad-request", message: "give either “value” or “label”")
+        }
+        guard let option = parameters[key] as? String else { throw Value.badValue(key, "a string") }
+        return try onPage(parameters, session) { try await $0.select([key: option], in: target) }
+    }
+
+    /// Answers what the page of `tab` is asking: OK or, with `accept` false, Cancel. `text` is a
+    /// prompt's answer; without it, the prompt's own default counts. `files` is a file picker's.
     static func answerDialog(_ parameters: [String: Any], _ session: AutomationSession) throws -> Work {
         let accept = try parameters["accept"].map { try Value.flag($0, "accept") } ?? true
         let text = try parameters["text"].map { value in
             guard let text = value as? String else { throw Value.badValue("text", "a string") }
             return text
         }
+        let files = try parameters["files"].map { value in
+            guard let paths = value as? [String], !paths.isEmpty else {
+                throw Value.badValue("files", "a list of paths")
+            }
+            return try paths.map { URL(fileURLWithPath: try Value.absolutePath($0, "files")) }
+        }
         return try inTab(parameters, session) { controller, surfaceID, deadline in
-            guard let dialog = AutomationPage(surfaceID, deadline: deadline)?.coordinator.openDialogs.first else {
+            let open = AutomationPage(surfaceID, deadline: deadline)?.coordinator.openDialogs ?? []
+            guard let dialog = open.first(where: \.blocksPage) ?? open.first else {
                 throw AutomationError(code: "no-dialog", message: "the page has no dialog open")
             }
             guard text == nil || (dialog.kind == .prompt && accept) else {
                 throw AutomationError(code: "bad-request", message: "“text” is for accepting a prompt")
             }
-            dialog.answer(accept, text)
+            guard (files != nil) == (dialog.kind == .file && accept) else {
+                throw AutomationError(code: "bad-request",
+                                      message: "“files” is for accepting a file picker, which needs it")
+            }
+            if let files { try check(files, for: dialog) }
+            dialog.answer(accept ? .accept(text: text, files: files ?? []) : .cancel)
             // The ring calls the user to a dialog that's settled.
             if let tab = controller.tabID(forSurface: surfaceID) {
                 EventBus.shared.clear(sourceTabID: tab, type: "dialog")
             }
             return dialog.description
         }
+    }
+
+    private static func check(_ files: [URL], for picker: PageDialog) throws {
+        guard files.count == 1 || picker.allowsMultiple else {
+            throw AutomationError(code: "bad-request", message: "the page takes only one file")
+        }
+        for file in files {
+            var isFolder: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: file.path, isDirectory: &isFolder) else {
+                throw AutomationError(code: "file-error", message: "there’s no file \(file.path)")
+            }
+            guard !isFolder.boolValue || picker.allowsFolders else {
+                throw AutomationError(code: "file-error", message: "\(file.path) is a folder")
+            }
+        }
+    }
+
+    // MARK: - Naming an element
+
+    /// The element a request names by `selector` or `ref`, if it does.
+    private static func target(_ parameters: [String: Any]) throws -> AutomationPage.Target? {
+        let selector = try parameters["selector"].flatMap { try Value.text($0, "selector") }
+        let ref = try parameters["ref"].flatMap { try Value.text($0, "ref") }
+        guard selector == nil || ref == nil else {
+            throw AutomationError(code: "bad-request", message: "give either “selector” or “ref”")
+        }
+        return selector.map { .selector($0) } ?? ref.map { .ref($0) }
+    }
+
+    private static func requiredTarget(_ parameters: [String: Any]) throws -> AutomationPage.Target {
+        guard let target = try target(parameters) else {
+            throw AutomationError(code: "bad-request", message: "give a “selector” or a “ref”")
+        }
+        return target
     }
 
     // MARK: - Reaching the page

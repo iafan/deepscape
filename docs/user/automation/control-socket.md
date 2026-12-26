@@ -138,10 +138,14 @@ These work inside the page of a browser tab (see [Working in a page](#working-in
 |---|---|---|
 | `navigate` | `tab`, `url` or `action`, `wait` | Goes to an address, or back, forward or reload |
 | `wait-for` | `tab`, `selector`, `text`, `url` or `state`, `gone` | Waits until something is on the page |
-| `read-page` | `tab`, `format`, `selector` | Gives you what the page says |
+| `read-page` | `tab`, `format`, `selector` or `ref` | Gives you what the page says |
+| `click` | `tab`, `selector` or `ref`, `count`, `modifiers` | Clicks something |
+| `type` | `tab`, `text`, `selector` or `ref`, `clear` | Types text |
+| `press-key` | `tab`, `key`, `selector` or `ref` | Presses a key |
+| `select-option` | `tab`, `selector` or `ref`, `label` or `value` | Picks from a drop-down list |
 | `run-script` | `tab`, `script`, `args`, `world` | Runs JavaScript in the page |
-| `screenshot` | `tab`, `selector`, `file`, `overwrite`, `format` | Takes a picture of the page |
-| `answer-dialog` | `tab`, `accept`, `text` | Answers a dialog the page opened |
+| `screenshot` | `tab`, `full`, `selector` or `ref`, `file`, `overwrite`, `format` | Takes a picture of the page |
+| `answer-dialog` | `tab`, `accept`, `text`, `files` | Answers a dialog or file picker the page opened |
 
 Windows, groups and tabs are named by the ids in the `tree` reply. A group’s or tab’s id changes when
 Deepscape restarts.
@@ -287,8 +291,17 @@ They can fail with:
 | `navigated` | The page went away while the command was working in it |
 | `dialog-open` | The page has a dialog open, which has to be [answered](#answer-dialog) first |
 
-Where a command works on one element, its `selector` has to match exactly one. The error is `not-found`
-when nothing matches, and `ambiguous` when several do.
+### Pointing at an element
+
+Commands that work on one element take one of:
+
+- `ref` — a short name such as `e4`, which [`read-page`](#read-page) gives each link, button and field.
+  It lasts until the page goes away.
+- `selector` — a CSS selector, which has to match exactly one element.
+
+The error is `not-found` when there’s no such element, and `ambiguous` when a selector matches several.
+
+### Hidden tabs and pop-ups
 
 In a tab that isn’t showing, a page’s animations stand still, so a site that waits for one to finish may
 need its tab selected with [`select-tab`](#select-tab).
@@ -328,7 +341,8 @@ It keeps waiting if the page leads to another one. The result holds the page’s
   - `outline` (the default) lists what a person would see: headings, text, links, buttons and fields.
   - `text` is the page’s plain text.
   - `html` is its HTML.
-- `selector` — optional: a CSS selector for the one element to read, instead of the whole page.
+- `selector` or `ref` — optional: [the element](#pointing-at-an-element) to read, instead of the whole
+  page.
 
 The result holds the page’s `url` and `title`, and the `content`. A page over 100,000 characters is cut
 short, and `truncated` is `true`.
@@ -345,6 +359,61 @@ An outline looks like this:
 ```
 
 Frames from another site are mentioned, but not listed.
+
+### `click`
+
+Clicks the middle of [an element](#pointing-at-an-element), as if with a mouse. Your own pointer doesn’t
+move. The page scrolls to the element if needed, and the command waits until it can be clicked: visible,
+enabled, not covered and not moving.
+
+- `count` — optional: `2` for a double click, `3` for a triple one.
+- `modifiers` — optional: a list of the keys to hold: `cmd`, `shift`, `option`.
+
+```json
+{"cmd": "click", "tab": "…", "ref": "e4"}
+```
+
+The result holds the page’s `url` and `title`. If the click opened a dialog or a file picker, it has a
+`dialog` too, for [`answer-dialog`](#answer-dialog). To wait for what the click leads to, follow it with
+[`wait-for`](#wait-for).
+
+The error is `not-clickable` if the element can’t be clicked in time, with the reason. It’s also the
+error for drop-down lists and date or color fields, whose menus would open over what you’re doing: use
+`select-option` and `type` for those.
+
+### `type`
+
+- `text` — the text to type. A line break presses Return.
+- `selector` or `ref` — optional: [the field](#pointing-at-an-element) to type in, after what it holds.
+  Without it, the text goes where the page’s cursor is.
+- `clear` — optional: `true` replaces what the field holds.
+
+A date, time or color field takes its whole value at once: `2026-01-31`, `14:30`, `#ff8800`.
+
+The result is like that of `click`.
+
+### `press-key`
+
+- `key` — a character, or one of `enter`, `tab`, `escape`, `space`, `backspace`, `delete`, `up`, `down`,
+  `left`, `right`, `home`, `end`, `pageup`, `pagedown` and `f1` to `f12`. Put `cmd+`, `shift+`,
+  `option+` or `ctrl+` in front to hold those: `shift+tab`.
+- `selector` or `ref` — optional: [the element](#pointing-at-an-element) to press it in. Without it, the
+  key goes to whatever has the page’s focus.
+
+Only the page gets the key: `cmd+w` doesn’t close a tab, and `cmd+c` doesn’t change your clipboard.
+`cmd+a` does select everything in the field.
+
+A key that would open a drop-down list, or one pressed in a date or color field, gives the error
+`not-clickable`: use `select-option` and `type` for those.
+
+### `select-option`
+
+Picks an option of [a drop-down list](#pointing-at-an-element), without opening it.
+
+- `label` — the option’s text.
+- `value` — instead of `label`: the option’s value in the page’s HTML.
+
+The result adds the `label` and `value` picked. The error is `not-found` if there’s no such option.
 
 ### `run-script`
 
@@ -366,8 +435,10 @@ value is lost.
 
 Takes a picture of the part of the page that’s in view, or would be if its tab were showing.
 
-- `selector` — optional: a CSS selector for one element to take a picture of. The page scrolls to it
-  first.
+- `full` — optional: `true` takes the whole page, from top to bottom. Images that the page would load
+  only when you scroll to them are loaded first, for up to 10 seconds.
+- `selector` or `ref` — optional: [the element](#pointing-at-an-element) to take a picture of, all of it.
+  The page scrolls to it first.
 - `file` — optional: the file to save the picture to, as a full path or one starting with `~`. Its
   folder has to exist.
 - `overwrite` — optional: `true` replaces a file that already exists. Without it, the command fails.
@@ -378,8 +449,11 @@ Takes a picture of the part of the page that’s in view, or would be if its tab
 ```
 
 The result holds the picture’s `width` and `height` in pixels and the path of the saved `file`. Without
-`file`, it holds the `image` itself, as base64. `cropped` is `true` when the element is larger than the
-page’s view, so only part of it is in the picture.
+`file`, it holds the `image` itself, as base64. The error is `too-large` for a page too long to take
+whole, or a picture too big for a reply, which has to go to a `file`.
+
+Some sites have their own way of loading things as you scroll, and those can still be missing from a
+`full` picture.
 
 ### `answer-dialog`
 
@@ -390,7 +464,14 @@ the `defaultText`.
 - `accept` — optional: `false` is Cancel. The default is OK.
 - `text` — optional: what to answer a `prompt` with, instead of its default text.
 
-You can still answer the dialog yourself; the first answer counts. The result describes the dialog, and
+If a program’s click asks for a file, the window for choosing one doesn’t appear; the page waits for the
+program’s answer:
+
+- `files` — the files to choose, as a list of paths. The `dialog` in the click’s result says whether the
+  page takes `multiple` files or `folders`.
+
+You can still answer a dialog yourself; the first answer counts. A file picker is only the program’s to
+answer, and is cancelled if it disconnects. The result describes the dialog, and
 `no-dialog` is the error when there’s none.
 
 ## Private windows

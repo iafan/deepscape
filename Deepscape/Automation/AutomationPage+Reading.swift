@@ -18,12 +18,12 @@ extension AutomationPage {
     /// The most characters `read` returns.
     private static let readLimit = 100_000
 
-    /// What the page, or the one element matching `selector`, says.
-    func read(_ format: Format, selector: String?) async throws -> [String: Any] {
+    /// What the page, or one element of it, says.
+    func read(_ format: Format, of target: Target?) async throws -> [String: Any] {
         let control = SurfaceControlStore.shared
-        var options: [String: Any] = ["format": format.rawValue, "limit": Self.readLimit,
-                                      "start": control.nextRef(surfaceID)]
-        options["selector"] = selector
+        let options = (target?.options ?? [:]).merging([
+            "format": format.rawValue, "limit": Self.readLimit, "start": control.nextRef(surfaceID),
+        ]) { $1 }
         let found = try await callScript("__dsPage.read(options)", options)
         if let next = found["nextRef"] as? Int { control.setNextRef(next, surfaceID) }
         var result = identity

@@ -1,4 +1,4 @@
-// What a program reads and waits for in a page it controls (`AutomationPage`). Runs in an isolated
+// What a program reads, waits for and aims at in a page it controls (`AutomationPage`). Runs in an isolated
 // world, so the page can't see or change the element refs. `shared/clickable.js` goes in front of it.
 (function () {
   if (globalThis.__dsPage) return;
@@ -27,9 +27,14 @@
     catch (e) { return { error: "bad-selector" }; }
   }
 
-  // The one element matching `selector`, or what to tell the caller instead.
-  function single(selector) {
-    var found = matches(selector);
+  // The one element `options` name by `selector` or `ref`, or what to tell the caller instead.
+  function single(options) {
+    if (options.ref) {
+      var kept = elementOf.get(options.ref);
+      var element = kept && kept.deref();
+      return element && element.isConnected ? { element: element } : { error: "stale" };
+    }
+    var found = matches(options.selector);
     if (found.error) return found;
     return found.list.length === 1 ? { element: found.list[0] } : { count: found.list.length };
   }
@@ -41,6 +46,106 @@
   function squeeze(text) { return (text || "").replace(/\s+/g, " ").trim(); }
 
   function clip(text, length) { return text.length > length ? text.slice(0, length) + "…" : text; }
+
+  // MARK: Acting
+
+  // Fields WebKit gives a native menu, calendar or list of suggestions.
+  var PICKERS = { date: "2026-01-31", time: "14:30", "datetime-local": "2026-01-31T14:30", month: "2026-01",
+    week: "2026-W05", color: "#ff8800" };
+
+  function fieldKind(el) {
+    if (el.tagName === "SELECT") return el.multiple || el.size > 1 ? "" : "select";
+    if (el.tagName === "INPUT") {
+      if (PICKERS[el.type] || el.list) return "picker";
+      return /^(text|search|email|url|tel|password|number)$/.test(el.type) ? "text" : "";
+    }
+    return el.tagName === "TEXTAREA" || el.isContentEditable ? "text" : "";
+  }
+
+  // What's drawn at a point, inside shadow roots too.
+  function hit(doc, x, y) {
+    var top = doc.elementFromPoint(x, y);
+    while (top && top.shadowRoot) {
+      var inner = top.shadowRoot.elementFromPoint(x, y);
+      if (!inner || inner === top) break;
+      top = inner;
+    }
+    return top;
+  }
+
+  function isWithin(node, ancestor) {
+    for (; node; node = node.assignedSlot || node.parentNode || node.host) if (node === ancestor) return true;
+    return false;
+  }
+
+  function brief(el) {
+    return "<" + el.tagName.toLowerCase() + (el.id ? " id=" + JSON.stringify(el.id) : "")
+      + (el.classList.length ? " class=" + JSON.stringify(clip(el.className.toString(), 60)) : "") + ">";
+  }
+
+  // The middle of the part of `el` in view, in its own frame; null when none is.
+  function middle(el) {
+    var win = el.ownerDocument.defaultView;
+    var boxes = Array.from(el.getClientRects());
+    for (var i = 0; i < boxes.length; i++) {
+      var left = Math.max(0, boxes[i].left), right = Math.min(win.innerWidth, boxes[i].right);
+      var top = Math.max(0, boxes[i].top), bottom = Math.min(win.innerHeight, boxes[i].bottom);
+      if (right - left >= 1 && bottom - top >= 1) return [(left + right) / 2, (top + bottom) / 2];
+    }
+    return null;
+  }
+
+  // What's in the way of clicking `el` at `point`, or null.
+  function cover(el, point) {
+    var top = hit(el.ownerDocument, point[0], point[1]);
+    if (!top) return "out of view";
+    if (isWithin(top, el)) return null;
+    var label = top.closest("label");
+    return label && label.control === el ? null : "covered by " + brief(top);
+  }
+
+  // Where the frame `el` is in starts in the page itself: [0, 0] for the page's own elements.
+  function frameOrigin(el) {
+    var x = 0, y = 0;
+    for (var win = el.ownerDocument.defaultView; win !== window; win = win.parent) {
+      var frame = win.frameElement, box = frame.getBoundingClientRect(), style = styleOf(frame);
+      x += box.left + frame.clientLeft + parseFloat(style.paddingLeft);
+      y += box.top + frame.clientTop + parseFloat(style.paddingTop);
+    }
+    return [x, y];
+  }
+
+  // `point` of a frame's element as one of the page itself, or what covers the frame there.
+  function toPage(el, point) {
+    for (var win = el.ownerDocument.defaultView; win !== window; win = win.parent) {
+      var frame = win.frameElement, inner = frameOrigin(el), outer = frameOrigin(frame);
+      point = [point[0] + inner[0] - outer[0], point[1] + inner[1] - outer[1]];
+      var top = hit(frame.ownerDocument, point[0], point[1]);
+      if (top !== frame) return { obstacle: top ? "covered by " + brief(top) : "out of view" };
+      el = frame;
+    }
+    return { point: point };
+  }
+
+  function focusedElement() {
+    var el = document.activeElement;
+    while (el) {
+      var inner = null;
+      try {
+        inner = el.shadowRoot ? el.shadowRoot.activeElement : el.contentDocument && el.contentDocument.activeElement;
+      } catch (e) {}
+      if (!inner) break;
+      el = inner;
+    }
+    return el;
+  }
+
+  function changed(el) {
+    el.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  var keys = null;
 
   // MARK: Outline — the page as a person sees it, a line per block of text and per control.
 
@@ -250,12 +355,12 @@
   }
 
   globalThis.__dsPage = {
-    // `options`: `format`, `selector`, `limit` (characters), and `start`, the first number free for
+    // `options`: `format`, `limit` (characters), and `start`, the first number free for
     // refs, so that one from an earlier page of this tab can't name an element of this one.
     read: function (options) {
       var root = document.body || document.documentElement;
-      if (options.selector) {
-        var found = single(options.selector);
+      if (options.selector || options.ref) {
+        var found = single(options);
         if (!found.element) return found;
         root = found.element;
       }
@@ -263,7 +368,7 @@
       if (options.format === "outline") {
         result = outline(options.start, options.limit)([root]);
       } else {
-        var content = options.format === "html" ? (options.selector ? root : document.documentElement).outerHTML
+        var content = options.format === "html" ? (root === document.body ? document.documentElement : root).outerHTML
           : root.innerText || "";
         result = { content: content.slice(0, options.limit), truncated: content.length > options.limit };
       }
@@ -271,17 +376,155 @@
       return result;
     },
 
-    // Scrolls the element matching `selector` into view, and returns its `rect` in the viewport:
-    // left, top, width and height, `cropped` to what fits. No rect for one that isn't visible.
+    // Loads the images the page puts off until they're scrolled near. Resolves once they're all
+    // there, or after `milliseconds`.
+    loadImages: function (options) {
+      var waiting = Array.from(document.querySelectorAll("img[loading=lazy i]")).filter(function (image) {
+        return !image.complete || !image.naturalWidth;
+      });
+      waiting.forEach(function (image) { image.loading = "eager"; });
+      return new Promise(function (resolve) {
+        var limit = setTimeout(done, options.milliseconds);
+        function done() {
+          clearTimeout(limit);
+          waiting.forEach(function (image) { image.loading = "lazy"; });
+          resolve({});
+        }
+        // One that fails to load is as done as it gets.
+        Promise.allSettled(waiting.map(function (image) { return image.decode(); })).then(done);
+      });
+    },
+
+    // The `page` as left, top, width and height, which is also the `area` to take a picture of.
+    extent: function () {
+      var root = document.documentElement, page = [0, 0, root.scrollWidth, root.scrollHeight];
+      return { page: page, area: page };
+    },
+
+    // Scrolls an element into view, and returns where it is in the `view` if it fits there, else its
+    // `area` of the `page`. Neither for one that isn't visible.
     show: function (options) {
-      var found = single(options.selector);
+      var found = single(options);
       if (!found.element) return found;
       if (!isVisible(found.element)) return {};
       found.element.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
-      var box = found.element.getBoundingClientRect();
-      var left = Math.max(0, box.left), top = Math.max(0, box.top);
-      var width = Math.min(innerWidth, box.right) - left, height = Math.min(innerHeight, box.bottom) - top;
-      return { rect: [left, top, width, height], cropped: width < box.width - 1 || height < box.height - 1 };
+      var box = found.element.getBoundingClientRect(), origin = frameOrigin(found.element);
+      var left = box.left + origin[0], top = box.top + origin[1], root = document.documentElement;
+      if (left > -1 && top > -1 && left + box.width < innerWidth + 1 && top + box.height < innerHeight + 1) {
+        return { view: [left, top, box.width, box.height] };
+      }
+      return { page: [0, 0, root.scrollWidth, root.scrollHeight],
+        area: [left + scrollX, top + scrollY, box.width, box.height] };
+    },
+
+    // Where to click an element: a `point` in the viewport and its whole `box`, to tell whether it's
+    // moving, or the `obstacle` to clicking it. `kind` says what sort of field it is.
+    aim: function (options) {
+      var found = single(options), el = found.element;
+      if (!el) return found;
+      // Transparent is fine: a styled checkbox often has the real one, unseen, on top.
+      if (!el.checkVisibility({ visibilityProperty: true })) return { obstacle: "hidden" };
+      if (el.matches(":disabled") || el.getAttribute("aria-disabled") === "true") return { obstacle: "disabled" };
+      var point = middle(el), obstacle = point ? cover(el, point) : "out of view";
+      if (obstacle || toPage(el, point).obstacle) {
+        el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+        point = middle(el);
+        if (!point) return { obstacle: el.getClientRects().length ? "out of view" : "hidden" };
+        obstacle = cover(el, point);
+      }
+      var aim = obstacle ? { obstacle: obstacle } : toPage(el, point);
+      if (aim.obstacle) return aim;
+      var box = el.getBoundingClientRect();
+      return { point: aim.point, box: [aim.point[0], aim.point[1], box.width, box.height], kind: fieldKind(el) };
+    },
+
+    // Puts the caret at the end of a text field or, with `all`, selects what's in it. Returns the
+    // `key` that finishes the job, if one is needed: removing what's selected is typing too.
+    placeCaret: function (options) {
+      var found = single(options), el = found.element;
+      if (!el) return found;
+      if (focusedElement() !== el && !isWithin(focusedElement(), el)) el.focus();
+      if ("value" in el) {
+        if (options.all) {
+          el.select();
+          return el.value ? { key: "backspace" } : {};
+        }
+        // Email and number fields don't let a script place the caret.
+        try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) { return { key: "cmd+right" }; }
+        return {};
+      }
+      var selection = el.ownerDocument.getSelection();
+      selection.selectAllChildren(el);
+      if (!options.all) selection.collapseToEnd();
+      return options.all && el.textContent ? { key: "backspace" } : {};
+    },
+
+    focus: function (options) {
+      var found = single(options), el = found.element;
+      if (!el) return found;
+      el.focus();
+      return { focused: el === focusedElement() || isWithin(focusedElement(), el) };
+    },
+
+    // Sets a field that has a native picker. One given a value it can't hold comes out empty.
+    setValue: function (options) {
+      var found = single(options), el = found.element;
+      if (!el) return found;
+      var old = el.value;
+      el.value = options.value;
+      if (el.value.toLowerCase() !== options.value.toLowerCase()) {
+        el.value = old;
+        return { set: false, example: PICKERS[el.type] };
+      }
+      changed(el);
+      return { set: true };
+    },
+
+    // Picks the option of a <select> with this `value` or `label`.
+    select: function (options) {
+      var found = single(options), el = found.element;
+      if (!el) return found;
+      if (el.tagName !== "SELECT") return { notSelect: true };
+      var option = Array.from(el.options).find(function (option) {
+        return options.label === undefined ? option.value === options.value : squeeze(option.label) === squeeze(options.label);
+      });
+      if (!option) return {};
+      if (el.matches(":disabled") || option.matches(":disabled")) return { disabled: true };
+      el.focus();
+      el.value = null;
+      option.selected = true;
+      changed(el);
+      return { selected: { value: option.value, label: squeeze(option.label) } };
+    },
+
+    // Counts keys as the page is done with them, in the frame that has focus. Returns the `kind` of
+    // field that has it.
+    countKeys: function () {
+      if (keys) keys.stop();
+      var focused = focusedElement();
+      var win = focused ? focused.ownerDocument.defaultView : window;
+      var counter = { seen: 0, last: performance.now() };
+      var listener = function () { counter.seen++; counter.last = performance.now(); };
+      counter.stop = function () { win.removeEventListener("keyup", listener, true); };
+      win.addEventListener("keyup", listener, true);
+      keys = counter;
+      return { kind: focused ? fieldKind(focused) : "" };
+    },
+
+    // Resolves once `count` keys have come, or none has for a while: a key can move focus to
+    // another frame, or the page can keep them to itself.
+    keysHandled: function (options) {
+      var counter = keys;
+      if (!counter) return {};
+      counter.last = performance.now();
+      return new Promise(function (resolve) {
+        var timer = setInterval(function () {
+          if (counter.seen < options.count && performance.now() - counter.last < 500) return;
+          clearInterval(timer);
+          counter.stop();
+          resolve({});
+        }, 10);
+      });
     },
 
     // Resolves to `{found: true}` once `selector` or `text` is on the page — or, with `gone`, once

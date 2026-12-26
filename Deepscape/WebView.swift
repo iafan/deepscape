@@ -664,8 +664,13 @@ enum WebView {
         /// in `TabViewStore.wireWebSurface`.
         var onJavaScriptDialogPresented: (() -> Void)?
 
-        /// The JS dialogs the page is waiting on, oldest first (see `PageDialog`).
+        /// The JS dialogs the page is waiting on, and a file picker held for a program, oldest first
+        /// (see `PageDialog`).
         var openDialogs: [PageDialog] = []
+
+        /// Whether a file picker the page opens is a program's to answer (see `PageDialog`). Wired in
+        /// `TabViewStore.wireWebSurface`.
+        var holdsFilePicker: (() -> Bool)?
 
         /// How many main-frame loads have started and committed, and the HTTP status of the latest
         /// one's response, nil when no server answered. For telling a load that was just asked for

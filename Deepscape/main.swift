@@ -14,7 +14,7 @@
 
 import AppKit
 
-let application = NSApplication.shared
+let application = DeepscapeApplication.shared
 let delegate = AppDelegate()
 application.delegate = delegate
 application.run()

@@ -75,16 +75,20 @@ struct AutomationPage {
         return value
     }
 
-    /// Calls a function of `AutomationPageScript` with `options`, turning trouble with their
-    /// `selector` into errors.
-    func callScript(_ call: String, _ options: [String: Any]) async throws -> [String: Any] {
+    /// Calls a function of `AutomationPageScript` with `options`, turning trouble with the `selector`
+    /// or `ref` in them into errors. With `allowsNone`, nothing matching yet isn't one.
+    func callScript(_ call: String, _ options: [String: Any], allowsNone: Bool = false) async throws -> [String: Any] {
         let value = try await run(AutomationPageScript.calling(call), arguments: ["options": options],
                                   in: AutomationPageScript.world)
         let result = value as? [String: Any] ?? [:]
         if result["error"] as? String == "bad-selector" {
             throw AutomationError(code: "bad-value", message: "“selector” isn’t a CSS selector")
         }
-        if let count = result["count"] as? Int {
+        if result["error"] as? String == "stale" {
+            let ref = options["ref"] as? String ?? ""
+            throw AutomationError(code: "not-found", message: "“\(ref)” isn’t on the page; read the page again")
+        }
+        if let count = result["count"] as? Int, count > 0 || !allowsNone {
             let selector = options["selector"] as? String ?? ""
             throw count == 0 ? AutomationError(code: "not-found", message: "nothing matches “\(selector)”")
                 : AutomationError(code: "ambiguous", message: "\(count) elements match “\(selector)”; it has to be one")
@@ -110,7 +114,7 @@ struct AutomationPage {
     }
 
     func checkDialogs() throws {
-        guard let dialog = coordinator.openDialogs.first else { return }
+        guard let dialog = coordinator.openDialogs.first(where: \.blocksPage) else { return }
         throw AutomationError(code: "dialog-open",
                               message: "the page is waiting for an answer to its \(dialog.kind.rawValue)",
                               details: ["dialog": dialog.description])
@@ -172,6 +176,7 @@ struct AutomationPage {
 extension PageDialog {
     /// The dialog as a program sees it.
     var description: [String: Any] {
+        if kind == .file { return ["type": kind.rawValue, "multiple": allowsMultiple, "folders": allowsFolders] }
         var description: [String: Any] = ["type": kind.rawValue, "message": message]
         description["defaultText"] = defaultText
         return description

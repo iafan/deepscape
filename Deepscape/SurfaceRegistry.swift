@@ -423,6 +423,7 @@ final class SurfaceRegistry {
             // reached by surface instead.
             (webView.superview as? WebViewContainer)?.closeDialogs()
             (view(for: surfaceID) as? WebHostView)?.dialogs.pageClosed()
+            coordinator.cancelHeldFilePicker()
             WebView.destroy(webView)
             coordinator.wkWebView = nil
         }

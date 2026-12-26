@@ -51,15 +51,18 @@ extension WebView.Coordinator {
         let id = UUID()
         let dialogs = container.dialogs
         var isSettled = false
-        let answer: (Bool, String?) -> Void = { [weak self, weak dialogs] accept, text in
+        let answer: (PageDialog.Answer) -> Void = { [weak self, weak dialogs] answer in
             guard !isSettled else { return }
             isSettled = true
             dialogs?.remove(id)
             self?.openDialogs.removeAll { $0.id == id }
-            completion(accept, text)
+            switch answer {
+            case .cancel: completion(false, nil)
+            case .accept(let text, _): completion(true, text)
+            }
         }
-        let userAnswer: (Bool, String?) -> Void = { [weak self] accept, text in
-            answer(accept, text)
+        let userAnswer: (PageDialog.Answer) -> Void = { [weak self] choice in
+            answer(choice)
             // Returns keyboard focus to this surface, which makes its tab the active one and so
             // clears the ring.
             self?.onJavaScriptDialogDismissed?()
@@ -68,8 +71,8 @@ extension WebView.Coordinator {
         dialogs.show(.init(id: id, sheet: MessageSheet(
             title: "This page says", message: message, promptDefault: defaultText,
             cancelTitle: kind == .alert ? nil : "Cancel",
-            onConfirm: { userAnswer(true, $0) }, onCancel: { userAnswer(false, nil) }
-        ), onPageClosed: { answer(false, nil) }))
+            onConfirm: { userAnswer(.accept(text: $0)) }, onCancel: { userAnswer(.cancel) }
+        ), onPageClosed: { answer(.cancel) }))
     }
 
     // The web-standard file picker: <input type="file"> (or showOpenFilePicker). WebKit
@@ -79,6 +82,7 @@ extension WebView.Coordinator {
                  runOpenPanelWith parameters: WKOpenPanelParameters,
                  initiatedByFrame frame: WKFrameInfo,
                  completionHandler: @escaping ([URL]?) -> Void) {
+        if holdsFilePicker?() == true { return holdFilePicker(parameters, completionHandler) }
         let panel = NSOpenPanel()
         panel.canChooseFiles = true
         panel.canChooseDirectories = parameters.allowsDirectories
@@ -91,5 +95,27 @@ extension WebView.Coordinator {
         } else {
             finish(panel.runModal())
         }
+    }
+
+    /// Keeps a file picker a program opened for the program to answer, instead of showing a panel
+    /// over the user's window.
+    private func holdFilePicker(_ parameters: WKOpenPanelParameters, _ completion: @escaping ([URL]?) -> Void) {
+        cancelHeldFilePicker()
+        let id = UUID()
+        openDialogs.append(PageDialog(
+            id: id, kind: .file, allowsMultiple: parameters.allowsMultipleSelection,
+            allowsFolders: parameters.allowsDirectories
+        ) { [weak self] answer in
+            self?.openDialogs.removeAll { $0.id == id }
+            switch answer {
+            case .cancel: completion(nil)
+            case .accept(_, let files): completion(files)
+            }
+        })
+    }
+
+    /// Cancels a file picker nobody is left to answer: the page went on, or its program is gone.
+    func cancelHeldFilePicker() {
+        openDialogs.first { $0.kind == .file }?.answer(.cancel)
     }
 }

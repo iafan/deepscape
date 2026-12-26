@@ -41,7 +41,10 @@ final class SurfaceControlStore: ObservableObject {
             let others = controlling.subtracting([session])
             return others.isEmpty ? nil : others
         }
-        for surfaceID in controlled where !isControlled(surfaceID) { applyTimerSpeed(to: surfaceID) }
+        for surfaceID in controlled where !isControlled(surfaceID) {
+            applyTimerSpeed(to: surfaceID)
+            SurfaceRegistry.shared.coordinator(for: surfaceID)?.cancelHeldFilePicker()
+        }
     }
 
     /// Matches the timers of a surface's page, if it has one, to whether it's controlled. A page

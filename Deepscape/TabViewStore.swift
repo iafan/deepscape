@@ -488,6 +488,11 @@ class TabViewStore {
             self?.buildPopup(fromSurface: surfaceID, injectScripts: injectScripts,
                              configuration: config, features: features)
         }
+        // A file picker a program opened is its own to answer, like the tabs it opens stay behind.
+        coordinator.holdsFilePicker = {
+            guard let host = SurfaceRegistry.shared.hostController(forSurface: surfaceID) else { return false }
+            return SurfaceRegistry.shared.opensBehind(surfaceID, in: host)
+        }
         // window.close(): dismiss the tab/window (e.g. an OAuth popup closing itself).
         coordinator.onClose = {
             SurfaceRegistry.shared.closePopup(surfaceID: surfaceID)

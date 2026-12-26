@@ -49,6 +49,7 @@ extension WebView.Coordinator {
     /// The page committed: nothing is left to retry, and `committedURL` is where reload goes.
     func noteLoadCommitted() {
         committedLoads += 1
+        cancelHeldFilePicker()
         uncommittedLoad = nil
         clearStall()
     }
