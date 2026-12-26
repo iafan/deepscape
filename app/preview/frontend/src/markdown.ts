@@ -71,6 +71,15 @@ function resolveImages(fragment: DocumentFragment, dir: string): void {
   }
 }
 
+// Carries an image's `height` attribute over to `max-height`: the stylesheet's `height: auto`,
+// which keeps the proportions of an image narrowed to fit the pane, overrides the attribute.
+function applyImageHeights(fragment: DocumentFragment): void {
+  for (const img of fragment.querySelectorAll<HTMLImageElement>('img[height]')) {
+    const height = /^\s*(\d+(?:\.\d+)?)\s*(?:px)?\s*$/i.exec(img.getAttribute('height')!)
+    if (height) img.style.maxHeight = `${height[1]}px`
+  }
+}
+
 // Renders the file's source into `content`.
 export async function renderMarkdown(content: HTMLElement): Promise<void> {
   const response = await fetch('raw', { cache: 'no-store' })
@@ -82,6 +91,7 @@ export async function renderMarkdown(content: HTMLElement): Promise<void> {
   const template = document.createElement('template')
   template.innerHTML = marked.parse(markdown) as string
   resolveImages(template.content, content.dataset.dir ?? '')
+  applyImageHeights(template.content)
   content.replaceChildren(template.content)
   renderFrontmatterBlocks()
   await renderMermaidDiagrams()
