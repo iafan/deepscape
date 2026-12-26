@@ -139,11 +139,10 @@ struct URLBarView: View {
                     RoundedRectangle(cornerRadius: 8)
                         .fill(theme.fg.opacity(0.06))
                 )
-                // Carve the field out of the window-drag band only while it's focused (matching
-                // its rounded pill): the first click still reaches it through the strip's
-                // click-through to focus it, and once focused, text selection / cursor placement
-                // interact natively instead of being read as a window drag.
-                .titleBarInteractive(cornerRadius: 8, active: isFocused)
+                // Until it's focused the field doubles as a window-drag handle: a click focuses
+                // it, a drag moves the window. Focused, it's carved out of the drag band so text
+                // selection, cursor placement and the text context menu work natively.
+                .titleBarInteractive(cornerRadius: 8, dragsWindow: !isFocused, hasContextMenu: true)
                 .focused($isFocused)
                 // Claim focus in the active pane on a blank tab, or when the field held focus as
                 // its bar was torn down (more robust than onAppear in the mixed SwiftUI/AppKit
@@ -261,6 +260,7 @@ struct URLBarView: View {
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
+        .titleBarInteractive(cornerRadius: 0, active: enabled)
     }
 }
 

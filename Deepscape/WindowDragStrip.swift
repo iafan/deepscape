@@ -15,12 +15,18 @@ class WindowDragView: NSView {
 
     /// Interactive regions under the band, in the shared "windowContent" SwiftUI space (y-down,
     /// origin at the band's top-left — the same space `bounds` maps to after the flip below).
-    /// Where the pointer lands in one, `hitTest` returns nil for *every* event type, so the
-    /// strip is physically transparent there and the control beneath receives hover and clicks.
+    /// Where the pointer lands in one, `hitTest` returns nil, so the strip is physically
+    /// transparent there and the control beneath receives hover and clicks. Right-clicks are the
+    /// exception: they pass only to a control with its own menu (`hasContextMenu`).
     /// Updated from SwiftUI as the layout changes.
     var holes: [DragStripCutout] = [] {
         didSet { reevaluateHover() }
     }
+
+    /// Regions (same space as `holes`) that drag the window like the rest of the band, but whose
+    /// clicks go to the control beneath the moment the button lifts. The double-click wait
+    /// doesn't apply there, so a double-click is the control's too.
+    var instantClickRegions: [DragStripCutout] = []
 
     /// Reports how close the pointer is to the window's top edge while over the *draggable*
     /// part of the band (inside the band, outside every hole): 1 at the very top edge, ramping
@@ -69,19 +75,21 @@ class WindowDragView: NSView {
     // to clicks (so the tab selects / shows its menu) but to hover too (so the tab and its X
     // light up). A tracking area / .contentShape can't do this: SwiftUI routes the
     // representable's pointer events through this AppKit hitTest, which is frontmost across
-    // the whole band. So punch the tab pills out here for *every* event type: over a hole we
+    // the whole band. So punch the tab pills out here for hover and clicks alike: over a hole we
     // return nil and the tab beneath receives the event; empty parts still return self, so
     // dragging, double-click zoom, and the window menu keep working. The holes are the same
     // scroll-aware cutouts the overlay draws, so a click over a scrolled-away (clipped) tab
     // correctly stays with the strip — no separate, clip-unaware tab lookup is needed.
+    // A right-click over a hole whose control has no menu of its own (a nav button, a divider)
+    // stays with the strip, which opens the window menu.
     override func hitTest(_ point: NSPoint) -> NSView? {
         let normal = super.hitTest(point)
         guard normal === self else { return normal }
         if isReposted(NSApp.currentEvent) { return nil }
-        // This view's SwiftUI-space point (y-down, origin at the band's top-left).
-        let local = convert(point, from: superview)
-        let sp = CGPoint(x: local.x, y: bounds.height - local.y)
-        return isInHole(sp) ? nil : normal
+        let sp = swiftUIPoint(convert(point, from: superview))
+        let isRightClick = NSApp.currentEvent?.type == .rightMouseDown
+        let passesThrough = holes.contains { (!isRightClick || $0.hasContextMenu) && $0.contains(sp) }
+        return passesThrough ? nil : normal
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -92,9 +100,10 @@ class WindowDragView: NSView {
             sessionLog("WindowDragView: dropped a forwarded press that landed back on the strip")
             return
         }
+        let clicksInstantly = isInInstantClickRegion(swiftUIPoint(convert(event.locationInWindow, from: nil)))
         // Double-click expands the window to fill the screen and collapses it
         // back to the remembered frame, matching macOS title-bar behavior.
-        if event.clickCount == 2 {
+        if event.clickCount == 2, !clicksInstantly {
             toggleExpansion()
             return
         }
@@ -102,7 +111,7 @@ class WindowDragView: NSView {
 
         // Distinguish a click from a drag on the active band: a press that lifts in place is
         // forwarded as a click to the layer beneath, while a press that moves drags the window.
-        trackDragOrClick(from: event, in: window)
+        trackDragOrClick(from: event, in: window, clicksInstantly: clicksInstantly)
     }
 
     /// Track the mouse from the initial press: if it moves past `DRAG_CLICK_THRESHOLD` treat
@@ -116,7 +125,10 @@ class WindowDragView: NSView {
     /// and screen-edge behavior. `performWindowDragWithEvent` transfers tracking to the window
     /// server and returns immediately (it does *not* block until mouse-up), so the drag's end is
     /// detected out of band via a `.leftMouseUp` monitor — see `beginSystemDrag`.
-    private func trackDragOrClick(from mouseDown: NSEvent, in window: NSWindow) {
+    ///
+    /// `clicksInstantly` forwards a click right at the release, without watching for a
+    /// double-click (see `instantClickRegions`).
+    private func trackDragOrClick(from mouseDown: NSEvent, in window: NSWindow, clicksInstantly: Bool) {
         // Measure the click-vs-drag threshold against the live global cursor (`NSEvent.mouseLocation`),
         // NOT the drag event's `locationInWindow`. During some drags WebKit/the window server leaves
         // the event's window-relative location frozen while the pointer actually moves — the cursor
@@ -146,6 +158,10 @@ class WindowDragView: NSView {
                 // Released within the threshold: a click. Consume the up.
                 let up = NSApp.nextEvent(matching: [.leftMouseUp], until: .distantFuture,
                                          inMode: .eventTracking, dequeue: true) ?? peek
+                if clicksInstantly {
+                    forwardClickThrough(down: mouseDown, up: up)
+                    return
+                }
                 // It may be the first half of a double-click (expand/collapse the window), which has
                 // to be decided before forwarding: a forwarded first click would already have
                 // reached the view beneath. So peek up to the double-click interval for a second
@@ -340,16 +356,27 @@ class WindowDragView: NSView {
     override func mouseMoved(with event: NSEvent) { updateHover(at: event.locationInWindow) }
     override func mouseExited(with event: NSEvent) { setProximity(0) }
 
+    /// A point in this view's AppKit (y-up) coordinates, flipped into the SwiftUI space (y-down,
+    /// origin at the band's top-left) the cutouts are published in.
+    private func swiftUIPoint(_ local: NSPoint) -> CGPoint {
+        CGPoint(x: local.x, y: bounds.height - local.y)
+    }
+
     /// Whether `sp` (this view's SwiftUI space) falls inside any punched-out cutout.
     private func isInHole(_ sp: CGPoint) -> Bool {
-        holes.contains { roundedRectContains($0.rect, $0.cornerRadius, sp) }
+        holes.contains { $0.contains(sp) }
+    }
+
+    /// Whether `sp` (this view's SwiftUI space) falls inside a draggable region with instant clicks.
+    private func isInInstantClickRegion(_ sp: CGPoint) -> Bool {
+        instantClickRegions.contains { $0.contains(sp) }
     }
 
     private func updateHover(at windowPoint: NSPoint) {
         let local = convert(windowPoint, from: nil)
         guard bounds.contains(local), bounds.height > 0 else { setProximity(0); return }
         // Top-origin y within the band: 0 at the top edge, `bounds.height` at the bottom.
-        let sp = CGPoint(x: local.x, y: bounds.height - local.y)
+        let sp = swiftUIPoint(local)
         guard !isInHole(sp) else { setProximity(0); return }
         setProximity(max(0, min(1, 1 - sp.y / bounds.height)))
     }
@@ -372,6 +399,8 @@ struct WindowDragStrip: NSViewRepresentable {
     var menu: NSMenu?
     /// Regions to punch out of the strip (band coordinate space) — see `WindowDragView.holes`.
     var holes: [DragStripCutout] = []
+    /// Draggable regions with instant clicks — see `WindowDragView.instantClickRegions`.
+    var instantClickRegions: [DragStripCutout] = []
     /// Reports the pointer's proximity to the top edge over the draggable region (band minus
     /// holes) back to SwiftUI: 1 at the edge, 0 at the band bottom / over a hole / off-band.
     var onProximityChanged: ((CGFloat) -> Void)?
@@ -381,6 +410,7 @@ struct WindowDragStrip: NSViewRepresentable {
         view.contextMenu = menu
         view.onProximityChanged = onProximityChanged
         view.holes = holes
+        view.instantClickRegions = instantClickRegions
         return view
     }
 
@@ -388,6 +418,7 @@ struct WindowDragStrip: NSViewRepresentable {
         nsView.contextMenu = menu
         nsView.onProximityChanged = onProximityChanged
         nsView.holes = holes
+        nsView.instantClickRegions = instantClickRegions
     }
 }
 
@@ -415,8 +446,8 @@ struct HolePunchedBand: Shape {
     static let fillStyle = FillStyle(eoFill: true)
 }
 
-// `roundedRectContains` and the `DragStripCutout` geometry helpers (`effectiveRadius`,
-// `addPath`) live in `DragStripCutout.swift`, shared by this band and the tab-drag overlay.
+// The `DragStripCutout` geometry helpers (`effectiveRadius`, `addPath`, `contains`) live in
+// `DragStripCutout.swift`, shared by this band and the tab-drag overlay.
 
 /// How far (points) the pointer may move between press and release before the gesture counts
 /// as a drag rather than a click.
@@ -434,6 +465,8 @@ struct WindowDragStripBar: View {
     var menu: NSMenu?
     /// Interactive regions under the band, punched out of the drag region.
     var holes: [DragStripCutout] = []
+    /// Regions that stay draggable but pass a click on without the double-click wait.
+    var instantClickRegions: [DragStripCutout] = []
     /// Pointer proximity to the top edge (1 at the edge, 0 at the band bottom / over a hole /
     /// off-band), reported by `WindowDragView`. Drives the highlight's opacity.
     @State private var proximity: CGFloat = 0
@@ -460,7 +493,8 @@ struct WindowDragStripBar: View {
         // full-band hover region that occludes the tab's own hover and lights the strip over
         // holes. Instead WindowDragView reports proximity (hole-aware) and its `hitTest` makes
         // the strip transparent over holes, so the tab beneath gets hover + clicks naturally.
-        WindowDragStrip(menu: menu, holes: holes, onProximityChanged: { proximity = $0 })
+        WindowDragStrip(menu: menu, holes: holes, instantClickRegions: instantClickRegions,
+                        onProximityChanged: { proximity = $0 })
             .frame(height: Self.bandHeight)
             // When the "Visualize draggable area and drag overlays" debug setting is on, paint
             // the draggable region a semitransparent blue so the pill cutouts are visible (the

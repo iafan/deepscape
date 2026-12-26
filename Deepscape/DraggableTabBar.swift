@@ -227,7 +227,7 @@ private final class TabDragAreaView: NSView, NSDraggingSource {
             // A click on a per-button cutout (a visible close X or a status glyph) falls through
             // to the SwiftUI button beneath, which owns its own feedback and fires its action —
             // the same rounded-rect hole-test the window-drag band uses for its cutouts.
-            if cutouts.contains(where: { roundedRectContains($0.rect, $0.cornerRadius, sp) }) { return nil }
+            if cutouts.contains(where: { $0.contains(sp) }) { return nil }
             return tabFrames.values.contains { $0.contains(sp) } ? self : nil
         case .leftMouseDragged, .leftMouseUp:
             // Drop-target hit-testing during an active drag session — accept the whole strip.

@@ -426,7 +426,8 @@ struct TabBar: View {
                             .preference(
                                 key: DragStripCutoutPreference.self,
                                 value: [DragStripCutout(rect: geo.frame(in: .named("windowContent")),
-                                                        cornerRadius: 0)]
+                                                        cornerRadius: 0,
+                                                        hasContextMenu: true)]
                             )
                     }
                 )
@@ -675,7 +676,10 @@ struct TabBar: View {
         cutouts.compactMap { pill in
             let visible = pill.rect.intersection(viewport)
             guard !visible.isNull, visible.width > 0, visible.height > 0 else { return nil }
-            return DragStripCutout(rect: visible, cornerRadius: min(visible.width, visible.height) / 2)
+            var clipped = pill
+            clipped.rect = visible
+            clipped.cornerRadius = min(visible.width, visible.height) / 2
+            return clipped
         }
     }
 

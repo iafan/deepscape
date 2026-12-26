@@ -36,18 +36,29 @@ extension View {
     /// passes half its shorter side; a rounded field passes its radius; a square button ~0).
     /// A control far from the top edge still publishes — the overlay simply clips it away.
     ///
-    /// `active` gates the cutout: when false no hole is carved, so the band there stays a drag
-    /// handle (and a click is forwarded beneath via the strip's click-through). Use it for a
-    /// control that should only claim the band under a condition — e.g. the URL field carving
-    /// out only while focused, so the first click still reaches it to focus, and text
-    /// selection/cursor placement then interact natively.
-    func titleBarInteractive(cornerRadius: CGFloat, active: Bool = true) -> some View {
+    /// `active` gates the declaration: when false the band there is plain drag handle, as over
+    /// empty background. Use it for a control with nothing to click at the moment (a disabled
+    /// button).
+    ///
+    /// `dragsWindow` keeps the region draggable instead of carving a hole: a press that moves
+    /// drags the window, and a click reaches the control as soon as the button lifts. A
+    /// double-click there belongs to the control rather than expanding the window. Use it for a
+    /// control that only needs clicks, not hover or drags of its own — e.g. the URL field until
+    /// it's focused.
+    ///
+    /// `hasContextMenu` sends right-clicks to the control too. Without it they open the window
+    /// menu, as over the rest of the band.
+    func titleBarInteractive(cornerRadius: CGFloat, active: Bool = true,
+                             dragsWindow: Bool = false,
+                             hasContextMenu: Bool = false) -> some View {
         background(
             GeometryReader { geo in
                 Color.clear.preference(
                     key: DragStripCutoutPreference.self,
                     value: active ? [DragStripCutout(rect: geo.frame(in: .named("windowContent")),
-                                                     cornerRadius: cornerRadius)]
+                                                     cornerRadius: cornerRadius,
+                                                     dragsWindow: dragsWindow,
+                                                     hasContextMenu: hasContextMenu)]
                                   : []
                 )
             }
@@ -61,13 +72,16 @@ private struct WindowDragStripModifier: ViewModifier {
     var menu: NSMenu?
 
     /// Published cutouts (in "windowContent" space) from every control that opted in via
-    /// `.titleBarInteractive`. `holes` keeps the ones that reach the drag band.
+    /// `.titleBarInteractive`. `reachingBand` keeps the ones that reach the drag band.
     @State private var cutouts: [DragStripCutout] = []
 
     func body(content: Content) -> some View {
         content
             .overlay(alignment: .top) {
-                WindowDragStripBar(menu: menu, holes: holes)
+                let regions = reachingBand
+                WindowDragStripBar(menu: menu,
+                                   holes: regions.filter { !$0.dragsWindow },
+                                   instantClickRegions: regions.filter(\.dragsWindow))
             }
             // The shared space the controls publish their cutouts in and the drag overlay lives
             // in, so a cutout maps straight onto the overlay's holes.
@@ -75,10 +89,10 @@ private struct WindowDragStripModifier: ViewModifier {
             .onPreferenceChange(DragStripCutoutPreference.self) { cutouts = $0 }
     }
 
-    /// The overlay's holes: every published cutout that reaches the drag band (the window's top
-    /// `bandHeight` strip). Cutouts from controls in lower panes sit below the band and drop out
-    /// here; scroll-clipping is already applied by each tab strip.
-    private var holes: [DragStripCutout] {
+    /// The overlay's interactive regions: every published cutout that reaches the drag band (the
+    /// window's top `bandHeight` strip). Cutouts from controls in lower panes sit below the band
+    /// and drop out here; scroll-clipping is already applied by each tab strip.
+    private var reachingBand: [DragStripCutout] {
         let band = WindowDragStripBar.bandHeight
         return cutouts.filter { $0.rect.width > 0 && $0.rect.height > 0 && $0.rect.minY < band && $0.rect.maxY > 0 }
     }

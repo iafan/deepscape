@@ -12,21 +12,29 @@
 
 import SwiftUI
 
-/// One interactive region carved out of the window-drag band: its rect (in the shared
-/// "windowContent" space) and the corner radius of its shape, so the cutout matches the
-/// control it exposes — a capsule tab (radius = half its shorter side), a rounded address
-/// field, or a near-square nav button. Hit-testing and the drawn cutout share this radius.
+/// One interactive region within the window-drag band: its rect (in the shared "windowContent"
+/// space) and the corner radius of its shape, so the cutout matches the control it exposes — a
+/// capsule tab (radius = half its shorter side), a rounded address field, or a near-square nav
+/// button. Hit-testing and the drawn cutout share this radius.
 /// Any control that can surface under the window's top edge declares one via
 /// `.titleBarInteractive(cornerRadius:)`; the strip knows nothing about who published it.
 struct DragStripCutout: Equatable {
     var rect: CGRect
     var cornerRadius: CGFloat
+    /// The region stays part of the drag band — a press that moves drags the window — but a
+    /// click in it is forwarded to the control as soon as the button lifts, without waiting out
+    /// a possible double-click. False for a region punched out of the band entirely.
+    var dragsWindow = false
+    /// The control has a context menu of its own, so right-clicks go to it. Elsewhere the strip
+    /// keeps them for the window menu, even over a region punched out for other events.
+    var hasContextMenu = false
 }
 
 /// Interactive-region cutouts published by controls under the window's top edge (via
 /// `.titleBarInteractive`), aggregated across the whole window in the shared "windowContent"
 /// space. The drag overlay punches each one out of its band so hover and clicks reach the
-/// control; cutouts away from the top band are clipped away by the overlay.
+/// control, or only speeds up its clicks (`DragStripCutout.dragsWindow`); cutouts away from the
+/// top band are clipped away by the overlay.
 struct DragStripCutoutPreference: PreferenceKey {
     static var defaultValue: [DragStripCutout] = []
     static func reduce(value: inout [DragStripCutout], nextValue: () -> [DragStripCutout]) {
@@ -52,18 +60,17 @@ extension DragStripCutout {
         let r = effectiveRadius
         path.addRoundedRect(in: rect, cornerSize: CGSize(width: r, height: r))
     }
-}
 
-/// Whether `point` lies inside the rounded rectangle `rect` with corner radius `radius`
-/// (clamped to half the shorter side — so a large radius yields a capsule / horizontal pill).
-/// Shared by the drag views' hit-testing and mirrors what the cutout shapes draw, so the
-/// transparent region and the visible cutout coincide.
-func roundedRectContains(_ rect: CGRect, _ radius: CGFloat, _ point: CGPoint) -> Bool {
-    guard rect.width > 0, rect.height > 0, rect.contains(point) else { return false }
-    let r = min(radius, min(rect.width, rect.height) / 2)
-    // Nearest point on the rect inset by r (the rounded rect's straight core); within r of it ⇒ in.
-    let cx = min(max(point.x, rect.minX + r), rect.maxX - r)
-    let cy = min(max(point.y, rect.minY + r), rect.maxY - r)
-    let dx = point.x - cx, dy = point.y - cy
-    return dx * dx + dy * dy <= r * r
+    /// Whether `point` lies inside the cutout's rounded rect. Shared by the drag views'
+    /// hit-testing and mirrors what `addPath` draws, so the transparent region and the visible
+    /// cutout coincide.
+    func contains(_ point: CGPoint) -> Bool {
+        guard rect.width > 0, rect.height > 0, rect.contains(point) else { return false }
+        let r = effectiveRadius
+        // Nearest point on the rect inset by r (the rounded rect's straight core); within r of it ⇒ in.
+        let cx = min(max(point.x, rect.minX + r), rect.maxX - r)
+        let cy = min(max(point.y, rect.minY + r), rect.maxY - r)
+        let dx = point.x - cx, dy = point.y - cy
+        return dx * dx + dy * dy <= r * r
+    }
 }
