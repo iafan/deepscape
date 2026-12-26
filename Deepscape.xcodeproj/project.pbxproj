@@ -62,6 +62,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				AboutWindow.swift,
+				AppGlyph.swift,
 				AppProperty.swift,
 				AppPropertyFields.swift,
 				AppSearchField.swift,

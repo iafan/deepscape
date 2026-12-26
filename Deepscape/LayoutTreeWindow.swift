@@ -19,9 +19,15 @@ import SwiftUI
 /// (group / split / surface / tab), so a rebuild diffs cleanly and keeps the outline's
 /// expansion state across updates.
 struct LayoutTreeNode: Identifiable {
+    enum Icon {
+        case symbol(String)
+        /// `AppGlyph`, which is a drawing of its own rather than an SF Symbol.
+        case app
+    }
+
     let id: String
     let label: String
-    let systemImage: String
+    let icon: Icon
     let detail: String?
     /// Optional SF Symbol shown right after the label (e.g. a group's hidden-toolbar mark).
     var badge: String? = nil
@@ -85,7 +91,7 @@ final class LayoutTreeModel: ObservableObject {
             LayoutTreeNode(
                 id: ObjectIdentifier(controller).debugDescription,
                 label: controller.window?.title ?? "Window",
-                systemImage: "macwindow",
+                icon: .symbol("macwindow"),
                 detail: nil,
                 accented: controller === focusController,
                 children: [Self.node(controller.rootPane, in: controller, focusedTabID: focusedTabID)],
@@ -107,7 +113,7 @@ final class LayoutTreeModel: ObservableObject {
             return LayoutTreeNode(
                 id: surface.id.uuidString,
                 label: appName(surface.app),
-                systemImage: icon(surface.app),
+                icon: icon(surface.app),
                 detail: surface.browserURL?.absoluteString,
                 accented: false,
                 children: []
@@ -118,7 +124,7 @@ final class LayoutTreeModel: ObservableObject {
             return LayoutTreeNode(
                 id: split.id.uuidString,
                 label: "Split · \(vertical ? "Vertical" : "Horizontal")",
-                systemImage: vertical ? "rectangle.split.1x2" : "rectangle.split.2x1",
+                icon: .symbol(vertical ? "rectangle.split.1x2" : "rectangle.split.2x1"),
                 detail: "\(split.children.count) panes",
                 accented: false,
                 children: split.children.map { node($0, in: controller, focusedTabID: focusedTabID) }
@@ -129,7 +135,7 @@ final class LayoutTreeModel: ObservableObject {
             return LayoutTreeNode(
                 id: group.id.uuidString,
                 label: "Group",
-                systemImage: "rectangle.stack",
+                icon: .symbol("rectangle.stack"),
                 detail: "\(count) tab\(count == 1 ? "" : "s")",
                 badge: group.toolbarHidden ? "eye.slash" : nil,
                 accented: false,
@@ -162,7 +168,7 @@ final class LayoutTreeModel: ObservableObject {
         return LayoutTreeNode(
             id: tab.id.uuidString,
             label: tab.title,
-            systemImage: "capsule",
+            icon: .symbol("capsule"),
             detail: focused ? "focused" : nil,
             accented: focused,
             children: children,
@@ -184,13 +190,13 @@ final class LayoutTreeModel: ObservableObject {
         controller.revealGroup(group, selectTab: selectTab)
     }
 
-    private static func icon(_ app: TabApp) -> String {
+    private static func icon(_ app: TabApp) -> LayoutTreeNode.Icon {
         switch app {
-        case .new: return "plus.square"
-        case .browser: return "globe"
-        case .terminal: return "terminal"
-        case .plugin: return "puzzlepiece.extension"
-        case .detachedPlaceholder: return "rectangle.on.rectangle.slash"
+        case .new: return .symbol("plus.square")
+        case .browser: return .symbol("globe")
+        case .terminal: return .symbol("terminal")
+        case .plugin: return .app
+        case .detachedPlaceholder: return .symbol("rectangle.on.rectangle.slash")
         }
     }
 
@@ -271,9 +277,16 @@ private struct LayoutTreeRow: View {
         }
     }
 
+    @ViewBuilder private var icon: some View {
+        switch node.icon {
+        case .symbol(let name): Image(systemName: name)
+        case .app: AppGlyph(size: 13)
+        }
+    }
+
     private var rowContent: some View {
         HStack(spacing: 6) {
-            Image(systemName: node.systemImage)
+            icon
                 .foregroundStyle(node.accented ? accent : secondary)
                 .frame(width: 18)
             Text(node.label)

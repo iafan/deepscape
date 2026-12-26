@@ -32,8 +32,7 @@ struct AppSuggestionsView: View {
             SuggestionsList(items: apps.map(Item.init), selectedIndex: selectedIndex, fg: fg, bg: bg,
                             scrolling: (rowHeight: 28, visibleRows: 8),
                             onHover: onHover, onSelect: { onSelect($0.id) }) { app in
-                Image(systemName: "puzzlepiece")
-                    .font(.system(size: 11))
+                AppGlyph(size: 12)
                     .foregroundStyle(fg.opacity(0.4))
                     .frame(width: 16)
                 Text(app.id)

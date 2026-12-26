@@ -67,8 +67,7 @@ struct TabTypeSelectorPane: View {
                     .font(.system(size: 36, weight: .light))
             }
             button(label: "App", shortcut: "A", action: { appSearch.open() }) {
-                Image(systemName: "puzzlepiece")
-                    .font(.system(size: 36, weight: .light))
+                AppGlyph(size: 36, weight: .light)
             }
         }
     }
