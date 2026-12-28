@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Edit Theme</title>
+<link rel="stylesheet" href="deepscape://theme.css">
+<link rel="stylesheet" href="deepscape://default.css">
+<link rel="stylesheet" href="editor.css">
+<script src="deepscape://ui/ui.js"></script>
+<script src="deepscape://ui/settings.js"></script>
+<script src="preset-options.js"></script>
+</head>
+<body>
+
+<main id="sidebar">
+  <header>
+    <div id="modes" role="tablist">
+      <button type="button" role="tab" data-kind="colors">Theme</button>
+      <button type="button" role="tab" data-kind="typography">Typography</button>
+    </div>
+    <ds-picker id="preset" stepper></ds-picker>
+    <dl id="meta" hidden></dl>
+    <div class="actions">
+      <ds-button id="save">Save</ds-button>
+      <ds-button id="save-as">Save As…</ds-button>
+    </div>
+    <div class="actions" id="select"></div>
+    <ds-save-state id="state" role="status"></ds-save-state>
+  </header>
+  <div id="colors" class="form"></div>
+  <div id="typography" class="form" hidden></div>
+</main>
+
+<iframe id="preview" title="Preview" src="deepscape://theme-preview/?editor"></iframe>
+
+<div id="menu" role="menu" hidden></div>
+
+<dialog id="unsaved">
+  <form method="dialog">
+    <p></p>
+    <div class="actions">
+      <button value="cancel">Cancel</button>
+      <button value="discard">Discard</button>
+      <button value="save" autofocus>Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="save-as-dialog">
+  <form>
+    <label>Name <input type="text" id="save-as-name" autocomplete="off" spellcheck="false" maxlength="80"></label>
+    <p id="save-as-message" role="alert"></p>
+    <div class="actions">
+      <button type="button" id="save-as-cancel">Cancel</button>
+      <button type="submit" id="save-as-confirm">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module" src="editor.js"></script>
+</body>
+</html>

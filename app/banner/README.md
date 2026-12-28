@@ -15,7 +15,7 @@ The page (`web/`) is embedded into the binary, so rebuild after changing it. `di
 | Key          | Values | Description |
 |--------------|--------|-------------|
 | `text`       | string | The text shown. |
-| `font`       | `accent`, `regular` (default), `mono` | A theme font, following Settings → Typography. |
+| `font`       | `accent`, `regular` (default), `mono` | A theme font, following Settings → Theme → Typography. |
 | `size`       | number (default `48`) | Font size in points. |
 | `xOffset`    | number (default `0`) | Points to shift the text right from the corner; negative shifts it left. |
 | `yOffset`    | number (default `0`) | Points to shift the text up from the corner; negative shifts it down. |

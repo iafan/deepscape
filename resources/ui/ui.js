@@ -172,7 +172,7 @@ _styles.textContent = `
     color: var(--deepscape-fg);
     border-color: color-mix(in srgb, var(--deepscape-bg) 55%, var(--deepscape-fg));
   }
-  ds-row:not([modified]) .default { display: none; }
+  ds-row:not([modified]) .default, ds-row .default[hidden] { display: none; }
   /* A meta line holding only the hidden default would still take the info column's gap. */
   ds-row:not([modified]) .meta:not(:has(.key)) { display: none; }
   ds-row .default .swatch {
@@ -186,6 +186,15 @@ _styles.textContent = `
   }
   ds-row .key { font-family: var(--deepscape-font-mono); font-size: 10px; color: var(--deepscape-text-secondary); opacity: 0.6; }
   ds-row > .control { flex-shrink: 0; }
+  /* Points out the row a page scrolled to. The shadow reaches past the row's edges without
+     moving its content. */
+  ds-row.flash { border-radius: 4px; animation: ds-row-flash 1.6s ease-out; }
+  @keyframes ds-row-flash {
+    from, 40% {
+      background: color-mix(in srgb, var(--deepscape-selection-bg) 25%, transparent);
+      box-shadow: 0 0 0 6px color-mix(in srgb, var(--deepscape-selection-bg) 25%, transparent);
+    }
+  }
 
   /* ds-toggle */
   ds-toggle input {
@@ -287,8 +296,30 @@ _styles.textContent = `
     font-size: 12px;
     outline: none;
     cursor: pointer;
+    max-width: 280px;
+    text-overflow: ellipsis;
   }
   ds-picker select:focus { border-color: color-mix(in srgb, var(--deepscape-bg) 50%, var(--deepscape-fg)); }
+
+  /* With the stepper attribute, the ← and → buttons continue the select's frame. */
+  ds-picker[stepper] { display: inline-flex; }
+  ds-picker[stepper] select { flex: 1; min-width: 0; border-radius: 4px 0 0 4px; }
+  ds-picker .step {
+    box-sizing: border-box;
+    width: 28px;
+    height: 26px;
+    margin-left: -1px;
+    padding: 0;
+    border: 1px solid color-mix(in srgb, var(--deepscape-bg) 80%, var(--deepscape-fg));
+    background: color-mix(in srgb, var(--deepscape-bg) 95%, var(--deepscape-fg));
+    color: var(--deepscape-fg);
+    font-family: var(--deepscape-font-regular);
+    font-size: 12px;
+  }
+  ds-picker .step:last-child { border-radius: 0 4px 4px 0; }
+  ds-picker .step:not([aria-disabled="true"]):hover { background: color-mix(in srgb, var(--deepscape-bg) 88%, var(--deepscape-fg)); }
+  ds-picker .step[aria-disabled="true"] { color: color-mix(in srgb, var(--deepscape-bg) 65%, var(--deepscape-fg)); }
+  ds-picker[stepper]:focus-within :is(select, .step) { border-color: color-mix(in srgb, var(--deepscape-bg) 50%, var(--deepscape-fg)); }
 
   /* ds-color */
   ds-color { display: flex; align-items: center; gap: 6px; }
@@ -395,6 +426,9 @@ _styles.textContent = `
     font-size: 12px;
   }
   ds-button button:hover { background: color-mix(in srgb, var(--deepscape-bg) 88%, var(--deepscape-fg)); }
+  /* On the element as well as its button, so a click can't reach the element's listeners. */
+  ds-button[disabled] { pointer-events: none; }
+  ds-button button:disabled { opacity: 0.45; }
   ds-button button:focus-visible { outline: 1px solid color-mix(in srgb, var(--deepscape-bg) 50%, var(--deepscape-fg)); outline-offset: 1px; }
   ds-button[variant="quiet"] button { border-color: transparent; background: none; color: var(--deepscape-text-secondary); }
   ds-button[variant="quiet"] button:hover { color: var(--deepscape-fg); }
@@ -598,7 +632,8 @@ const _DROP_TAGS = new Set(['script', 'style', 'template', 'iframe', 'object', '
 
 // Parses `html` into a DocumentFragment holding only the safe subset above. DOMParser builds
 // an inert document, so nothing in the input runs or loads while it's inspected. Links keep
-// only http(s)/mailto hrefs and open in a new tab, so following one never replaces Settings.
+// only http(s)/mailto hrefs and open in a new tab, so following one never replaces Settings;
+// the theme editor is the one built-in page that can be linked.
 function dsSafeHTML(html) {
   const source = new DOMParser().parseFromString(String(html), 'text/html').body;
   const out = document.createDocumentFragment();
@@ -615,7 +650,10 @@ function dsSafeHTML(html) {
       const el = document.createElement(tag);
       if (tag === 'a') {
         const href = (node.getAttribute('href') || '').trim();
-        if (/^(https?|mailto):/i.test(href)) {
+        if (href === 'deepscape://theme-editor') {
+          // The page shows it through the bridge, which brings an open copy forward.
+          el.setAttribute('href', href);
+        } else if (/^(https?|mailto):/i.test(href)) {
           el.setAttribute('href', href);
           el.setAttribute('target', '_blank');
           el.setAttribute('rel', 'noopener noreferrer');
@@ -655,6 +693,9 @@ class DsSearch extends HTMLElement {
     // first responder yet, WebKit keeps the focused element and shows the caret once it is.
     if (this.hasAttribute('autofocus')) this._input.focus();
   }
+
+  // Empties the field without reporting a search.
+  clear() { this._input.value = ''; }
 }
 customElements.define('ds-search', DsSearch);
 
@@ -697,6 +738,28 @@ class DsRow extends HTMLElement {
     this._notice.hidden = !html;
   }
 
+  // The value the row resets to, as a node (or null for none), replaceable at any time.
+  get defaultContent() { return this._defaultContent ?? null; }
+  set defaultContent(node) {
+    this._defaultContent = node;
+    this._renderDefault();
+  }
+
+  _renderDefault() {
+    if (!this._default) return;
+    this._default.replaceChildren(
+      `${this.getAttribute('default-label') || 'Default'}: `, this._defaultContent ?? '');
+    this._default.hidden = !this._defaultContent;
+  }
+
+  // Highlights the row briefly.
+  flash() {
+    this.classList.remove('flash');
+    void this.offsetWidth; // restarts the animation when it's already running
+    this.classList.add('flash');
+    this.addEventListener('animationend', () => this.classList.remove('flash'), { once: true });
+  }
+
   connectedCallback() {
     if (this._notice) return;
     const children = [...this.childNodes];
@@ -726,27 +789,23 @@ class DsRow extends HTMLElement {
       // untouched setting stays uncluttered. `defaultContent` is a node, not an attribute,
       // since a color default carries a styled swatch that dsSafeHTML would strip (see
       // `_dsDefaultContent` in settings.js).
-      if (keyText || this.defaultContent) {
-        const meta = document.createElement('div');
-        meta.className = 'meta';
-        if (keyText) {
-          const key = document.createElement('span');
-          key.className = 'key';
-          key.textContent = keyText;
-          meta.appendChild(key);
-        }
-        if (this.defaultContent) {
-          // A click asks the owner to restore the default (`dsRenderSettings` handles it).
-          const def = document.createElement('button');
-          def.type = 'button';
-          def.className = 'default';
-          def.title = 'Reset to default';
-          def.append('Default: ', this.defaultContent);
-          def.addEventListener('click', () => this.dispatchEvent(new CustomEvent('reset')));
-          meta.appendChild(def);
-        }
-        info.appendChild(meta);
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      if (keyText) {
+        const key = document.createElement('span');
+        key.className = 'key';
+        key.textContent = keyText;
+        meta.appendChild(key);
       }
+      // A click asks the owner to restore the default (`dsRenderSettings` handles it).
+      this._default = document.createElement('button');
+      this._default.type = 'button';
+      this._default.className = 'default';
+      this._default.title = this.getAttribute('default-title') || 'Reset to default';
+      this._default.addEventListener('click', () => this.dispatchEvent(new CustomEvent('reset')));
+      this._renderDefault();
+      meta.appendChild(this._default);
+      info.appendChild(meta);
       this.appendChild(info);
     }
 
@@ -831,19 +890,74 @@ customElements.define('ds-number', DsNumber);
 
 // --- <ds-picker> ---
 
+// An option `{ separator: true }` draws a dividing line between groups of choices.
+//
+// With `stepper`, ← and → buttons and the arrow keys move to the previous or next choice, in
+// place of the native ↑ and ↓, which open the list (Space still does). Each move first dispatches a
+// cancelable `step` with `detail` -1 or 1, for a page that decides itself what comes next.
 class DsPicker extends HTMLElement {
+  static observedAttributes = ['options'];
+
+  attributeChangedCallback(name, old, value) {
+    if (this._select && value !== old) this._renderOptions();
+  }
+
+  _renderOptions() {
+    const options = JSON.parse(this.getAttribute('options') || '[]');
+    this._select.replaceChildren(...options.map((opt) => {
+      if (opt.separator) return document.createElement('hr');
+      const el = document.createElement('option');
+      el.value = opt.value;
+      el.textContent = opt.label;
+      return el;
+    }));
+    this._show();
+  }
+
+  _show() {
+    this._select.value = this.value;
+    this._steps?.forEach((button) => {
+      button.setAttribute('aria-disabled', !this._neighbor(Number(button.dataset.step)));
+    });
+  }
+
+  _neighbor(direction) { return this._select.options[this._select.selectedIndex + direction]; }
+
+  _step(direction) {
+    const event = new CustomEvent('step', { detail: direction, cancelable: true });
+    if (!this._neighbor(direction) || !this.dispatchEvent(event)) return;
+    this.value = this._neighbor(direction).value;
+    this.dispatchEvent(new CustomEvent('change', { detail: this.value }));
+  }
+
+  _addStepper() {
+    this._steps = [[-1, '←', 'Previous'], [1, '→', 'Next']].map(([direction, label, title]) => {
+      // Out of the tab order, since the focused list takes the arrow keys. At an end it's marked
+      // disabled rather than being so: a disabled button swallows the press that keeps focus.
+      const button = dsEl('button', { type: 'button', class: 'step', title, 'aria-label': title, tabindex: -1, 'data-step': direction }, label);
+      button.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        this._select.focus();
+      });
+      button.addEventListener('click', () => this._step(direction));
+      return button;
+    });
+    this.append(...this._steps);
+    this._select.addEventListener('keydown', (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      const direction = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+      if (!direction) return;
+      e.preventDefault();
+      this._step(direction);
+    });
+  }
+
   connectedCallback() {
     if (this._select) return;
     this.innerHTML = `<select></select>`;
     this._select = this.querySelector('select');
-    const options = JSON.parse(this.getAttribute('options') || '[]');
-    for (const opt of options) {
-      const el = document.createElement('option');
-      el.value = opt.value;
-      el.textContent = opt.label;
-      this._select.appendChild(el);
-    }
-    this._select.value = this.value;
+    if (this.hasAttribute('stepper')) this._addStepper();
+    this._renderOptions();
     this._select.addEventListener('change', (e) => {
       e.stopPropagation();
       this.value = this._select.value;
@@ -854,7 +968,7 @@ class DsPicker extends HTMLElement {
   get value() { return this.getAttribute('value') || ''; }
   set value(v) {
     this.setAttribute('value', v ?? '');
-    if (this._select) this._select.value = v ?? '';
+    if (this._select) this._show();
   }
 }
 customElements.define('ds-picker', DsPicker);
@@ -1044,14 +1158,31 @@ customElements.define('ds-slider', DsSlider);
 // --- <ds-button> ---
 
 // A button labeled by its content; `variant="quiet"` drops the fill and border. A click on
-// it reaches listeners on the element.
+// it reaches listeners on the element, except while it's `disabled`.
 class DsButton extends HTMLElement {
+  static observedAttributes = ['disabled'];
+
+  attributeChangedCallback() {
+    if (this._button) this._button.disabled = this.disabled;
+  }
+
+  get disabled() { return this.hasAttribute('disabled'); }
+  set disabled(on) { this.toggleAttribute('disabled', !!on); }
+
   connectedCallback() {
     if (this._button) return;
     this._button = document.createElement('button');
     this._button.type = 'button';
+    this._button.disabled = this.disabled;
     this._button.append(...this.childNodes);
     this.appendChild(this._button);
+    // Written in a page's HTML after this script has loaded, the element connects at its opening
+    // tag, before its label is parsed. The label then lands beside the button, so it's moved in.
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => {
+        this._button.append(...[...this.childNodes].filter((node) => node !== this._button));
+      }, { once: true });
+    }
   }
 }
 customElements.define('ds-button', DsButton);

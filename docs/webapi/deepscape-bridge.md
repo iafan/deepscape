@@ -25,8 +25,9 @@ All methods return a `Promise`.
 
 ### `getSettings()` → `Promise<object>`
 
-Resolves with the full settings dictionary (the contents of
-`~/.deepscape/settings.json`, with defaults filled in).
+Resolves with the full settings dictionary: the contents of `~/.deepscape/settings.json` with
+defaults filled in, and the selected theme presets' values (`colors.bg.light`, `colors.bg.dark`,
+`typography.fontMono`, …).
 
 ```js
 const settings = await window.deepscape.getSettings();
@@ -61,11 +62,29 @@ const path = await window.deepscape.getAutomationSocket();
 ### `setSettingValue(key, value)` → `Promise<any>`
 
 Writes a settings key and resolves with the value that was set. The change is
-persisted to `settings.json` and applied live across the app.
+persisted to `settings.json` and applied live across the app. Colors and typography belong to
+theme presets, so setting one of their keys has no effect.
 
 ```js
 await window.deepscape.setSettingValue('style', 'light');
 ```
+
+### Theme presets
+
+These serve Settings and the theme editor. `kind` is `colors` or `typography`. `values` are keyed
+like `colors.bg` or `typography.fontMono`, with no light or dark suffix.
+
+| Method | Resolves with |
+|---|---|
+| `getThemePresets()` | `{ colors, typography, selected }`: each kind's presets as `[{ id, name, section }]`, and the selected ids by setting key |
+| `loadThemePreset(kind, id)` | `{ id, name, meta, editable, values }`, or `null` if it's missing or unreadable |
+| `saveThemePreset(kind, id, values)` | `{ id }`; rejects for a read-only preset |
+| `saveThemePresetAs(kind, { name, values, sourceID, replacing })` | `{ id }`, or `{ nameTaken: true }` if the file exists and `replacing` isn't set |
+| `renderThemeStylesheet(values)` | `{ css, problems }`: `theme.css` drawn with these values |
+| `openThemeEditor()` | nothing; shows the Edit Theme page |
+
+A preset is selected with `setSettingValue('theme.dark', id)`. When presets or the selection change,
+the page's `window` gets a `deepscape-themes-changed` event.
 
 ### `showColorPicker(color, onChange)` → `Promise<string>`
 

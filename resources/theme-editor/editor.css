@@ -1,0 +1,121 @@
+* { box-sizing: border-box; }
+
+/* Lines and fills are mixed from the theme's two main colors, like the components in ui.js. */
+:root {
+  --line: color-mix(in srgb, var(--deepscape-bg) 80%, var(--deepscape-fg));
+  --fill: color-mix(in srgb, var(--deepscape-bg) 95%, var(--deepscape-fg));
+}
+
+body {
+  display: flex;
+  height: 100vh;
+  margin: 0;
+  overflow: hidden;
+  font: 13px/1.4 var(--deepscape-font-regular);
+}
+
+#sidebar {
+  flex: 0 0 clamp(320px, 38%, 480px);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--line);
+}
+#preview { flex: 1; min-width: 0; height: 100%; border: 0; }
+
+header {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+#modes { display: flex; gap: 4px; padding: 3px; border-radius: 7px; background: var(--fill); }
+#modes button {
+  flex: 1;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--deepscape-text-secondary);
+  font: inherit;
+  font-size: 12px;
+}
+#modes button[aria-selected="true"] { background: var(--deepscape-selection-bg); color: var(--deepscape-selection-fg); }
+
+#preset select { max-width: none; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#state:empty { display: none; }
+
+#meta { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; font-size: 11px; color: var(--deepscape-text-secondary); }
+#meta[hidden] { display: none; }
+#meta dd { margin: 0; color: var(--deepscape-fg); overflow-wrap: anywhere; white-space: pre-line; }
+
+/* The scroll container is the form, so its search field sticks below the header. */
+.form { flex: 1; min-height: 0; overflow-y: auto; padding: 0 20px 24px; }
+.form[hidden] { display: none; }
+.form ds-section-list { padding-top: 12px; }
+.form ds-text input { width: 200px; }
+
+#menu {
+  position: fixed;
+  z-index: 20;
+  min-width: 240px;
+  max-width: 360px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--deepscape-bg);
+  box-shadow: 0 8px 30px rgb(0 0 0 / 0.3);
+}
+#menu[hidden] { display: none; }
+#menu hr { margin: 4px 8px; border: 0; border-top: 1px solid var(--line); }
+#menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--deepscape-fg);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+}
+#menu button:is(:hover, :focus) { background: var(--deepscape-selection-bg); color: var(--deepscape-selection-fg); outline: none; }
+#menu .label { flex: 1; white-space: nowrap; }
+#menu .value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--deepscape-font-mono); font-size: 11px; opacity: 0.8; }
+#menu .swatch { flex-shrink: 0; width: 12px; height: 12px; border-radius: 50%; outline: 1px solid var(--line); }
+
+dialog {
+  width: 340px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--deepscape-bg);
+  color: var(--deepscape-fg);
+}
+dialog::backdrop { background: rgb(0 0 0 / 0.35); }
+dialog p { margin: 0 0 14px; font: inherit; }
+dialog p:empty { display: none; }
+dialog label { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+dialog input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--fill);
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+dialog input:focus { border-color: color-mix(in srgb, var(--deepscape-bg) 50%, var(--deepscape-fg)); }
+dialog .actions { justify-content: flex-end; }
+dialog button { padding: 4px 12px; border: 1px solid var(--line); border-radius: 4px; background: var(--fill); color: inherit; font: inherit; font-size: 12px; }
+dialog button:focus-visible { outline: 1px solid color-mix(in srgb, var(--deepscape-bg) 50%, var(--deepscape-fg)); outline-offset: 1px; }

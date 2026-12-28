@@ -61,7 +61,7 @@ A `time` property holds a time of day as `HH:MM`; the dialog shows it as a time 
 
 An `rgbColor` property holds an opaque color as `#RRGGBB`, and an `rgbaColor` property a color with alpha as `#RRGGBBAA`; the dialog shows a color well, with opacity for `rgbaColor`. An empty value means the app's own default, and **Reset** returns a picked color to it.
 
-A `font` property holds one of the theme's fonts, picked from a list: `accent`, `regular` or `mono`. A page that links `deepscape://theme.css` gets the font's family as `var(--deepscape-font-<value>)`, which follows Settings → Typography. A value that names none of them shows as the property's `default`, or as `regular` when that isn't a theme font either.
+A `font` property holds one of the theme's fonts, picked from a list: `accent`, `regular` or `mono`. A page that links `deepscape://theme.css` gets the font's family as `var(--deepscape-font-<value>)`, which follows Settings → Theme → Typography. A value that names none of them shows as the property's `default`, or as `regular` when that isn't a theme font either.
 
 A value an `enum`'s choices don't include shows as a blank choice and is kept unless another is picked.
 

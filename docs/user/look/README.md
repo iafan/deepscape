@@ -19,7 +19,7 @@ Options come in two kinds:
   resize, move or hide: tab bars, window buttons, the top edge, pane corners and dividers.
 - [Common keyboard shortcuts](keyboard-shortcuts.md) — the everyday shortcuts, and how to remap the
   leader key commands.
-- [Theme support](themes.md) — the light and dark palettes, fonts and typography, and where they
+- [Theme support](themes.md) — choosing and editing themes and typography, and where they
   apply.
 - [Mixed light and dark themes](mixed-light-and-dark.md) — giving a window or a single tab its own
   light or dark style.

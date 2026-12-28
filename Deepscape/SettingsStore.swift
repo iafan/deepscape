@@ -10,6 +10,9 @@ class SettingsStore {
 
     private var dict: [String: Any] = [:]
     private var defaults: [String: Any] = [:]
+    /// The selected theme presets' values, served like settings but never written to
+    /// `settings.json` (see `SettingsStore+Theme`).
+    var theme: [String: Any] = [:]
     /// Each picker's option values, in schema order — what `repairInvalidChoices` checks a
     /// stored value against.
     private var choices: [String: [String]] = [:]
@@ -28,12 +31,13 @@ class SettingsStore {
 
     // MARK: - Read
 
-    func allValues() -> [String: Any] { dict }
+    func allValues() -> [String: Any] { dict.merging(theme) { _, theme in theme } }
 
-    func value(forKey key: String) -> Any? { dict[key] }
+    /// The theme wins, so a color or font left over in `settings.json` has no effect.
+    func value(forKey key: String) -> Any? { theme[key] ?? dict[key] }
 
     func bool(forKey key: String) -> Bool {
-        if let v = dict[key] as? Bool { return v }
+        if let v = value(forKey: key) as? Bool { return v }
         return defaults[key] as? Bool ?? false
     }
 
@@ -44,7 +48,7 @@ class SettingsStore {
     }
 
     func double(forKey key: String) -> Double {
-        Self.number(dict[key]) ?? Self.number(defaults[key]) ?? 0
+        Self.number(value(forKey: key)) ?? Self.number(defaults[key]) ?? 0
     }
 
     /// A stored value as a number: a JSON number, which may decode as either Int or Double,
@@ -59,7 +63,7 @@ class SettingsStore {
     }
 
     func string(forKey key: String) -> String {
-        if let v = dict[key] as? String { return v }
+        if let v = value(forKey: key) as? String { return v }
         return defaults[key] as? String ?? ""
     }
 
@@ -72,12 +76,30 @@ class SettingsStore {
     // MARK: - Write
 
     func set(_ value: Any, forKey key: String) {
+        guard theme[key] == nil else {
+            sessionLog("SettingsStore: \(key) belongs to a theme preset and can't be set directly")
+            return
+        }
         dict[key] = value
         save()
+        let selectsPreset = ThemeSlot(rawValue: key) != nil
+        if selectsPreset { theme = resolvedTheme() }
+        notifyChanged()
+        if selectsPreset { NotificationCenter.default.post(name: .themePresetsChanged, object: nil) }
+    }
+
+    /// Applies the current values across the app.
+    func notifyChanged() {
         ResourceServer.invalidateTemplateCache()
         onExternalChange?()
     }
 
+    /// For changes made while loading, before the file is written back as a whole.
+    func setWithoutSaving(_ value: Any, forKey key: String) { dict[key] = value }
+
+    func removeWithoutSaving(_ keys: [String]) {
+        for key in keys { dict[key] = nil }
+    }
 
     // MARK: - Defaults
 
@@ -175,8 +197,9 @@ class SettingsStore {
             }
         }
         if repairInvalidChoices() { save() }
-        ResourceServer.invalidateTemplateCache()
-        onExternalChange?()
+        theme = resolvedTheme()
+        notifyChanged()
+        NotificationCenter.default.post(name: .themePresetsChanged, object: nil)
     }
 
     // MARK: - Diagnostics

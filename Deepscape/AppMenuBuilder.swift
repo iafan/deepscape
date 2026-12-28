@@ -10,7 +10,8 @@
 //
 //  This file is construction only. App-specific items target `AppMenuActions.shared`, which also
 //  supplies validation and the show/hide of the state-dependent App-menu items. Top-level order:
-//  App, File, Edit, Layout, View, Window (Preview Theme lives under the App menu, so no Help menu).
+//  App, File, Edit, Layout, View, Window (Edit Theme and Preview Theme live under the App
+//  menu, so no Help menu).
 //
 
 import AppKit
@@ -81,6 +82,7 @@ enum AppMenuBuilder {
         menu.addItem(.separator())
 
         item("Settings\u{2026}", #selector(AppMenuActions.showSettings(_:)), key: ",", symbol: "gear", in: menu)
+        item("Edit Theme", #selector(AppMenuActions.editTheme(_:)), symbol: "paintbrush", in: menu)
         item("Preview Theme", #selector(AppMenuActions.previewTheme(_:)), symbol: "paintpalette", in: menu)
         menu.addItem(.separator())
 

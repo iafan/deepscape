@@ -32,12 +32,17 @@ Each control holds a value and works the same way:
 | `<ds-toggle>` | boolean | `checked` |
 | `<ds-number>` | number, clamped to its range | `min`, `max`, `unit`, `decimals` |
 | `<ds-slider>` | number; reports while dragged | `min`, `max`, `step`, `unit` |
-| `<ds-picker>` | the chosen option's `value` | `options` (JSON `[{ value, label }]`) |
+| `<ds-picker>` | the chosen option's `value` | `options` (JSON `[{ value, label }]`; `{ separator: true }` draws a line) |
 | `<ds-text>` | string, reported on commit | `placeholder` |
 | `<ds-textarea>` | string, reported on commit | `placeholder` |
 | `<ds-color>` | `#rrggbb` | — |
 | `<ds-color-pair>` | `{ light, dark }` | `light`, `dark` |
 | `<ds-list>` | the items, in order | `item-label` |
+
+With the `stepper` attribute, a `<ds-picker>` has ← and → buttons that move to the previous or
+next choice. The arrow keys do the same while it has focus, and Space opens the list. Before each
+move it sends a `step` event whose `detail` is `-1` or `1`; call `preventDefault()` to handle the
+move yourself.
 
 `<ds-list>` is a reorderable list. Set `renderItem(item)` to return each item's content.
 Every item gets a drag handle (focus it and press ↑ ↓ to move with the keyboard) and a
@@ -117,7 +122,7 @@ dsEl('div', { class: 'story' },
 - `<ds-section label description>` — a titled group.
 - `<ds-row label description>` — a setting: name and description on the left, the control
   you put inside it on the right. Add class `stacked` for a full-width control.
-- `<ds-button variant="quiet">` — a button labeled by its content.
+- `<ds-button variant="quiet">` — a button labeled by its content. `disabled` turns it off.
 - `<ds-save-state>` — a status line. Call `show(text)`, or
   `show(text, { error: true })` to show it in red.
 - `<ds-search>`, `<ds-empty>` — a search field and the "nothing matches" message. Content
@@ -190,12 +195,18 @@ Each setting has these fields:
 - `search: true` — adds a search field that filters the rows, with a **Show changed only**
   toggle beside it.
 - `showKeys: true` — shows each setting's key under its name.
+- `baseline: { label, resetTitle, none }` — replaces the wording around defaults, for a page whose
+  rows go back to something else: the label before the value (“Default”), its tooltip, and the
+  message when **Show changed only** finds nothing.
 
 **Return value.** The call returns:
 
 - `form.values` — the values as edited.
 - `form.control(key)` — the element that edits `key`.
 - `form.setValue(key, value)` — updates a control without reporting a change.
+- `form.setOptions(key, options)` — replaces a picker's choices.
+- `form.setDefaults(values)` — replaces the defaults that rows are compared with and reset to.
+- `form.reveal(key)` — scrolls to a setting and highlights it, clearing a filter that hides it.
 
 ### Custom controls
 

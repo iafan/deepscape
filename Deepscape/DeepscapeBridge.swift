@@ -10,6 +10,24 @@ class DeepscapeBridge: NSObject, WKScriptMessageHandlerWithReply {
 
     private var colorPickerReplyHandler: ((Any?, String?) -> Void)?
     private var colorPickerCallbackId: String?
+    private var themePresetsObserver: NSObjectProtocol?
+
+    override init() {
+        super.init()
+        // Settings and the theme editor list presets, and may be open together: one page's save or
+        // selection has to reach the other.
+        themePresetsObserver = NotificationCenter.default.addObserver(
+            forName: .themePresetsChanged, object: nil, queue: .main
+        ) { [weak self] _ in
+            guard let webView = self?.webView, webView.url?.scheme == "deepscape" else { return }
+            webView.evaluateJavaScript(
+                "window.dispatchEvent(new CustomEvent('deepscape-themes-changed'))", completionHandler: nil)
+        }
+    }
+
+    deinit {
+        if let themePresetsObserver { NotificationCenter.default.removeObserver(themePresetsObserver) }
+    }
 
     static let userScript = WKUserScript(
         source: """
@@ -17,6 +35,9 @@ class DeepscapeBridge: NSObject, WKScriptMessageHandlerWithReply {
                 if (window.location.protocol !== 'deepscape:') return;
 
                 const colorCallbacks = {};
+                const call = (action, args) => window.webkit.messageHandlers.deepscape.postMessage(
+                    { ...args, action }
+                );
 
                 window.deepscape = {
                     getSettings() {
@@ -44,6 +65,13 @@ class DeepscapeBridge: NSObject, WKScriptMessageHandlerWithReply {
                             { action: 'setSettingValue', key: key, value: value }
                         );
                     },
+                    openThemeEditor: () => call('openThemeEditor'),
+                    getThemePresets: () => call('getThemePresets'),
+                    loadThemePreset: (kind, id) => call('loadThemePreset', { kind, id }),
+                    saveThemePreset: (kind, id, values) => call('saveThemePreset', { kind, id, values }),
+                    // options: { name, values, sourceID, replacing }
+                    saveThemePresetAs: (kind, options) => call('saveThemePresetAs', { ...options, kind }),
+                    renderThemeStylesheet: (values) => call('renderThemeStylesheet', { values }),
                     showColorPicker(color, onChange) {
                         const id = 'cp_' + Date.now() + '_' + Math.random().toString(36).slice(2);
                         if (onChange) colorCallbacks[id] = onChange;
@@ -142,6 +170,9 @@ class DeepscapeBridge: NSObject, WKScriptMessageHandlerWithReply {
             )
 
             panel.orderFront(nil)
+
+        case _ where handleThemeAction(action, body: body, reply: replyHandler):
+            break
 
         default:
             replyHandler(nil, "Unknown action: \(action)")

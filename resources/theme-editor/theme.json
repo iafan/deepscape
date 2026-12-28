@@ -1,0 +1,339 @@
+[
+  {
+    "name": "Main",
+    "settings": [
+      {
+        "key": "colors.bg",
+        "name": "Background",
+        "description": "Main surface background color.",
+        "control": "color"
+      },
+      {
+        "key": "colors.fg",
+        "name": "Foreground",
+        "description": "Main surface foreground color.",
+        "control": "color"
+      },
+      {
+        "key": "colors.heading",
+        "name": "Heading",
+        "description": "Heading text color.",
+        "control": "color"
+      },
+      {
+        "key": "colors.textSecondary",
+        "name": "Secondary text",
+        "description": "Secondary/muted text color.",
+        "control": "color"
+      },
+      {
+        "key": "colors.link",
+        "name": "Link",
+        "description": "Hyperlink color.",
+        "control": "color"
+      },
+      {
+        "key": "colors.inlineCodeBg",
+        "name": "Inline code background",
+        "description": "Background of inline code spans.",
+        "control": "color"
+      },
+      {
+        "key": "colors.inlineCodeFg",
+        "name": "Inline code foreground",
+        "description": "Text color of inline code spans.",
+        "control": "color"
+      },
+      {
+        "key": "colors.codeBg",
+        "name": "Code block background",
+        "description": "Background color for code blocks.",
+        "control": "color"
+      },
+      {
+        "key": "colors.codeBorder",
+        "name": "Code block border",
+        "description": "Border color for code blocks.",
+        "control": "color"
+      }
+    ]
+  },
+  {
+    "name": "Search Matches",
+    "settings": [
+      {
+        "key": "colors.matchFg",
+        "name": "Search match text",
+        "description": "Text color for search matches.",
+        "control": "color"
+      },
+      {
+        "key": "colors.matchBg",
+        "name": "Search match background",
+        "description": "Background color for search matches.",
+        "control": "color"
+      },
+      {
+        "key": "colors.matchActiveBg",
+        "name": "Active search match background",
+        "description": "Background color for the currently active search match.",
+        "control": "color"
+      }
+    ]
+  },
+  {
+    "name": "Selection",
+    "settings": [
+      {
+        "key": "colors.selectionBg",
+        "name": "Selection background",
+        "description": "Background color for selected text.",
+        "control": "color"
+      },
+      {
+        "key": "colors.selectionFg",
+        "name": "Selection foreground",
+        "description": "Text color for selected text.",
+        "control": "color"
+      }
+    ]
+  },
+  {
+    "name": "Terminal",
+    "settings": [
+      {
+        "key": "colors.terminalCursor",
+        "name": "Cursor",
+        "description": "Terminal cursor color.",
+        "control": "color"
+      },
+      {
+        "key": "colors.terminalCursorText",
+        "name": "Cursor text",
+        "description": "Text color under the terminal cursor.",
+        "control": "color"
+      },
+      {
+        "key": "colors.terminalAnsi0",
+        "name": "ANSI 0 — Black",
+        "description": "Terminal ANSI color 0 (black).",
+        "control": "color"
+      },
+      {
+        "key": "colors.terminalAnsi1",
+        "name": "ANSI 1 — Red",
+        "description": "Terminal ANSI color 1 (red).",
+        "control": "color"
+      },
+      {
+        "key": "colors.terminalAnsi2",
+        "name": "ANSI 2 — Green",
+        "description": "Terminal ANSI color 2 (green).",
+        "control": "color"
+      },
+      {
+        "key": "colors.terminalAnsi3",
+        "name": "ANSI 3 — Yellow",
+        "description": "Terminal ANSI color 3 (yellow).",
+        "control": "color"
+      },
+      {
+        "key": "colors.terminalAnsi4",
+        "name": "ANSI 4 — Blue",
+        "description": "Terminal ANSI color 4 (blue).",
+        "control": "color"
+      },
+      {
+        "key": "colors.terminalAnsi5",
+        "name": "ANSI 5 — Magenta",
+        "description": "Terminal ANSI color 5 (magenta).",
+        "control": "color"
+      },
+      {
+        "key": "colors.terminalAnsi6",
+        "name": "ANSI 6 — Cyan",
+        "description": "Terminal ANSI color 6 (cyan).",
+        "control": "color"
+      },
+      {
+        "key": "colors.terminalAnsi7",
+        "name": "ANSI 7 — White",
+        "description": "Terminal ANSI color 7 (white).",
+        "control": "color"
+      },
+      {
+        "key": "colors.terminalAnsi8",
+        "name": "ANSI 8 — Bright Black",
+        "description": "Terminal ANSI color 8 (bright black / dark gray).",
+        "control": "color"
+      },
+      {
+        "key": "colors.terminalAnsi9",
+        "name": "ANSI 9 — Bright Red",
+        "description": "Terminal ANSI color 9 (bright red).",
+        "control": "color"
+      },
+      {
+        "key": "colors.terminalAnsi10",
+        "name": "ANSI 10 — Bright Green",
+        "description": "Terminal ANSI color 10 (bright green).",
+        "control": "color"
+      },
+      {
+        "key": "colors.terminalAnsi11",
+        "name": "ANSI 11 — Bright Yellow",
+        "description": "Terminal ANSI color 11 (bright yellow).",
+        "control": "color"
+      },
+      {
+        "key": "colors.terminalAnsi12",
+        "name": "ANSI 12 — Bright Blue",
+        "description": "Terminal ANSI color 12 (bright blue).",
+        "control": "color"
+      },
+      {
+        "key": "colors.terminalAnsi13",
+        "name": "ANSI 13 — Bright Magenta",
+        "description": "Terminal ANSI color 13 (bright magenta).",
+        "control": "color"
+      },
+      {
+        "key": "colors.terminalAnsi14",
+        "name": "ANSI 14 — Bright Cyan",
+        "description": "Terminal ANSI color 14 (bright cyan).",
+        "control": "color"
+      },
+      {
+        "key": "colors.terminalAnsi15",
+        "name": "ANSI 15 — Bright White",
+        "description": "Terminal ANSI color 15 (bright white).",
+        "control": "color"
+      }
+    ]
+  },
+  {
+    "name": "Syntax",
+    "settings": [
+      {
+        "key": "colors.syntaxKeyword",
+        "name": "Keyword",
+        "description": "Color for language keywords.",
+        "control": "color"
+      },
+      {
+        "key": "colors.syntaxString",
+        "name": "String",
+        "description": "Color for string literals.",
+        "control": "color"
+      },
+      {
+        "key": "colors.syntaxComment",
+        "name": "Comment",
+        "description": "Color for comments.",
+        "control": "color"
+      },
+      {
+        "key": "colors.syntaxFunction",
+        "name": "Function",
+        "description": "Color for function names.",
+        "control": "color"
+      },
+      {
+        "key": "colors.syntaxVariable",
+        "name": "Variable",
+        "description": "Color for variables.",
+        "control": "color"
+      },
+      {
+        "key": "colors.syntaxType",
+        "name": "Type",
+        "description": "Color for type names.",
+        "control": "color"
+      },
+      {
+        "key": "colors.syntaxConstant",
+        "name": "Constant",
+        "description": "Color for constants.",
+        "control": "color"
+      },
+      {
+        "key": "colors.syntaxNumber",
+        "name": "Number",
+        "description": "Color for numeric literals.",
+        "control": "color"
+      },
+      {
+        "key": "colors.syntaxOperator",
+        "name": "Operator",
+        "description": "Color for operators.",
+        "control": "color"
+      },
+      {
+        "key": "colors.syntaxPunctuation",
+        "name": "Punctuation",
+        "description": "Color for punctuation.",
+        "control": "color"
+      },
+      {
+        "key": "colors.syntaxProperty",
+        "name": "Property",
+        "description": "Color for object properties.",
+        "control": "color"
+      },
+      {
+        "key": "colors.syntaxAttribute",
+        "name": "Attribute",
+        "description": "Color for attributes.",
+        "control": "color"
+      },
+      {
+        "key": "colors.syntaxTag",
+        "name": "Tag",
+        "description": "Color for HTML/XML tags.",
+        "control": "color"
+      },
+      {
+        "key": "colors.syntaxEscape",
+        "name": "Escape",
+        "description": "Color for escape sequences.",
+        "control": "color"
+      },
+      {
+        "key": "colors.syntaxRegex",
+        "name": "Regex",
+        "description": "Color for regular expressions.",
+        "control": "color"
+      },
+      {
+        "key": "colors.syntaxNamespace",
+        "name": "Namespace",
+        "description": "Color for namespaces.",
+        "control": "color"
+      },
+      {
+        "key": "colors.syntaxBuiltin",
+        "name": "Builtin",
+        "description": "Color for built-in functions/types.",
+        "control": "color"
+      },
+      {
+        "key": "colors.syntaxParameter",
+        "name": "Parameter",
+        "description": "Color for function parameters.",
+        "control": "color"
+      },
+      {
+        "key": "colors.syntaxConstructor",
+        "name": "Constructor",
+        "description": "Color for constructors.",
+        "control": "color"
+      },
+      {
+        "key": "colors.syntaxLabel",
+        "name": "Label",
+        "description": "Color for labels.",
+        "control": "color"
+      }
+    ]
+  }
+]

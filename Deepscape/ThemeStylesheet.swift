@@ -3,7 +3,7 @@
 //  Deepscape
 //
 //  Keeps open pages' `deepscape://theme.css` current. A page that links it copies the theme's
-//  colors once, as it loads, so a color edited in Settings would otherwise reach only pages
+//  colors once, as it loads, so a theme selected or saved later would otherwise reach only pages
 //  loaded afterwards. When a settings write changes the rendered stylesheet, this posts
 //  `.themeStylesheetChanged` with a new `version`, and each web view's
 //  `ThemeStylesheetController` has its frames that link theme.css re-fetch it as
@@ -61,9 +61,24 @@ enum ThemeStylesheet {
         NotificationCenter.default.post(name: .themeStylesheetChanged, object: version)
     }
 
+    /// The stylesheet with these values in place of the selected presets', for previewing a theme
+    /// that isn't saved. The one set of colors serves as both variants, so the result looks the
+    /// same in a light and a dark page. Keys come without their prefix, as in a preset file.
+    static func render(colors: [String: Any], typography: [String: Any]) -> String? {
+        var values: [String: Any] = [:]
+        for (slot, preset) in [(ThemeSlot.light, colors), (.dark, colors), (.typography, typography)] {
+            for (key, value) in preset { values[slot.valueKey(key)] = value }
+        }
+        return template().map { ResourceServer.renderTemplate($0, derived: values) }
+    }
+
     private static func render() -> Data? {
-        guard let url = Bundle.main.resourceURL?.appendingPathComponent("resources/theme.css.template"),
-              let template = try? String(contentsOf: url, encoding: .utf8) else { return nil }
-        return Data(ResourceServer.renderTemplate(template).utf8)
+        template().map { Data(ResourceServer.renderTemplate($0).utf8) }
+    }
+
+    private static func template() -> String? {
+        guard let url = Bundle.main.resourceURL?.appendingPathComponent("resources/theme.css.template")
+        else { return nil }
+        return try? String(contentsOf: url, encoding: .utf8)
     }
 }

@@ -14,6 +14,12 @@
 //   form.values                // live values by key
 //   form.control(key)          // the element editing `key`
 //   form.setValue(key, value)  // updates a control without reporting a change
+//   form.setOptions(key, options) // replaces a picker's choices, keeping its value
+//   form.setDefaults(values)   // replaces the defaults rows are compared with and reset to
+//   form.reveal(key)           // scrolls to a setting and highlights it
+//
+// `baseline: { label, resetTitle, none }` renames the defaults, for a page whose rows go back to
+// something else, such as a saved file's values.
 
 // The built-in controls, by schema `control`: each makes its element and applies the
 // schema's options; the renderer assigns the value.
@@ -141,6 +147,12 @@ function _dsCustomControl(setting) {
 
 function dsRenderSettings(container, schema, options = {}) {
   const { values = {}, onChange = () => {}, search = false, showKeys = false } = options;
+  const baseline = {
+    label: 'Default',
+    resetTitle: 'Reset to default',
+    none: 'No settings differ from their defaults',
+    ...options.baseline,
+  };
   // The values as edited, so dimming and default labels follow each edit as it happens.
   const live = {};
   const controls = new Map();
@@ -197,6 +209,8 @@ function dsRenderSettings(container, schema, options = {}) {
       const row = document.createElement('ds-row');
       if (setting.name) row.setAttribute('label', setting.name);
       if (setting.description) row.setAttribute('description', setting.description);
+      row.setAttribute('default-label', baseline.label);
+      row.setAttribute('default-title', baseline.resetTitle);
       row.defaultContent = _dsDefaultContent(setting);
       if (showKeys) row.setAttribute('key', setting.key);
       // A full-width control stacks its row's label above it.
@@ -246,6 +260,7 @@ function dsRenderSettings(container, schema, options = {}) {
     list.appendChild(section);
   }
 
+  let clearFilter = () => {};
   if (search) {
     const field = document.createElement('ds-search');
     field.setAttribute('autofocus', '');
@@ -269,7 +284,7 @@ function dsRenderSettings(container, schema, options = {}) {
       const include = changedKeys ? (row) => changedKeys.has(row.setting.key) : undefined;
       const visible = _dsFilter(query, rows, sections, include);
       empty.textContent = changedKeys && changedKeys.size === 0
-        ? 'No settings differ from their defaults'
+        ? baseline.none
         : 'No matching settings';
       empty.toggleAttribute('visible', !visible);
     };
@@ -283,6 +298,13 @@ function dsRenderSettings(container, schema, options = {}) {
         : null;
       applyFilter();
     });
+    clearFilter = () => {
+      field.clear();
+      changedToggle.value = false;
+      query = '';
+      changedKeys = null;
+      applyFilter();
+    };
     container.append(field, list, empty);
   } else {
     container.append(list);
@@ -298,6 +320,29 @@ function dsRenderSettings(container, schema, options = {}) {
       control.value = value;
       live[key] = value;
       refreshRows();
+    },
+    setOptions(key, choices) {
+      const row = rows.find((r) => r.setting.key === key);
+      if (!row) return;
+      row.setting.options = choices;
+      controls.get(key).setAttribute('options', JSON.stringify(choices));
+      row.el.defaultContent = _dsDefaultContent(row.setting);
+    },
+    setDefaults(defaults) {
+      for (const { el, setting } of rows) {
+        if (!(setting.key in defaults)) continue;
+        setting.default = defaults[setting.key];
+        el.defaultContent = _dsDefaultContent(setting);
+      }
+      refreshRows();
+    },
+    reveal(key) {
+      const row = rows.find((r) => r.setting.key === key);
+      if (!row) return;
+      // A search or the changed-only filter may be hiding it.
+      if (row.el.hasAttribute('hidden')) clearFilter();
+      row.el.scrollIntoView({ block: 'center' });
+      row.el.flash();
     },
   };
 }

@@ -52,6 +52,9 @@
     <ds-row label="ds-number" description="min 0, max 200, unit px"><ds-number value="42" min="0" max="200" unit="px"></ds-number></ds-row>
     <ds-row label="ds-number decimals" description="decimals 2"><ds-number value="1.25" decimals="2"></ds-number></ds-row>
     <ds-row label="ds-slider" description="reports while dragged"><ds-slider value="60" min="0" max="100" step="5" unit="%"></ds-slider></ds-row>
+    <ds-row label="ds-picker stepper" description="← → buttons and arrow keys; a separator between options">
+      <ds-picker stepper value="one" options='[{"value":"one","label":"One"},{"value":"two","label":"Two"},{"separator":true},{"value":"three","label":"Three"}]'></ds-picker>
+    </ds-row>
     <ds-row label="ds-picker" description="options as JSON">
       <ds-picker value="dark" options='[{"value":"light","label":"Light"},{"value":"dark","label":"Dark"},{"value":"system","label":"System"}]'></ds-picker>
     </ds-row>
@@ -70,7 +73,8 @@
   </ds-section>
 
   <ds-section label="Buttons and status">
-    <ds-row label="ds-button" description="default and variant=&quot;quiet&quot;">
+    <ds-row label="ds-button" description="default, disabled and variant=&quot;quiet&quot;">
+      <ds-button disabled>Off</ds-button>
       <ds-button id="saved-button">Save</ds-button>
       <ds-button id="error-button" variant="quiet">Fail</ds-button>
     </ds-row>

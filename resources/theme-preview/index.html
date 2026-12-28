@@ -20,6 +20,8 @@
 
   /* Terminal content */
   .terminal {
+    font-family: var(--deepscape-font-mono);
+    color: var(--deepscape-fg);
     font-size: var(--deepscape-terminal-font-size);
     font-weight: var(--deepscape-terminal-font-weight);
     background: var(--deepscape-bg);
@@ -28,6 +30,10 @@
     line-height: var(--deepscape-terminal-line-height);
     margin: 0;
   }
+
+  /* In the theme editor, whatever a click would describe is outlined under the pointer. */
+  .inspecting, .inspecting ds-window { cursor: default; }
+  .inspected { outline: 1px solid color-mix(in srgb, var(--deepscape-selection-bg) 80%, transparent); outline-offset: 2px; border-radius: 3px; }
 
   /* Search highlights */
   .match, .match span { color: var(--deepscape-match-fg); background: var(--deepscape-match-bg); display: inline-block; height: var(--deepscape-terminal-line-height); line-height: var(--deepscape-terminal-line-height); }
@@ -60,8 +66,8 @@
 </head>
 <body>
 
-<div class="pane" data-theme="light" style="background: var(--deepscape-bg);">
-  <h1>Light theme</h1>
+<template id="sample">
+  <h1></h1>
   <h2>Page content</h2>
   <p>
     A paragraph of <strong>body text</strong> with
@@ -78,10 +84,18 @@
 
 <span class="s-cmt">/* @type, @constructor, @namespace */</span>
 <span class="s-kw">class</span> <span class="s-typ">SyntaxNode</span> <span class="s-kw">extends</span> <span class="s-typ">BaseNode</span> <span class="s-pun">{</span>
-  <span class="s-kw">constructor</span><span class="s-pun">(</span><span class="s-par">kind</span><span class="s-pun">,</span> <span class="s-par">text</span><span class="s-pun">)</span> <span class="s-pun">{</span>
+  <span class="s-ctor">constructor</span><span class="s-pun">(</span><span class="s-par">kind</span><span class="s-pun">,</span> <span class="s-par">text</span><span class="s-pun">)</span> <span class="s-pun">{</span>
     <span class="s-blt">super</span><span class="s-pun">(</span><span class="s-pun">)</span><span class="s-pun">;</span>
     <span class="s-kw">this</span><span class="s-pun">.</span><span class="s-prp">kind</span> <span class="s-op">=</span> <span class="s-par">kind</span><span class="s-pun">;</span>
     <span class="s-kw">this</span><span class="s-pun">.</span><span class="s-prp">text</span> <span class="s-op">=</span> <span class="s-str">`node:</span> <span class="s-esc">\t</span><span class="s-str">${text}`</span><span class="s-pun">;</span>
+  <span class="s-pun">}</span>
+
+  <span class="s-atr">@memoized</span>
+  <span class="s-fn">walk</span><span class="s-pun">(</span><span class="s-par">visit</span><span class="s-pun">)</span> <span class="s-pun">{</span>
+    <span class="s-lbl">outer</span><span class="s-pun">:</span> <span class="s-kw">for</span> <span class="s-pun">(</span><span class="s-kw">const</span> <span class="s-var">child</span> <span class="s-kw">of</span> <span class="s-ns">Tree</span><span class="s-pun">.</span><span class="s-fn">children</span><span class="s-pun">(</span><span class="s-kw">this</span><span class="s-pun">))</span> <span class="s-pun">{</span>
+      <span class="s-kw">if</span> <span class="s-pun">(</span><span class="s-op">!</span><span class="s-fn">visit</span><span class="s-pun">(</span><span class="s-var">child</span><span class="s-pun">))</span> <span class="s-kw">break</span> <span class="s-lbl">outer</span><span class="s-pun">;</span>
+    <span class="s-pun">}</span>
+    <span class="s-kw">return</span> <span class="s-pun">&lt;</span><span class="s-tag">Node</span> <span class="s-atr">depth</span><span class="s-op">=</span><span class="s-pun">{</span><span class="s-con">MAX_DEPTH</span><span class="s-pun">}</span> <span class="s-pun">/&gt;;</span>
   <span class="s-pun">}</span>
 <span class="s-pun">}</span>
 </pre>
@@ -116,65 +130,8 @@
     it uses the selection background and foreground colors to stand out
     from surrounding content.
   </p>
-</div>
+</template>
 
-<div class="pane" data-theme="dark" style="background: var(--deepscape-bg);">
-  <h1>Dark theme</h1>
-  <h2>Page content</h2>
-  <p>
-    A paragraph of <strong>body text</strong> with
-    <em>italic emphasis</em>,
-    <a>a hyperlink</a>, and
-    <code>inline code</code>
-    rendered in the theme.
-  </p>
-  <pre><span class="s-cmt">// Parse source code into an abstract syntax tree</span>
-<span class="s-kw">import</span> <span class="s-pun">{</span> <span class="s-var">Parser</span><span class="s-pun">,</span> <span class="s-typ">Language</span> <span class="s-pun">}</span> <span class="s-kw">from</span> <span class="s-str">'@core/parser'</span><span class="s-pun">;</span>
-
-<span class="s-kw">const</span> <span class="s-con">MAX_DEPTH</span> <span class="s-op">=</span> <span class="s-num">256</span><span class="s-pun">;</span>
-<span class="s-kw">const</span> <span class="s-var">pattern</span> <span class="s-op">=</span> <span class="s-rgx">/\b[A-Z]\w*/g</span><span class="s-pun">;</span>
-
-<span class="s-cmt">/* @type, @constructor, @namespace */</span>
-<span class="s-kw">class</span> <span class="s-typ">SyntaxNode</span> <span class="s-kw">extends</span> <span class="s-typ">BaseNode</span> <span class="s-pun">{</span>
-  <span class="s-kw">constructor</span><span class="s-pun">(</span><span class="s-par">kind</span><span class="s-pun">,</span> <span class="s-par">text</span><span class="s-pun">)</span> <span class="s-pun">{</span>
-    <span class="s-blt">super</span><span class="s-pun">(</span><span class="s-pun">)</span><span class="s-pun">;</span>
-    <span class="s-kw">this</span><span class="s-pun">.</span><span class="s-prp">kind</span> <span class="s-op">=</span> <span class="s-par">kind</span><span class="s-pun">;</span>
-    <span class="s-kw">this</span><span class="s-pun">.</span><span class="s-prp">text</span> <span class="s-op">=</span> <span class="s-str">`node:</span> <span class="s-esc">\t</span><span class="s-str">${text}`</span><span class="s-pun">;</span>
-  <span class="s-pun">}</span>
-<span class="s-pun">}</span>
-</pre>
-  <h3>Terminal</h3>
-  <ds-window>
-    <pre class="terminal"><span class="ansi-0">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-1">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-2">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-3">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-4">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-5">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-6">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-7">&#x2588;&#x2588;&#x2588;</span>
-<span class="ansi-8">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-9">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-10">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-11">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-12">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-13">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-14">&#x2588;&#x2588;&#x2588;</span> <span class="ansi-15">&#x2588;&#x2588;&#x2588;</span>
-
-<span class="ansi-2">user</span> <span class="ansi-4">~/projects/app</span> <span class="ansi-5">main</span> $ ls -la
-<span class="ansi-4">drwxr-xr-x</span>  <span class="ansi-6">12</span> user staff  384 Mar 13 <span class="ansi-2">src/</span>
-<span class="ansi-4">drwxr-xr-x</span>   <span class="ansi-6">4</span> user staff  128 Mar 12 <span class="ansi-2">dist/</span>
--rw-r--r--   <span class="ansi-6">1</span> user staff  <span class="sel">847 Mar 13 </span><span class="match">README</span><span class="sel">.md</span>
--rw-r--r--   <span class="ansi-6">1</span> user staff  294 Mar 11 <span class="match-active">README</span>-old.md
--rwxr-xr-x   <span class="ansi-6">1</span> user staff 2.1K Mar 13 <span class="ansi-1">build.sh</span>
-
-<span class="ansi-2">user</span> <span class="ansi-4">~/projects/app</span> <span class="ansi-5">main</span> $ grep <span class="ansi-1">-n</span> <span class="ansi-3">"error"</span> src/main.go
-<span class="ansi-5">42</span>:    <span class="ansi-1">if</span> err != nil { <span class="ansi-1">return</span> fmt.<span class="ansi-14">Errorf</span>(<span class="ansi-3">"error: %w"</span>, err) }
-<span class="ansi-5">87</span>:    log.<span class="ansi-14">Fatal</span>(<span class="ansi-3">"fatal error: server"</span>, err)
-
-<span class="ansi-2">user</span> <span class="ansi-4">~/projects/app</span> <span class="ansi-5">main</span> $ cat src/m<span class="t-cursor">a</span>in.go</pre>
-  </ds-window>
-  <h3>Search highlights</h3>
-  <p>
-    The parser walks each <span class="match">node</span> in the tree,
-    visiting children before siblings. When a <span class="match-active">node</span>
-    matches the query, it is highlighted. Other <span class="match">node</span>
-    occurrences remain marked but inactive.
-  </p>
-  <h3>Selected text</h3>
-  <p>
-    When text is <span class="sel">selected in the editor or terminal</span>,
-    it uses the selection background and foreground colors to stand out
-    from surrounding content.
-  </p>
-</div>
-
+<script type="module" src="preview.js"></script>
 </body>
 </html>

@@ -124,9 +124,12 @@ class AppSettings {
 
         // Read existing settings.json (no-op if file doesn't exist yet)
         store.load()
+        // Before defaults are registered: they'd fill in the selections, whose absence is what
+        // tells a file that has never held any.
+        store.migrateStoredTheme()
 
-        // Load defaults from the settings schema (covers all settings including
-        // color-pairs and typography that have no Swift-side Setting mapping)
+        // Load defaults from the settings schema (covers all settings, including ones that
+        // have no Swift-side Setting mapping)
         var defaults: [String: Any] = [:]
         var choices: [String: [String]] = [:]
         var knownKeys = Set<String>()
@@ -140,21 +143,8 @@ class AppSettings {
                     guard let key = entry["key"] as? String,
                           let defaultValue = entry["default"] else { continue }
 
-                    // Color-pair entries with suffixes: expand the default array
-                    // into flat keys (e.g. "colors.bg" + ["light","dark"] →
-                    // "colors.bg.light" and "colors.bg.dark")
-                    if let suffixes = entry["suffixes"] as? [String],
-                       let values = defaultValue as? [Any],
-                       suffixes.count == values.count {
-                        for (i, suffix) in suffixes.enumerated() {
-                            let flatKey = "\(key).\(suffix)"
-                            defaults[flatKey] = values[i]
-                            knownKeys.insert(flatKey)
-                        }
-                    } else {
-                        defaults[key] = defaultValue
-                        knownKeys.insert(key)
-                    }
+                    defaults[key] = defaultValue
+                    knownKeys.insert(key)
 
                     if let options = entry["options"] as? [[String: Any]] {
                         choices[key] = options.compactMap { $0["value"] as? String }
@@ -165,6 +155,7 @@ class AppSettings {
 
         store.registerDefaults(defaults)
         store.registerChoices(choices)
+        store.theme = store.resolvedTheme()
 
         // Log any unrecognized keys from the JSON file
         store.reportUnknownKeys(knownKeys: knownKeys)
@@ -189,5 +180,6 @@ class AppSettings {
 
         // Begin watching for external edits
         store.startWatching()
+        ThemePresetStore.shared.startWatching()
     }
 }

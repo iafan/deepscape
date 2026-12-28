@@ -1,0 +1,488 @@
+[
+  {
+    "name": "Fonts",
+    "settings": [
+      {
+        "key": "typography.fontAccent",
+        "name": "Accent font",
+        "description": "Font family used for headings and accents.",
+        "control": "text"
+      },
+      {
+        "key": "typography.fontRegular",
+        "name": "Regular font",
+        "description": "Font family used for body text.",
+        "control": "text"
+      },
+      {
+        "key": "typography.fontMono",
+        "name": "Monospace font",
+        "description": "Font family used for code.",
+        "control": "text"
+      },
+      {
+        "key": "typography.fontSizeAccent",
+        "name": "Accent font size",
+        "description": "Base size for the accent font.",
+        "control": "integer",
+        "unit": "px"
+      },
+      {
+        "key": "typography.fontSizeRegular",
+        "name": "Regular font size",
+        "description": "Base size for the regular font.",
+        "control": "integer",
+        "unit": "px"
+      },
+      {
+        "key": "typography.fontSizeMono",
+        "name": "Monospace font size",
+        "description": "Base size for the monospace font.",
+        "control": "integer",
+        "unit": "px"
+      }
+    ]
+  },
+  {
+    "name": "Headings",
+    "settings": [
+      {
+        "key": "typography.headingFont",
+        "name": "Font",
+        "description": "Font family for H1 headings.",
+        "control": "picker",
+        "options": [
+          {
+            "label": "Accent",
+            "value": "accent"
+          },
+          {
+            "label": "Regular",
+            "value": "regular"
+          },
+          {
+            "label": "Mono",
+            "value": "mono"
+          }
+        ]
+      },
+      {
+        "key": "typography.headingSize",
+        "name": "Size",
+        "description": "Font size multiplier for H1 headings.",
+        "control": "number"
+      },
+      {
+        "key": "typography.headingLineHeight",
+        "name": "Line height",
+        "description": "Line height for H1 headings.",
+        "control": "number"
+      },
+      {
+        "key": "typography.headingWeight",
+        "name": "Weight",
+        "description": "Font weight for H1 headings.",
+        "control": "picker",
+        "options": [
+          {
+            "label": "100 — Thin",
+            "value": "100"
+          },
+          {
+            "label": "200 — Extra Light",
+            "value": "200"
+          },
+          {
+            "label": "300 — Light",
+            "value": "300"
+          },
+          {
+            "label": "400 — Normal",
+            "value": "400"
+          },
+          {
+            "label": "500 — Medium",
+            "value": "500"
+          },
+          {
+            "label": "600 — Semi Bold",
+            "value": "600"
+          },
+          {
+            "label": "700 — Bold",
+            "value": "700"
+          },
+          {
+            "label": "800 — Extra Bold",
+            "value": "800"
+          },
+          {
+            "label": "900 — Black",
+            "value": "900"
+          }
+        ]
+      },
+      {
+        "key": "typography.headingMarginTop",
+        "name": "Margin top",
+        "description": "Top margin for H1 headings.",
+        "control": "number",
+        "unit": "em"
+      },
+      {
+        "key": "typography.headingMarginBottom",
+        "name": "Margin bottom",
+        "description": "Bottom margin for H1 headings.",
+        "control": "number",
+        "unit": "em"
+      }
+    ]
+  },
+  {
+    "name": "Subheadings",
+    "settings": [
+      {
+        "key": "typography.subheadingFont",
+        "name": "Font",
+        "description": "Font family for H2 subheadings.",
+        "control": "picker",
+        "options": [
+          {
+            "label": "Accent",
+            "value": "accent"
+          },
+          {
+            "label": "Regular",
+            "value": "regular"
+          },
+          {
+            "label": "Mono",
+            "value": "mono"
+          }
+        ]
+      },
+      {
+        "key": "typography.subheadingSize",
+        "name": "Size",
+        "description": "Font size multiplier for H2 subheadings.",
+        "control": "number"
+      },
+      {
+        "key": "typography.subheadingLineHeight",
+        "name": "Line height",
+        "description": "Line height for H2 subheadings.",
+        "control": "number"
+      },
+      {
+        "key": "typography.subheadingWeight",
+        "name": "Weight",
+        "description": "Font weight for H2 subheadings.",
+        "control": "picker",
+        "options": [
+          {
+            "label": "100 — Thin",
+            "value": "100"
+          },
+          {
+            "label": "200 — Extra Light",
+            "value": "200"
+          },
+          {
+            "label": "300 — Light",
+            "value": "300"
+          },
+          {
+            "label": "400 — Normal",
+            "value": "400"
+          },
+          {
+            "label": "500 — Medium",
+            "value": "500"
+          },
+          {
+            "label": "600 — Semi Bold",
+            "value": "600"
+          },
+          {
+            "label": "700 — Bold",
+            "value": "700"
+          },
+          {
+            "label": "800 — Extra Bold",
+            "value": "800"
+          },
+          {
+            "label": "900 — Black",
+            "value": "900"
+          }
+        ]
+      },
+      {
+        "key": "typography.subheadingMarginTop",
+        "name": "Margin top",
+        "description": "Top margin for H2 subheadings.",
+        "control": "number",
+        "unit": "em"
+      },
+      {
+        "key": "typography.subheadingMarginBottom",
+        "name": "Margin bottom",
+        "description": "Bottom margin for H2 subheadings.",
+        "control": "number",
+        "unit": "em"
+      }
+    ]
+  },
+  {
+    "name": "Paragraphs",
+    "settings": [
+      {
+        "key": "typography.paragraphFont",
+        "name": "Font",
+        "description": "Font family for body paragraphs.",
+        "control": "picker",
+        "options": [
+          {
+            "label": "Accent",
+            "value": "accent"
+          },
+          {
+            "label": "Regular",
+            "value": "regular"
+          },
+          {
+            "label": "Mono",
+            "value": "mono"
+          }
+        ]
+      },
+      {
+        "key": "typography.paragraphSize",
+        "name": "Size",
+        "description": "Font size multiplier for body paragraphs.",
+        "control": "number"
+      },
+      {
+        "key": "typography.paragraphLineHeight",
+        "name": "Line height",
+        "description": "Line height for body paragraphs.",
+        "control": "number"
+      },
+      {
+        "key": "typography.paragraphWeight",
+        "name": "Weight",
+        "description": "Font weight for body paragraphs.",
+        "control": "picker",
+        "options": [
+          {
+            "label": "100 — Thin",
+            "value": "100"
+          },
+          {
+            "label": "200 — Extra Light",
+            "value": "200"
+          },
+          {
+            "label": "300 — Light",
+            "value": "300"
+          },
+          {
+            "label": "400 — Normal",
+            "value": "400"
+          },
+          {
+            "label": "500 — Medium",
+            "value": "500"
+          },
+          {
+            "label": "600 — Semi Bold",
+            "value": "600"
+          },
+          {
+            "label": "700 — Bold",
+            "value": "700"
+          },
+          {
+            "label": "800 — Extra Bold",
+            "value": "800"
+          },
+          {
+            "label": "900 — Black",
+            "value": "900"
+          }
+        ]
+      },
+      {
+        "key": "typography.paragraphMarginTop",
+        "name": "Margin top",
+        "description": "Top margin for body paragraphs.",
+        "control": "number",
+        "unit": "em"
+      },
+      {
+        "key": "typography.paragraphMarginBottom",
+        "name": "Margin bottom",
+        "description": "Bottom margin for body paragraphs.",
+        "control": "number",
+        "unit": "em"
+      }
+    ]
+  },
+  {
+    "name": "Code",
+    "settings": [
+      {
+        "key": "typography.codeFont",
+        "name": "Font",
+        "description": "Font family for code blocks.",
+        "control": "picker",
+        "options": [
+          {
+            "label": "Accent",
+            "value": "accent"
+          },
+          {
+            "label": "Regular",
+            "value": "regular"
+          },
+          {
+            "label": "Mono",
+            "value": "mono"
+          }
+        ]
+      },
+      {
+        "key": "typography.codeSize",
+        "name": "Size",
+        "description": "Font size multiplier for code blocks.",
+        "control": "number"
+      },
+      {
+        "key": "typography.codeLineHeight",
+        "name": "Line height",
+        "description": "Line height for code blocks.",
+        "control": "number"
+      },
+      {
+        "key": "typography.codeWeight",
+        "name": "Weight",
+        "description": "Font weight for code blocks.",
+        "control": "picker",
+        "options": [
+          {
+            "label": "100 — Thin",
+            "value": "100"
+          },
+          {
+            "label": "200 — Extra Light",
+            "value": "200"
+          },
+          {
+            "label": "300 — Light",
+            "value": "300"
+          },
+          {
+            "label": "400 — Normal",
+            "value": "400"
+          },
+          {
+            "label": "500 — Medium",
+            "value": "500"
+          },
+          {
+            "label": "600 — Semi Bold",
+            "value": "600"
+          },
+          {
+            "label": "700 — Bold",
+            "value": "700"
+          },
+          {
+            "label": "800 — Extra Bold",
+            "value": "800"
+          },
+          {
+            "label": "900 — Black",
+            "value": "900"
+          }
+        ]
+      },
+      {
+        "key": "typography.codeMarginTop",
+        "name": "Margin top",
+        "description": "Top margin for code blocks.",
+        "control": "number",
+        "unit": "em"
+      },
+      {
+        "key": "typography.codeMarginBottom",
+        "name": "Margin bottom",
+        "description": "Bottom margin for code blocks.",
+        "control": "number",
+        "unit": "em"
+      }
+    ]
+  },
+  {
+    "name": "Terminal",
+    "settings": [
+      {
+        "key": "typography.terminalFontSize",
+        "name": "Font size",
+        "description": "Font size for the terminal.",
+        "control": "integer",
+        "unit": "px"
+      },
+      {
+        "key": "typography.terminalFontWeight",
+        "name": "Font weight",
+        "description": "Font weight for the terminal.",
+        "control": "picker",
+        "options": [
+          {
+            "label": "100 — Thin",
+            "value": "100"
+          },
+          {
+            "label": "200 — Extra Light",
+            "value": "200"
+          },
+          {
+            "label": "300 — Light",
+            "value": "300"
+          },
+          {
+            "label": "400 — Normal",
+            "value": "400"
+          },
+          {
+            "label": "500 — Medium",
+            "value": "500"
+          },
+          {
+            "label": "600 — Semi Bold",
+            "value": "600"
+          },
+          {
+            "label": "700 — Bold",
+            "value": "700"
+          },
+          {
+            "label": "800 — Extra Bold",
+            "value": "800"
+          },
+          {
+            "label": "900 — Black",
+            "value": "900"
+          }
+        ]
+      },
+      {
+        "key": "typography.terminalLineHeight",
+        "name": "Line height",
+        "description": "Line height for the terminal.",
+        "control": "number"
+      }
+    ]
+  }
+]

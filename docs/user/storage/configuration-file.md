@@ -8,17 +8,16 @@ Each setting is stored under its **key**, the name Settings shows beneath each r
 
 ```json
 {
-  "colors.bg.dark": "#1e1e1e",
-  "colors.bg.light": "#e2ded6",
   "leaderKeyModifier": "option",
   "memory.tabLimitGB": 5,
   "style": "dark",
-  "typography.fontMono": "'JetBrains Mono', monospace"
+  "theme.dark": "my-mocha",
+  "theme.light": "builtin:default-light"
 }
 ```
 
-A theme color has two keys, one per variant: `colors.bg.light` and `colors.bg.dark` for the setting
-Settings lists as `colors.bg`.
+`theme.light`, `theme.dark` and `theme.typography` name the chosen presets. For one of your own, that’s
+its filename without `.json`.
 
 ## Editing it by hand
 
@@ -35,6 +34,10 @@ file and listed in the session log at launch.
 
 ## Not stored here
 
+- **Colors and fonts** are in theme files, in `~/.deepscape/themes/` (see
+  [Theme support](../look/themes.md#theme-files)). An older version kept them in this file. Deepscape
+  moves any you had changed into presets of your own, and keeps the old file as
+  `settings-before-themes.json`.
 - **Per-window and per-tab choices** — a window’s style, personalization or always-on-top, a tab’s
   style, starting URL or command — belong to the layout, and are stored in the session and in
   exported layouts (see [Session file](session-file.md)).

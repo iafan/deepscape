@@ -50,7 +50,7 @@ extension NSView {
 
 /// The resolved theme for a context: its effective `ColorScheme` plus the colors it
 /// implies. Only `scheme` is stored (so equality is by scheme); colors are read live
-/// from `AppSettings`, staying current if the palette settings change.
+/// from `AppSettings`, staying current when the selected theme changes.
 struct ThemeContext: Equatable {
     /// The effective scheme after all overrides — what colors are resolved against.
     let scheme: ColorScheme

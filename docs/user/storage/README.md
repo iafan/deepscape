@@ -17,6 +17,7 @@ keep your setup in a dotfiles repository, or look into a problem.
 | Path | What it holds |
 |---|---|
 | `~/.deepscape/settings.json` | Your settings (see [Configuration file](configuration-file.md)) |
+| `~/.deepscape/themes/` | Your themes and typography presets (see [Theme support](../look/themes.md#theme-files)) |
 | `~/.deepscape/session.json` | The open windows, restored at the next launch (see [Session file](session-file.md)) |
 | `~/.deepscape/data.db3` | Address bar history and per-site decisions (see [Browser history and permissions](history-and-permissions.md)) |
 | `~/.deepscape/session.log` | A log of what the app did since it launched (see [Session log](session-log.md)) |

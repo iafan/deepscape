@@ -10,6 +10,7 @@
 </style>
 <script src="deepscape://ui/ui.js"></script>
 <script src="deepscape://ui/settings.js"></script>
+<script src="deepscape://theme-editor/preset-options.js"></script>
 </head>
 <body>
 
@@ -38,7 +39,7 @@
   const automation = schema.flatMap((group) => group.settings).find((s) => s.key === 'automation.enabled');
   automation.description = automation.description
     .replace('{{automationSocket}}', socket || '~/.deepscape/ds.sock');
-  dsRenderSettings(document.getElementById('settings'), schema, {
+  const form = dsRenderSettings(document.getElementById('settings'), schema, {
     values,
     search: true,
     showKeys: true,
@@ -46,6 +47,26 @@
       if (key === userAgentKey && value === defaultUserAgent) value = '';
       if (bridge) bridge.setSettingValue(key, value).catch(() => {});
     },
+  });
+
+  // The presets come from files, so their pickers are filled in here, and again whenever a preset
+  // is saved, added or selected elsewhere.
+  async function refreshPresets() {
+    const presets = await bridge.getThemePresets();
+    for (const [key, kind] of [['theme.light', 'colors'], ['theme.dark', 'colors'], ['theme.typography', 'typography']]) {
+      const selected = presets.selected[key];
+      form.setOptions(key, presetOptions(presets[kind], selected));
+      form.setValue(key, selected);
+    }
+  }
+  if (bridge) {
+    await refreshPresets().catch(() => {});
+    window.addEventListener('deepscape-themes-changed', () => refreshPresets().catch(() => {}));
+  }
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest?.('a[href="deepscape://theme-editor"]')) return;
+    e.preventDefault();
+    if (bridge) bridge.openThemeEditor();
   });
 })();
 </script>

@@ -35,7 +35,7 @@ final class AppMenuActions: NSObject, NSMenuItemValidation, NSMenuDelegate {
     // MARK: - App menu
 
     @objc func showSettings(_ sender: Any?) {
-        showBuiltInPage("settings", title: "Settings")
+        Self.showBuiltInPage("settings", title: "Settings")
     }
 
     @objc func registerAsDefaultBrowser(_ sender: Any?) {
@@ -145,14 +145,21 @@ final class AppMenuActions: NSObject, NSMenuItemValidation, NSMenuDelegate {
     // MARK: - Help menu
 
     @objc func previewTheme(_ sender: Any?) {
-        showBuiltInPage("theme-preview", title: "Theme Preview")
+        Self.showBuiltInPage("theme-preview", title: "Theme Preview")
+    }
+
+    @objc func editTheme(_ sender: Any?) { Self.showThemeEditor() }
+
+    /// Also opened from the link in Settings (`DeepscapeBridge`).
+    static func showThemeEditor() {
+        showBuiltInPage("theme-editor", title: "Edit Theme")
     }
 
     // MARK: - Built-in pages
 
     /// Show the bundled `deepscape://<page>`: bring an open copy forward from any window, or
     /// open a new window when none exists, so repeating the command never stacks duplicates.
-    private func showBuiltInPage(_ page: String, title: String) {
+    private static func showBuiltInPage(_ page: String, title: String) {
         let registry = SurfaceRegistry.shared
         if let id = registry.browserSurface(where: { $0.scheme == "deepscape" && $0.host == page }) {
             registry.revealSurface(surfaceID: id)

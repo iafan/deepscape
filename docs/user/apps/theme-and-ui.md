@@ -16,13 +16,13 @@ the app it runs in.
 
 ## `theme.css` — the theme as CSS variables
 
-Every color and font in **Settings** is a CSS variable:
+Every color and font in **Deepscape → Edit Theme** is a CSS variable:
 
 - **Colors** — `--deepscape-bg`, `--deepscape-fg`, `--deepscape-heading`,
   `--deepscape-text-secondary`, `--deepscape-link`, inline code, search matches
   (`--deepscape-match-*`), selection (`--deepscape-selection-*`).
 - **Syntax colors** — `--deepscape-syntax-keyword`, `-string`, `-comment`, `-function` and the
-  rest of the **Colors: Syntax** set.
+  rest of the theme’s **Syntax** colors.
 - **Terminal colors** — `--deepscape-terminal-ansi-0` … `-15`, also by name
   (`--deepscape-terminal-red`, `-bright-blue`, …), plus the cursor colors.
 - **Fonts** — `--deepscape-font-accent`, `--deepscape-font-regular`, `--deepscape-font-mono` and
@@ -69,7 +69,7 @@ their own control types.
 
 An app setting of type `font` lets the user pick one of the theme’s fonts — accent, regular or
 mono — and the page reads it as `var(--deepscape-font-<value>)`, so it follows
-**Settings → Typography**.
+**Settings → Theme → Typography**.
 
 The full component reference, with every attribute and event, is in [UI
 Components](../../webapi/ui-components.md).

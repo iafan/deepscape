@@ -11,10 +11,14 @@ every machine.
   notifications, and link highlighting in full-screen programs.
 - **Theme → Terminal style** — Light, Dark or Inherit for terminals in general (see [Mixed light
   and dark themes](../look/mixed-light-and-dark.md)).
-- **Colors: Terminal** — the cursor and the 16 ANSI colors, each with a light and a dark value.
-  Background, foreground and selection colors come from **Colors: Main** and **Colors: Selection**.
-- **Typography: Terminal** — font size, weight and line height. The font itself is the first
-  family in **Typography → Monospace font**; if it isn’t installed, terminals use the built-in
+
+Colors and fonts come from the theme and typography preset in use, and are changed in **Deepscape →
+Edit Theme** (see [Theme support](../look/themes.md)):
+
+- **Theme → Terminal** — the cursor and the 16 ANSI colors. Background, foreground and selection
+  colors are under **Main** and **Selection**.
+- **Typography → Terminal** — font size, weight and line height. The font itself is the first
+  family in **Fonts → Monospace font**; if it isn’t installed, terminals use the built-in
   JetBrains Mono. The weight applies only to variable fonts.
 
 Changes apply to open terminals right away, except padding and scrollback size, which apply to new
