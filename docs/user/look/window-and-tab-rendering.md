@@ -33,9 +33,10 @@ each tab bar is set up on its own from the group menu — right-click an empty s
 - **Toolbar size** — **Large**, **Compact** or **Tiny**.
 - **Toolbar position** — **Top**, **Bottom**, **Left** or **Right**. Left and right show the tabs
   as a vertical sidebar; drag the sidebar’s edge to change its width.
-- **Hide toolbar** — hides the tab bar while the group has a single tab. A group with two or more
-  tabs always shows its tab bar, and adding a second tab to a group with a hidden tab bar shows it
-  again.
+- **Hide toolbar** — hides the tab bar of a group whose single tab is a page, terminal or app. A group
+  with two or more tabs always shows its tab bar, and adding a second tab to a group with a hidden tab
+  bar shows it again. A group that only wraps other content has [**Unwrap
+  Group**](../layouts/changing-layout.md#wrapping-and-unwrapping) instead.
 
 New windows start with the size set in **Settings → Toolbar Appearance → Default style**.
 

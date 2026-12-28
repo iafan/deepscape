@@ -14,11 +14,6 @@ extension WindowController {
 
     // MARK: - Interactive split / close
 
-    /// Split the active group. See `splitGroup(_:orientation:)`.
-    func splitActiveGroup(_ orientation: PaneOrientation) {
-        splitGroup(activeGroup, orientation: orientation)
-    }
-
     /// Split the active pane's selected tab. See `splitTab(id:in:orientation:)`. No-op unless
     /// the selected tab is a single surface.
     func splitActiveTab(_ orientation: PaneOrientation) {
@@ -225,33 +220,48 @@ extension WindowController {
         return group
     }
 
-    /// Inverse of `wrapGroup` and `wrapSplit`: replace `group` with its sole tab's content, removing the
-    /// enclosing group level. Only meaningful for a single-tab group whose content is a
-    /// container (`.split`/`.group`) — a lone surface must keep its group (tab bar), and a
-    /// multi-tab group has no single content to promote in its place. The promoted content
-    /// keeps its live surfaces (keyed by id); only its position in the tree changes. Returns
-    /// whether the group could be unwrapped.
+    /// Whether `group` is a level that can be removed, leaving its only tab's content in its place:
+    /// a split or group fits anywhere, but a surface needs a tab, so it can take the place only of
+    /// a group that is itself a tab's content. A group with several tabs, or a lone surface at the
+    /// window root or in a split, has to exist. So does one whose tab has a detach link no outer
+    /// tab can take over, as losing it would cut the detached content off from its placeholder.
+    /// The single rule behind Unwrap Group and whether a tab bar can be hidden instead.
+    func canUnwrapGroup(_ group: TabGroup) -> Bool {
+        guard group.tabs.count == 1, let slot = locateGroup(group) else { return false }
+        let tab = group.tabs[0]
+        if case .tabPane(let owner, let index) = slot {
+            return tab.detachLinkID == nil || owner.tabs[index].detachLinkID == nil
+        }
+        return tab.surface == nil && tab.detachLinkID == nil
+    }
+
+    /// Inverse of `wrapTab`, `wrapGroup` and `wrapSplit`: replace `group` with its sole tab's
+    /// content, removing the enclosing group level. The content keeps its live surfaces (keyed by
+    /// id); only its position in the tree changes. An outer tab takes over what the removed tab
+    /// carried (see `Tab.absorb`); at the window root or in a split there is none, so that tab's
+    /// name and style go with it. Returns false, doing nothing, unless `canUnwrapGroup`.
     @discardableResult
     func unwrapGroup(_ group: TabGroup) -> Bool {
-        guard group.tabs.count == 1 else { return false }
-        let content = group.tabs[0].pane
-        // A bare surface would leave a tab-bar-less region; nothing to unwrap.
-        if case .surface = content { return false }
+        guard canUnwrapGroup(group), let slot = locateGroup(group) else { return false }
+        let tab = group.tabs[0]
+        let content = tab.pane
 
-        switch locateGroup(group) {
+        switch slot {
         case .root: setRootPromoting(content)
         case .splitChild(let split, let index): split.children[index] = content
-        case .tabPane(let owner, let tabIndex): owner.tabs[tabIndex].pane = content
-        case nil: return false
+        case .tabPane(let owner, let tabIndex): owner.tabs[tabIndex].absorb(tab)
         }
 
         // Focus a leaf group of the promoted content — recomputed from the tree, since a
-        // root promotion may have folded the content group into `rootGroup`.
-        activeGroupID = rootPane.allGroups.first(where: { $0.id == content.allGroups.first?.id })?.id
-            ?? rootPane.allGroups.first?.id ?? rootGroup.id
-        observeGroups()
-        rootPaneToken = UUID()
-        appliedRoot = nil
+        // root promotion may have folded the content group into `rootGroup`. A surface is shown
+        // by the group of the outer tab that took it.
+        if case .tabPane(let owner, _) = slot, tab.surface != nil {
+            activeGroupID = owner.id
+        } else {
+            activeGroupID = rootPane.allGroups.first(where: { $0.id == content.allGroups.first?.id })?.id
+                ?? rootPane.allGroups.first?.id ?? rootGroup.id
+        }
+        commitLayoutChange()
         sessionLog("WindowController: unwrapped group")
         return true
     }

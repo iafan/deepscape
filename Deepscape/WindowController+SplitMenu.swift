@@ -45,8 +45,8 @@ extension WindowController {
         return item
     }
 
-    /// The menu of the split that directly contains `group`: a pane is added after the group, and
-    /// swaps are with its neighbors. nil unless the group is a pane of a split.
+    /// The menu of the split that directly contains `group`: a pane is added before or after the
+    /// group, and swaps are with its neighbors. nil unless the group is a pane of a split.
     func currentSplitMenu(for group: TabGroup) -> NSMenu? {
         guard let (split, index) = splitContaining(group) else { return nil }
         let hasPrevious = index > 0
@@ -59,22 +59,31 @@ extension WindowController {
         } else if hasPrevious || hasNext {
             swaps = [("Swap Panes", hasNext ? index : index - 1)]
         }
-        return buildSplitMenu(for: split, addingAt: index + 1, swaps: swaps)
+        let kind = paneKind(in: split)
+        return buildSplitMenu(for: split, adds: [("Add \(kind) Before", index), ("Add \(kind) After", index + 1)],
+                              swaps: swaps)
     }
 
     /// The menu of the divider after the pane at `index`, acting on the two panes beside it.
     func dividerMenu(for split: SplitNode, after index: Int) -> NSMenu {
-        buildSplitMenu(for: split, addingAt: index + 1, swaps: [("Swap Panes", index)])
+        buildSplitMenu(for: split, adds: [("Add \(paneKind(in: split))", index + 1)],
+                       swaps: [("Swap Panes", index)])
     }
 
     /// The menu of a split as a whole. Only a split of two panes offers a swap: in a larger one
     /// nothing says which two.
     func splitMenu(for split: SplitNode) -> NSMenu {
-        buildSplitMenu(for: split, addingAt: split.children.count,
+        buildSplitMenu(for: split, adds: [("Add \(paneKind(in: split))", split.children.count)],
                        swaps: split.children.count == 2 ? [("Swap Panes", 0)] : [])
     }
 
-    private func buildSplitMenu(for split: SplitNode, addingAt slot: Int,
+    /// What a pane of `split` is called in its menu.
+    private func paneKind(in split: SplitNode) -> String {
+        split.orientation == .horizontal ? "Column" : "Row"
+    }
+
+    /// `adds` are the places a pane can be added at, and `swaps` the first of each pair to swap.
+    private func buildSplitMenu(for split: SplitNode, adds: [(title: String, slot: Int)],
                                 swaps: [(title: String, index: Int)]) -> NSMenu {
         let sideBySide = split.orientation == .horizontal
         let menu = NSMenu()
@@ -92,7 +101,9 @@ extension WindowController {
             return item
         }
 
-        add(sideBySide ? "Add Column" : "Add Row", symbol: "plus.rectangle", .addPane(at: slot))
+        for place in adds {
+            add(place.title, symbol: "plus.rectangle", .addPane(at: place.slot))
+        }
         for swap in swaps {
             add(swap.title, symbol: sideBySide ? "arrow.left.arrow.right" : "arrow.up.arrow.down",
                 .swapPanes(at: swap.index))
@@ -119,7 +130,7 @@ extension WindowController {
             guard split.children.indices.contains(index + 1), split.ratios.indices.contains(index + 1),
                   let frame = frameInWindow(of: Array(split.children[index...index + 1])) else { return nil }
             let pair = SplitNode.normalize(Array(split.ratios[index...index + 1]), count: 2)
-            return (frame, .panes(split.orientation, ratios: pair))
+            return (frame, .swap(split.orientation, ratios: pair))
         case .makeEven:
             guard let frame = frameInWindow(of: split.children) else { return nil }
             return (frame, .panes(split.orientation,

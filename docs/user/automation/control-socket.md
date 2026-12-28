@@ -315,13 +315,14 @@ The result holds the new `ratios`, adding up to 1.
 
 ### `wrap`
 
-Works like **Wrap in Group** on the menu of a `tab`, a `group` or a `split`: give one of them. The result
-holds the new `group` and its only `tab`.
+Works like **Wrap in Group** on the menu of a `group` or a `split`, or **Wrap Content in Group** on the
+menu of a `tab`: give one of them. The result holds the new `group` and its only `tab`.
 
 ### `unwrap`
 
-`group` is the group to take away. It must have a single tab that holds a layout, which takes the group’s
-place.
+`group` is the group to take away, as **Unwrap Group** does. It must have a single tab, whose content
+takes the group’s place. If that content is a page, terminal or app, the group has to be inside another
+tab.
 
 ## Working in a page
 

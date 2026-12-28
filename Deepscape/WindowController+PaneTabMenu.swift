@@ -796,12 +796,11 @@ extension WindowController {
             menu.addItem(unlinkItem)
         }
 
+        menu.addItem(.separator())
         // Split the tab, or its group when the split needs no tab around it (see
         // `splitDividesGroup`). Only for a single-surface tab: an already-subdivided one is
         // split further via its sub-panes' own menus.
         if tab.surface != nil {
-            menu.addItem(.separator())
-
             let splitArea = splitDividesGroup(tab, in: group) ? "pane" : "content"
             let splitH = NSMenuItem(title: "Split Horizontally", action: #selector(paneContextSplitTabHorizontal(_:)), keyEquivalent: "")
             splitH.target = self
@@ -814,27 +813,10 @@ extension WindowController {
             splitV.representedObject = info(["previewArea": splitArea, "highlightMode": "splitVertical"])
             splitV.image = NSImage(systemSymbolName: "rectangle.split.1x2", accessibilityDescription: nil)
             menu.addItem(splitV)
-
-            menu.addItem(paneWrapTabItem(info(["previewArea": "content"])))
-            menu.addItem(.separator())
-        } else {
-            menu.addItem(.separator())
-            menu.addItem(paneWrapTabItem(info(["previewArea": "content"])))
-
-            // Inverse of the group menu's Wrap in Group: a lone container tab replaces its
-            // parent group with its own content, removing the enclosing group level. Only
-            // offered here — a surface tab has no container to promote, and a multi-tab
-            // group has no single content to take the group's place.
-            if group.tabs.count == 1 {
-                let unwrap = NSMenuItem(title: "Unwrap Group", action: #selector(paneContextUnwrapGroup(_:)), keyEquivalent: "")
-                unwrap.target = self
-                unwrap.representedObject = info(["previewArea": "pane"])
-                unwrap.image = NSImage(systemSymbolName: "arrow.up.forward.square", accessibilityDescription: nil)
-                menu.addItem(unwrap)
-            }
-
-            menu.addItem(.separator())
         }
+        menu.addItem(paneWrapTabItem(info(["previewArea": "content"])))
+        if canUnwrapGroup(group) { menu.addItem(paneUnwrapItem(for: group)) }
+        menu.addItem(.separator())
 
         let duplicateItem = NSMenuItem(title: "Duplicate", action: #selector(paneContextDuplicate(_:)), keyEquivalent: "")
         duplicateItem.target = self
@@ -911,7 +893,7 @@ extension WindowController {
         menu.addItem(.separator())
         menu.addItem(paneToolbarStyleItem(for: group))
         menu.addItem(paneToolbarPositionItem(for: group))
-        menu.addItem(paneToolbarToggleItem(for: group))
+        if let toggle = paneToolbarToggleItem(for: group) { menu.addItem(toggle) }
 
         let currentSplit = currentSplitItem(for: group)
         if currentSplit != nil || group.selectedTab != nil { menu.addItem(.separator()) }
@@ -939,7 +921,7 @@ extension WindowController {
         menu.addItem(.separator())
         menu.addItem(paneToolbarStyleItem(for: group))
         menu.addItem(paneToolbarPositionItem(for: group))
-        menu.addItem(paneToolbarToggleItem(for: group))
+        if let toggle = paneToolbarToggleItem(for: group) { menu.addItem(toggle) }
         menu.addItem(.separator())
         for item in paneLayoutMenuItems(for: group) { menu.addItem(item) }
         return menu
@@ -998,7 +980,11 @@ extension WindowController {
         return item
     }
 
-    private func paneToolbarToggleItem(for group: TabGroup) -> NSMenuItem {
+    /// Show / Hide toolbar. nil for a group that can be unwrapped instead: hiding its bar would
+    /// leave a level nobody can see, with nothing to right-click to bring it back. One already
+    /// hidden (saved that way) can still be shown.
+    private func paneToolbarToggleItem(for group: TabGroup) -> NSMenuItem? {
+        if canUnwrapGroup(group) && !paneToolbarHidden(group) { return nil }
         let item = NSMenuItem(title: paneToolbarHidden(group) ? "Show toolbar" : "Hide toolbar",
                               action: #selector(paneContextToggleToolbar(_:)), keyEquivalent: "")
         item.target = self
@@ -1022,18 +1008,28 @@ extension WindowController {
         return item
     }
 
-    /// The tab menu's Wrap in Group: wraps the tab's content (a surface or a layout) into a
-    /// nested group with one tab, giving the tab its own inner tab bar so it can hold several
+    /// The tab menu's Wrap Content in Group: wraps the tab's content (a surface or a layout) into
+    /// a nested group with one tab, giving the tab its own inner tab bar so it can hold several
     /// tabs of its own. `info` is the tab item's represented object.
     private func paneWrapTabItem(_ info: [String: Any]) -> NSMenuItem {
-        let item = NSMenuItem(title: "Wrap in Group", action: #selector(paneContextWrapTab(_:)), keyEquivalent: "")
+        let item = NSMenuItem(title: "Wrap Content in Group", action: #selector(paneContextWrapTab(_:)), keyEquivalent: "")
         item.target = self
         item.representedObject = info
         item.image = NSImage(systemSymbolName: "square.on.square", accessibilityDescription: nil)
         return item
     }
 
-    /// Split Horizontally / Split Vertically / Wrap in Group / Close Group, targeting `group`.
+    /// Unwrap Group, for a group that is a removable level (see `canUnwrapGroup`).
+    private func paneUnwrapItem(for group: TabGroup) -> NSMenuItem {
+        let item = NSMenuItem(title: "Unwrap Group", action: #selector(paneContextUnwrapGroup(_:)), keyEquivalent: "")
+        item.target = self
+        item.representedObject = ["group": group, "previewArea": "pane"]
+        item.image = NSImage(systemSymbolName: "arrow.up.forward.square", accessibilityDescription: nil)
+        return item
+    }
+
+    /// Split Horizontally / Split Vertically / Wrap in Group / Unwrap Group (when it applies) /
+    /// Close Group, targeting `group`.
     func paneLayoutMenuItems(for group: TabGroup) -> [NSMenuItem] {
         let splitH = NSMenuItem(title: "Split Horizontally", action: #selector(paneContextSplitHorizontal(_:)), keyEquivalent: "")
         splitH.target = self
@@ -1058,7 +1054,8 @@ extension WindowController {
         close.image = NSImage(systemSymbolName: "xmark.square", accessibilityDescription: nil)
         close.isEnabled = rootPane.allGroups.count > 1
 
-        return [splitH, splitV, wrap, .separator(), close]
+        let unwrap = canUnwrapGroup(group) ? [paneUnwrapItem(for: group)] : []
+        return [splitH, splitV, wrap] + unwrap + [.separator(), close]
     }
 
     @objc private func paneContextSplitHorizontal(_ sender: NSMenuItem) {

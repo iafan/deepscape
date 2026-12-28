@@ -34,8 +34,9 @@ on that group alone — opening a new tab in it, splitting it, closing it, and c
 - **Toolbar size** — Large, Compact or Tiny.
 - **Toolbar position** — Top, Bottom, Left or Right. Left and right show the tabs as a sidebar;
   drag the sidebar’s edge to change its width.
-- **Hide toolbar** — available while the group has a single tab. A group with two or more tabs
-  always shows its tab bar, so you can always reach its tabs.
+- **Hide toolbar** — for a group whose single tab is a page, terminal or app. A group with two or more
+  tabs always shows its tab bar, so you can always reach its tabs. A group that only wraps other
+  content has [**Unwrap Group**](changing-layout.md#wrapping-and-unwrapping) instead.
 
 ## Splits
 

@@ -63,10 +63,13 @@ A split has a menu of its own, for changing the split as a whole. Open it in one
 
 | Command | What it does |
 |---|---|
-| **Add Column** / **Add Row** | Adds a pane with a New Tab. All panes in the split make room for it |
+| **Add Column Before** / **After**, or **Add Row Before** / **After** | Adds a pane with a New Tab next to this group. All panes in the split make room for it |
 | **Swap Panes** | Swaps two neighboring panes. Each keeps its size |
 | **Make Panes Equal** | Gives all panes in the split the same size |
 | **Wrap in Group** | Puts the whole split inside a tab of a new group, so you can add tabs beside it |
+
+On a divider, the command is **Add Column** or **Add Row**, and the pane opens between the two
+panes. In **Show Tree**, it opens at the end of the split.
 
 For example, to get three equal columns, split a group horizontally, then right-click the divider and
 choose **Add Column**.
@@ -82,15 +85,19 @@ split, right-click its divider or use **Show Tree**.
 
 Wrapping adds a level of tabs around something:
 
-- **Wrap in Group** on a **tab menu** gives that tab its own inner tab bar, with its current content
-  as the first inner tab. You can then add more tabs inside it. This works whether the tab holds a
-  single page, terminal or app, or a layout such as a split.
+- **Wrap Content in Group** on a **tab menu** gives that tab its own inner tab bar, with its current
+  content as the first inner tab. You can then add more tabs inside it. This works whether the tab
+  holds a single page, terminal or app, or a layout such as a split.
 - **Wrap in Group** on a **group menu** puts the whole group inside a new tab of a new outer group.
   You can then add tabs next to it at the outer level.
 - **Wrap in Group** on a **split’s menu** does the same with the whole split.
 
-**Unwrap Group** removes such a level again. It appears on the tab menu when a group holds a single
-tab whose content is itself a group or a split, and puts that content in the group’s place.
+**Unwrap Group** removes such a level again and puts its content in its place. It’s on the group menu
+and the tab menu when a group has a single tab and isn’t needed: when that tab holds a group or a split,
+or when the group itself is inside another tab, which can hold the content directly.
+
+When the group is inside another tab, that tab keeps its own name, or takes the inner tab’s if it has
+none. Anywhere else, the name of the removed tab goes with it.
 
 ## Moving tabs
 

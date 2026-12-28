@@ -119,6 +119,24 @@ struct Tab: Identifiable, Hashable {
         suspension = leaf.suspension
     }
 
+    /// Take the place of `inner`, the only tab of the group this tab holds, as that group is
+    /// unwrapped: its content, and whatever of its name, style and detach link this tab doesn't
+    /// have its own of.
+    mutating func absorb(_ inner: Tab) {
+        if inner.surface != nil {
+            adoptSurface(of: inner)
+        } else {
+            pane = inner.pane
+            // An automatic label only names the level being removed.
+            if autoTitle && !inner.autoTitle {
+                title = inner.title
+                autoTitle = false
+            }
+        }
+        styleOverride = styleOverride ?? inner.styleOverride
+        detachLinkID = detachLinkID ?? inner.detachLinkID
+    }
+
     /// A fresh, empty "New Tab" — the default tab a window/pane falls back to so a
     /// group is never left without tabs (new window, closed last tab, empty config).
     static func newTab() -> Tab {

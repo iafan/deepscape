@@ -68,6 +68,23 @@ final class SplitLayoutTests: XCTestCase {
         XCTAssertFalse(outer.autoTitle)
     }
 
+    func testUnwrappingKeepsTheOuterNameElseTheInner() {
+        let inner = Tab(title: "Shell", autoTitle: false, surface: Surface(content: .new), styleOverride: "dark")
+        let wrapped = PaneNode.group(TabGroup(tabs: [inner]))
+
+        var named = Tab(title: "My project", autoTitle: false, styleOverride: "light", pane: wrapped)
+        named.absorb(inner)
+        XCTAssertEqual(named.title, "My project")
+        XCTAssertEqual(named.styleOverride, "light")
+        XCTAssertNotNil(named.surface)
+
+        var unnamed = Tab(title: PaneBuilder.defaultContainerTitle, pane: wrapped)
+        unnamed.absorb(inner)
+        XCTAssertEqual(unnamed.title, "Shell")
+        XCTAssertFalse(unnamed.autoTitle)
+        XCTAssertEqual(unnamed.styleOverride, "dark")
+    }
+
     func testAutomaticLabelMovesWithTheSurface() {
         var outer = Tab(title: "Example", surface: Surface(content: .new))
         let leaf = Tab(carryingSurfaceOf: outer)

@@ -7,7 +7,8 @@
 //  `menu(_:willHighlightItem:)` fires and we draw a border overlay — the same look
 //  as the leader-key pane highlight — around the affected area:
 //
-//    • a tab's "Split" item        → the tab's CONTENT area (pane minus its tab strip)
+//    • a tab's "Split" item        → the tab's CONTENT area (pane minus its tab strip), or
+//                                     the WHOLE pane when its group splits (`splitDividesGroup`)
 //    • a pane's "Split" / "Close"   → the WHOLE pane (tab strip + content)
 //    • a "Move to" target           → the destination group (in whatever window it lives)
 //    • a split menu's item          → the split, or the two panes it swaps

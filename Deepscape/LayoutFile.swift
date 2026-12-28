@@ -46,11 +46,15 @@ enum LayoutFile {
         }
     }
 
-    /// The layout as one tab's content; a window layout contributes its first window's scene.
+    /// The layout as one tab's content; a window layout contributes its first window's scene. A
+    /// window's group with a single tab is there only to hold that tab, so the tab itself is
+    /// taken: kept, the group would nest a second tab bar, or an invisible one if it's hidden.
     var asTabContent: PaneConfig {
         switch self {
         case .windows(let windows):
-            return (windows.first ?? WindowConfig()).sceneNode
+            let scene = (windows.first ?? WindowConfig()).sceneNode
+            if case .group(let group) = scene, group.children.count == 1 { return group.children[0] }
+            return scene
         case .tab(let pane):
             return pane
         }

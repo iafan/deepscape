@@ -258,6 +258,40 @@ await section("Wrapping a renamed tab", group(page("A", { title: "Named" })), as
   check("and keeps it as a New Tab", await w.layout(), "Named");
 });
 
+await section("Unwrapping a tab's own group", group(page("A"), page("B", { title: "Named" })), async (w) => {
+  await w.settles("{A, Named}");
+  await run(await w.tab("A"), "window.mark = 1");
+  const outer = await send("wrap", { tab: await w.tab("A") });
+  check("wrapped", await w.layout(), "{Group:A, Named}");
+  await send("unwrap", { group: outer.group });
+  check("the outer tab takes the page and its label", await w.layout(), "{A, Named}");
+  check("the page didn't reload", await run(await w.tab("A"), "return window.mark"), 1);
+  const inner = await send("wrap", { tab: await w.tab("A") });
+  await send("edit-tab", { tab: inner.tab, title: "Inner" });
+  await send("unwrap", { group: inner.group });
+  check("a name given inside moves out", await w.layout(), "{Inner, Named}");
+  check("a group with several tabs stays", await errorCode("unwrap", { group: await w.group("Named") }), "not-allowed");
+});
+
+const openWindowLayout = async (w, scene) =>
+  send("open-layout", { group: await w.group("First"), layout: { windows: [{ scene }] } });
+
+await section("Opening a window layout as a tab", group({ type: "surface", kind: "new", title: "First" }), async (w) => {
+  await openWindowLayout(w, { ...group(page("B", { title: "Lone" })), toolbarHidden: true });
+  check("a single-tab group is dropped", await w.layout(), "Lone");
+});
+
+await section("Opening larger window layouts as tabs", group(page("A", { title: "First" })), async (w) => {
+  const named = (title) => ({ type: "surface", kind: "new", title });
+  await openWindowLayout(w, group(named("One"), named("Two")));
+  check("a group with several tabs is kept", await w.layout(), "{First, Group:{One, Two}}");
+  await openWindowLayout(w, row([group(named("Left")), group(named("Right"))]));
+  check("a split is kept", await w.layout(), "{First, Group:{One, Two}, Group:[Left 50 | Right 50]}");
+  await openWindowLayout(w, group(row([group(named("East")), group(named("West"))])));
+  check("a split inside a single-tab group is taken out", await w.layout(),
+    "{First, Group:{One, Two}, Group:[Left 50 | Right 50], Group:[East 50 | West 50]}");
+});
+
 // MARK: Named targets
 
 await section("Panes a page opens by name", group(page("Opener", { initialUrl: `file://${folder}/opener.html` })), async (w) => {

@@ -97,7 +97,7 @@ extension AutomationCommand {
         let (controller, group) = try session.findWholeGroup(parameters)
         guard keepingFocus(in: controller, { controller.unwrapGroup(group) }) else {
             throw AutomationError(code: "not-allowed",
-                                  message: "only a group with a single tab that holds a layout can be unwrapped")
+                                  message: "the group has several tabs, or its content needs it")
         }
         return [:]
     }

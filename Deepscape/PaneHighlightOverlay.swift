@@ -82,6 +82,9 @@ enum PaneHighlightMode {
     /// Panes along a split's axis, sized by `ratios`, with a bar at each divider and
     /// the pane at `added`, if any, tinted.
     case panes(PaneOrientation, ratios: [Double], added: Int? = nil)
+    /// Two panes about to swap places: `panes` for the pair, with arrows across the line
+    /// where they meet.
+    case swap(PaneOrientation, ratios: [Double])
     case label(String)     // a short text centered in the frame
 
     /// The split modes by name, as a menu item's `highlightMode` names them. The modes that
@@ -95,16 +98,19 @@ enum PaneHighlightMode {
     }
 
     /// The decoration this mode draws over the highlighted pane, in the same colors as
-    /// the border it sits inside.
-    @ViewBuilder func overlay(outlineColor: Color, accentColor: Color) -> some View {
+    /// the border it sits inside. `radii` are that border's.
+    @ViewBuilder func overlay(radii: RectangleCornerRadii, outlineColor: Color, accentColor: Color) -> some View {
         switch self {
         case .splitHorizontal:
             DividerBar(orientation: .vertical, outlineColor: outlineColor, accentColor: accentColor)
         case .splitVertical:
             DividerBar(orientation: .horizontal, outlineColor: outlineColor, accentColor: accentColor)
         case .panes(let orientation, let ratios, let added):
-            PaneSlotsView(orientation: orientation, ratios: ratios, added: added,
+            PaneSlotsView(orientation: orientation, ratios: ratios, added: added, frameRadii: radii,
                           outlineColor: outlineColor, accentColor: accentColor)
+        case .swap(let orientation, let ratios):
+            SwapView(orientation: orientation, ratios: ratios,
+                     outlineColor: outlineColor, accentColor: accentColor)
         case .label(let text):
             Text(text)
                 .font(.system(size: 44, weight: .bold, design: .rounded))
@@ -156,12 +162,18 @@ private struct DividerBar: View {
 private struct PaneSlotsView: View {
     let orientation: PaneOrientation
     let ratios: [Double]
-    let added: Int?
+    var added: Int? = nil
+    /// The corners of the frame around the area, which the tint follows.
+    var frameRadii = RectangleCornerRadii()
     let outlineColor: Color
     let accentColor: Color
 
     /// Wide enough for the bar with its outline.
     private let barSpan: CGFloat = 6
+    /// How far the tint stays from the edge of the area and from the middle of a divider. Both
+    /// leave the clearance a bar's ends have from the frame (see `DividerBar.endGap`).
+    private let tintFrameInset: CGFloat = 7.5
+    private let tintBarInset: CGFloat = 6
 
     var body: some View {
         GeometryReader { geo in
@@ -176,12 +188,15 @@ private struct PaneSlotsView: View {
 
             ZStack(alignment: .topLeading) {
                 if let added, ratios.indices.contains(added) {
-                    let size = CGFloat(ratios[added]) * available
-                    Rectangle()
+                    let from = added == 0 ? tintFrameInset : start(added) - gap / 2 + tintBarInset
+                    let to = added == ratios.count - 1
+                        ? length - tintFrameInset : start(added + 1) - gap / 2 - tintBarInset
+                    let size = max(to - from, 0)
+                    let breadth = max((horizontal ? geo.size.height : geo.size.width) - tintFrameInset * 2, 0)
+                    UnevenRoundedRectangle(cornerRadii: tintRadii(added))
                         .fill(accentColor.opacity(0.2))
-                        .frame(width: horizontal ? size : geo.size.width,
-                               height: horizontal ? geo.size.height : size)
-                        .offset(x: horizontal ? start(added) : 0, y: horizontal ? 0 : start(added))
+                        .frame(width: horizontal ? size : breadth, height: horizontal ? breadth : size)
+                        .offset(x: horizontal ? from : tintFrameInset, y: horizontal ? tintFrameInset : from)
                 }
                 ForEach(Array(ratios.indices.dropFirst()), id: \.self) { index in
                     let origin = start(index) - gap / 2 - barSpan / 2
@@ -193,6 +208,88 @@ private struct PaneSlotsView: View {
                 }
             }
         }
+    }
+
+    /// Concentric with the frame at the corners the pane shares with it, square elsewhere.
+    private func tintRadii(_ added: Int) -> RectangleCornerRadii {
+        let horizontal = orientation == .horizontal
+        let isFirst = added == 0
+        let isLast = added == ratios.count - 1
+        func radius(_ frameRadius: CGFloat, _ sharesCorner: Bool) -> CGFloat {
+            sharesCorner ? max(frameRadius - tintFrameInset, 0) : 0
+        }
+        return RectangleCornerRadii(
+            topLeading: radius(frameRadii.topLeading, isFirst),
+            bottomLeading: radius(frameRadii.bottomLeading, horizontal ? isFirst : isLast),
+            bottomTrailing: radius(frameRadii.bottomTrailing, isLast),
+            topTrailing: radius(frameRadii.topTrailing, horizontal ? isLast : isFirst)
+        )
+    }
+}
+
+/// The line where two panes meet, broken by a pair of arrows pointing the ways they'll move.
+private struct SwapView: View {
+    let orientation: PaneOrientation
+    let ratios: [Double]
+    let outlineColor: Color
+    let accentColor: Color
+    /// The same widths as `PaneBorderView` and `DividerBar`, so the arrows match the frame.
+    var accentWidth: CGFloat = 3
+    var outlineWidth: CGFloat = 1.5
+
+    var body: some View {
+        GeometryReader { geo in
+            let horizontal = orientation == .horizontal
+            let length = horizontal ? geo.size.width : geo.size.height
+            let size = min(56, min(geo.size.width, geo.size.height) * 0.5)
+            // Kept clear of the frame when one pane is a sliver.
+            let inset = size / 2 + 12
+            let center = min(max(length * CGFloat(ratios.first ?? 0.5), inset), max(length - inset, inset))
+            let position = CGPoint(x: horizontal ? center : geo.size.width / 2,
+                                   y: horizontal ? geo.size.height / 2 : center)
+
+            PaneSlotsView(orientation: orientation, ratios: ratios,
+                          outlineColor: outlineColor, accentColor: accentColor)
+                .overlay {
+                    // An opaque fill: the default foreground is translucent and leaves a trace.
+                    Rectangle()
+                        .fill(.black)
+                        .frame(width: size + 4, height: size + 4)
+                        .position(position)
+                        .blendMode(.destinationOut)
+                }
+                .compositingGroup()
+            ZStack {
+                arrows(width: accentWidth + outlineWidth * 2, color: outlineColor)
+                arrows(width: accentWidth, color: accentColor)
+            }
+            .frame(width: size, height: size * 0.7)
+            .rotationEffect(horizontal ? .zero : .degrees(90))
+            .position(position)
+        }
+    }
+
+    private func arrows(width: CGFloat, color: Color) -> some View {
+        SwapArrows().stroke(color, style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+    }
+}
+
+/// Two arrows, one above the other: the upper pointing left, the lower pointing right.
+private struct SwapArrows: Shape {
+    func path(in rect: CGRect) -> Path {
+        let head = rect.height * 0.25
+        var path = Path()
+        func arrow(y: CGFloat, from tail: CGFloat, to tip: CGFloat) {
+            let back = tip > tail ? tip - head : tip + head
+            path.move(to: CGPoint(x: tail, y: y))
+            path.addLine(to: CGPoint(x: tip, y: y))
+            path.move(to: CGPoint(x: back, y: y - head))
+            path.addLine(to: CGPoint(x: tip, y: y))
+            path.addLine(to: CGPoint(x: back, y: y + head))
+        }
+        arrow(y: rect.minY + head, from: rect.maxX, to: rect.minX)
+        arrow(y: rect.maxY - head, from: rect.minX, to: rect.maxX)
+        return path
     }
 }
 
@@ -332,7 +429,7 @@ final class PaneHighlightOverlay {
         let content = ZStack {
             PaneBorderView(radii: radii, outlineColor: outlineColor,
                            accentColor: accentColor, fillColor: fillColor)
-            if let mode { mode.overlay(outlineColor: outlineColor, accentColor: accentColor) }
+            if let mode { mode.overlay(radii: radii, outlineColor: outlineColor, accentColor: accentColor) }
         }
         generation += 1
         let panel = ensurePanel()

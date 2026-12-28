@@ -143,6 +143,26 @@ final class PaneConfigTests: XCTestCase {
         XCTAssertEqual(surface.args, ["on": "true", "whole": "5", "part": "0.5", "text": "true"])
     }
 
+    // MARK: - Opening as a tab
+
+    private func tabContent(ofWindowWith scene: String) throws -> PaneConfig {
+        let json = #"{"windows": [{"scene": \#(scene)}]}"#
+        return try LayoutFile.decode(from: Data(json.utf8), baseDir: "/").asTabContent
+    }
+
+    func testWindowLayoutDropsItsSingleTabGroup() throws {
+        let terminal = #"{"type": "surface", "kind": "terminal", "title": "Shell"}"#
+        guard case .surface(let surface) = try tabContent(
+            ofWindowWith: #"{"type": "group", "toolbarHidden": true, "children": [\#(terminal)]}"#
+        ) else { return XCTFail("expected the tab's surface") }
+        XCTAssertEqual(surface.title, "Shell")
+
+        guard case .group(let group) = try tabContent(
+            ofWindowWith: #"{"type": "group", "children": [\#(terminal), \#(terminal)]}"#
+        ) else { return XCTFail("expected the group") }
+        XCTAssertEqual(group.children.count, 2)
+    }
+
     // MARK: - Checks
 
     private func layoutError(_ json: String) -> String? {
