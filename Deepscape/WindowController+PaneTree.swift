@@ -3,9 +3,9 @@
 //  Deepscape
 //
 //  Pane-tree restructuring for split views: splitting a group or a tab's content,
-//  wrapping / unwrapping a group in an enclosing group, closing a group, and the
-//  tree-walking helpers (locate / replace / collapse) they share. The menu handlers
-//  that invoke these live in `WindowController+PaneTabMenu`.
+//  wrapping a tab, group or split in an enclosing group and unwrapping it, closing a group,
+//  and the tree-walking helpers (locate / replace / collapse) they share. The menu handlers
+//  that invoke these live in `WindowController+PaneTabMenu` and `WindowController+SplitMenu`.
 //
 
 import Foundation
@@ -19,66 +19,108 @@ extension WindowController {
         splitGroup(activeGroup, orientation: orientation)
     }
 
-    /// Split the active pane's selected tab's content into a nested layout. See
-    /// `splitTab(id:in:orientation:)`. No-op unless the selected tab is a single surface.
+    /// Split the active pane's selected tab. See `splitTab(id:in:orientation:)`. No-op unless
+    /// the selected tab is a single surface.
     func splitActiveTab(_ orientation: PaneOrientation) {
         let group = activeGroup
         guard let tabID = group.selectedTabID else { return }
         splitTab(id: tabID, in: group, orientation: orientation)
     }
 
-    /// Split `group` along `orientation`, inserting a new blank group beside it and
-    /// focusing the new group (which shows the Browser/Terminal chooser).
-    func splitGroup(_ group: TabGroup, orientation: PaneOrientation) {
-        let newGroup = TabGroup(
-            tabs: [Tab.newTab()],
-            toolbarHidden: group.toolbarHidden,
-            toolbarStyle: group.toolbarStyle
-        )
-        insertGroup(newGroup, beside: group, orientation: orientation)
+    /// Divide `group`'s area in half along `orientation`: a new split takes its slot, holding
+    /// the group and a new blank group, which gets focus (it shows the Browser/Terminal chooser).
+    /// The split is always a new one, even inside a split of the same orientation: a closed
+    /// pane's space goes to its siblings, so closing either half gives it all to the other and
+    /// no other pane changes size. `insertGroup` adds a sibling instead.
+    @discardableResult
+    func splitGroup(_ group: TabGroup, orientation: PaneOrientation) -> TabGroup {
+        let newGroup = blankGroup(matching: group)
+        nestInSplit(newGroup, beside: group, orientation: orientation)
+        commitLayoutChange()
         activeGroupID = newGroup.id
         sessionLog("WindowController: split active pane \(orientation)")
+        return newGroup
+    }
+
+    /// A group holding a New Tab, with `group`'s tab bar size and visibility, for a pane opened
+    /// next to it.
+    func blankGroup(matching group: TabGroup) -> TabGroup {
+        TabGroup(tabs: [Tab.newTab()], toolbarHidden: group.toolbarHidden, toolbarStyle: group.toolbarStyle)
+    }
+
+    /// Replace `group` in the tree with a split of it and `newGroup`, half each.
+    private func nestInSplit(_ newGroup: TabGroup, beside group: TabGroup, orientation: PaneOrientation,
+                             leading: Bool = false) {
+        let pair: [PaneNode] = leading ? [.group(newGroup), .group(group)] : [.group(group), .group(newGroup)]
+        replaceGroupNode(group, with: .split(SplitNode(orientation: orientation, children: pair, ratios: nil)))
     }
 
     /// Insert `newGroup` beside `group` along `orientation` — after it, or before it when
-    /// `leading`. Shared by `splitGroup` and named-target panes that join a split inside a
-    /// tab (`createTarget`).
-    func insertGroup(_ newGroup: TabGroup, beside group: TabGroup, orientation: PaneOrientation,
-                     leading: Bool = false) {
-        if case .splitChild(let parent, let index)? = locateGroup(group), parent.orientation == orientation {
-            // Same orientation → add a sibling (natural tiling, no nesting).
+    /// `leading`. In a split of that orientation it joins as a sibling with an equal share, so
+    /// several named-target panes opened in turn come out even; anywhere else it splits `group`.
+    private func insertGroup(_ newGroup: TabGroup, beside group: TabGroup, orientation: PaneOrientation,
+                             leading: Bool) {
+        if let (parent, index) = splitContaining(group), parent.orientation == orientation {
             parent.insertChild(.group(newGroup), beside: index, leading: leading)
         } else {
-            // Anywhere else — the window root, a split of the other orientation, or a tab's own
-            // pane — a new split takes the group's slot.
-            let pair: [PaneNode] = leading ? [.group(newGroup), .group(group)] : [.group(group), .group(newGroup)]
-            replaceGroupNode(group, with: .split(SplitNode(orientation: orientation, children: pair, ratios: nil)))
+            nestInSplit(newGroup, beside: group, orientation: orientation, leading: leading)
         }
+        commitLayoutChange()
+    }
 
+    /// Publish a change to the pane tree: watch its current groups, re-render it, and detach it
+    /// from the JSON scene, which interactive changes aren't written back to.
+    func commitLayoutChange() {
         observeGroups()
         rootPaneToken = UUID()
-        // Interactive layout changes aren't reflected back into the JSON split config.
         appliedRoot = nil
     }
 
-    /// Split a *tab's content* (not the pane): subdivide the tab identified by `tabID`
-    /// into a nested pane tree that lives inside that one tab, with a blank pane beside its
-    /// surface, focused. See `splitTab(id:in:orientation:adding:leading:)`.
-    func splitTab(id tabID: UUID, in group: TabGroup, orientation: PaneOrientation) {
-        // The new pane is the Browser/Terminal chooser.
-        let blank = Tab(title: "New Tab", surface: Surface(content: .new))
-        guard let newGroup = splitTab(id: tabID, in: group, orientation: orientation, adding: blank) else { return }
+    /// Whether splitting `tab` divides its whole `group` rather than the tab's content. The
+    /// split needs a tab around it only when that tab has something to keep: siblings that must
+    /// stay beside the split, a name the user gave it, or a detach link, which returns the whole
+    /// split to the tab's placeholder. The single rule behind the split commands, their menu
+    /// highlight and named-target panes.
+    func splitDividesGroup(_ tab: Tab, in group: TabGroup) -> Bool {
+        group.tabs.count == 1 && tab.autoTitle && tab.detachLinkID == nil
+    }
+
+    /// Split the tab identified by `tabID`, opening a focused blank pane beside its content:
+    /// either its group is divided, or the split is nested inside the tab (see
+    /// `splitDividesGroup`). Returns the new pane's group; nil, doing nothing, unless the tab is a
+    /// single surface (a subdivided tab is split further via its sub-panes).
+    @discardableResult
+    func splitTab(id tabID: UUID, in group: TabGroup, orientation: PaneOrientation) -> TabGroup? {
+        guard let tab = group.tabs.first(where: { $0.id == tabID }), tab.surface != nil else { return nil }
+        if splitDividesGroup(tab, in: group) { return splitGroup(group, orientation: orientation) }
+        guard let newGroup = nestSplit(inTab: tabID, of: group, orientation: orientation,
+                                       adding: Tab.newTab()) else { return nil }
         activeGroupID = newGroup.id
+        return newGroup
+    }
+
+    /// Open `newTab` in a pane beside the tab identified by `tabID` — after it, or before it when
+    /// `leading` — and return the new pane's group. Follows `splitDividesGroup` like
+    /// `splitTab(id:in:orientation:)`, but joins an existing split of the same orientation (see
+    /// `insertGroup`). nil unless the tab is a single surface. Used by named-target panes
+    /// (`placeNewTab`).
+    func openPane(_ newTab: Tab, besideTab tabID: UUID, in group: TabGroup, orientation: PaneOrientation,
+                  leading: Bool) -> TabGroup? {
+        guard let tab = group.tabs.first(where: { $0.id == tabID }), tab.surface != nil else { return nil }
+        guard splitDividesGroup(tab, in: group) else {
+            return nestSplit(inTab: tabID, of: group, orientation: orientation, adding: newTab, leading: leading)
+        }
+        let newGroup = TabGroup(tabs: [newTab])
+        insertGroup(newGroup, beside: group, orientation: orientation, leading: leading)
+        return newGroup
     }
 
     /// Subdivide the tab identified by `tabID` into a split inside that one tab: its current
     /// surface moves (live, no reload) into one sub-pane, and `newTab` fills a pane beside it
     /// — after it, or before it when `leading`. Returns the new pane's group; nil unless the
-    /// tab is a single surface (a subdivided tab is split further via its sub-panes). Shared
-    /// by the tab menu's split (a blank pane) and named-target panes (`createTarget`).
-    @discardableResult
-    func splitTab(id tabID: UUID, in group: TabGroup, orientation: PaneOrientation,
-                  adding newTab: Tab, leading: Bool = false) -> TabGroup? {
+    /// tab is a single surface.
+    private func nestSplit(inTab tabID: UUID, of group: TabGroup, orientation: PaneOrientation,
+                           adding newTab: Tab, leading: Bool = false) -> TabGroup? {
         guard let index = group.tabs.firstIndex(where: { $0.id == tabID }),
               case .surface = group.tabs[index].pane else { return nil }
         let tab = group.tabs[index]
@@ -88,8 +130,8 @@ extension WindowController {
         // The content pane adopts the tab's current surface, moved live so nothing reloads:
         // the surface value (and its stable id) moves into the leaf tab, and the store keys
         // the live view by that surface id, so no view transfer is needed. The leaf takes
-        // the surface's own state with it (its label, URL bar, suspension); the outer tab
-        // becomes the container.
+        // the surface's own state with it (its automatic label, URL bar, suspension); the
+        // outer tab becomes the container.
         let contentGroup = TabGroup(tabs: [Tab(carryingSurfaceOf: tab)])
         let newGroup = TabGroup(tabs: [newTab])
         group.tabs[index].becomeContainer(of: .split(SplitNode(
@@ -98,17 +140,16 @@ extension WindowController {
             ratios: nil
         )))
 
-        observeGroups()
-        rootPaneToken = UUID()
-        appliedRoot = nil
+        commitLayoutChange()
+        if !tab.autoTitle { pullAutoTitle(forSurface: tab.surfaceID) }
         sessionLog("WindowController: split tab \(tab.title) \(orientation)")
         return newGroup
     }
 
-    /// The single-tab group that "Wrap in Group" inserts around a container `content` (a
-    /// group or a split) — by `wrapGroup`, and by `wrapTab` for a tab holding a layout. The
+    /// The single-tab group that "Wrap in Group" inserts around a container `content` (a group
+    /// or a split) — by `wrapGroup`, `wrapSplit`, and `wrapTab` for a tab holding a layout. The
     /// wrapper leaf takes the default container title; a wrapped bare surface instead moves
-    /// its own label down to the leaf.
+    /// its automatic label down to the leaf.
     private func groupWrapper(around content: PaneNode) -> TabGroup {
         TabGroup(tabs: [Tab(title: PaneBuilder.defaultContainerTitle, pane: content)])
     }
@@ -117,28 +158,31 @@ extension WindowController {
     /// inner tab bar so more tabs can be added inside it. A surface (with its stable id) or
     /// a layout moves live into the wrapper's leaf tab — the store keys views by surface id,
     /// so nothing reloads. The tab-menu twin of `wrapGroup`; both wrap their target in a new
-    /// single-tab "Group".
-    func wrapTab(id tabID: UUID, in group: TabGroup) {
-        guard let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
+    /// single-tab "Group". Returns that group; nil when the tab isn't in `group`.
+    @discardableResult
+    func wrapTab(id tabID: UUID, in group: TabGroup) -> TabGroup? {
+        guard let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return nil }
         let tab = group.tabs[index]
+        let inner: TabGroup
 
         if case .surface = tab.pane {
             // The inner leaf holds the surface, so it takes the surface's own state with it
-            // (its label, URL bar, suspension) and the outer tab becomes the container holding
-            // the group. Mirrors `splitTab`, where child A adopts the surface.
-            let inner = TabGroup(tabs: [Tab(carryingSurfaceOf: tab)])
+            // (its automatic label, URL bar, suspension) and the outer tab becomes the container
+            // holding the group. Mirrors `nestSplit`, where child A adopts the surface.
+            inner = TabGroup(tabs: [Tab(carryingSurfaceOf: tab)])
             group.tabs[index].becomeContainer(of: .group(inner))
             activeGroupID = inner.id
         } else {
             // A container tab keeps its title and state; only its layout moves down a level.
             // Focus stays in whichever group inside the layout had it.
-            group.tabs[index].pane = .group(groupWrapper(around: tab.pane))
+            inner = groupWrapper(around: tab.pane)
+            group.tabs[index].pane = .group(inner)
         }
 
-        observeGroups()
-        rootPaneToken = UUID()
-        appliedRoot = nil
+        commitLayoutChange()
+        if !tab.autoTitle { pullAutoTitle(forSurface: tab.surfaceID) }
         sessionLog("WindowController: wrapped tab \(tab.title) in a group")
+        return inner
     }
 
     /// Wrap `group` (an entire tiled group) into a new outer group holding a single tab
@@ -146,33 +190,59 @@ extension WindowController {
     /// added at the outer level. The group node is replaced in place wherever it lives —
     /// window root, split child, or a subdivided tab's own pane. The original group (and
     /// its live surfaces) is untouched; only its position in the tree changes, so nothing
-    /// reloads. Focus stays in the original group.
-    func wrapGroup(_ group: TabGroup) {
-        guard replaceGroupNode(group, with: .group(groupWrapper(around: .group(group)))) else { return }
+    /// reloads. Focus stays in the original group. Returns the outer group.
+    @discardableResult
+    func wrapGroup(_ group: TabGroup) -> TabGroup? {
+        let wrapper = groupWrapper(around: .group(group))
+        guard replaceGroupNode(group, with: .group(wrapper)) else { return nil }
 
         activeGroupID = group.id
         observeGroups()
         rootPaneToken = UUID()
         appliedRoot = nil
         sessionLog("WindowController: wrapped group in a higher-level group")
+        return wrapper
     }
 
-    /// Inverse of `wrapGroup`: replace `group` with its sole tab's content, removing the
+    /// Wrap a whole `split` into a new group holding a single tab whose content is the split, so
+    /// tabs can be added beside it. The split counterpart of `wrapGroup`: the node is replaced in
+    /// place, nothing reloads, and focus stays in the pane that has it. Returns the new group.
+    @discardableResult
+    func wrapSplit(_ split: SplitNode) -> TabGroup? {
+        let group = groupWrapper(around: .split(split))
+        let wrapper = PaneNode.group(group)
+        if case .split(let root) = rootPane, root === split {
+            rootPane = wrapper
+        } else if let (parent, index) = findParentSplit(ofNode: split.id, in: rootPane) {
+            parent.children[index] = wrapper
+        } else if let (owner, tabIndex) = findTabOwning(splitID: split.id, in: rootPane) {
+            owner.tabs[tabIndex].pane = wrapper
+        } else {
+            return nil
+        }
+        commitLayoutChange()
+        sessionLog("WindowController: wrapped split in a group")
+        return group
+    }
+
+    /// Inverse of `wrapGroup` and `wrapSplit`: replace `group` with its sole tab's content, removing the
     /// enclosing group level. Only meaningful for a single-tab group whose content is a
     /// container (`.split`/`.group`) — a lone surface must keep its group (tab bar), and a
     /// multi-tab group has no single content to promote in its place. The promoted content
-    /// keeps its live surfaces (keyed by id); only its position in the tree changes.
-    func unwrapGroup(_ group: TabGroup) {
-        guard group.tabs.count == 1 else { return }
+    /// keeps its live surfaces (keyed by id); only its position in the tree changes. Returns
+    /// whether the group could be unwrapped.
+    @discardableResult
+    func unwrapGroup(_ group: TabGroup) -> Bool {
+        guard group.tabs.count == 1 else { return false }
         let content = group.tabs[0].pane
         // A bare surface would leave a tab-bar-less region; nothing to unwrap.
-        if case .surface = content { return }
+        if case .surface = content { return false }
 
         switch locateGroup(group) {
         case .root: setRootPromoting(content)
         case .splitChild(let split, let index): split.children[index] = content
         case .tabPane(let owner, let tabIndex): owner.tabs[tabIndex].pane = content
-        case nil: return
+        case nil: return false
         }
 
         // Focus a leaf group of the promoted content — recomputed from the tree, since a
@@ -183,6 +253,7 @@ extension WindowController {
         rootPaneToken = UUID()
         appliedRoot = nil
         sessionLog("WindowController: unwrapped group")
+        return true
     }
 
     /// Close `group`, giving its space to its neighbors and focusing one of them. A group
@@ -275,6 +346,12 @@ extension WindowController {
     }
 
     // MARK: - Pane-tree helpers
+
+    /// The split that directly contains `group` as a pane, and the group's index in it; nil for
+    /// a group that is the window root or a tab's own pane.
+    func splitContaining(_ group: TabGroup) -> (split: SplitNode, index: Int)? {
+        findParentSplit(of: group, in: rootPane)
+    }
 
     /// The split node that directly contains `group`, and the child index, if any.
     /// Descends into each tab's own `pane`, so groups nested inside an in-tab split

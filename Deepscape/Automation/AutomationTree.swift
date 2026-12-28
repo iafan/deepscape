@@ -37,7 +37,8 @@ enum AutomationTree {
             node["url"] = controller.liveURL(of: surface)?.absoluteString
             return node
         case .split(let split):
-            return ["type": "split", "orientation": split.orientation.rawValue,
+            return ["type": "split", "id": split.id.uuidString,
+                    "orientation": split.orientation.rawValue, "ratios": split.ratios,
                     "children": split.children.map { node($0, in: controller, session) }]
         case .group(let group):
             return ["type": "group", "id": group.id.uuidString,

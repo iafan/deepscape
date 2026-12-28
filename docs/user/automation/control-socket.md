@@ -131,6 +131,12 @@ Each message is a JSON object on a line of its own.
 | `edit-tab` | `tab`, and the properties to change | Changes what **Edit…** on the tab menu does: title, address, command and so on |
 | `close-tab` | `tab` | Closes a tab |
 | `close-window` | `window` | Closes a window |
+| `split` | `tab` or `group`, `orientation` | Splits a tab or a group, opening a New Tab beside it |
+| `add-pane` | `split`, `index` | Adds a pane to a split |
+| `swap-panes` | `split`, `index` | Swaps two neighboring panes |
+| `resize-panes` | `split`, `ratios` | Changes the sizes of a split’s panes |
+| `wrap` | `tab`, `group` or `split` | Puts something in a new group |
+| `unwrap` | `group` | Takes a group away and leaves its content in its place |
 
 These work inside the page of a browser tab (see [Working in a page](#working-in-a-page)):
 
@@ -148,8 +154,9 @@ These work inside the page of a browser tab (see [Working in a page](#working-in
 | `screenshot` | `tab`, `full`, `selector` or `ref`, `file`, `overwrite`, `format` | Takes a picture of the page |
 | `answer-dialog` | `tab`, `accept`, `text`, `files` | Answers a dialog or file picker the page opened |
 
-Windows, groups and tabs are named by the ids in the `tree` reply. A group’s or tab’s id changes when
-Deepscape restarts.
+Windows, groups, splits and tabs are named by the ids in the `tree` reply. The ids of groups, splits
+and tabs change when Deepscape restarts, and undoing a layout change gives groups and splits new
+ones.
 
 ### `tree`
 
@@ -166,7 +173,7 @@ The result holds `windows`, each with:
 | Item | Fields |
 |---|---|
 | `"type": "group"` | `id`, and `tabs`: each with `id`, `title`, `selected` and its own `content` |
-| `"type": "split"` | `orientation` (`horizontal` or `vertical`) and `children` |
+| `"type": "split"` | `id`, `orientation` (`horizontal` or `vertical`), `children`, and `ratios`: the share of the split each child takes, adding up to 1 |
 | `"type": "surface"` | `kind` (`browser`, `terminal`, `app`, `new` or `detached`), a browser’s `url`, an app’s `app` name |
 
 Your privacy windows are left out, and a privacy tab in a regular window is listed as just
@@ -268,6 +275,53 @@ first. The result’s `status` says what happened:
 | `cleared` | The tabs closed, and the window stayed open on a New Tab |
 
 A window holding one of your privacy tabs can’t be closed this way.
+
+### `split`
+
+- `tab` or `group` — what to split. A `tab` splits as its menu does: if it’s alone in its group and has
+  no name of its own, the group is split; otherwise the split goes inside the tab (see [Splitting a
+  tab](../layouts/changing-layout.md#splitting-a-tab)). A tab that already holds a layout can’t be
+  split.
+- `orientation` — `horizontal` for side by side, `vertical` for stacked.
+
+The result holds the new pane’s `group` and its New Tab’s id as `tab`. To put something there, open it in
+that group, where it takes the New Tab’s place:
+
+```json
+{"cmd": "split", "tab": "…", "orientation": "horizontal"}
+{"cmd": "open-layout", "group": "…", "layout": {"type": "surface", "kind": "terminal"}}
+```
+
+`split`, `add-pane`, `wrap` and `unwrap` leave the focus where it is.
+
+### `add-pane`
+
+- `split` — the split to add a pane to. All its panes make room.
+- `index` — optional: where the pane goes, where 0 is first. The default is last.
+
+The result holds the new pane’s `group` and `tab`, as for [`split`](#split).
+
+### `swap-panes`
+
+Swaps the pane at `index` in `split` with the one after it, where 0 is the first. Each keeps its size.
+
+### `resize-panes`
+
+- `split` — the split whose panes to resize.
+- `ratios` — optional: a number for each pane, in proportion to the size it should have, such as
+  `[2, 1]`. None can be less than 5% of the split. Without `ratios`, all panes get the same size.
+
+The result holds the new `ratios`, adding up to 1.
+
+### `wrap`
+
+Works like **Wrap in Group** on the menu of a `tab`, a `group` or a `split`: give one of them. The result
+holds the new `group` and its only `tab`.
+
+### `unwrap`
+
+`group` is the group to take away. It must have a single tab that holds a layout, which takes the group’s
+place.
 
 ## Working in a page
 

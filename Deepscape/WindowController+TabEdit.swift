@@ -173,8 +173,9 @@ extension WindowController {
     }
 
     /// Relabel a tab whose title was just made automatic from its live page right away: the page
-    /// is already loaded, so no title change will fire. No-op for a surface without a page.
-    private func pullAutoTitle(forSurface surfaceID: UUID?) {
+    /// is already loaded, so no title change will fire. No-op for a surface without a page, or
+    /// for a tab whose title isn't automatic.
+    func pullAutoTitle(forSurface surfaceID: UUID?) {
         tabViewStore?.coordinator(for: surfaceID)?.emitAutoTitle()
     }
 }

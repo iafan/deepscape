@@ -39,7 +39,7 @@ struct LayoutTreeNode: Identifiable {
     /// revealing it through any nested parents). nil for non-interactive rows (split,
     /// surface leaf).
     var activate: (() -> Void)? = nil
-    /// Builds the row's context menu on right/control-click (window, group, and tab rows
+    /// Builds the row's context menu on right/control-click (window, split, group, and tab rows
     /// reuse the same menus the app shows in place); nil for non-eligible rows.
     var menu: (() -> NSMenu?)? = nil
 
@@ -127,7 +127,11 @@ final class LayoutTreeModel: ObservableObject {
                 icon: .symbol(vertical ? "rectangle.split.1x2" : "rectangle.split.2x1"),
                 detail: "\(split.children.count) panes",
                 accented: false,
-                children: split.children.map { node($0, in: controller, focusedTabID: focusedTabID) }
+                children: split.children.map { node($0, in: controller, focusedTabID: focusedTabID) },
+                menu: { [weak controller, weak split] in
+                    guard let controller, let split else { return nil }
+                    return controller.splitMenu(for: split)
+                }
             )
 
         case .group(let group):
@@ -307,46 +311,10 @@ private struct LayoutTreeRow: View {
             }
         }
         .contentShape(Rectangle())
-        // Right/control-click shows the row's own context menu (window / group / tab),
+        // Right/control-click shows the row's own context menu (window / split / group / tab),
         // reusing the app's in-place menus. The catcher passes left-clicks and hover
         // through so the row's activation button still works.
         .overlay { if let menu = node.menu { RightClickCatcher(menu: menu) } }
-    }
-}
-
-/// Transparent overlay that shows `menu` on right/control-click and lets every other
-/// event (left-click, hover, scroll) fall through to the SwiftUI content beneath.
-private struct RightClickCatcher: NSViewRepresentable {
-    let menu: () -> NSMenu?
-
-    func makeNSView(context: Context) -> NSView { CatcherView(menu: menu) }
-    func updateNSView(_ nsView: NSView, context: Context) {
-        (nsView as? CatcherView)?.menuProvider = menu
-    }
-
-    private final class CatcherView: NSView {
-        var menuProvider: () -> NSMenu?
-        init(menu: @escaping () -> NSMenu?) {
-            self.menuProvider = menu
-            super.init(frame: .zero)
-        }
-        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
-
-        // Only claim right-clicks and control-clicks; return nil for everything else so
-        // the underlying button/hover keeps working.
-        override func hitTest(_ point: NSPoint) -> NSView? {
-            guard let event = NSApp.currentEvent else { return nil }
-            switch event.type {
-            case .rightMouseDown, .rightMouseUp:
-                return super.hitTest(point)
-            case .leftMouseDown, .leftMouseUp:
-                return event.modifierFlags.contains(.control) ? super.hitTest(point) : nil
-            default:
-                return nil
-            }
-        }
-
-        override func menu(for event: NSEvent) -> NSMenu? { menuProvider() }
     }
 }
 

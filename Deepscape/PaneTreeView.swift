@@ -44,7 +44,9 @@ struct PaneTreeView: View {
             // The split's dividers follow the inherited theme (the global style at the
             // root), so a themed subtree's gaps match its panes.
             let scheme = AppSettings.shared.toolbarColorScheme(forSelectedTab: nil, inherited: inheritedScheme)
-            RatioSplitView(node: split, colorScheme: scheme) { child in
+            RatioSplitView(node: split, colorScheme: scheme, dividerMenu: { index in
+                windowController.dividerMenu(for: split, after: index)
+            }) { child in
                 // A split's children keep the parent's override chain and top-level status —
                 // a split doesn't itself override or nest.
                 PaneTreeView(node: child, store: store, projectDir: projectDir,
@@ -66,10 +68,11 @@ struct RatioSplitView<Child: View>: View {
     @ObservedObject var node: SplitNode
     /// Theme for the dividers between panes, so they match the subtree's scheme.
     var colorScheme: ColorScheme = .dark
+    /// Builds the context menu of the divider after the child at the given index.
+    let dividerMenu: (Int) -> NSMenu?
     @ViewBuilder let child: (PaneNode) -> Child
 
-    private let dividerThickness: CGFloat = 4
-    private let minFraction: CGFloat = 0.05
+    private let dividerThickness = PaneDivider.splitThickness
     /// Fractions of the split (see `snappedDelta`) a Shift-drag pulls a divider to.
     private let snapFractions: [Double] = [0.25, 1.0 / 3, 0.5, 2.0 / 3, 0.75]
     /// How close, in points, the divider must come to a snap fraction to be pulled onto it,
@@ -127,7 +130,7 @@ struct RatioSplitView<Child: View>: View {
                     delta = snappedDelta(delta, start: start, index: index, available: available)
                 }
                 // Clamp so neither neighbor shrinks below the minimum.
-                let minF = Double(minFraction)
+                let minF = SplitNode.minRatio
                 delta = max(delta, minF - start[index])
                 delta = min(delta, start[index + 1] - minF)
                 var updated = start
@@ -142,6 +145,7 @@ struct RatioSplitView<Child: View>: View {
                 SessionManager.shared.markDirty()
             }
         )
+        .overlay { RightClickCatcher(menu: { dividerMenu(index) }) }
         // A split divider that runs under the window's top drag band carves a hole in it, so
         // hover + the resize drag reach the divider there instead of dragging the window (the
         // same opt-in tabs and the URL bar use). Square corners match the thin divider; a
@@ -173,8 +177,11 @@ struct PaneDivider: View {
     /// `.horizontal` = a wide thin bar dragged up/down (resizes height).
     enum Orientation { case vertical, horizontal }
 
+    /// The thickness of a divider between split panes.
+    static let splitThickness: CGFloat = 4
+
     let orientation: Orientation
-    var thickness: CGFloat = 4
+    var thickness: CGFloat = PaneDivider.splitThickness
     /// Theme this divider is drawn in, so it matches the panes it sits between.
     var colorScheme: ColorScheme = .dark
     /// The divider's colors, resolved at its scheme.

@@ -59,8 +59,16 @@ extension WindowController {
     private var currentPaneItem: NSMenuItem {
         if let item = toolbarMenuItems["currentPane"] { return item }
         let item = NSMenuItem(title: "Current group", action: nil, keyEquivalent: "")
-        item.image = NSImage(systemSymbolName: "rectangle.split.2x1", accessibilityDescription: nil)
+        item.image = NSImage(systemSymbolName: "rectangle.stack", accessibilityDescription: nil)
         toolbarMenuItems["currentPane"] = item
+        return item
+    }
+
+    /// The "Current split" carrier; its submenu, and whether it shows, are set as the menu opens.
+    private var currentSplitItem: NSMenuItem {
+        if let item = toolbarMenuItems["currentSplit"] { return item }
+        let item = makeCurrentSplitItem()
+        toolbarMenuItems["currentSplit"] = item
         return item
     }
 
@@ -88,6 +96,7 @@ extension WindowController {
         m.addItem(styleItem)
         m.addItem(personalizeItem)
         m.addItem(NSMenuItem.separator())
+        m.addItem(currentSplitItem)
         m.addItem(currentPaneItem)
         m.addItem(currentTabItem)
         m.delegate = self
@@ -159,6 +168,10 @@ extension WindowController {
         alwaysOnTopItem.state = alwaysOnTop ? .on : .off
         trafficLightsItem.title = trafficLightsHidden ? "Show traffic lights" : "Hide traffic lights"
         styleItem.submenu = buildWindowStyleMenu()
+
+        // "Current split" submenu, only for a group that is a pane of a split.
+        currentSplitItem.submenu = currentSplitMenu(for: activeGroup)
+        currentSplitItem.isHidden = currentSplitItem.submenu == nil
 
         // "Current group" submenu — this group's new-tab / toolbar / split-close actions,
         // rebuilt each time so its checkmarks and Close-Group enablement are current.

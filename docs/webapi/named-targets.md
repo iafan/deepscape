@@ -53,7 +53,7 @@ a comma-separated list:
 | Feature | Meaning |
 |---------|---------|
 | `x-deepscape-tab` | A new tab beside the opener. The default. |
-| `x-deepscape-split=right`, `=left`, `=above`, `=below` | A new pane beside the opener, splitting the opener's tab. |
+| `x-deepscape-split=right`, `=left`, `=above`, `=below` | A new pane beside the opener. It splits the opener's group, or the opener's tab when that tab has siblings or a name the user gave it. In a split of the same direction, the pane joins it with an equal share. |
 | `x-deepscape-window` | A new window. |
 | `x-deepscape-of=name` | Place the new pane beside the pane named `name` instead of the opener. |
 | `x-deepscape-focus` | Give the pane keyboard focus and make its window the active one, whether the pane is new or not. |
@@ -63,10 +63,11 @@ window.open(url, "detail", "x-deepscape-split=right");
 window.open(url, "source", "x-deepscape-split=below,x-deepscape-of=detail");
 ```
 
-A split divides the opener's tab, not the pane that holds it: the tab's content goes to one
-side and the new pane to the other, both inside that tab, and the tab's neighbors in its tab
-bar stay as they are. When the opener already is one of the panes of a split tab, the new
-pane joins that split beside it, so a page can lay out several panes in a row within one tab.
+When the opener's tab has neighbors in its tab bar, or a name the user gave it, the split goes
+inside that tab: its content takes one side and the new pane the other, and the neighbors stay
+as they are. Otherwise the new pane opens beside the opener's group. When the opener already is
+one of the panes of a split in the same direction, the new pane joins that split beside it with
+an equal share, so a page can lay out several even panes in a row.
 
 `x-deepscape-of` names a pane the same way the target does, among the opener's names. The
 new pane goes where that pane is: split beside it the same way, or a new tab in its tab

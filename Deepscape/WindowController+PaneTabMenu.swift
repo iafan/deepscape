@@ -796,20 +796,22 @@ extension WindowController {
             menu.addItem(unlinkItem)
         }
 
-        // Split the tab's content into a nested layout (only for a single-surface tab;
-        // an already-subdivided tab is split further via its sub-panes' own menus).
+        // Split the tab, or its group when the split needs no tab around it (see
+        // `splitDividesGroup`). Only for a single-surface tab: an already-subdivided one is
+        // split further via its sub-panes' own menus.
         if tab.surface != nil {
             menu.addItem(.separator())
 
+            let splitArea = splitDividesGroup(tab, in: group) ? "pane" : "content"
             let splitH = NSMenuItem(title: "Split Horizontally", action: #selector(paneContextSplitTabHorizontal(_:)), keyEquivalent: "")
             splitH.target = self
-            splitH.representedObject = info(["previewArea": "content", "highlightMode": "splitHorizontal"])
+            splitH.representedObject = info(["previewArea": splitArea, "highlightMode": "splitHorizontal"])
             splitH.image = NSImage(systemSymbolName: "rectangle.split.2x1", accessibilityDescription: nil)
             menu.addItem(splitH)
 
             let splitV = NSMenuItem(title: "Split Vertically", action: #selector(paneContextSplitTabVertical(_:)), keyEquivalent: "")
             splitV.target = self
-            splitV.representedObject = info(["previewArea": "content", "highlightMode": "splitVertical"])
+            splitV.representedObject = info(["previewArea": splitArea, "highlightMode": "splitVertical"])
             splitV.image = NSImage(systemSymbolName: "rectangle.split.1x2", accessibilityDescription: nil)
             menu.addItem(splitV)
 
@@ -880,7 +882,7 @@ extension WindowController {
 
     /// Background (non-tab) right-click on a pane's tab bar. This is the pane's own
     /// menu: its tab list (when its tab bar is hidden), toolbar size / hide-toolbar,
-    /// its current tab's actions, new tab, and the split/close layout actions — all
+    /// the current split's and tab's actions, new tab, and the split/close layout actions — all
     /// scoped to this pane's `TabGroup`, so each pane behaves like its own window.
     func showPaneBackgroundMenu(group: TabGroup, from view: NSView, event: NSEvent) {
         let menu = NSMenu()
@@ -911,10 +913,10 @@ extension WindowController {
         menu.addItem(paneToolbarPositionItem(for: group))
         menu.addItem(paneToolbarToggleItem(for: group))
 
-        if let tab = group.selectedTab {
-            menu.addItem(.separator())
-            menu.addItem(paneCurrentTabItem(for: tab, in: group))
-        }
+        let currentSplit = currentSplitItem(for: group)
+        if currentSplit != nil || group.selectedTab != nil { menu.addItem(.separator()) }
+        if let currentSplit { menu.addItem(currentSplit) }
+        if let tab = group.selectedTab { menu.addItem(paneCurrentTabItem(for: tab, in: group)) }
 
         menu.addItem(.separator())
         for item in paneLayoutMenuItems(for: group) { menu.addItem(item) }

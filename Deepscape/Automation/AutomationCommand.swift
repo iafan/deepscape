@@ -5,7 +5,7 @@
 //  What an allowed program can ask for over the automation socket. Each command runs the code
 //  its counterpart in the UI does, and lives in the `AutomationCommand+<Subject>` extension for what
 //  it acts on; `tree`, which only reads, is `AutomationTree`. Ids are the live objects' own: a
-//  window's is its config `id`, while tabs' and groups' last until Deepscape quits.
+//  window's is its config `id`, while tabs', groups' and splits' last until Deepscape quits.
 //
 //  The user's private browsing is out of reach (see `AutomationSession`): a privacy window is left
 //  out, and a privacy tab in a regular window appears only as `{"private": true}`, which keeps the
@@ -35,6 +35,11 @@ enum AutomationCommand: String {
     case editTab = "edit-tab"
     case closeTab = "close-tab"
     case closeWindow = "close-window"
+    case split
+    case addPane = "add-pane"
+    case swapPanes = "swap-panes"
+    case resizePanes = "resize-panes"
+    case wrap, unwrap
     case navigate
     case waitFor = "wait-for"
     case readPage = "read-page"
@@ -45,6 +50,10 @@ enum AutomationCommand: String {
     case pressKey = "press-key"
     case selectOption = "select-option"
     case answerDialog = "answer-dialog"
+    #if DEBUG
+    case undoLayout = "undo"
+    case redoLayout = "redo"
+    #endif
 
     /// What a command comes to: a result right away, or work that waits — for the user or a page.
     enum Work {
@@ -62,6 +71,12 @@ enum AutomationCommand: String {
         case .editTab: return .finished(try Self.editTab(parameters, session))
         case .closeTab: return .finished(try Self.closeTab(parameters, session))
         case .closeWindow: return .finished(try Self.closeWindow(parameters, session))
+        case .split: return .finished(try Self.split(parameters, session))
+        case .addPane: return .finished(try Self.addPane(parameters, session))
+        case .swapPanes: return .finished(try Self.swapPanes(parameters, session))
+        case .resizePanes: return .finished(try Self.resizePanes(parameters, session))
+        case .wrap: return .finished(try Self.wrap(parameters, session))
+        case .unwrap: return .finished(try Self.unwrap(parameters, session))
         case .navigate: return try Self.navigate(parameters, session)
         case .waitFor: return try Self.waitFor(parameters, session)
         case .readPage: return try Self.readPage(parameters, session)
@@ -73,6 +88,10 @@ enum AutomationCommand: String {
         case .pressKey: return try Self.pressKey(parameters, session)
         case .selectOption: return try Self.selectOption(parameters, session)
         case .answerDialog: return try Self.answerDialog(parameters, session)
+        #if DEBUG
+        case .undoLayout: return .finished(try Self.undoLayout())
+        case .redoLayout: return .finished(try Self.redoLayout())
+        #endif
         }
     }
 }

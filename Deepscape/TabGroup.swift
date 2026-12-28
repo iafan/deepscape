@@ -113,6 +113,25 @@ enum PaneNode: Identifiable, Equatable {
         }
     }
 
+    /// Every split in this subtree, outermost first, including those inside tabs.
+    var allSplits: [SplitNode] {
+        switch self {
+        case .surface: return []
+        case .group(let group): return group.tabs.flatMap { $0.pane.allSplits }
+        case .split(let node): return [node] + node.children.flatMap { $0.allSplits }
+        }
+    }
+
+    /// The groups laid out side by side in this node's area, not descending into their tabs
+    /// (unlike `allGroups`), whose groups may be off screen. Together they cover the area.
+    var tiledGroups: [TabGroup] {
+        switch self {
+        case .surface: return []
+        case .group(let group): return [group]
+        case .split(let node): return node.children.flatMap { $0.tiledGroups }
+        }
+    }
+
     /// The `(group, tabID)` selections needed to make `target` visible from this node: at
     /// each ancestor group on the path, the tab whose pane subtree contains `target`.
     /// Splits show all children, so they contribute no selection. Returns nil if `target`
@@ -181,6 +200,8 @@ enum PaneNode: Identifiable, Equatable {
 /// A split container with mutable size ratios.
 final class SplitNode: ObservableObject, Identifiable {
     let id = UUID()
+    /// The smallest share of a split a pane can be sized to.
+    static let minRatio = 0.05
     let orientation: PaneOrientation
     /// Child panes. Mutable so interactive split/close can restructure the tree in
     /// place (preserving other panes' surfaces). @Published so the split view relays out.
@@ -200,13 +221,40 @@ final class SplitNode: ObservableObject, Identifiable {
     /// so equal panes stay equal and dragged sizes keep their relative shares. The inverse of
     /// `removeChild`, so adding, removing and re-adding a pane lands on the same ratios.
     func insertChild(_ child: PaneNode, beside index: Int, leading: Bool = false) {
-        let slot = min(leading ? index : index + 1, children.count)
-        let share = 1.0 / Double(children.count + 1)
-        children.insert(child, at: slot)
-        // Ratios out of step with the children reset to equal shares rather than misalign.
-        ratios = SplitNode.normalize(ratios, count: children.count - 1).map { $0 * (1 - share) }
-        ratios.insert(share, at: slot)
+        insertChild(child, at: leading ? index : index + 1)
     }
+
+    /// Insert a child so it lands at `slot`, sized as `ratios(insertingAt:)` says.
+    func insertChild(_ child: PaneNode, at slot: Int) {
+        let slot = min(slot, children.count)
+        let newRatios = ratios(insertingAt: slot)
+        children.insert(child, at: slot)
+        ratios = newRatios
+    }
+
+    /// The ratios the split would have with a child added at `slot`. Also draws the menu
+    /// highlight that previews the insertion.
+    func ratios(insertingAt slot: Int) -> [Double] {
+        let share = 1.0 / Double(children.count + 1)
+        // Ratios out of step with the children reset to equal shares rather than misalign.
+        var result = SplitNode.normalize(ratios, count: children.count).map { $0 * (1 - share) }
+        result.insert(share, at: slot)
+        return result
+    }
+
+    /// Swap the child at `index` with the one after it. Each keeps its size.
+    func swapChildren(at index: Int) {
+        guard children.indices.contains(index + 1), ratios.indices.contains(index + 1) else { return }
+        children.swapAt(index, index + 1)
+        ratios.swapAt(index, index + 1)
+    }
+
+    /// Whether every child has the same size, within what a rounding error leaves.
+    var isEven: Bool {
+        guard let low = ratios.min(), let high = ratios.max() else { return true }
+        return high - low < 0.001
+    }
+
 
     /// Remove the child at `index`, giving its space back to the remaining panes in proportion
     /// to their shares — the inverse of `insertChild`.

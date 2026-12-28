@@ -79,10 +79,13 @@ struct PaneBorderView: View {
 enum PaneHighlightMode {
     case splitHorizontal   // horizontal split → a vertical divider down the middle
     case splitVertical     // vertical split → a horizontal divider across the middle
+    /// Panes along a split's axis, sized by `ratios`, with a bar at each divider and
+    /// the pane at `added`, if any, tinted.
+    case panes(PaneOrientation, ratios: [Double], added: Int? = nil)
     case label(String)     // a short text centered in the frame
 
-    /// The split modes by name, as a menu item's `highlightMode` names them. A label carries
-    /// its text, so it has no name.
+    /// The split modes by name, as a menu item's `highlightMode` names them. The modes that
+    /// carry values have no name.
     init?(rawValue: String) {
         switch rawValue {
         case "splitHorizontal": self = .splitHorizontal
@@ -99,6 +102,9 @@ enum PaneHighlightMode {
             DividerBar(orientation: .vertical, outlineColor: outlineColor, accentColor: accentColor)
         case .splitVertical:
             DividerBar(orientation: .horizontal, outlineColor: outlineColor, accentColor: accentColor)
+        case .panes(let orientation, let ratios, let added):
+            PaneSlotsView(orientation: orientation, ratios: ratios, added: added,
+                          outlineColor: outlineColor, accentColor: accentColor)
         case .label(let text):
             Text(text)
                 .font(.system(size: 44, weight: .bold, design: .rounded))
@@ -142,6 +148,51 @@ private struct DividerBar: View {
                    height: isVertical ? nil : thickness)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(isVertical ? .vertical : .horizontal, endInset)
+    }
+}
+
+/// Draws where a split's dividers fall for the given ratios, laid out as `RatioSplitView`
+/// lays out the panes themselves, and tints one pane.
+private struct PaneSlotsView: View {
+    let orientation: PaneOrientation
+    let ratios: [Double]
+    let added: Int?
+    let outlineColor: Color
+    let accentColor: Color
+
+    /// Wide enough for the bar with its outline.
+    private let barSpan: CGFloat = 6
+
+    var body: some View {
+        GeometryReader { geo in
+            let horizontal = orientation == .horizontal
+            let length = horizontal ? geo.size.width : geo.size.height
+            let gap = PaneDivider.splitThickness
+            let available = max(length - gap * CGFloat(max(ratios.count - 1, 0)), 0)
+            // Where the pane at `index` starts along the axis.
+            let start: (Int) -> CGFloat = { index in
+                CGFloat(ratios[..<index].reduce(0, +)) * available + gap * CGFloat(index)
+            }
+
+            ZStack(alignment: .topLeading) {
+                if let added, ratios.indices.contains(added) {
+                    let size = CGFloat(ratios[added]) * available
+                    Rectangle()
+                        .fill(accentColor.opacity(0.2))
+                        .frame(width: horizontal ? size : geo.size.width,
+                               height: horizontal ? geo.size.height : size)
+                        .offset(x: horizontal ? start(added) : 0, y: horizontal ? 0 : start(added))
+                }
+                ForEach(Array(ratios.indices.dropFirst()), id: \.self) { index in
+                    let origin = start(index) - gap / 2 - barSpan / 2
+                    DividerBar(orientation: horizontal ? .vertical : .horizontal,
+                               outlineColor: outlineColor, accentColor: accentColor)
+                        .frame(width: horizontal ? barSpan : geo.size.width,
+                               height: horizontal ? geo.size.height : barSpan)
+                        .offset(x: horizontal ? origin : 0, y: horizontal ? 0 : origin)
+                }
+            }
+        }
     }
 }
 

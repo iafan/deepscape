@@ -68,6 +68,30 @@ final class AutomationSession {
         throw AutomationError.notFound("group", id)
     }
 
+    /// The group a request names, to rearrange with everything in it.
+    func findWholeGroup(_ parameters: [String: Any]) throws -> (WindowController, TabGroup) {
+        let (controller, group) = try findGroup(parameters)
+        try requireReach(of: .group(group), "group")
+        return (controller, group)
+    }
+
+    func findSplit(_ parameters: [String: Any]) throws -> (WindowController, SplitNode) {
+        let id = parameters["split"] as? String
+        for controller in reachableWindows {
+            if let split = controller.rootPane.allSplits.first(where: { $0.id.uuidString == id }) {
+                try requireReach(of: .split(split), "split")
+                return (controller, split)
+            }
+        }
+        throw AutomationError.notFound("split", id)
+    }
+
+    private func requireReach(of pane: PaneNode, _ kind: String) throws {
+        guard pane.allSurfaces.allSatisfy(reaches) else {
+            throw AutomationError(code: "not-allowed", message: "the \(kind) holds a private tab that isn’t yours")
+        }
+    }
+
     func findTab(_ parameters: [String: Any]) throws -> (WindowController, TabGroup, Tab) {
         let id = parameters["tab"] as? String
         for controller in reachableWindows {

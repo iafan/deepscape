@@ -38,17 +38,18 @@ two terminal tabs. Each group switches tabs on its own.
 
 ## Where the layout commands are
 
-Each level of a window — the window itself, a group, a tab — has its own context menu:
+Each level of a window — the window itself, a split, a group, a tab — has its own context menu:
 
 | Menu | Where to right-click |
 |---|---|
 | **Window menu** | The strip along the window’s top edge |
+| **Split menu** | The divider between two panes |
 | **Group menu** | An empty spot on a group’s tab bar |
 | **Tab menu** | A tab |
 
-The window menu also has **Current group** and **Current tab** submenus, which repeat the menus
-of whatever is focused. While you point at a split or close item in any of these menus, Deepscape
-outlines the area it would affect.
+The window menu also has **Current split**, **Current group** and **Current tab** submenus, which
+repeat the menus of whatever is focused. While you point at a split, swap, wrap or close item in any
+of these menus, Deepscape outlines the area it would affect.
 
 Most of these commands also have keyboard shortcuts that start with the **leader key** (⌥ Esc by
 default), shown as <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> — for example, **<img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> T** opens a terminal window. [Spatial keyboard navigation and resizing](keyboard-navigation.md)

@@ -15,6 +15,7 @@ import AppKit
 enum MenuIdentity {
     static func tab(_ tab: Tab) -> String { "Tab: \(tab.title.truncated(to: 30))" }
     static let group = "Group"
+    static let split = "Split"
     static func window(_ label: String) -> String { "Window: \(label)" }
 }
 

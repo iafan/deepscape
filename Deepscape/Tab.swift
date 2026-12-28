@@ -82,35 +82,39 @@ struct Tab: Identifiable, Hashable {
     }
 
     /// A tab carrying `other`'s surface as it moves down into a sub-pane (`splitTab`,
-    /// `wrapTab`): the surface itself and the state that describes it — its label (and whether
-    /// that's auto-managed), the URL bar toggle, and why it's suspended. What belongs to the
-    /// tab's slot in the layout stays with `other`: its style override (which the sub-pane
-    /// inherits from it anyway), config key and detach link. See `becomeContainer(of:)` for
-    /// the tab left behind and `adoptSurface(of:)` for the way back up.
+    /// `wrapTab`): the surface itself and the state that describes it — its automatic
+    /// label, the URL bar toggle, and why it's suspended. What belongs to the tab's slot in the
+    /// layout stays with `other`: a name the user gave it, its style override (which the sub-pane
+    /// inherits from it anyway), config key and detach link. A renamed tab's sub-pane starts with
+    /// an empty automatic title, for the caller to fill from the live page.
+    /// See `becomeContainer(of:)` for the tab left behind and `adoptSurface(of:)` for the way
+    /// back up.
     init(carryingSurfaceOf other: Tab) {
-        self.init(title: other.title, autoTitle: other.autoTitle, showURLBar: other.showURLBar,
+        self.init(title: other.autoTitle ? other.title : "", showURLBar: other.showURLBar,
                   pane: other.pane)
         suspension = other.suspension
     }
 
     /// Turn this tab into a container holding `pane` (a split or group) once its surface has
-    /// moved down to a leaf (`init(carryingSurfaceOf:)`). The label moved with the surface,
-    /// so it wears the default container title; the surface's state describes nothing here,
-    /// so it's dropped.
+    /// moved down to a leaf (`init(carryingSurfaceOf:)`). A name the user gave the tab stays; an
+    /// automatic label moved with the surface, so the tab wears the default container title.
+    /// The surface's state describes nothing here, so it's dropped.
     mutating func becomeContainer(of pane: PaneNode) {
         self.pane = pane
-        title = PaneBuilder.defaultContainerTitle
-        autoTitle = true
+        if autoTitle { title = PaneBuilder.defaultContainerTitle }
         showURLBar = false
         suspension = nil
     }
 
     /// Take back `leaf`'s surface and the state that describes it, as an in-tab split or
-    /// group collapses to that one leaf — the inverse of `init(carryingSurfaceOf:)`.
+    /// group collapses to that one leaf — the inverse of `init(carryingSurfaceOf:)`. A name the
+    /// user gave this tab wins over the leaf's.
     mutating func adoptSurface(of leaf: Tab) {
         pane = leaf.pane
-        title = leaf.title
-        autoTitle = leaf.autoTitle
+        if autoTitle {
+            title = leaf.title
+            autoTitle = leaf.autoTitle
+        }
         showURLBar = leaf.showURLBar
         suspension = leaf.suspension
     }

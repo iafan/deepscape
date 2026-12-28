@@ -74,12 +74,13 @@ A tab that holds a layout is labeled like any other tab; **Edit…** on it chang
 ## Closing things
 
 - Closing a tab selects the tab to its left.
-- Closing the last tab in a group removes the group, and the groups beside it take its space — or
-  closes the window if it was the only group.
+- Closing the last tab in a group removes the group, and the other groups in the same split take its
+  space — or closes the window if it was the only group.
 - **Close Group** on the group menu closes a group with all its tabs. It isn’t available while the
   window has only one group.
 - A group that is a tab’s whole layout has no groups beside it to take its space. Closing its last
-  tab, or using **Close Group** on it, turns that tab into a New Tab.
+  tab, or using **Close Group** on it, turns that tab into a New Tab. If you’d named the tab, it keeps
+  its name.
 
 A split left with a single group disappears, so splitting a group and then closing the new half
 returns the window to the shape it had before.

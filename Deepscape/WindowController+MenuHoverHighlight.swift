@@ -10,11 +10,13 @@
 //    • a tab's "Split" item        → the tab's CONTENT area (pane minus its tab strip)
 //    • a pane's "Split" / "Close"   → the WHOLE pane (tab strip + content)
 //    • a "Move to" target           → the destination group (in whatever window it lives)
+//    • a split menu's item          → the split, or the two panes it swaps
 //
 //  The area an item wants is carried in its `representedObject` under "previewArea"
 //  ("content" or "pane"). The group to outline is "group" by default, or "destGroup"
 //  (with "destController" naming its window) for a cross-window "Move to" target.
-//  Items without a "previewArea" clear the highlight when hovered.
+//  A split menu's item carries a `SplitMenuAction` instead, which knows its own area
+//  (see `highlight(for:)`). Any other item clears the highlight when hovered.
 //
 
 import AppKit
@@ -36,6 +38,16 @@ final class MenuHoverHighlightDelegate: NSObject, NSMenuDelegate {
     // MARK: - NSMenuDelegate
 
     func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
+        if let action = item?.representedObject as? SplitMenuAction {
+            if let controller, let window = controller.window,
+               let highlight = controller.highlight(for: action) {
+                overlay.show(screenFrame: window.convertToScreen(highlight.frameInWindow),
+                             windowFrame: window.frame, mode: highlight.mode)
+            } else {
+                overlay.hide()
+            }
+            return
+        }
         guard let info = item?.representedObject as? [String: Any],
               let area = info["previewArea"] as? String else {
             overlay.hide()

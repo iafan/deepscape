@@ -88,7 +88,7 @@ watchButton.onclick = () => pane.show({ split: 'right' });
 | `surfaces.list()` | Resolves with all of the page's panes, ordered by key. |
 | `pane.call(name, args)` | Runs the content script's `name` handler, resolving with its result. Rejects when the pane's page has no such handler — while it loads, or on a host no content script matches. |
 | `pane.on(type, fn)` / `pane.off(type, fn)` | Listens for the pane's events (below). |
-| `pane.show(options)` | Shows the pane beside the app's tab: `{ split: 'right' }` (or `'left'`, `'above'`, `'below'`) splits the app's tab, `{ window: true }` opens a window, and with neither it opens as a tab next to the app's. Add `focus: true` to give it the keyboard. A pane already shown stays where it is. |
+| `pane.show(options)` | Shows the pane beside the app's tab: `{ split: 'right' }` (or `'left'`, `'above'`, `'below'`) splits the app's tab, or its group when that tab is alone and unnamed, `{ window: true }` opens a window, and with neither it opens as a tab next to the app's. Add `focus: true` to give it the keyboard. A pane already shown stays where it is. |
 | `pane.focus()` | Brings a shown pane to the front — selects its tab and activates its window — and gives it the keyboard. Rejects when the pane is hidden. |
 | `pane.hide()` | Takes the pane off screen, wherever it is; it keeps running. |
 | `pane.navigate(url)` | Loads another page in the pane. |
