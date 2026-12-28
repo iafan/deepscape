@@ -132,10 +132,13 @@ final class AppLayoutHistory: ObservableObject {
         return AppLayoutSnapshot(windows: windows, keyWindowID: keyID)
     }
 
-    /// The live windows that participate in history: every WindowController with a visible
-    /// window, front-to-back (NSApp order), so z-order and the key window round-trip.
+    /// The live windows that participate in history: every WindowController with an open
+    /// window, front-to-back (NSApp order), so z-order and the key window round-trip. AppKit can
+    /// still list a window that has just closed; captured in a snapshot, it would reopen when a
+    /// later change is undone, so only the windows `WindowManager` holds count.
     private func persistableControllers() -> [WindowController] {
-        WindowController.frontToBack
+        let open = WindowManager.shared.windows
+        return WindowController.frontToBack.filter { controller in open.contains { $0 === controller.window } }
     }
 
     /// Order-independent (sorted by windowID) fingerprint of the window set and each window's
