@@ -316,9 +316,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         rootGroup.selectedTabID = tab.id
         rootPane = .group(rootGroup)
         activeGroupID = rootGroup.id
-        appliedRoot = nil
-        observeGroups()
-        rootPaneToken = UUID()
+        commitLayoutChange()
     }
 
     // Proxies to the active group so existing call sites keep working unchanged.
@@ -453,13 +451,6 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
         rootGroup.toolbarStyle = ToolbarStyle(rawValue: AppSettings.shared.toolbarStyle.stringValue) ?? .large
         Self.registry.add(self)
         observeGroups()
-    }
-
-    /// Clear `appliedRoot` so an interactive layout change (split/close/move/undo/redo)
-    /// isn't mistaken for the last config-built scene. Exposed for the layout-history
-    /// extension, which can't touch the private stored property directly.
-    func markInteractiveLayoutChange() {
-        appliedRoot = nil
     }
 
     /// Forward every live group's changes to this controller so SwiftUI observers

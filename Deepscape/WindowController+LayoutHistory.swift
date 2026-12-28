@@ -76,9 +76,7 @@ extension WindowController {
         rootPane = tree
         activeGroupID = newActiveID ?? rootPane.allGroups.first?.id ?? rootGroup.id
         // A restore is an interactive layout change, not a config reload.
-        markInteractiveLayoutChange()
-        observeGroups()
-        rootPaneToken = UUID()
+        commitLayoutChange()
 
         // Window-level attributes (mirrors WindowController.apply, minus scene handling).
         title = snapshot.title

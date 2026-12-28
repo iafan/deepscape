@@ -449,9 +449,7 @@ extension WindowController {
         placeholder.detachLinkID = link
         group.tabs[index] = placeholder
 
-        markInteractiveLayoutChange()
-        observeGroups()
-        rootPaneToken = UUID()
+        commitLayoutChange()
         SessionManager.shared.markDirty()
         NSApp.activate(ignoringOtherApps: true)
     }
@@ -499,9 +497,7 @@ extension WindowController {
         }
 
         for c in [pController, cController] {
-            c.markInteractiveLayoutChange()
-            c.observeGroups()
-            c.rootPaneToken = UUID()
+            c.commitLayoutChange()
         }
         pController.activeGroupID = pGroup.id
         pGroup.selectedTabID = restored.id

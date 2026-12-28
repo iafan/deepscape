@@ -192,9 +192,7 @@ extension WindowController {
         guard replaceGroupNode(group, with: .group(wrapper)) else { return nil }
 
         activeGroupID = group.id
-        observeGroups()
-        rootPaneToken = UUID()
-        appliedRoot = nil
+        commitLayoutChange()
         sessionLog("WindowController: wrapped group in a higher-level group")
         return wrapper
     }
@@ -321,9 +319,7 @@ extension WindowController {
         Self.reconcileDetachLinks()
 
         activeGroupID = (neighborGroup ?? rootPane.allGroups.first ?? rootGroup).id
-        observeGroups()
-        rootPaneToken = UUID()
-        appliedRoot = nil
+        commitLayoutChange()
         activatePane(activeGroup)
         sessionLog("WindowController: closed active pane")
     }
