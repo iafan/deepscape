@@ -109,6 +109,15 @@ final class AddressFieldModel: ObservableObject {
         refreshSuggestions()
     }
 
+    /// Put `text` in the field as an unsubmitted edit, without suggestions. With no selection to
+    /// restore, the field selects it all on taking focus, so Return submits it and Delete clears it.
+    func prefill(_ text: String) {
+        dismissSuggestions()
+        editedText = text
+        selection = nil
+        submitted = false
+    }
+
     /// Re-query the provider for the current text. An empty field shows nothing — the popup
     /// only appears once something is typed; anything typed is matched.
     private func refreshSuggestions() {

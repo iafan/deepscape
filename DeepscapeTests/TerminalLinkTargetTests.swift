@@ -40,12 +40,12 @@ final class TerminalLinkTargetTests: XCTestCase {
         try Data().write(to: file)
 
         let stripped = TerminalContainer.droppingLineSuffix("main.swift:12:5")
-        let resolved = TerminalContainer.existingFile(stripped, relativeTo: dir.path)
+        let resolved = URL.existingFile(atPath: stripped, relativeTo: dir.path)
         XCTAssertEqual(resolved?.standardizedFileURL.path, file.standardizedFileURL.path)
     }
 
     func testMissingFileDoesNotResolve() {
-        XCTAssertNil(TerminalContainer.existingFile("no-such-file-\(UUID().uuidString)",
-                                                    relativeTo: NSTemporaryDirectory()))
+        XCTAssertNil(URL.existingFile(atPath: "no-such-file-\(UUID().uuidString)",
+                                      relativeTo: NSTemporaryDirectory()))
     }
 }

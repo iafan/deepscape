@@ -12,7 +12,7 @@ A **tab** holds one thing:
 - a **plugin app**, such as the file browser or the Markdown preview,
 - a **New Tab**, waiting for you to decide — press **B** for a browser, **T** for a
   terminal, **A** to find an installed app, **⌘O** to load a saved layout from a file, or **⌘V** to
-  paste one,
+  open a copied web address, file path or layout,
 - or a **layout** of its own, described below in [A tab can hold a layout](#a-tab-can-hold-a-layout).
 
 A tab’s label follows its content — a web page’s title, for example. To give it a fixed name, use

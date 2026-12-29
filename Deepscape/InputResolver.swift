@@ -12,7 +12,35 @@ enum InputResolver {
     static func resolve(_ input: String) -> Resolution? {
         let trimmed = input.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return nil }
+        return address(trimmed) ?? search(trimmed)
+    }
 
+    /// The URL that pasted text names, or nil when it's something else: it isn't searched for,
+    /// and a bare path (`~` allowed) has to lead to an existing file. A folder doesn't count,
+    /// since a browser tab can't show one.
+    static func resolvePasted(_ text: String) -> URL? {
+        guard let line = singleLine(text) else { return nil }
+        if line.hasPrefix("/") || line.hasPrefix("~") {
+            guard let file = URL.existingFile(atPath: line), !file.hasDirectoryPath else { return nil }
+            return file
+        }
+        return address(line)?.url
+    }
+
+    /// Pasted text short enough to be meant as a search: one line of under 200 characters.
+    static func searchText(fromPasted text: String) -> String? {
+        guard let line = singleLine(text), line.count < 200 else { return nil }
+        return line
+    }
+
+    /// `text` without the whitespace around it, or nil when that leaves nothing or several lines.
+    private static func singleLine(_ text: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty || trimmed.contains(where: \.isNewline) ? nil : trimmed
+    }
+
+    /// The address `trimmed` reads as, or nil when it doesn't read as one.
+    private static func address(_ trimmed: String) -> Resolution? {
         // File path
         if trimmed.hasPrefix("/") {
             return fileResolution(urlString: "file://" + trimmed, path: trimmed)
@@ -50,7 +78,7 @@ enum InputResolver {
             }
         }
 
-        return search(trimmed)
+        return nil
     }
 
     /// A file URL, titled by its file name. The text is read as a URL first, so a fragment

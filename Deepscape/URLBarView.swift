@@ -289,17 +289,9 @@ struct BrowserURLBar: View {
 
     @StateObject private var nav = BrowserNavState()
 
-    /// The surface's address field state, created the first time the tab shows a bar. Kept on
-    /// the surface, which outlives this bar: it is rebuilt each time the tab is shown again,
-    /// or moves to another window.
-    private var field: AddressFieldModel {
-        SurfaceRegistry.shared.update(surfaceID) { entry in
-            if let field = entry.addressField { return field }
-            let field = AddressFieldModel(historyProvider: URLHistoryStore.shared)
-            entry.addressField = field
-            return field
-        }
-    }
+    /// The surface's address field state. Kept on the surface, which outlives this bar: it is
+    /// rebuilt each time the tab is shown again, or moves to another window.
+    private var field: AddressFieldModel { SurfaceRegistry.shared.addressField(for: surfaceID) }
 
     /// Home is enabled only when the tab has an initial URL and the page isn't already there.
     private var homeEnabled: Bool {

@@ -325,19 +325,15 @@ extension WindowController {
     /// An auto-managed title ("New Tab") is cleared: the tab then shows the kind's default
     /// label via `Tab.displayTitle`, and a browser tab re-labels itself from its page as it
     /// navigates (see `applyAutoTitle`) instead of staying stuck on "Browser". A title the
-    /// user gave the blank tab is kept. Choosing Browser commits the tab to the window's
-    /// default profile, so a browser tab born in a privacy window is private (and stays
-    /// private if moved). An app with a required setting has nothing to show without it, so its
-    /// Edit dialog opens right away; cancelling leaves the app tab as it is.
+    /// user gave the blank tab is kept. Choosing Browser, or pasting a URL or text, commits the
+    /// tab to the window's default profile, so a browser tab born in a privacy window is private
+    /// (and stays private if moved). An app with a required setting has nothing to show without
+    /// it, so its Edit dialog opens right away; cancelling leaves the app tab as it is.
     func chooseNewTab(_ choice: NewTabChoice, forSurface surfaceID: UUID) {
         guard let (group, index) = tabLocation(forSurface: surfaceID) else { return }
         switch choice {
         case .browser:
-            let profileKind = profile.kind
-            fillBlankTab(at: index, in: group) {
-                $0.profileKind = profileKind
-                $0.app = .browser
-            }
+            fillBlankTabWithBrowser(at: index, in: group)
         case .terminal:
             fillBlankTab(at: index, in: group) { $0.app = .terminal }
         case .app(let name):
@@ -350,8 +346,33 @@ extension WindowController {
             }
         case .loadLayout:
             importTabLayout(in: group)
-        case .pasteLayout:
-            pasteTabLayout(in: group)
+        case .paste:
+            let pasteboard = NSPasteboard.general
+            if let url = pasteboard.browsableURL {
+                // Like an address typed into a fresh tab (`BrowserURLBar.onCreateSurface`): the live
+                // location rather than a seed, and a first load that belongs in history.
+                tabViewStore?.markUserInitiatedInitialLoad(surfaceID)
+                fillBlankTabWithBrowser(at: index, in: group, currentUrl: url)
+            } else if pasteboard.looksLikeLayout {
+                pasteTabLayout(in: group)
+            } else if let text = pasteboard.searchText {
+                // Left for the user to submit, since the paste may be a mistake.
+                SurfaceRegistry.shared.addressField(for: surfaceID).prefill(text)
+                fillBlankTabWithBrowser(at: index, in: group)
+            } else {
+                LayoutErrorDialog.showNothingToPaste(on: window)
+            }
+        }
+    }
+
+    /// Turn the blank tab at `index` into a browser of the window's default profile, showing
+    /// `currentUrl` or, without one, the address field.
+    private func fillBlankTabWithBrowser(at index: Int, in group: TabGroup, currentUrl: URL? = nil) {
+        let profileKind = profile.kind
+        fillBlankTab(at: index, in: group) {
+            $0.profileKind = profileKind
+            $0.app = .browser
+            $0.browser?.currentUrl = currentUrl
         }
     }
 

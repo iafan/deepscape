@@ -66,6 +66,7 @@ as a window becomes the only tab of the new window. If the window layout has a s
 what opens.
 
 On a **New Tab**, you can also press **⌘O** to pick a file or **⌘V** to paste a layout.
+**⌘V** also opens a copied web address or file.
 
 Saved layouts use the same format as Deepscape’s session file and project configurations, described
 in [Session / layout config file format](../technical/config-file-format.md).

@@ -58,6 +58,16 @@ final class SurfaceRegistry {
         }
     }
 
+    /// A browser surface's address field state (`Entry.addressField`), created on first use.
+    func addressField(for id: UUID) -> AddressFieldModel {
+        update(id) { entry in
+            if let field = entry.addressField { return field }
+            let field = AddressFieldModel(historyProvider: URLHistoryStore.shared)
+            entry.addressField = field
+            return field
+        }
+    }
+
     /// The ids of every surface with a registered view.
     var hostedIDs: [UUID] { entries.compactMap { $0.value.host == nil ? nil : $0.key } }
 

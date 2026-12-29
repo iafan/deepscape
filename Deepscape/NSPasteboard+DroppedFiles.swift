@@ -4,7 +4,8 @@
 //
 //  The files a drag carries, read one way by every drop target that takes them: a terminal
 //  (`TerminalView`), a browser page (`DeepscapeWebView`), a browser or blank tab's host
-//  (`SurfaceHostView`) and a tab bar (`DraggableTabBar`).
+//  (`SurfaceHostView`) and a tab bar (`DraggableTabBar`). Also reads files copied in Finder
+//  (`browsableURL`).
 //
 
 import AppKit

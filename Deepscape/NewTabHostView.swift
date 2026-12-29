@@ -20,8 +20,8 @@ enum NewTabChoice {
     case app(String)
     /// Load a saved layout file into the tab (⌘O).
     case loadLayout
-    /// Paste a layout from the clipboard into the tab (⌘V).
-    case pasteLayout
+    /// Open what's on the clipboard in the tab: a URL, a file, a layout or text to search for (⌘V).
+    case paste
 }
 
 final class NewTabHostView: SurfaceHostView {
@@ -71,14 +71,15 @@ final class NewTabHostView: SurfaceHostView {
             && event.charactersIgnoringModifiers?.lowercased() == "a"
     }
 
-    /// The selector's keys: `b` / `t` pick a kind, ⌘O / ⌘V load or paste a layout.
+    /// The selector's keys: `b` / `t` pick a kind, ⌘O loads a layout, ⌘V opens what's on
+    /// the clipboard.
     private static func choice(for event: NSEvent) -> NewTabChoice? {
         let modifiers = event.modifierFlags.intersection([.command, .control, .option])
         switch (modifiers, event.charactersIgnoringModifiers?.lowercased()) {
         case ([], "b"): return .browser
         case ([], "t"): return .terminal
         case (.command, "o"): return .loadLayout
-        case (.command, "v"): return .pasteLayout
+        case (.command, "v"): return .paste
         default: return nil
         }
     }

@@ -74,7 +74,8 @@ extension TerminalContainer {
         // which its URL branch drops, so each form is also tried without it.
         let trimmed = Self.droppingTrailingPunctuation(text)
         let candidates = [text, Self.droppingLineSuffix(text), trimmed, Self.droppingLineSuffix(trimmed)]
-        if let file = candidates.lazy.compactMap({ Self.existingFile($0, relativeTo: self.currentPwd) }).first {
+        let files = candidates.lazy.compactMap { URL.existingFile(atPath: $0, relativeTo: self.currentPwd) }
+        if let file = files.first {
             return .file(file)
         }
         // A path has no scheme (`/abs`, `./rel`, `~/x`, `dir/file.ext`), so one that names no
@@ -107,21 +108,5 @@ extension TerminalContainer {
         case .web(let url): LinkRouter.openWeb(url)
         case .file(let url), .other(let url): NSWorkspace.shared.open(url)
         }
-    }
-
-    /// `path` as an existing file or folder: `~/` expanded, a relative path joined to `pwd`.
-    static func existingFile(_ path: String, relativeTo pwd: String?) -> URL? {
-        let expanded = (path as NSString).expandingTildeInPath
-        let absolute: String
-        if expanded.hasPrefix("/") {
-            absolute = expanded
-        } else if let pwd {
-            absolute = (pwd as NSString).appendingPathComponent(expanded)
-        } else {
-            return nil
-        }
-        let standardized = (absolute as NSString).standardizingPath
-        guard FileManager.default.fileExists(atPath: standardized) else { return nil }
-        return URL(fileURLWithPath: standardized)
     }
 }

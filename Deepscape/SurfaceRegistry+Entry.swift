@@ -50,7 +50,7 @@ extension SurfaceRegistry {
         var restoreState: Any?
         /// A browser tab's address field editing state, so an edit in progress survives the URL
         /// bar being rebuilt (switching tabs, moving windows). Created when the tab first shows
-        /// its bar.
+        /// its bar, or when text is pasted into the blank tab it's made from.
         var addressField: AddressFieldModel?
 
         /// Whether the entry holds nothing, so `update` can drop it. Lists every field: a
