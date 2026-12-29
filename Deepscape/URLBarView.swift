@@ -20,7 +20,7 @@ import WebKit
 
 /// Presentational URL bar. All colors and navigation state are passed in; user actions
 /// are reported through the callbacks. On a fresh, URL-less tab this is the only chrome
-/// shown (the address field, focused for typing) — there is no separate chooser pane.
+/// shown (the address field, focused for typing) — there is no separate selector pane.
 struct URLBarView: View {
     /// The address field's editing state, kept on the tab's surface so an edit in progress —
     /// text, caret, suggestions and their highlight, focus — outlives this view, which is

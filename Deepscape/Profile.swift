@@ -92,7 +92,7 @@ final class Profile {
 
 extension Profile {
     /// Asset-catalog image name for the privacy-mode marker — the single source of truth
-    /// shared by the new-tab chooser badge (`TabTypeSelectorPane`) and the tab-pill badge
+    /// shared by the privacy badge in `TabTypeSelector` and the tab-pill badge
     /// (`TabStripView`). The asset carries light/dark appearance variants.
     static let privacyIconAssetName = "PrivacyMode"
 }

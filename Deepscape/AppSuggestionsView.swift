@@ -2,7 +2,7 @@
 //  AppSuggestionsView.swift
 //  Deepscape
 //
-//  The dropdown under the New Tab chooser's app search (`AppSearchField`): app names, or
+//  The dropdown under the tab type selector's app search (`AppSearchField`): app names, or
 //  a note when there are none to show. Purely presentational, like `URLSuggestionsView`.
 //
 

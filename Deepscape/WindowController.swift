@@ -81,7 +81,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     var allTabs: [Tab] { rootPane.allGroups.flatMap { $0.tabs } }
 
     /// Whether this window is in its blank default state — a single group holding one
-    /// "new" chooser tab. Such windows aren't worth persisting to the session.
+    /// "new" selector tab. Such windows aren't worth persisting to the session.
     var isEmptyDefault: Bool {
         guard case .group(let group) = rootPane, group.tabs.count == 1,
               case .surface(let surface)? = group.tabs.first?.pane else { return false }
@@ -423,7 +423,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     var profile: Profile = ProfileManager.shared.defaultProfile
 
     /// Whether this window creates private tabs by default. Drives the privacy-mode marker in
-    /// the new-tab chooser.
+    /// the tab type selector.
     var isPrivacy: Bool { profile.kind.isPrivate }
 
     private var focusObservers: [NSObjectProtocol] = []

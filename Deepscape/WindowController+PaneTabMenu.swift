@@ -17,7 +17,7 @@ extension WindowController {
 
     func addTab(to group: TabGroup) {
         // A blank tab has no committed profile yet; it inherits the window's default when the
-        // chooser turns it into a browser (see PaneTreeView). So nothing to stamp here.
+        // selector turns it into a browser (see PaneTreeView). So nothing to stamp here.
         let tab = Tab.newTab()
         group.tabs.append(tab)
         group.selectedTabID = tab.id
@@ -46,7 +46,7 @@ extension WindowController {
     }
 
     /// Open files dropped on the tab that owns `sourceSurfaceID` — its page, a cover over it, or
-    /// a blank tab's chooser — in new tabs right after it, selecting the first.
+    /// a blank tab's selector — in new tabs right after it, selecting the first.
     func openFilesInNewTabs(_ files: [URL], fromSurface sourceSurfaceID: UUID) {
         guard let (group, sourceIndex) = tabLocation(forSurface: sourceSurfaceID) else { return }
         openBrowserTabs(files, in: group, at: sourceIndex + 1, from: group.tabs[sourceIndex],
@@ -67,7 +67,7 @@ extension WindowController {
         for (offset, rawURL) in urls.enumerated() {
             let url = unwrappedForOpen(rawURL)
             // Opening in a new tab is navigation, not an explicit seed — record it as the live
-            // location so `initialUrl` stays unset (matches the start-pane behavior). With no
+            // location so `initialUrl` stays unset (matches the tab type selector). With no
             // seed, auto-open doesn't apply, so the tab loads immediately (no open card).
             let surface = Surface(content: .browser(.init(currentUrl: url, injectScripts: injectScripts)),
                                   profileKind: profileKind)
@@ -321,7 +321,7 @@ extension WindowController {
         view.layoutSubtreeIfNeeded()
     }
 
-    /// Carry out a pick on the blank tab owning `surfaceID` (its chooser, `NewTabHostView`).
+    /// Carry out a pick on the blank tab owning `surfaceID` (its selector, `NewTabHostView`).
     /// An auto-managed title ("New Tab") is cleared: the tab then shows the kind's default
     /// label via `Tab.displayTitle`, and a browser tab re-labels itself from its page as it
     /// navigates (see `applyAutoTitle`) instead of staying stuck on "Browser". A title the
@@ -679,7 +679,7 @@ extension WindowController {
             // spawns a replacement — the empty group collapses (a split pane) or, if it was the
             // only pane, the window closes. A group that is a container tab's own pane
             // always goes through `closeGroup`, which turns that tab into a New Tab — a New Tab
-            // inside the group would leave a group level wrapping nothing but the chooser.
+            // inside the group would leave a group level wrapping nothing but the selector.
             let keepOpen = replacingLastTab && !closing.isNewTab
                 && AppSettings.shared.replaceLastTabWithNewTab.boolValue
                 && !isTabPaneGroup(group)

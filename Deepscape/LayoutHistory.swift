@@ -43,7 +43,7 @@ struct WindowLayoutSnapshot {
     var profileKind: ProfileKind
 
     /// A structural fingerprint of the tree: node types, split orientations + child counts,
-    /// a surface's id + kind (so changing a blank chooser into a browser/terminal counts),
+    /// a surface's id + kind (so changing a blank tab into a browser/terminal counts),
     /// and each group's ordered tab (id + user-chosen title) list and tab-bar chrome — an
     /// auto-managed title is excluded so browser navigation doesn't record undo states.
     /// Excludes selection,
@@ -67,7 +67,7 @@ struct WindowLayoutSnapshot {
         }
     }
 
-    /// Stable string for a surface's app kind — a chooser (`new`) becoming a browser/terminal
+    /// Stable string for a surface's app kind — a selector (`new`) becoming a browser/terminal
     /// is a layout change worth recording.
     private static func kindKey(_ app: TabApp) -> String {
         switch app {

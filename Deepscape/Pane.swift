@@ -32,7 +32,7 @@ indirect enum PaneConfig: Codable, Equatable {
     case split(SplitConfig)
     case group(GroupConfig)
 
-    /// A leaf view (browser, terminal, plugin, or the blank chooser).
+    /// A leaf view (browser, terminal, plugin, or the blank tab type selector).
     ///
     /// A surface is exactly one kind, so the kind-specific fields live in per-kind payloads
     /// on `content` — mirroring the runtime `Surface`. The JSON stays flat (every field sits

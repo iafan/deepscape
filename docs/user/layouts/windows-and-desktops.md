@@ -13,7 +13,7 @@ navigation and resizing](keyboard-navigation.md)).
 
 | Shortcut | Opens |
 |---|---|
-| ⌘N | A new window with a New Tab chooser (see below) |
+| ⌘N | A new window with a tab type selector (see below) |
 | ⌘⇧N | A new privacy window (see [Privacy mode](../browser/privacy-mode.md)) |
 | <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> B | A new browser window |
 | <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> T | A new terminal window |
@@ -21,7 +21,7 @@ navigation and resizing](keyboard-navigation.md)).
 <img src="/docs/user/images/leader-key.svg" alt="Leader key" height="16"> is the leader key, ⌥ Esc by default.
 
 What ⌘N opens is set in **Settings → Tab Management → New windows open with**: **Ask each time**
-(the default), which shows a New Tab chooser to pick a browser, a terminal or an app, or always a
+(the default), which shows a tab type selector to pick a browser, a terminal or an app, or always a
 browser or a terminal. The same applies to the window that opens when you click Deepscape’s Dock
 icon with no window on screen.
 

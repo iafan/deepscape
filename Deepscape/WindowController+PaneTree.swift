@@ -23,7 +23,7 @@ extension WindowController {
     }
 
     /// Divide `group`'s area in half along `orientation`: a new split takes its slot, holding
-    /// the group and a new blank group, which gets focus (it shows the Browser/Terminal chooser).
+    /// the group and a new blank group, which gets focus (it shows the Browser/Terminal selector).
     /// The split is always a new one, even inside a split of the same orientation: a closed
     /// pane's space goes to its siblings, so closing either half gives it all to the other and
     /// no other pane changes size. `insertGroup` adds a sibling instead.
@@ -307,7 +307,7 @@ extension WindowController {
             parent.removeChild(at: index)
             collapseIfDegenerate(parent)
         case .tabPane(let owner, let tabIndex):
-            // The owning tab shows the Browser/Terminal chooser in the group's place.
+            // The owning tab shows the Browser/Terminal selector in the group's place.
             owner.tabs[tabIndex].adoptSurface(of: Tab.newTab())
             owner.selectedTabID = owner.tabs[tabIndex].id
         case .root:

@@ -6,7 +6,7 @@
 //  debug build, so it never clobbers a stable copy's layout) and restores them at
 //  launch. The file is a `Workspace` — the same shape as a project config — holding every
 //  open window inline with its live state, back-to-front. Empty default windows (a lone
-//  "new" chooser) aren't persisted.
+//  "new" selector) aren't persisted.
 //
 
 import AppKit

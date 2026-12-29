@@ -23,6 +23,8 @@ struct DeepscapePreviewApp: App {
                     .tabItem { Text("Tab Widths") }
                 TabUsagePreview()
                     .tabItem { Text("Tab Usage") }
+                TabTypeSelectorPreview()
+                    .tabItem { Text("Tab Type Selector") }
             }
         }
     }

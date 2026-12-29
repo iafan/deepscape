@@ -2,8 +2,8 @@
 //  AppSearchModel.swift
 //  Deepscape
 //
-//  The state of a New Tab chooser's app search: whether its field is open, what's typed, the
-//  matching apps and the highlighted one. Owned by the chooser's host (`NewTabHostView`), which
+//  The state of a tab type selector's app search: whether its field is open, what's typed, the
+//  matching apps and the highlighted one. Owned by the selector's host (`NewTabHostView`), which
 //  opens it with a key; drawn by `AppSearchField`.
 //
 

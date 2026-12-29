@@ -69,7 +69,7 @@ A config file holds a `windows` array, back-to-front (the last window ends up on
 
 `scene` is a uniform tree of **nodes**. Every node declares a `type`, one of:
 
-- **`surface`** — a leaf view (browser page, terminal, plugin app, or blank chooser).
+- **`surface`** — a leaf view (browser page, terminal, plugin app, or blank tab type selector).
 - **`group`** — a tab group; its `children` are the tabs (each child's `title` is the tab label).
 - **`split`** — tiled panes; its `children` are laid out side by side or stacked with draggable dividers.
 
@@ -79,7 +79,7 @@ The tree is recursive: a `group`'s tab can be any node, so a tab can contain sub
 
 - `title` — tab label (used when the surface is a `group` child). Defaults to a name derived from `kind`. A `title` you set here is treated as user-chosen: it stays fixed. Omit it (or set `autoTitle`) to let a browser tab label itself from the page.
 - `autoTitle` — whether `title` is auto-managed. When `true`, a browser tab relabels itself as its page title changes (falling back to the URL without its scheme). Defaults to `true` when no `title` is given and `false` when one is — so an explicit `title` is sticky unless you also set `autoTitle: true`. Clearing a tab's title in the Edit dialog turns this back on.
-- `kind` — `"browser"` (default), `"terminal"`, `"new"` (blank chooser), or a plugin app name (e.g. `"preview"`).
+- `kind` — `"browser"` (default), `"terminal"`, `"new"` (blank tab type selector), or a plugin app name (e.g. `"preview"`).
 - `id` — optional stable identifier; surfaces with the same `id` preserve their session across config changes.
 - `initialUrl` — a web URL, a file path (relative to the config file's folder, `.deepscape/`), or a `data:text/html` URI for inline HTML (browser surfaces). The seed set by the user; never overwritten on save. When set it always wins — the tab always reopens at this URL, and the live `currentUrl` is not saved.
 - `currentUrl` — a browser tab's live location, written automatically on save so a session reopens where it was left (after redirects / navigation). Used only when `initialUrl` is unset (and not saved when it is set). Machine-managed — you don't author this.

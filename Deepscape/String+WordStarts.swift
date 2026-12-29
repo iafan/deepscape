@@ -3,7 +3,7 @@
 //  Deepscape
 //
 //  Matching typed text against the beginnings of words, shared by the URL history ranking
-//  (`URLHistoryRanker`) and the New Tab chooser's app search (`AppSearchModel`).
+//  (`URLHistoryRanker`) and the tab type selector's app search (`AppSearchModel`).
 //
 
 import Foundation

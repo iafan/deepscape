@@ -4,7 +4,7 @@
 //
 //  The registered view of a surface for its whole life: it holds the surface's live content
 //  and, while none is running, a card on top — a launch card (`LaunchCard`), or a blank tab's
-//  chooser (`NewTabHostView`). Subclasses own the content's lifecycle (`TerminalHostView`
+//  selector (`NewTabHostView`). Subclasses own the content's lifecycle (`TerminalHostView`
 //  starts and tears down a Ghostty terminal); this base owns the card, its keys, and the one
 //  rule for where keyboard focus goes inside the surface — the card while it shows, otherwise
 //  the content.

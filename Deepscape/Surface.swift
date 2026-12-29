@@ -3,7 +3,7 @@
 //  Deepscape
 //
 //  The leaf of the pane tree: a description of a single app view (browser,
-//  terminal, plugin, or the blank chooser). A `Tab` whose `pane` is `.surface`
+//  terminal, plugin, or the blank tab type selector). A `Tab` whose `pane` is `.surface`
 //  renders one of these; the live NSView backing it is owned by `TabViewStore`,
 //  keyed by the owning tab's id.
 //
@@ -48,7 +48,7 @@ struct Surface: Equatable, Identifiable {
     /// A surface's kind and its own fields, together — so only the fields that make
     /// sense for a kind exist on it.
     enum Content: Equatable {
-        /// The blank chooser: nothing loaded yet.
+        /// The blank tab type selector: nothing loaded yet.
         case new
         case browser(Browser)
         case terminal(Terminal)
@@ -83,7 +83,7 @@ struct Surface: Equatable, Identifiable {
 
         /// The URL a browser surface actually loads: the user's seed when set (it always
         /// wins), else its restored live location. nil means the tab has no URL yet (shows
-        /// the start-pane chooser).
+        /// the address field).
         var url: URL? { initialUrl ?? currentUrl }
     }
 
@@ -147,7 +147,7 @@ struct Surface: Equatable, Identifiable {
 extension Surface {
     /// Which app fills the surface — the discriminator derived from `content`. Setting it
     /// to a different kind resets the surface to that kind's empty state (used by the
-    /// blank-chooser buttons that turn a `new` surface into a browser or terminal).
+    /// tab type selector's buttons that turn a `new` surface into a browser or terminal).
     var app: TabApp {
         get {
             switch content {

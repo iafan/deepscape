@@ -2,8 +2,8 @@
 //  SuggestionsAnchor.swift
 //  Deepscape
 //
-//  Floats a dropdown under a text field, for the URL bar's history (`URLBarView`) and the New
-//  Tab chooser's app search (`AppSearchField`).
+//  Floats a dropdown under a text field, for the URL bar's history (`URLBarView`) and the tab
+//  type selector's app search (`AppSearchField`).
 //
 
 import AppKit

@@ -641,7 +641,7 @@ class TabViewStore {
         let surfaceID = surface.id
         switch surface.app {
         case .new:
-            // A blank tab shows its chooser; a pick goes through its window.
+            // A blank tab shows its selector; a pick goes through its window.
             let host = NewTabHostView()
             reg.acceptFileDrops(on: host, surfaceID: surfaceID)
             let isPrivacy = SurfaceRegistry.shared.hostController(forSurface: surfaceID)?.isPrivacy ?? false
@@ -650,7 +650,7 @@ class TabViewStore {
                 let controller = SurfaceRegistry.shared.hostController(forSurface: surfaceID)
                 return PluginManager.shared.installedApps(projectDir: controller?.initialDir)
             }
-            host.showChooser(privacyMode: isPrivacy, installedApps: installedApps) { choice in
+            host.showTabTypeSelector(privacyMode: isPrivacy, installedApps: installedApps) { choice in
                 SurfaceRegistry.shared.hostController(forSurface: surfaceID)?
                     .chooseNewTab(choice, forSurface: surfaceID)
             }

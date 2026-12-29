@@ -188,7 +188,7 @@ class WindowManager {
 
     /// Open a new privacy (incognito) window: an ordinary blank window whose new tabs get the
     /// shared ephemeral profile, so nothing they do touches disk or normal browsing. Starts on
-    /// the new-tab chooser, which shows the privacy-mode marker.
+    /// the tab type selector, which shows the privacy-mode marker.
     func createPrivacyWindow() {
         createWindow(profile: ProfileManager.shared.profile(for: .privacy))
         NSApp.activate(ignoringOtherApps: true)
@@ -201,7 +201,7 @@ class WindowManager {
 
     /// Open a plain new window — ⌘N, and the blank window the app falls back to when none is on
     /// screen — starting on the tab chosen in **Settings → Tab Management → New windows open
-    /// with**: a browser, a terminal, or ("Ask each time") the New Tab chooser.
+    /// with**: a browser, a terminal, or ("Ask each time") the tab type selector.
     func createNewWindow() {
         let content: PaneConfig.SurfaceConfig.Content
         switch AppSettings.shared.newWindowTab.stringValue {

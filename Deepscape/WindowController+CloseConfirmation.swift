@@ -17,7 +17,7 @@ extension WindowController {
     // MARK: - Counting
 
     /// Tabs in `node` whose closing loses something: a browser with a URL, a terminal, or a
-    /// plugin app. A blank New Tab, a browser still on its chooser and a detached placeholder
+    /// plugin app. A blank New Tab, a browser without a URL and a detached placeholder
     /// hold nothing. A tab holding a layout counts the tabs inside it, not itself.
     func contentTabCount(in node: PaneNode) -> Int {
         switch node {

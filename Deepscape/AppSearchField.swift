@@ -2,7 +2,7 @@
 //  AppSearchField.swift
 //  Deepscape
 //
-//  The New Tab chooser's app search: a field that takes focus as it appears, with the matching
+//  The tab type selector's app search: a field that takes focus as it appears, with the matching
 //  apps in a dropdown under it. Editing state lives in the `AppSearchModel` it's handed.
 //
 
@@ -13,10 +13,10 @@ struct AppSearchField: View {
     var fg: Color
     var bg: Color
     var onOpenApp: (String) -> Void
-    /// Esc: close the search and hand keyboard focus back to the chooser.
+    /// Esc: close the search and hand keyboard focus back to the selector.
     var onCancel: () -> Void
 
-    /// How long the search takes to appear: the chooser fades the field in over it, and the
+    /// How long the search takes to appear: the selector fades the field in over it, and the
     /// dropdown fades in alongside.
     static let fadeIn: TimeInterval = 0.2
 
@@ -47,7 +47,7 @@ struct AppSearchField: View {
                 }
             )
             // The search stays open only while its field has focus: with focus back on the
-            // chooser, its keys (B, T) would act behind an open search.
+            // selector, its keys (B, T) would act behind an open search.
             .onChange(of: isFocused) { _, focused in
                 if !focused { model.close() }
             }

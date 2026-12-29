@@ -103,7 +103,7 @@ Use these terms consistently:
 
 | Term | Meaning |
 |---|---|
-| **tab** | Holds one thing: a web page, terminal, plugin app, New Tab chooser, or a layout |
+| **tab** | Holds one thing: a web page, terminal, plugin app, tab type selector, or a layout |
 | **group** | A tab bar with its tabs |
 | **split** | Groups placed side by side (**horizontal**) or stacked (**vertical**) |
 | **pane** | A group's area within a split |
@@ -112,7 +112,7 @@ Use these terms consistently:
 | **command mode** | The state after pressing the leader key |
 | **pinned tab** | A browser tab with a starting URL, or a terminal tab with a command |
 | **project** | The folder a window belongs to when opened from `.deepscape/` with `ds open` |
-| **New Tab chooser** | A blank tab offering Browser (B) / Terminal (T) / App (A) |
+| **tab type selector** | A blank tab offering Browser (B) / Terminal (T) / App (A) |
 
 ### The leader key symbol
 

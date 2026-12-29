@@ -32,7 +32,7 @@ struct LaunchCard<Label: View>: View {
 
 /// The "click to run" card for a manual terminal command: a monospaced `$ <command>` line
 /// (using the theme's terminal typography) with an "Enter" accelerator badge to its right,
-/// styled like the B/T badges on the new-tab chooser. The whole line is one click target.
+/// styled like the B/T badges on the tab type selector. The whole line is one click target.
 struct RunCard: View {
     var command: String
     var bgColor: Color
@@ -92,7 +92,7 @@ struct OpenCard: View {
 }
 
 /// The small "Enter" accelerator pill shown at the trailing edge of a launch card,
-/// styled like the B/T badges on the new-tab chooser.
+/// styled like the B/T badges on the tab type selector.
 struct EnterBadge: View {
     var fgColor: Color
 

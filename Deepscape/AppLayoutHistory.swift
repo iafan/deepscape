@@ -78,7 +78,7 @@ final class AppLayoutHistory: ObservableObject {
     // MARK: - Change detection
 
     /// Record the pre-change app state when the structural signature moved — a tab move,
-    /// split/close, rename, tab-type change (chooser→browser), a new/closed tab, or a
+    /// split/close, rename, tab-type change (selector→browser), a new/closed tab, or a
     /// window opened/closed/detached. Selection, window position, and z-order changes only
     /// refresh the baseline (so restore reproduces them) without adding an undo step. While
     /// unarmed (launch settling) nothing is recorded; the baseline just tracks the state.

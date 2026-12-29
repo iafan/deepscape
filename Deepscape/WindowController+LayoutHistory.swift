@@ -102,9 +102,9 @@ extension WindowController {
 
     /// Swap each leaf's frozen `Surface` for the registry's *current* value of the same id
     /// **when the app kind still matches**, so the same live view is reused and its content
-    /// (URL/cwd) isn't rewound. When the kind differs — e.g. undoing a chooser→browser change,
+    /// (URL/cwd) isn't rewound. When the kind differs — e.g. undoing a selector→browser change,
     /// or the surface is no longer live — the captured value is used instead, so the leaf is
-    /// rebuilt as the snapshot's kind (a browser reverts to a blank chooser). Ids the registry
+    /// rebuilt as the snapshot's kind (a browser reverts to a blank tab). Ids the registry
     /// no longer knows likewise keep the captured value (rebuilt fresh, or revived within the
     /// close grace window).
     private func rebindSurfacesToCurrent(_ node: inout PaneNode) {

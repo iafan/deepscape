@@ -112,7 +112,7 @@ Since a group’s children can be any node, a tab can hold a whole layout of its
 
 | Field | Kinds | Meaning |
 |---|---|---|
-| `kind` | all | `"browser"` (the default), `"terminal"`, `"new"` (a New Tab chooser), or a plugin app’s name |
+| `kind` | all | `"browser"` (the default), `"terminal"`, `"new"` (a tab type selector), or a plugin app’s name |
 | `initialUrl` | browser | The tab’s starting URL: a web address, a file path (relative to the config’s folder), or a `data:text/html,…` URL for inline HTML. Makes it a pinned tab — it always reopens here |
 | `currentUrl` | browser | Where the tab was; written by Deepscape on save and used only without `initialUrl` |
 | `autoOpen` | browser | Load the page as soon as the tab opens. Default `false`: a tab with an `initialUrl` waits behind a card until you open it |

@@ -190,7 +190,7 @@ struct Tab: Identifiable, Hashable {
     /// overflows.
     func contains(_ group: TabGroup) -> Bool { pane.allGroups.contains { $0 === group } }
 
-    /// A blank "New Tab" — the app chooser, with nothing loaded into it yet. Used to
+    /// A blank "New Tab" — the tab type selector, with nothing loaded into it yet. Used to
     /// decide when closing the tab is pointless (it would only be replaced by another).
     var isNewTab: Bool { surface?.app == .new }
 

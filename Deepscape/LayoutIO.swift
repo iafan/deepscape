@@ -239,7 +239,7 @@ extension WindowController {
     private func surfaceConfig(from surface: Surface, title: String?, autoTitle: Bool = false, tabID: UUID?, style: String?, detachLinkID: String? = nil) -> PaneConfig.SurfaceConfig {
         let content: PaneConfig.SurfaceConfig.Content
         // A private (ephemeral) tab must leave nothing on disk — its URL/state is never
-        // serialized (session file, export, or clipboard). Emit a blank chooser in its place so
+        // serialized (session file, export, or clipboard). Emit a blank tab in its place so
         // the layout's shape is preserved without persisting anything private. (Session restore
         // also skips whole privacy windows; this covers a private tab dragged into a normal one.)
         if surface.profileKind.isPrivate {

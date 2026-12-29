@@ -588,7 +588,7 @@ struct PaneView: View, ThemeResolvingHost {
                         } else if tab.surface?.app == .browser {
                             // The URL bar sits above the web view when toggled on, or whenever
                             // the tab has no URL yet — a fresh tab shows the (focused) address
-                            // field in place of a chooser. It gives way, with the ad-block
+                            // field in place of a selector. It gives way, with the ad-block
                             // notice, to the tab's "Enter to open" card, which the surface's
                             // host view shows in place of the page (`Tab.awaitsOpen`).
                             VStack(spacing: 0) {

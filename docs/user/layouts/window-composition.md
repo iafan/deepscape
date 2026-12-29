@@ -10,7 +10,7 @@ A **tab** holds one thing:
 - a **web page**,
 - a **terminal**,
 - a **plugin app**, such as the file browser or the Markdown preview,
-- a **New Tab** chooser, waiting for you to decide — press **B** for a browser, **T** for a
+- a **New Tab**, waiting for you to decide — press **B** for a browser, **T** for a
   terminal, **A** to find an installed app, **⌘O** to load a saved layout from a file, or **⌘V** to
   paste one,
 - or a **layout** of its own, described below in [A tab can hold a layout](#a-tab-can-hold-a-layout).
