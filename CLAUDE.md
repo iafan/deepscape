@@ -71,8 +71,9 @@ notarized zip with `scripts/sign-update.mjs`, uploads
 dSYMs. The build number lives in the `version` file at
 the repo root (not the git commit count, so history can be rewritten freely); `release.sh`
 increments it before archiving, and the "Set Build Info" phase compiles that number into
-`BuildInfo.build`. After a successful publish, `release.sh` commits just that file as
-`release: bump build to <n>` (it doesn't push).
+`BuildInfo.build`, while "Stamp Build Number" writes it to the app's `Info.plist`; local
+builds carry the last release's number. After a successful publish, `release.sh` commits just that
+file as `release: bump build to <n>` (it doesn't push).
 
 ### Promoting a build to beta
 

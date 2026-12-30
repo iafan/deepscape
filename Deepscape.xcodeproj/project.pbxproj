@@ -214,6 +214,7 @@
 				6B33B1492F3EDB2A00B4C3D8 /* Frameworks */,
 				6B33B14A2F3EDB2A00B4C3D8 /* Resources */,
 				6B33B1A82F3EDB2A00B4C3D8 /* Embed ds CLI */,
+				6B33B1B12F3EDB2A00B4C3D8 /* Stamp Build Number */,
 			);
 			buildRules = (
 			);
@@ -380,6 +381,22 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "OUTPUT=\"${SRCROOT}/Deepscape/BuildInfo.swift\"\nBUILD_NUMBER=$(cat \"${SRCROOT}/version\" 2>/dev/null | tr -d '[:space:]' || echo \"0\")\nCOMMIT_SHA=$(xcrun git -C \"${SRCROOT}\" rev-parse --short HEAD 2>/dev/null || echo \"unknown\")\nCOMMIT_DATE=$(xcrun git -C \"${SRCROOT}\" log -1 --format='%cd' --date='format:%b %-d %Y %H:%M' 2>/dev/null || echo \"\")\nBUILD_TIME=$(date '+%b %-d %Y %H:%M')\nDIRTY=$(xcrun git -C \"${SRCROOT}\" status --porcelain -- . ':!version' 2>/dev/null)\nif [ -n \"$DIRTY\" ]; then IS_DIRTY=\"true\"; else IS_DIRTY=\"false\"; fi\nGHOSTTY_DIR=\"${SRCROOT}/ghostty\"\nif [ -d \"$GHOSTTY_DIR/.git\" ]; then\n  GHOSTTY_SHA=$(xcrun git -C \"$GHOSTTY_DIR\" rev-parse --short HEAD 2>/dev/null || echo \"\")\n  GHOSTTY_DATE=$(xcrun git -C \"$GHOSTTY_DIR\" log -1 --format='%cd' --date='format:%b %-d %Y %H:%M' 2>/dev/null || echo \"\")\n  GHOSTTY_VERSION=$(xcrun git -C \"$GHOSTTY_DIR\" describe --tags --match 'v*' --abbrev=0 2>/dev/null || echo \"\")\nelse\n  GHOSTTY_SHA=\"\"\n  GHOSTTY_DATE=\"\"\n  GHOSTTY_VERSION=\"\"\nfi\necho \"enum BuildInfo {\" > \"$OUTPUT\"\necho \"    static let build = \\\"$BUILD_NUMBER\\\"\" >> \"$OUTPUT\"\necho \"    static let commitSHA = \\\"$COMMIT_SHA\\\"\" >> \"$OUTPUT\"\necho \"    static let commitDate = \\\"$COMMIT_DATE\\\"\" >> \"$OUTPUT\"\necho \"    static let buildTime = \\\"$BUILD_TIME\\\"\" >> \"$OUTPUT\"\necho \"    static let isDirty = $IS_DIRTY\" >> \"$OUTPUT\"\necho \"    static let ghosttySHA = \\\"$GHOSTTY_SHA\\\"\" >> \"$OUTPUT\"\necho \"    static let ghosttyDate = \\\"$GHOSTTY_DATE\\\"\" >> \"$OUTPUT\"\necho \"    static let ghosttyVersion = \\\"$GHOSTTY_VERSION\\\"\" >> \"$OUTPUT\"\necho \"}\" >> \"$OUTPUT\"\n";
+		};
+		6B33B1B12F3EDB2A00B4C3D8 /* Stamp Build Number */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			name = "Stamp Build Number";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Info.plist carries the same build number as BuildInfo.build, for Finder, crash reports and\n# other tools that read it there. Xcode generates the file with CURRENT_PROJECT_VERSION, a\n# placeholder; signing runs after this phase and seals the stamped file.\nset -e\nBUILD_NUMBER=$(tr -d '[:space:]' < \"${SRCROOT}/version\")\n/usr/libexec/PlistBuddy -c \"Set :CFBundleVersion ${BUILD_NUMBER}\" \"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
