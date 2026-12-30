@@ -50,7 +50,7 @@ func (s *server) notifyBatch(paths []string) {
 	for uuid, args := range s.tabs.All() {
 		for _, p := range paths {
 			if shouldReload(args, p) {
-				pluginkit.TabMessage(uuid, map[string]string{"type": "fetch", "url": "raw"})
+				pluginkit.TabMessage(uuid, map[string]string{"type": "fetch"})
 				break // one reload per tab per batch
 			}
 		}
@@ -96,8 +96,9 @@ func fileFolderOf(args map[string]string) string {
 
 // rootOf returns the folder a tab's paths resolve against: its `root` arg when that holds the
 // tab's file, otherwise the file's own folder. A Markdown file's `/…` paths start from it, as on
-// GitHub, and the tab serves no file outside it (handleFile). A leading `~` expands to the home
-// folder, like the file browser's `root` (rootOf in app/file-browser/folder.go).
+// GitHub, an HTML file's `../` paths climb up to it, and the tab serves no file outside it
+// (handleFile). A leading `~` expands to the home folder, like the file browser's `root`
+// (rootOf in app/file-browser/folder.go).
 func rootOf(args map[string]string) string {
 	dir := fileFolderOf(args)
 	root := args["root"]

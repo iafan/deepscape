@@ -584,7 +584,7 @@ The preview app also supports a `watch` arg for live-reloading when sibling file
 }
 ```
 
-HTML files can reference sibling files via relative paths (e.g. `<script src="ui/index.js">`), and the preview app will serve them. The preview's optional `root` arg (default: the file's folder) bounds the files it serves; in a Markdown file, image paths starting with `/` resolve from it and `../` paths may climb up to it, as on GitHub. The `watch` patterns use `filepath.Match` syntax (`*` and `?`, single-level only — no `**` recursive globs).
+HTML files can reference sibling files via relative paths (e.g. `<script src="ui/index.js">`), and the preview app will serve them. The preview's optional `root` arg (default: the file's folder) bounds the files it serves: `../` paths in an HTML or Markdown file may climb up to it, and a Markdown file's image paths starting with `/` resolve from it, as on GitHub. The `watch` patterns use `filepath.Match` syntax (`*` and `?`, single-level only — no `**` recursive globs).
 
 **For development — connect to an externally running app:**
 

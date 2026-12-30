@@ -3,7 +3,9 @@ package main
 import (
 	"fmt"
 	"html"
+	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 )
 
@@ -18,7 +20,7 @@ func pageFor(args map[string]string) string {
 	case err != nil:
 		return viewPage(name, "notice", noticeContent("Can\u2019t open "+name, err.Error()))
 	case k == kindHTML || k == kindPDF:
-		return framePage(name)
+		return framePage(name, urlUnderRoot(args))
 	case k == kindMarkdown:
 		article := fmt.Sprintf(`<article id="content" class="markdown-body" data-dir="%s"></article>`,
 			html.EscapeString(folderUnderRoot(args)))
@@ -61,8 +63,8 @@ func viewPage(name, view, content string) string {
 
 // framePage shows the file in a frame — an HTML page as is, a PDF in WebKit's viewer — and
 // on each change loads it again into a second frame, swapped in once loaded with the
-// scroll position carried over, so a live reload doesn't flash.
-func framePage(name string) string {
+// scroll position carried over, so a live reload doesn't flash. `src` is the file's URL.
+func framePage(name, src string) string {
 	return fmt.Sprintf(`<!DOCTYPE html>
 <html>
 <head>
@@ -80,18 +82,19 @@ iframe {
 </style>
 </head>
 <body>
-<iframe id="f0" src="raw"></iframe>
+<iframe id="f0" src="%s"></iframe>
 <iframe id="f1" class="hidden"></iframe>
 <script>
 (function() {
   var frames = [document.getElementById("f0"), document.getElementById("f1")];
+  var src = frames[0].src;
   var active = 0;
   var loading = false;
 
   window.addEventListener('message', function(e) {
     // The tab's args changed: reload on them (see pluginkit.ArgsChanged).
     if (e.data && e.data.type === 'args') { location.replace('?' + e.data.query); return; }
-    if (!(e.data && e.data.type === 'fetch' && e.data.url)) return;
+    if (!(e.data && e.data.type === 'fetch')) return;
     if (loading) return;
     loading = true;
     var next = 1 - active;
@@ -99,32 +102,36 @@ iframe {
     nextFrame.onload = function() {
       nextFrame.onload = null;
       try {
-        var oldDoc = frames[active].contentDocument.documentElement;
-        var newDoc = nextFrame.contentDocument.documentElement;
-        newDoc.scrollTop = oldDoc.scrollTop;
-        newDoc.scrollLeft = oldDoc.scrollLeft;
+        // The body, rather than the root element, scrolls a page without a doctype.
+        var oldScroller = frames[active].contentDocument.scrollingElement;
+        var newScroller = nextFrame.contentDocument.scrollingElement;
+        newScroller.scrollTop = oldScroller.scrollTop;
+        newScroller.scrollLeft = oldScroller.scrollLeft;
       } catch(e) {}
       frames[active].classList.add("hidden");
       nextFrame.classList.remove("hidden");
       active = next;
       loading = false;
     };
-    var url = e.data.url;
-    if (nextFrame.contentWindow && nextFrame.contentWindow.location.pathname.endsWith("/" + url)) {
-      nextFrame.contentWindow.location.reload();
-    } else {
-      nextFrame.src = url;
-    }
+    // Navigates even when the frame shows this URL already.
+    nextFrame.src = src;
   });
 })();
 </script>
 </body>
-</html>`, html.EscapeString(name))
+</html>`, html.EscapeString(name), html.EscapeString(src))
+}
+
+// urlUnderRoot is the URL of a tab's file at its place under the root (rootRoute), relative to
+// the tab's page.
+func urlUnderRoot(args map[string]string) string {
+	u := url.URL{Path: rootRoute + path.Join(folderUnderRoot(args), filepath.Base(args["file"]))}
+	return u.EscapedPath()
 }
 
 // folderUnderRoot is the folder of a tab's file under its root (rootOf), slash-separated and
-// "" for the root itself: what a Markdown file's relative paths resolve from
-// (frontend/src/markdown.ts).
+// "" for the root itself: where a framed file's URL puts it (urlUnderRoot), and what a Markdown
+// file's relative paths resolve from (frontend/src/markdown.ts).
 func folderUnderRoot(args map[string]string) string {
 	rel, err := filepath.Rel(rootOf(args), fileFolderOf(args))
 	if err != nil || rel == "." {

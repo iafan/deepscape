@@ -16,7 +16,7 @@ build` there first.
 
 | App | What it does | Settings |
 |---|---|---|
-| `preview` | Shows a file and reloads it when it changes: Markdown rendered GitHub-style with syntax highlighting and Mermaid diagrams, HTML as is, PDFs and images, video and audio in a player, and any other text file as highlighted source | **File**, **Root folder** — where a Markdown file’s `/…` image paths start, and the furthest up its `../` paths reach (default: the file’s folder), **Watch globs** — other files whose changes reload it |
+| `preview` | Shows a file and reloads it when it changes: Markdown rendered GitHub-style with syntax highlighting and Mermaid diagrams, HTML as is, PDFs and images, video and audio in a player, and any other text file as highlighted source | **File**, **Root folder** — where a Markdown file’s `/…` image paths start, and the furthest up a Markdown or HTML file’s `../` paths reach (default: the file’s folder), **Watch globs** — other files whose changes reload it |
 | `file-browser` | Lists a folder; opening a file shows it in a `preview` pane split off beside the list, and later files load into that same pane, whose **Root folder** is the list’s folder | **Folder**, **Show hidden files** |
 | `git-diff` | Lists a repository’s uncommitted changes; clicking a file opens its diff in a pane beside the list | **Repository folder** |
 | `notes` | A WYSIWYG Markdown editor that saves plain Markdown files and reloads them when they change | **File** |

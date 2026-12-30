@@ -17,8 +17,9 @@ import (
 //	static/<file>        the views' script and stylesheet
 //	<uuid>/?<args>       the app's tab
 //	<uuid>/raw           the previewed file itself; ?max=<bytes> cuts it short
-//	<uuid>/@root/<path>  a file under the tab's root (rootOf): a Markdown file's images
-//	<uuid>/<path>        a file beside the previewed one (its images, scripts, styles)
+//	<uuid>/@root/<path>  a file under the tab's root (rootOf): a framed file, and what it
+//	                     loads by relative path; a Markdown file's images
+//	<uuid>/<path>        a file beside the previewed one: what a Markdown file links to
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	uuid, sub, ok := pluginkit.SplitPath(r, s.token)
 	if !ok {
@@ -42,7 +43,8 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// rootRoute prefixes a path under the tab's root. A Markdown file's images load through it
+// rootRoute prefixes a path under the tab's root. A framed file loads through it (framePage), so
+// its URL has the file's folders for `../` to climb. So do a Markdown file's images
 // (frontend/src/markdown.ts): resolved against the page's URL, a `/…` path would leave the
 // app's /<token>/, and a `../` path the tab's <uuid>/.
 const rootRoute = "@root/"
@@ -68,15 +70,10 @@ func (s *server) handleRaw(w http.ResponseWriter, r *http.Request, uuid string) 
 		http.NotFound(w, r)
 		return
 	}
-	w.Header().Set("Cache-Control", "no-store")
-	// macOS's type table names FLAC audio/x-flac, which WebKit refuses to play.
-	if strings.EqualFold(filepath.Ext(filePath), ".flac") {
-		w.Header().Set("Content-Type", "audio/flac")
-	}
 	max, _ := strconv.ParseInt(r.URL.Query().Get("max"), 10, 64)
 	info, err := os.Stat(filePath)
 	if err != nil || max <= 0 || info.Size() <= max {
-		http.ServeFile(w, r, filePath)
+		serveFile(w, r, filePath)
 		return
 	}
 	f, err := os.Open(filePath)
@@ -85,6 +82,7 @@ func (s *server) handleRaw(w http.ResponseWriter, r *http.Request, uuid string) 
 		return
 	}
 	defer f.Close()
+	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("X-Preview-Size", strconv.FormatInt(info.Size(), 10))
 	io.CopyN(w, f, max)
@@ -110,6 +108,21 @@ func (s *server) handleFile(w http.ResponseWriter, r *http.Request, uuid string,
 		return
 	}
 
+	serveFile(w, r, requested)
+}
+
+// serveFile serves a file as it is on disk, typed by its extension.
+func serveFile(w http.ResponseWriter, r *http.Request, path string) {
 	w.Header().Set("Cache-Control", "no-store")
-	http.ServeFile(w, r, requested)
+	// macOS's type table names FLAC audio/x-flac, which WebKit refuses to play.
+	if strings.EqualFold(filepath.Ext(path), ".flac") {
+		w.Header().Set("Content-Type", "audio/flac")
+	}
+	// http.ServeFile redirects a URL ending in /index.html to its folder, which here is the
+	// tab's own page or a 404. It takes nothing else from the URL's path.
+	if strings.HasSuffix(r.URL.Path, "/index.html") {
+		r = r.Clone(r.Context())
+		r.URL.Path = "/"
+	}
+	http.ServeFile(w, r, path)
 }

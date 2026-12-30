@@ -15,7 +15,7 @@
             "label": "Root folder",
             "type": "folder",
             "placeholder": "~/Projects/site",
-            "help": "Where a Markdown file's paths starting with / begin, and the furthest up its ../ paths and the files the tab serves may reach; defaults to the file's folder"
+            "help": "Where a Markdown file's paths starting with / begin, and the furthest up a Markdown or HTML file's ../ paths may reach; defaults to the file's folder"
         },
         {
             "key": "watch",
