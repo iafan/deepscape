@@ -1,5 +1,6 @@
-/* The views other than Markdown (markdown.css): source code, an image, and a notice for a
-   file there's nothing to show of. In theme variables, like the rest. */
+/* The views other than Markdown (markdown.css): source code, an image, a video or audio
+   player, and a notice for a file there's nothing to show of. In theme variables, like the
+   rest. */
 
 /* ── Source code ────────────────────────────────────────────── */
 
@@ -46,21 +47,26 @@
   font-size: 0.9em;
 }
 
-/* ── Image ──────────────────────────────────────────────────── */
+/* ── Image and media ────────────────────────────────────────── */
 
 /* Fitted to the pane, never enlarged past its own size. */
-.image-view {
+.image-view,
+.media-view {
   display: grid;
   place-items: center;
   height: 100vh;
   padding: 16px;
 }
 
-.image-view img {
+.image-view img,
+.media-view video {
   max-width: 100%;
   max-height: calc(100vh - 32px);
   object-fit: contain;
 }
+
+/* The controls alone, which have no size of their own to fit. */
+.media-view audio { width: min(100%, 480px); }
 
 /* ── Notice ─────────────────────────────────────────────────── */
 

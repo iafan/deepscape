@@ -25,6 +25,10 @@ func pageFor(args map[string]string) string {
 		return viewPage(name, "markdown", article)
 	case k == kindImage:
 		return viewPage(name, "image", `<main id="content" class="image-view"><img src="raw" alt=""></main>`)
+	case k == kindVideo:
+		return viewPage(name, "video", `<main id="content"></main>`)
+	case k == kindAudio:
+		return viewPage(name, "audio", `<main id="content"></main>`)
 	case k == kindText:
 		return viewPage(name, "code", `<main id="content"></main>`)
 	default:

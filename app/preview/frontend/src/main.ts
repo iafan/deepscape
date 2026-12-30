@@ -1,12 +1,13 @@
 import { renderMarkdown } from './markdown'
 import { renderCode } from './code'
+import { mediaView } from './media'
 import './highlight.css'
 import './views.css'
 
 // The page's view, chosen by the server from the file (pageFor in pages.go): `render` fills
 // #content at load, `refresh` brings it up to date when the file changes on disk. A view
 // the server renders whole has nothing to fill, and reloads to refresh.
-interface View {
+export interface View {
   render(content: HTMLElement): Promise<void> | void
   refresh(content: HTMLElement): Promise<void> | void
 }
@@ -21,6 +22,8 @@ const views: Record<string, View> = {
       content.querySelector('img')!.src = `raw?t=${Date.now()}`
     },
   },
+  video: mediaView('video'),
+  audio: mediaView('audio'),
   notice: { render() {}, refresh: () => location.reload() },
 }
 

@@ -69,6 +69,10 @@ func (s *server) handleRaw(w http.ResponseWriter, r *http.Request, uuid string) 
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
+	// macOS's type table names FLAC audio/x-flac, which WebKit refuses to play.
+	if strings.EqualFold(filepath.Ext(filePath), ".flac") {
+		w.Header().Set("Content-Type", "audio/flac")
+	}
 	max, _ := strconv.ParseInt(r.URL.Query().Get("max"), 10, 64)
 	info, err := os.Stat(filePath)
 	if err != nil || max <= 0 || info.Size() <= max {

@@ -16,6 +16,8 @@ const (
 	kindHTML                 // shown as is, in a frame
 	kindPDF                  // shown by WebKit's PDF viewer, in a frame
 	kindImage                // shown fitted to the pane
+	kindVideo                // played, fitted to the pane
+	kindAudio                // played
 	kindText                 // shown as source, highlighted by its extension
 	kindBinary               // nothing to show but its size
 )
@@ -24,6 +26,18 @@ const (
 var imageExts = map[string]bool{
 	".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".webp": true, ".svg": true,
 	".bmp": true, ".ico": true, ".tif": true, ".tiff": true, ".heic": true, ".avif": true,
+	".heif": true, ".jxl": true, ".apng": true, ".jfif": true,
+}
+
+// videoExts and audioExts are the formats WebKit on macOS plays. A container it knows can
+// still hold a codec it doesn't, which only the player finds out (frontend/src/media.ts).
+var videoExts = map[string]bool{
+	".mp4": true, ".m4v": true, ".mov": true, ".webm": true,
+}
+
+var audioExts = map[string]bool{
+	".mp3": true, ".m4a": true, ".aac": true, ".wav": true, ".flac": true, ".aif": true,
+	".aiff": true, ".ogg": true, ".oga": true, ".opus": true, ".weba": true,
 }
 
 // kindOf tells how to preview a file: by its extension when that names a format the
@@ -40,6 +54,10 @@ func kindOf(path string) (kind, error) {
 		return kindPDF, nil
 	case imageExts[ext]:
 		return kindImage, nil
+	case videoExts[ext]:
+		return kindVideo, nil
+	case audioExts[ext]:
+		return kindAudio, nil
 	}
 	f, err := os.Open(path)
 	if err != nil {
