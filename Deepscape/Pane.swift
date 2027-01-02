@@ -53,6 +53,9 @@ indirect enum PaneConfig: Codable, Equatable {
         /// Shared token linking a detached tab to its placeholder (see `Tab.detachLinkID`).
         /// Tab-level metadata: for a leaf tab it lives on this surface config.
         var detachLinkID: String?
+        /// The tab's ports (see `PaneConfig+Ports`).
+        var portBase: Int?
+        var ownPorts: Bool?
         /// The pane's scope as an opener of named targets (see `Surface.targetScope`).
         var targetScope: String?
         /// The pane's name as a link target (see `Surface.target`).
@@ -89,6 +92,8 @@ indirect enum PaneConfig: Codable, Equatable {
             var injectScripts: [URL]?
             /// The original URL string from JSON, before URL parsing. Used for macro expansion.
             var rawURLString: String?
+            /// `currentUrl` as text while it has a port macro, which no `URL` can hold.
+            var rawCurrentURLString: String?
         }
 
         /// A terminal config's fields.
@@ -112,7 +117,7 @@ indirect enum PaneConfig: Codable, Equatable {
         private enum CodingKeys: String, CodingKey {
             case title, autoTitle, kind, initialUrl, currentUrl, command, currentDir,
                  initialDir, autorun, autoOpen, sendSequence, injectScripts, id, args, style,
-                 detachLinkID, targetScope, target, zoom
+                 detachLinkID, portBase, ownPorts, targetScope, target, zoom
         }
 
         init(title: String? = nil, autoTitle: Bool? = nil, id: String? = nil,
@@ -147,6 +152,8 @@ indirect enum PaneConfig: Codable, Equatable {
             args = try container.decodeArgsIfPresent(forKey: .args)
             style = try container.decodeIfPresent(String.self, forKey: .style)
             detachLinkID = try container.decodeIfPresent(String.self, forKey: .detachLinkID)
+            portBase = try container.decodeIfPresent(Int.self, forKey: .portBase)
+            ownPorts = try container.decodeIfPresent(Bool.self, forKey: .ownPorts)
             targetScope = try container.decodeIfPresent(String.self, forKey: .targetScope)
             target = try container.decodeIfPresent(NamedTarget.self, forKey: .target)
             zoom = try container.decodeIfPresent(Double.self, forKey: .zoom)
@@ -175,10 +182,16 @@ indirect enum PaneConfig: Codable, Equatable {
                 )
                 if let urlString = try container.decodeIfPresent(String.self, forKey: .initialUrl) {
                     browser.rawURLString = urlString
-                    browser.initialUrl = Self.parseURL(urlString).canonicalizedForBrowser
+                    if !PortMacros.hasMacro(urlString) {
+                        browser.initialUrl = Self.parseURL(urlString).canonicalizedForBrowser
+                    }
                 }
                 if let currentUrlString = try container.decodeIfPresent(String.self, forKey: .currentUrl) {
-                    browser.currentUrl = Self.parseURL(currentUrlString)
+                    if PortMacros.hasMacro(currentUrlString) {
+                        browser.rawCurrentURLString = currentUrlString
+                    } else {
+                        browser.currentUrl = Self.parseURL(currentUrlString)
+                    }
                 }
                 if let scriptStrings = try container.decodeIfPresent([String].self, forKey: .injectScripts) {
                     browser.injectScripts = scriptStrings.map { Self.parseURL($0) }
@@ -197,7 +210,7 @@ indirect enum PaneConfig: Codable, Equatable {
                 break
             case .browser(let b):
                 try container.encodeIfPresent(b.rawURLString ?? b.initialUrl?.absoluteString, forKey: .initialUrl)
-                try container.encodeIfPresent(b.currentUrl?.absoluteString, forKey: .currentUrl)
+                try container.encodeIfPresent(b.rawCurrentURLString ?? b.currentUrl?.absoluteString, forKey: .currentUrl)
                 try container.encodeIfPresent(b.autoOpen, forKey: .autoOpen)
                 try container.encodeIfPresent(b.injectScripts?.map(\.absoluteString), forKey: .injectScripts)
             case .terminal(let t):
@@ -211,6 +224,8 @@ indirect enum PaneConfig: Codable, Equatable {
             try container.encodeIfPresent(args, forKey: .args)
             try container.encodeIfPresent(style, forKey: .style)
             try container.encodeIfPresent(detachLinkID, forKey: .detachLinkID)
+            try container.encodeIfPresent(portBase, forKey: .portBase)
+            try container.encodeIfPresent(ownPorts, forKey: .ownPorts)
             try container.encodeIfPresent(targetScope, forKey: .targetScope)
             try container.encodeIfPresent(target, forKey: .target)
             try container.encodeIfPresent(zoom, forKey: .zoom)
@@ -267,9 +282,12 @@ indirect enum PaneConfig: Codable, Equatable {
         var style: String?
         /// Detach-link token when this split is a detached tab's content (see `Tab.detachLinkID`).
         var detachLinkID: String?
+        /// The tab's ports (see `PaneConfig+Ports`).
+        var portBase: Int?
+        var ownPorts: Bool?
 
         private enum CodingKeys: String, CodingKey {
-            case title, autoTitle, id, orientation, ratios, children, style, detachLinkID
+            case title, autoTitle, id, orientation, ratios, children, style, detachLinkID, portBase, ownPorts
         }
     }
 
@@ -296,9 +314,13 @@ indirect enum PaneConfig: Codable, Equatable {
         var children: [PaneConfig]
         /// Detach-link token when this group is a detached tab's content (see `Tab.detachLinkID`).
         var detachLinkID: String?
+        /// The tab's ports (see `PaneConfig+Ports`).
+        var portBase: Int?
+        var ownPorts: Bool?
 
         private enum CodingKeys: String, CodingKey {
-            case title, autoTitle, id, selected, active, toolbarHidden, toolbarStyle, toolbarPosition, toolbarWidth, children, style, detachLinkID
+            case title, autoTitle, id, selected, active, toolbarHidden, toolbarStyle, toolbarPosition, toolbarWidth, children, style, detachLinkID,
+                 portBase, ownPorts
         }
     }
 
@@ -342,6 +364,8 @@ protocol TabNodeConfig {
     var id: String? { get }
     var style: String? { get }
     var detachLinkID: String? { get }
+    var portBase: Int? { get }
+    var ownPorts: Bool? { get }
 }
 
 extension PaneConfig.SurfaceConfig: TabNodeConfig {}

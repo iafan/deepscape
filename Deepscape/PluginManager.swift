@@ -353,9 +353,8 @@ class PluginManager {
         // Set environment
         var env = ProcessInfo.processInfo.environment
         if let projectDir {
-            let info = FolderRegistry.shared.register(projectDir)
             env["DS_PATH"] = projectDir
-            env["DS_FOLDER_ID"] = info.id
+            env["DS_FOLDER_ID"] = FolderID.of(projectDir)
         }
         process.environment = env
 

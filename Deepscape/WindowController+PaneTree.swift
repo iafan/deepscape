@@ -74,10 +74,10 @@ extension WindowController {
     /// Whether splitting `tab` divides its whole `group` rather than the tab's content. The
     /// split needs a tab around it only when that tab has something to keep: siblings that must
     /// stay beside the split, a name the user gave it, or a detach link, which returns the whole
-    /// split to the tab's placeholder. The single rule behind the split commands, their menu
+    /// split to the tab's placeholder, or ports, which both halves share. The single rule behind the split commands, their menu
     /// highlight and named-target panes.
     func splitDividesGroup(_ tab: Tab, in group: TabGroup) -> Bool {
-        group.tabs.count == 1 && tab.autoTitle && tab.detachLinkID == nil
+        group.tabs.count == 1 && tab.autoTitle && tab.detachLinkID == nil && tab.portBase == nil
     }
 
     /// Split the tab identified by `tabID`, opening a focused blank pane beside its content:
@@ -222,15 +222,17 @@ extension WindowController {
     /// a split or group fits anywhere, but a surface needs a tab, so it can take the place only of
     /// a group that is itself a tab's content. A group with several tabs, or a lone surface at the
     /// window root or in a split, has to exist. So does one whose tab has a detach link no outer
-    /// tab can take over, as losing it would cut the detached content off from its placeholder.
+    /// tab can take over, as losing it would cut the detached content off from its placeholder, or ports
+    /// no outer tab can.
     /// The single rule behind Unwrap Group and whether a tab bar can be hidden instead.
     func canUnwrapGroup(_ group: TabGroup) -> Bool {
         guard group.tabs.count == 1, let slot = locateGroup(group) else { return false }
         let tab = group.tabs[0]
         if case .tabPane(let owner, let index) = slot {
-            return tab.detachLinkID == nil || owner.tabs[index].detachLinkID == nil
+            return (tab.detachLinkID == nil || owner.tabs[index].detachLinkID == nil)
+                && (tab.portBase == nil || owner.tabs[index].portBase == nil)
         }
-        return tab.surface == nil && tab.detachLinkID == nil
+        return tab.surface == nil && tab.detachLinkID == nil && tab.portBase == nil
     }
 
     /// Inverse of `wrapTab`, `wrapGroup` and `wrapSplit`: replace `group` with its sole tab's
@@ -309,6 +311,7 @@ extension WindowController {
         case .tabPane(let owner, let tabIndex):
             // The owning tab shows the Browser/Terminal selector in the group's place.
             owner.tabs[tabIndex].adoptSurface(of: Tab.newTab())
+            owner.tabs[tabIndex].portBase = nil
             owner.selectedTabID = owner.tabs[tabIndex].id
         case .root:
             break

@@ -42,7 +42,8 @@ enum LayoutFile {
     var asWindows: [WindowConfig] {
         switch self {
         case .windows(let windows): return windows
-        case .tab(let pane): return [WindowConfig(scene: .group(PaneConfig.GroupConfig(children: [pane])))]
+        case .tab(let pane):
+            return [WindowConfig(scene: .group(PaneConfig.GroupConfig(children: [pane.claimingPorts()])))]
         }
     }
 
@@ -53,10 +54,12 @@ enum LayoutFile {
         switch self {
         case .windows(let windows):
             let scene = (windows.first ?? WindowConfig()).sceneNode
-            if case .group(let group) = scene, group.children.count == 1 { return group.children[0] }
-            return scene
+            if case .group(let group) = scene, group.children.count == 1 {
+                return group.children[0].claimingPorts()
+            }
+            return scene.claimingPorts()
         case .tab(let pane):
-            return pane
+            return pane.claimingPorts()
         }
     }
 

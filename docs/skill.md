@@ -132,7 +132,7 @@ These live on a `group` node — set them on the scene root group for the window
 
 - `id` — the window's UUID (generate one with `uuidgen`). Re-opening a config updates the open window with the same `id` in place; a window without an `id` opens as a **new** window on every `ds open`. Always set it on windows you create, so iterating on a config doesn't pile up duplicate windows. `ds close` closes the open windows whose ids appear in the config.
 - `title` — the window's title. Defaults to the config's file name.
-- `initialDir` — the window's starting directory, the window-level counterpart of a terminal's `initialDir` (default cwd for terminals without their own, `DS_PATH` / `DS_PORT_BASE`, per-project plugin apps). Defaults to the parent of `.deepscape/`; a relative path resolves against the config's directory.
+- `initialDir` — the window's starting directory, the window-level counterpart of a terminal's `initialDir` (default cwd for terminals without their own, `DS_PATH`, per-project plugin apps). Defaults to the parent of `.deepscape/`; a relative path resolves against the config's directory.
 - `placements` — where the window goes: a list of `{ "display", "desktop", "x", "y", "width", "height" }` entries, most preferred first. The first entry whose `display` (a display UUID from `ds list displays`) is connected wins; otherwise the first entry applies on the display last used. Omit `display` for an entry that applies wherever the window opens — the usual choice. `desktop` (a desktop UUID from `ds list desktops`) opens the window on that desktop of the display without switching to it; omit it to use the current desktop. `x`/`y` offset from the top-left of the usable screen area; each value is points (`1200`), a percentage (`"50%"`) or a fraction (`"1/3"`) of that area. Omitted fields use the default window geometry. Deepscape remembers where the user moves a window on each display in its session, not in the config.
 - `trafficLightsHidden` — hides the close/minimize/zoom buttons. Independent of any group's `toolbarHidden`; for a fully chrome-less window set both.
 - `style` — `"light"`, `"dark"`, or omit to inherit from global settings. A window-level theme override sitting above tabs in the chain (config → window → tab → nested tab): a Light/Dark choice themes everything in the window (content and terminals included) unless a tab overrides its own style. When omitted, each content type follows its own default — notably a terminal uses the default terminal theme rather than the global one. Editable at runtime via the toolbar context menu's **Style** submenu.
@@ -424,7 +424,9 @@ Use `sendSequence` to type text and simulate key presses after the shell starts:
 
 Terminal appearance (colors, font, cursor style) is driven by Deepscape's settings, which Deepscape renders into [Ghostty's config syntax](https://ghostty.org/docs/config) in memory — there are no Ghostty config files to edit.
 
-Each terminal session automatically receives `DS_FOLDER_ID`, `DS_PORT_BASE`, and `DS_PATH` as environment variables, so scripts can use project-specific ports and identifiers without any extra configuration. These are the same values available as `{{…}}` macros in browser surface URLs.
+Each terminal session automatically receives `DS_FOLDER_ID` and `DS_PATH` as environment variables. These are the same values available as `{{…}}` macros in browser surface URLs.
+
+For a dev server and a browser tab showing it, give the tab that holds both its own ports: put `"ownPorts": true` on a `split` or `group` node that is a child of a `group`, use `$DS_PORT_BASE` in the terminal's `command`, and `http://localhost:{{DS_PORT_BASE}}` as the browser's `initialUrl`. `DS_PORT_1` to `DS_PORT_9` are the next nine ports, for more servers. Deepscape picks free ports each time the layout is opened. The names mean nothing outside a tab with `ownPorts`, so a server and its browser must be inside the same one.
 
 ## Inline HTML in URLs
 

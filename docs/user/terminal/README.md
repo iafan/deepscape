@@ -101,20 +101,34 @@ Every terminal gets three variables from Deepscape:
 | `DS_SOCKET` | The path of Deepscape’s control socket (see [Letting programs control Deepscape](../automation/control-socket.md)). It’s set even while the socket is off |
 | `BROWSER` | Deepscape’s `ds` command, so programs that open web pages through `BROWSER` (such as `gh`) open them as Deepscape tabs. A `BROWSER` you set yourself takes precedence |
 
-A terminal in a project window also gets three variables describing the project:
+A terminal in a project window also gets two variables describing the project:
 
 | Variable | Value |
 |---|---|
 | `DS_PATH` | The project folder |
 | `DS_FOLDER_ID` | A short id made from the project folder’s path; the same folder always gets the same id |
-| `DS_PORT_BASE` | A port number reserved for the project: 5180 for the first project opened, 5190 for the second, and so on |
 
-These help when several projects are open at once. If each project’s dev server listens on
-`$DS_PORT_BASE`, two projects never fight over a port. A browser tab in the project’s workspace
-config can use the same number in its address, written `{{DS_PORT_BASE}}`, so the terminal and the
-browser tab agree on where the server is — for example, a terminal tab running
-`npm run dev -- --port $DS_PORT_BASE` beside a browser tab at `http://localhost:{{DS_PORT_BASE}}`
-(see [Macros](../technical/config-file-format.md#macros)).
+### Ports for dev servers
+
+Two projects whose dev servers use the same port can’t run at the same time. To avoid that, a tab can have
+ports of its own: a layout that asks for them gets 10 free ports each time it’s opened, and every terminal
+inside that tab can find them in these variables:
+
+| Variable | Value |
+|---|---|
+| `DS_PORT_BASE` | The tab’s first port, such as 7200 |
+| `DS_PORT_1` … `DS_PORT_9` | The next nine, such as 7201 … 7209, for projects with several servers |
+
+A browser tab uses the same names in its address, in double braces. For example, a tab holding these two,
+side by side, always shows its own server:
+
+- a terminal running `npm run dev -- --port $DS_PORT_BASE`
+- a browser at `http://localhost:{{DS_PORT_BASE}}`
+
+Open a second copy of the layout for another project, and it gets other ports. A tab keeps its ports when
+Deepscape restarts, unless another program has started using them; then it gets new ones, and the
+addresses in it follow. [Ports](../technical/config-file-format.md#ports) describes how to ask for them
+in a layout file.
 
 ## SSH to older hosts
 

@@ -342,7 +342,7 @@ class TabViewStore {
                 guard oldSurface.terminal?.command != surface.terminal?.command
                     || oldSurface.terminal?.autorun != surface.terminal?.autorun
                     || oldSurface.terminal?.initialDir != surface.terminal?.initialDir else { break }
-                let spec = Self.terminalLaunchSpec(surface, projectDir: projectDir)
+                let spec = terminalLaunchSpec(surface, projectDir: projectDir)
                 if host.terminal.hasSurface {
                     sessionLog("TabViewStore: updated launch spec of running terminal \(tab.title)")
                     host.updateLaunchSpec(spec)
@@ -369,12 +369,14 @@ class TabViewStore {
 
     /// Everything a terminal tab starts with — shared by creating its view and relaunching
     /// it after a command/auto-run edit, so both start it the same way.
-    private static func terminalLaunchSpec(_ surface: Surface, projectDir: String?) -> TerminalLaunchSpec {
-        TerminalLaunchSpec(
-            workingDirectory: resolveWorkingDirectory(surface, projectDir: projectDir),
+    private func terminalLaunchSpec(_ surface: Surface, projectDir: String?) -> TerminalLaunchSpec {
+        let portBase = reg.hostController(forSurface: surface.id)?.rootPane.portBase(forSurface: surface.id)
+        return TerminalLaunchSpec(
+            workingDirectory: Self.resolveWorkingDirectory(surface, projectDir: projectDir),
             command: surface.terminal?.command,
             autorun: surface.terminal?.autorun ?? false,
-            envVars: terminalEnvVars(projectDir: projectDir),
+            envVars: Self.terminalEnvVars(projectDir: projectDir)
+                + (portBase.map(PortMacros.environment) ?? []),
             sendSequence: surface.terminal?.sendSequence
         )
     }
@@ -416,10 +418,8 @@ class TabViewStore {
             vars.append((key: "TERMINFO_DIRS", value: terminfo + ":"))
         }
         if let projectDir {
-            let info = FolderRegistry.shared.register(projectDir)
             vars += [
-                (key: "DS_FOLDER_ID", value: info.id),
-                (key: "DS_PORT_BASE", value: String(info.portBase)),
+                (key: "DS_FOLDER_ID", value: FolderID.of(projectDir)),
                 (key: "DS_PATH", value: projectDir),
             ]
         }
@@ -670,7 +670,7 @@ class TabViewStore {
         case .terminal:
             let host = TerminalHostView()
             host.terminal.zoom = surface.zoom
-            let spec = Self.terminalLaunchSpec(surface, projectDir: projectDir)
+            let spec = terminalLaunchSpec(surface, projectDir: projectDir)
             DispatchQueue.main.async {
                 host.launch(spec)
             }

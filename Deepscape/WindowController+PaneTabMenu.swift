@@ -457,7 +457,8 @@ extension WindowController {
         sessionLog("focusDetachActiveTab: [\(source.title)] link=\(link.uuidString.prefix(4))")
         // The detached tab keeps the source's live content, title, and style.
         let detached = Tab(title: source.title, autoTitle: source.autoTitle,
-                           styleOverride: source.styleOverride, detachLinkID: link, pane: source.pane)
+                           styleOverride: source.styleOverride, detachLinkID: link,
+                           portBase: source.portBase, pane: source.pane)
         // Open the detached window first (referencing the live surfaces) before swapping the
         // source pane, so the surfaces are never unreferenced in between. Centered at the
         // configured detached-window size (see `focusWindowFrame`).
@@ -468,6 +469,7 @@ extension WindowController {
         var placeholder = source
         placeholder.pane = .surface(Surface(content: .detachedPlaceholder))
         placeholder.detachLinkID = link
+        placeholder.portBase = nil
         group.tabs[index] = placeholder
 
         commitLayoutChange()
@@ -503,6 +505,7 @@ extension WindowController {
         restored.title = content.title
         restored.autoTitle = content.autoTitle
         restored.styleOverride = content.styleOverride
+        restored.portBase = content.portBase
         restored.detachLinkID = nil
         pGroup.tabs[pIndex] = restored
 
@@ -544,6 +547,7 @@ extension WindowController {
                 restored.title = tab.title
                 restored.autoTitle = tab.autoTitle
                 restored.styleOverride = tab.styleOverride
+                restored.portBase = tab.portBase
                 restored.detachLinkID = nil
                 pGroup.tabs[pIndex] = restored
                 pController.observeGroups()

@@ -174,6 +174,18 @@ enum PaneNode: Identifiable, Equatable {
         return paths
     }
 
+    /// The port base of the tab around `target`, if one has ports (see `Tab.portBase`).
+    func portBase(around target: TabGroup) -> Int? {
+        (revealPath(to: target) ?? []).reversed().lazy.compactMap { step in
+            step.group.tabs.first { $0.id == step.tabID }?.portBase
+        }.first
+    }
+
+    /// The port base that applies to a surface: that of its own tab or of one around it.
+    func portBase(forSurface surfaceID: UUID) -> Int? {
+        tabPaths[surfaceID]?.reversed().lazy.compactMap(\.portBase).first
+    }
+
     /// Every surface (leaf) id in this subtree, depth-first — the keys under which this
     /// pane's live views live in `SurfaceRegistry`.
     var allSurfaceIDs: [UUID] { allSurfaces.map(\.id) }
@@ -344,6 +356,7 @@ enum PaneBuilder {
     /// tab label and the child (surface, split, or nested group) becomes its content.
     /// Nested containers start from the window defaults (a top tab bar, default size).
     static func buildTab(_ config: PaneConfig, defaults: BuildDefaults) -> Tab {
+        let config = config.settlingPorts()
         switch config {
         case .surface(let cfg):
             var tab = Tab(from: cfg, configKey: "")  // configKey assigned by reconcile
@@ -357,7 +370,7 @@ enum PaneBuilder {
                        autoTitle: config.autoTitle ?? (config.title == nil),
                        styleOverride: config.style,
                        detachLinkID: config.detachLinkID.flatMap(UUID.init(uuidString:)),
-                       pane: pane)
+                       portBase: config.tabNode.portBase, pane: pane)
         }
     }
 }

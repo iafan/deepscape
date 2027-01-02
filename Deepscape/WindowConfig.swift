@@ -196,7 +196,7 @@ struct WindowConfig: Codable {
     var title: String?
     /// The window's starting directory — the window-level counterpart of a terminal surface's
     /// `initialDir`. Terminals without their own start in it, and it's the project that
-    /// `DS_PATH` / `DS_PORT_BASE`, per-project plugin instances and the web scheme handler
+    /// `DS_PATH`, per-project plugin instances and the web scheme handler
     /// resolve against. A config that omits it gets the config's own project (the parent of
     /// `.deepscape/`).
     var initialDir: String?
@@ -269,7 +269,7 @@ struct WindowConfig: Codable {
 
     /// Settles a window loaded from the config file at `configPath`: fills the title (the file
     /// name) and `initialDir` (the parent of `.deepscape/`) when omitted, resolves a relative
-    /// `initialDir`, expands {{DS_FOLDER_ID}} and {{DS_PORT_BASE}} macros against the project,
+    /// `initialDir`, expands macros such as {{DS_FOLDER_ID}} against the project,
     /// and resolves paths given relative to the config file's directory: tab URLs,
     /// inject-script paths, terminal directories, path args, and the personalization's image or
     /// wallpaper app.
@@ -366,8 +366,12 @@ struct WindowConfig: Codable {
         if let raw = surface.browser?.rawURLString {
             // Expand macros on the raw string BEFORE URL parsing to avoid double-encoding
             let expanded = MacroExpander.expandMacros(in: raw, folderPath: projectDir)
-            resolved.browser?.initialUrl = PaneConfig.SurfaceConfig.parseURL(expanded)
-            resolved.browser?.rawURLString = nil
+            if PortMacros.hasMacro(expanded) {
+                resolved.browser?.rawURLString = expanded
+            } else {
+                resolved.browser?.initialUrl = PaneConfig.SurfaceConfig.parseURL(expanded)
+                resolved.browser?.rawURLString = nil
+            }
         }
         if let url = resolved.browser?.initialUrl {
             resolved.browser?.initialUrl = Self.resolveURL(url, configDir: configDir).canonicalizedForBrowser

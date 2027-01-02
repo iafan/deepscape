@@ -46,10 +46,14 @@ struct Tab: Identifiable, Hashable {
     /// Serialized as tab-level metadata (like `styleOverride`) so the link survives restart.
     /// See `WindowController.focusDetachActiveTab`.
     var detachLinkID: UUID?
+    /// The first of the block of ports assigned to this tab (`PortAllocator`), for everything in it;
+    /// nil when its layout asks for none. Belongs to the tab's slot, like its style, so splitting
+    /// the tab keeps it around both halves.
+    var portBase: Int?
 
     init(id: UUID = UUID(), title: String, autoTitle: Bool = true, configKey: String = "",
          styleOverride: String? = nil, showURLBar: Bool = false, detachLinkID: UUID? = nil,
-         pane: PaneNode) {
+         portBase: Int? = nil, pane: PaneNode) {
         self.id = id
         self.title = title
         self.autoTitle = autoTitle
@@ -57,6 +61,7 @@ struct Tab: Identifiable, Hashable {
         self.styleOverride = styleOverride
         self.showURLBar = showURLBar
         self.detachLinkID = detachLinkID
+        self.portBase = portBase
         self.pane = pane
     }
 
@@ -78,14 +83,14 @@ struct Tab: Identifiable, Hashable {
                   autoTitle: config.autoTitle ?? (config.title == nil),
                   configKey: configKey, styleOverride: config.style,
                   detachLinkID: config.detachLinkID.flatMap(UUID.init(uuidString:)),
-                  pane: .surface(Surface(from: config)))
+                  portBase: config.portBase, pane: .surface(Surface(from: config)))
     }
 
     /// A tab carrying `other`'s surface as it moves down into a sub-pane (`splitTab`,
     /// `wrapTab`): the surface itself and the state that describes it — its automatic
     /// label, the URL bar toggle, and why it's suspended. What belongs to the tab's slot in the
     /// layout stays with `other`: a name the user gave it, its style override (which the sub-pane
-    /// inherits from it anyway), config key and detach link. A renamed tab's sub-pane starts with
+    /// inherits from it anyway), config key, detach link and ports. A renamed tab's sub-pane starts with
     /// an empty automatic title, for the caller to fill from the live page.
     /// See `becomeContainer(of:)` for the tab left behind and `adoptSurface(of:)` for the way
     /// back up.
@@ -120,8 +125,8 @@ struct Tab: Identifiable, Hashable {
     }
 
     /// Take the place of `inner`, the only tab of the group this tab holds, as that group is
-    /// unwrapped: its content, and whatever of its name, style and detach link this tab doesn't
-    /// have its own of.
+    /// unwrapped: its content, and whatever of its name, style, detach link and ports this tab
+    /// doesn't have its own of.
     mutating func absorb(_ inner: Tab) {
         if inner.surface != nil {
             adoptSurface(of: inner)
@@ -135,6 +140,7 @@ struct Tab: Identifiable, Hashable {
         }
         styleOverride = styleOverride ?? inner.styleOverride
         detachLinkID = detachLinkID ?? inner.detachLinkID
+        portBase = portBase ?? inner.portBase
     }
 
     /// A fresh, empty "New Tab" — the default tab a window/pane falls back to so a
@@ -237,6 +243,7 @@ struct Tab: Identifiable, Hashable {
             && lhs.showURLBar == rhs.showURLBar
             && lhs.suspension == rhs.suspension
             && lhs.detachLinkID == rhs.detachLinkID
+            && lhs.portBase == rhs.portBase
             && lhs.pane == rhs.pane
     }
 }

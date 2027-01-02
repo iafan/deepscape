@@ -616,7 +616,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
                 key = baseId
             } else {
                 // Duplicate base id — disambiguate with content hash
-                let candidate = baseId + "." + FolderRegistry.computeID(child.contentSignature)
+                let candidate = baseId + "." + FolderID.hash(child.contentSignature)
                 if !usedKeys.contains(candidate) {
                     key = candidate
                 } else {
@@ -641,6 +641,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// place when the child is a structurally-matching container.
     private func makeTab(from child: PaneConfig, configKey: String,
                          reusing oldTab: Tab?, defaults: PaneBuilder.BuildDefaults) -> Tab {
+        let child = child.settlingPorts(current: oldTab?.portBase)
         let id = oldTab?.id ?? UUID()
         switch child {
         case .surface(let surface):
@@ -660,14 +661,14 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
                            autoTitle: child.autoTitle ?? (child.title == nil ? oldTab.autoTitle : false),
                            configKey: configKey, styleOverride: child.style,
                            detachLinkID: child.detachLinkID.flatMap(UUID.init(uuidString:)) ?? oldTab.detachLinkID,
-                           pane: oldTab.pane)
+                           portBase: child.tabNode.portBase, pane: oldTab.pane)
             }
             let pane = PaneBuilder.build(child, defaults: defaults)
             return Tab(id: id, title: child.title ?? PaneBuilder.defaultContainerTitle,
                        autoTitle: child.autoTitle ?? (child.title == nil),
                        configKey: configKey, styleOverride: child.style,
                        detachLinkID: child.detachLinkID.flatMap(UUID.init(uuidString:)),
-                       pane: pane)
+                       portBase: child.tabNode.portBase, pane: pane)
         }
     }
 

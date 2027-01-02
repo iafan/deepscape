@@ -67,11 +67,11 @@ extension AutomationCommand {
         case (.some, nil):
             let (controller, _) = try session.findWindow(parameters)
             try refusePrivate(in: controller.rootPane)
-            data = Workspace(windows: [controller.currentWindowConfig()]).layoutJSON()
+            data = Workspace(windows: [controller.windowLayout()]).layoutJSON()
         case (nil, .some):
-            let (controller, _, tab) = try session.findTab(parameters)
+            let (controller, group, tab) = try session.findTab(parameters)
             try refusePrivate(in: tab.pane)
-            data = controller.tabConfig(from: tab).layoutJSON()
+            data = controller.tabLayout(of: tab, in: group).layoutJSON()
         default:
             throw AutomationError(code: "bad-request", message: "give either “window” or “tab”")
         }

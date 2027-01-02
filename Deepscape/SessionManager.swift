@@ -132,6 +132,7 @@ final class SessionManager {
         }
         guard !session.windows.isEmpty else { return false }
 
+        PortAllocator.shared.reserve(session.windows.flatMap { $0.scene?.portBases ?? [] })
         let restored = WindowManager.shared.open(session.windows).count
         sessionLog("SessionManager: restored \(restored) of \(session.windows.count) window(s)")
         if restored > 0 { NSApp.activate(ignoringOtherApps: true) }

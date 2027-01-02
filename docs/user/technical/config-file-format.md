@@ -34,23 +34,31 @@ are left alone. `ds close` closes a config’s windows.
       "id": "6F1C2E4A-8B3D-4E5F-9A1B-2C3D4E5F6A7B",
       "placements": [{ "x": 0, "y": 0, "width": "50%", "height": "100%" }],
       "scene": {
-        "type": "split",
-        "orientation": "horizontal",
-        "ratios": [0.6, 0.4],
+        "type": "group",
         "children": [
           {
-            "type": "group",
-            "toolbarPosition": "left",
+            "type": "split",
+            "id": "project",
+            "title": "My project",
+            "ownPorts": true,
+            "orientation": "horizontal",
+            "ratios": [0.6, 0.4],
             "children": [
-              { "type": "surface", "id": "docs", "title": "Docs", "kind": "preview", "args": { "file": "../README.md" } },
-              { "type": "surface", "id": "app", "title": "App", "initialUrl": "http://localhost:{{DS_PORT_BASE}}", "autoOpen": true }
-            ]
-          },
-          {
-            "type": "group",
-            "children": [
-              { "type": "surface", "id": "server", "title": "Server", "kind": "terminal", "command": "npm run dev -- --port $DS_PORT_BASE", "autorun": true },
-              { "type": "surface", "id": "shell", "kind": "terminal" }
+              {
+                "type": "group",
+                "toolbarPosition": "left",
+                "children": [
+                  { "type": "surface", "id": "docs", "title": "Docs", "kind": "preview", "args": { "file": "../README.md" } },
+                  { "type": "surface", "id": "app", "title": "App", "initialUrl": "http://localhost:{{DS_PORT_BASE}}", "autoOpen": true }
+                ]
+              },
+              {
+                "type": "group",
+                "children": [
+                  { "type": "surface", "id": "server", "title": "Server", "kind": "terminal", "command": "npm run dev -- --port $DS_PORT_BASE", "autorun": true },
+                  { "type": "surface", "id": "shell", "kind": "terminal" }
+                ]
+              }
             ]
           }
         ]
@@ -107,6 +115,7 @@ Since a group’s children can be any node, a tab can hold a whole layout of its
 | `autoTitle` | `true` keeps the label following the content even though a `title` is given |
 | `id` | A stable name for the tab, so re-opening the config keeps the tab — and its live page or shell — instead of rebuilding it. Give every tab an `id` in a config you’ll re-open |
 | `style` | `"light"` or `"dark"` for this tab and everything in it |
+| `ownPorts` | `true` gives the tab [ports](#ports) of its own, for everything in it |
 
 ### Surface fields
 
@@ -126,7 +135,7 @@ Since a group’s children can be any node, a tab can hold a whole layout of its
 | `zoom` | browser, terminal, plugin app | The tab’s zoom factor — `1` is actual size, `1.2` is 120%. A terminal scales its font size. Written by Deepscape on save when you’ve zoomed the tab |
 
 Deepscape also writes `target`, `targetScope` and `detachLinkID` to keep named panes and popped-out
-tabs linked; they aren’t meant to be written by hand.
+tabs linked, and `portBase` to keep a tab’s ports in the session; they aren’t meant to be written by hand.
 
 `sendSequence` is a list of steps, each one of:
 
@@ -208,12 +217,28 @@ Browser URLs and app `args` can use these, expanded when the config opens:
 | `{{DS_PATH}}` | The project folder |
 | `{{DS_PATH_URLENCODED}}` | The project folder, URL-encoded |
 | `{{DS_FOLDER_ID}}` | A stable 8-character id for the project folder |
-| `{{DS_PORT_BASE}}` | The project’s base port (5180, 5190, … in the order projects are opened) |
 
-Terminals get the same values as the environment variables `DS_PATH`, `DS_FOLDER_ID` and
-`DS_PORT_BASE`, so a dev server started in a terminal and a browser tab pointed at it agree on the
-port — `http://{{DS_FOLDER_ID}}.localhost:{{DS_PORT_BASE}}` also gives each project its own cookies
-and storage.
+Terminals get `DS_PATH` and `DS_FOLDER_ID` as environment variables.
+
+## Ports
+
+A node with `"ownPorts": true` is a tab with 10 ports of its own, which no other tab has and no program
+was using when the tab opened. Everything inside the tab can refer to them:
+
+| In a browser address or app `args` | In a terminal | Port |
+|---|---|---|
+| `{{DS_PORT_BASE}}` | `$DS_PORT_BASE` | The first, such as 7200 |
+| `{{DS_PORT_1}}` … `{{DS_PORT_9}}` | `$DS_PORT_1` … `$DS_PORT_9` | The other nine, such as 7201 … 7209 |
+
+So a dev server started in a terminal and a browser tab pointed at it agree on the port, and every tab
+opened from the same layout runs its own server.
+
+- A **tab** layout that uses these names gets its ports without `ownPorts`.
+- Ports don’t nest. A layout opened inside a tab with ports uses that tab’s.
+- Exporting or copying a tab writes the names back in place of its port numbers, in addresses on this Mac
+  (`localhost`, `*.localhost`, `127.0.0.1`, `[::1]` and the Mac’s own `.local` name). Other addresses are
+  saved as they are. An exported session keeps the numbers.
+- `http://{{DS_FOLDER_ID}}.localhost:{{DS_PORT_BASE}}` also gives each project its own cookies and storage.
 
 ## App overrides
 

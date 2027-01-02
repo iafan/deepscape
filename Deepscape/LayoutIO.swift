@@ -21,13 +21,24 @@ extension WindowController {
     /// as a one-window workspace. It keeps the window's id, so opening the file with `ds open`
     /// updates this window while it's open.
     func exportWindowLayout() {
-        guard let data = Workspace(windows: [currentWindowConfig()]).layoutJSON() else { return }
+        guard let data = Workspace(windows: [windowLayout()]).layoutJSON() else { return }
         presentSavePanel(data: data, suggestedName: "window-layout")
     }
 
+    /// The window's layout as a file holds it, with its tabs' ports as macros.
+    func windowLayout() -> WindowConfig {
+        var config = currentWindowConfig()
+        config.scene = config.scene?.withPortMacros()
+        return config
+    }
+
+    /// The layout of a tab of `group` as a file holds it, with its ports as macros.
+    func tabLayout(of tab: Tab, in group: TabGroup) -> PaneConfig {
+        tabConfig(from: tab).withPortMacros(enclosing: rootPane.portBase(around: group))
+    }
+
     /// The whole window's live layout as a `WindowConfig` (its identity, pane tree,
-    /// placements, and window flags). Shared by export (to file), copy (to clipboard), and
-    /// the session.
+    /// placements, and window flags), as the session keeps it.
     func currentWindowConfig() -> WindowConfig {
         placementTracker?.syncDesktop()
         return WindowConfig(
@@ -48,7 +59,7 @@ extension WindowController {
     /// Save a tab's content — a surface, or a nested split/group — to JSON.
     func exportTabLayout(id tabID: UUID, in group: TabGroup) {
         guard let tab = group.tabs.first(where: { $0.id == tabID }) else { return }
-        guard let data = tabConfig(from: tab).layoutJSON() else { return }
+        guard let data = tabLayout(of: tab, in: group).layoutJSON() else { return }
         presentSavePanel(data: data, suggestedName: sanitizedFileName(tab.title, fallback: "tab-layout"))
     }
 
@@ -64,7 +75,7 @@ extension WindowController {
 
     /// Copy the whole window's layout to the clipboard as JSON (a one-window workspace).
     func copyWindowLayout() {
-        guard let data = Workspace(windows: [currentWindowConfig()]).layoutJSON() else { return }
+        guard let data = Workspace(windows: [windowLayout()]).layoutJSON() else { return }
         writeLayoutToPasteboard(data)
     }
 
@@ -85,7 +96,7 @@ extension WindowController {
     /// Copy a tab's content to the clipboard as JSON.
     func copyTabLayout(id tabID: UUID, in group: TabGroup) {
         guard let tab = group.tabs.first(where: { $0.id == tabID }),
-              let data = tabConfig(from: tab).layoutJSON() else { return }
+              let data = tabLayout(of: tab, in: group).layoutJSON() else { return }
         writeLayoutToPasteboard(data)
     }
 
@@ -100,7 +111,7 @@ extension WindowController {
     /// tab's id.
     @discardableResult
     func openTab(with config: PaneConfig, in group: TabGroup) -> UUID {
-        let tab = PaneBuilder.buildTab(config, defaults: buildDefaults)
+        let tab = PaneBuilder.buildTab(adaptingPorts(of: config, to: group), defaults: buildDefaults)
         if let index = group.tabs.firstIndex(where: { $0.id == group.selectedTabID }), group.tabs[index].isNewTab {
             group.tabs[index] = tab
         } else {
@@ -114,6 +125,11 @@ extension WindowController {
         return tab.id
     }
 
+    /// A layout opened in `group`: inside a tab with ports it uses those, as ports don't nest.
+    private func adaptingPorts(of config: PaneConfig, to group: TabGroup) -> PaneConfig {
+        rootPane.portBase(around: group).map(config.usingPorts) ?? config
+    }
+
     /// Duplicate the tab, inserting an independent copy immediately to its right and
     /// selecting it. The copy is built from the source tab's serialized config, so it
     /// gets fresh surface ids (its own live view, not shared with the original) and
@@ -124,8 +140,9 @@ extension WindowController {
         guard let index = group.tabs.firstIndex(where: { $0.id == tabID }) else { return }
         // A copy never takes over the original's named-target panes (see `withFreshTargetScopes`).
         var freshScopes: [String: String] = [:]
-        let config = tabConfig(from: group.tabs[index]).withFreshTargetScopes(&freshScopes)
-        var tab = PaneBuilder.buildTab(config, defaults: buildDefaults)
+        // From its file form, so that a copy of a tab with ports gets ports of its own.
+        let config = tabLayout(of: group.tabs[index], in: group).withFreshTargetScopes(&freshScopes)
+        var tab = PaneBuilder.buildTab(adaptingPorts(of: config, to: group), defaults: buildDefaults)
         // A tab whose page is already loaded should duplicate into a loaded tab, even when
         // its Auto-open setting is off (the config path serializes the setting, not the live
         // "is opened" state). Seed the copy's already-loaded browsers as opened.
@@ -213,12 +230,14 @@ extension WindowController {
     /// Serialize a tab (a group child) into a config labeled with the tab's title and
     /// carrying its per-tab style override.
     func tabConfig(from tab: Tab) -> PaneConfig {
+        let config: PaneConfig
         switch tab.pane {
         case .surface(let surface):
-            return .surface(surfaceConfig(from: surface, title: tab.title, autoTitle: tab.autoTitle, tabID: tab.id, style: tab.styleOverride, detachLinkID: tab.detachLinkID?.uuidString))
+            config = .surface(surfaceConfig(from: surface, title: tab.title, autoTitle: tab.autoTitle, tabID: tab.id, style: tab.styleOverride, detachLinkID: tab.detachLinkID?.uuidString))
         case .split, .group:
-            return paneConfig(from: tab.pane, title: tab.title, autoTitle: tab.autoTitle, style: tab.styleOverride, detachLinkID: tab.detachLinkID?.uuidString)
+            config = paneConfig(from: tab.pane, title: tab.title, autoTitle: tab.autoTitle, style: tab.styleOverride, detachLinkID: tab.detachLinkID?.uuidString)
         }
+        return config.withPortBase(tab.portBase)
     }
 
     private func surfaceConfig(from surface: Surface, title: String?, autoTitle: Bool = false, tabID: UUID?, style: String?, detachLinkID: String? = nil) -> PaneConfig.SurfaceConfig {
