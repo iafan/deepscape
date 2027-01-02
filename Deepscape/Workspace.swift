@@ -24,9 +24,11 @@ struct Workspace: Codable {
 extension Encodable {
     /// This value as JSON, formatted the one way Deepscape writes every layout — the session,
     /// exported windows and tabs, and the clipboard — so they all read the same.
-    func layoutJSON() -> Data? {
+    /// `sortedKeys` makes equal values give equal text.
+    func layoutJSON(sortedKeys: Bool = false) -> Data? {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .withoutEscapingSlashes]
+        if sortedKeys { encoder.outputFormatting.insert(.sortedKeys) }
         return try? encoder.encode(self)
     }
 }

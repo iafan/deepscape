@@ -53,15 +53,18 @@ indirect enum PaneConfig: Codable, Equatable {
         /// Shared token linking a detached tab to its placeholder (see `Tab.detachLinkID`).
         /// Tab-level metadata: for a leaf tab it lives on this surface config.
         var detachLinkID: String?
-        /// The tab's ports (see `PaneConfig+Ports`).
+        /// The tab's claims (see `PaneConfig+Claims`).
         var portBase: Int?
         var ownPorts: Bool?
+        var syncFile: String?
         /// The pane's scope as an opener of named targets (see `Surface.targetScope`).
         var targetScope: String?
         /// The pane's name as a link target (see `Surface.target`).
         var target: NamedTarget?
         /// The content's zoom factor (see `Surface.zoom`). Written only when not 1.
         var zoom: Double?
+        /// Runtime-only, never in a file (see `Surface.needsApproval`).
+        var needsApproval = false
         /// The kind-specific state. The one place a config's kind is decided.
         var content: Content
 
@@ -117,13 +120,13 @@ indirect enum PaneConfig: Codable, Equatable {
         private enum CodingKeys: String, CodingKey {
             case title, autoTitle, kind, initialUrl, currentUrl, command, currentDir,
                  initialDir, autorun, autoOpen, sendSequence, injectScripts, id, args, style,
-                 detachLinkID, portBase, ownPorts, targetScope, target, zoom
+                 detachLinkID, portBase, ownPorts, syncFile, targetScope, target, zoom
         }
 
         init(title: String? = nil, autoTitle: Bool? = nil, id: String? = nil,
              args: [String: String]? = nil, style: String? = nil, detachLinkID: String? = nil,
              targetScope: String? = nil, target: NamedTarget? = nil, zoom: Double? = nil,
-             content: Content) {
+             needsApproval: Bool = false, content: Content) {
             self.title = title
             self.autoTitle = autoTitle
             self.id = id
@@ -133,6 +136,7 @@ indirect enum PaneConfig: Codable, Equatable {
             self.targetScope = targetScope
             self.target = target
             self.zoom = zoom
+            self.needsApproval = needsApproval
             self.content = content
         }
 
@@ -154,6 +158,7 @@ indirect enum PaneConfig: Codable, Equatable {
             detachLinkID = try container.decodeIfPresent(String.self, forKey: .detachLinkID)
             portBase = try container.decodeIfPresent(Int.self, forKey: .portBase)
             ownPorts = try container.decodeIfPresent(Bool.self, forKey: .ownPorts)
+            syncFile = try container.decodeIfPresent(String.self, forKey: .syncFile)
             targetScope = try container.decodeIfPresent(String.self, forKey: .targetScope)
             target = try container.decodeIfPresent(NamedTarget.self, forKey: .target)
             zoom = try container.decodeIfPresent(Double.self, forKey: .zoom)
@@ -226,6 +231,7 @@ indirect enum PaneConfig: Codable, Equatable {
             try container.encodeIfPresent(detachLinkID, forKey: .detachLinkID)
             try container.encodeIfPresent(portBase, forKey: .portBase)
             try container.encodeIfPresent(ownPorts, forKey: .ownPorts)
+            try container.encodeIfPresent(syncFile, forKey: .syncFile)
             try container.encodeIfPresent(targetScope, forKey: .targetScope)
             try container.encodeIfPresent(target, forKey: .target)
             try container.encodeIfPresent(zoom, forKey: .zoom)
@@ -282,12 +288,14 @@ indirect enum PaneConfig: Codable, Equatable {
         var style: String?
         /// Detach-link token when this split is a detached tab's content (see `Tab.detachLinkID`).
         var detachLinkID: String?
-        /// The tab's ports (see `PaneConfig+Ports`).
+        /// The tab's claims (see `PaneConfig+Claims`).
         var portBase: Int?
         var ownPorts: Bool?
+        var syncFile: String?
 
         private enum CodingKeys: String, CodingKey {
-            case title, autoTitle, id, orientation, ratios, children, style, detachLinkID, portBase, ownPorts
+            case title, autoTitle, id, orientation, ratios, children, style, detachLinkID, portBase,
+                 ownPorts, syncFile
         }
     }
 
@@ -314,13 +322,14 @@ indirect enum PaneConfig: Codable, Equatable {
         var children: [PaneConfig]
         /// Detach-link token when this group is a detached tab's content (see `Tab.detachLinkID`).
         var detachLinkID: String?
-        /// The tab's ports (see `PaneConfig+Ports`).
+        /// The tab's claims (see `PaneConfig+Claims`).
         var portBase: Int?
         var ownPorts: Bool?
+        var syncFile: String?
 
         private enum CodingKeys: String, CodingKey {
             case title, autoTitle, id, selected, active, toolbarHidden, toolbarStyle, toolbarPosition, toolbarWidth, children, style, detachLinkID,
-                 portBase, ownPorts
+                 portBase, ownPorts, syncFile
         }
     }
 
@@ -366,6 +375,11 @@ protocol TabNodeConfig {
     var detachLinkID: String? { get }
     var portBase: Int? { get }
     var ownPorts: Bool? { get }
+    var syncFile: String? { get }
+}
+
+extension TabNodeConfig {
+    var claims: TabClaims { TabClaims(portBase: portBase, syncFile: syncFile) }
 }
 
 extension PaneConfig.SurfaceConfig: TabNodeConfig {}

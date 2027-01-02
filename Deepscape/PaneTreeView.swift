@@ -553,6 +553,18 @@ struct PaneView: View, ThemeResolvingHost {
         // the next event/layout (divider drags, hover, measured sizes) doesn't need this, and
         // NSViewRepresentable hosts (TabContentContainerView) reconcile per-tab in updateNSView
         // and hold no SwiftUI @State — so terminal, plugin/app and start panes need no `.id`.
+        VStack(spacing: 0) {
+            LayoutSyncNotice(file: group.selectedTab?.claims.syncFile, fg: contentTheme.fg) {
+                if let tab = group.selectedTab { windowController.syncTab(id: tab.id, in: group) }
+            }
+            selectedContent
+        }
+        // Report this pane's content region (window-relative) so a tab-content split
+        // preview can highlight exactly the area it will subdivide.
+        .background(PaneFrameReporter(owner: group.id) { group.contentFrameInWindow = $0 })
+    }
+
+    @ViewBuilder private var selectedContent: some View {
         ZStack {
             if let tab = group.selectedTab {
                 switch tab.pane {
@@ -681,9 +693,6 @@ struct PaneView: View, ThemeResolvingHost {
                 }
             }
         }
-        // Report this pane's content region (window-relative) so a tab-content split
-        // preview can highlight exactly the area it will subdivide.
-        .background(PaneFrameReporter(owner: group.id) { group.contentFrameInWindow = $0 })
     }
 
     private var tabStrip: some View {

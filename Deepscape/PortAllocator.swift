@@ -50,7 +50,7 @@ final class PortAllocator {
     }
 
     private static func heldByOpenTabs() -> Set<Int> {
-        Set(WindowController.allControllers.flatMap(\.allTabs).compactMap(\.portBase))
+        Set(WindowController.allControllers.flatMap(\.allTabs).compactMap(\.claims.portBase))
     }
 
     /// Whether nothing listens on any of the block's ports.

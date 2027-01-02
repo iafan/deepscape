@@ -34,7 +34,7 @@ extension WindowController {
 
     /// The layout of a tab of `group` as a file holds it, with its ports as macros.
     func tabLayout(of tab: Tab, in group: TabGroup) -> PaneConfig {
-        tabConfig(from: tab).withPortMacros(enclosing: rootPane.portBase(around: group))
+        tabConfig(from: tab).withPortMacros(enclosing: rootPane.claimingTab(around: group)?.tab.claims.portBase)
     }
 
     /// The whole window's live layout as a `WindowConfig` (its identity, pane tree,
@@ -65,11 +65,12 @@ extension WindowController {
 
     /// Open any JSON layout file as a tab of `group` (see `openTab(with:in:)`). Accepts a bare
     /// tab/pane layout or a full window layout (whose scene becomes the tab's content). A reusable
-    /// layout asks for its project first.
+    /// layout asks for its project first, and a file tabs are kept in keeps this one.
     func importTabLayout(in group: TabGroup) {
         presentOpenPanel { [weak self] url in
             guard let self else { return }
             if LayoutLibrary.contains(url) { return openReusableLayout(at: url, in: group) }
+            if LayoutSync.keepsTab(url), !isPrivacy { return openSyncedFile(at: url, in: group) }
             openTab(from: url, in: group) {
                 try LayoutFile.decode(from: Data(contentsOf: url), baseDir: url.deletingLastPathComponent().path)
                     .asTabContent
@@ -78,12 +79,14 @@ extension WindowController {
     }
 
     /// Open what `read` makes of the layout file at `url` as a tab of `group`, or tell the user why it
-    /// can't be opened.
-    func openTab(from url: URL, in group: TabGroup, _ read: () throws -> PaneConfig) {
+    /// can't be opened. Returns the tab's id.
+    @discardableResult
+    func openTab(from url: URL, in group: TabGroup, _ read: () throws -> PaneConfig) -> UUID? {
         do {
-            openTab(with: try read(), in: group)
+            return openTab(with: try read(), in: group)
         } catch {
             LayoutErrorDialog.show(error, file: url.path, on: window)
+            return nil
         }
     }
 
@@ -127,7 +130,7 @@ extension WindowController {
     /// tab's id.
     @discardableResult
     func openTab(with config: PaneConfig, in group: TabGroup) -> UUID {
-        let tab = PaneBuilder.buildTab(adaptingPorts(of: config, to: group), defaults: buildDefaults)
+        let tab = PaneBuilder.buildTab(adapting(config, to: group), defaults: buildDefaults)
         if let index = group.tabs.firstIndex(where: { $0.id == group.selectedTabID }), group.tabs[index].isNewTab {
             group.tabs[index] = tab
         } else {
@@ -141,9 +144,17 @@ extension WindowController {
         return tab.id
     }
 
-    /// A layout opened in `group`: inside a tab with ports it uses those, as ports don't nest.
-    private func adaptingPorts(of config: PaneConfig, to group: TabGroup) -> PaneConfig {
-        rootPane.portBase(around: group).map(config.usingPorts) ?? config
+    /// A layout opened in `group`: inside a tab with claims it has none of its own, and uses that tab's
+    /// ports. A tab kept in a file gets some once a layout inside it asks.
+    private func adapting(_ config: PaneConfig, to group: TabGroup) -> PaneConfig {
+        guard let outer = rootPane.claimingTab(around: group) else { return config }
+        if let base = outer.tab.claims.portBase { return config.usingPorts(base) }
+        guard config.tabNode.ownPorts == true || config.children.contains(where: \.wantsPorts),
+              let index = outer.group.tabs.firstIndex(where: { $0.id == outer.tab.id })
+        else { return config.strippingClaims() }
+        let base = PortAllocator.shared.take(preferring: nil)
+        outer.group.tabs[index].claims.portBase = base
+        return config.usingPorts(base)
     }
 
     /// Duplicate the tab, inserting an independent copy immediately to its right and
@@ -158,7 +169,7 @@ extension WindowController {
         var freshScopes: [String: String] = [:]
         // From its file form, so that a copy of a tab with ports gets ports of its own.
         let config = tabLayout(of: group.tabs[index], in: group).withFreshTargetScopes(&freshScopes)
-        var tab = PaneBuilder.buildTab(adaptingPorts(of: config, to: group), defaults: buildDefaults)
+        var tab = PaneBuilder.buildTab(adapting(config, to: group), defaults: buildDefaults)
         // A tab whose page is already loaded should duplicate into a loaded tab, even when
         // its Auto-open setting is off (the config path serializes the setting, not the live
         // "is opened" state). Seed the copy's already-loaded browsers as opened.
@@ -253,7 +264,7 @@ extension WindowController {
         case .split, .group:
             config = paneConfig(from: tab.pane, title: tab.title, autoTitle: tab.autoTitle, style: tab.styleOverride, detachLinkID: tab.detachLinkID?.uuidString)
         }
-        return config.withPortBase(tab.portBase)
+        return config.withClaims(tab.claims)
     }
 
     private func surfaceConfig(from surface: Surface, title: String?, autoTitle: Bool = false, tabID: UUID?, style: String?, detachLinkID: String? = nil) -> PaneConfig.SurfaceConfig {
@@ -306,6 +317,7 @@ extension WindowController {
             targetScope: surface.targetScope,
             target: surface.target,
             zoom: surface.zoom == 1 ? nil : surface.zoom,
+            needsApproval: surface.needsApproval,
             content: content
         )
     }

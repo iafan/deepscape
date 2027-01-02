@@ -28,16 +28,16 @@ enum TabDragSession {
     }
 
     /// Whether `tabID` can be dropped into `destGroup`: any tab but one that holds the group, or that
-    /// has ports, itself or inside it, when a tab around the group does too: ports don't nest.
+    /// has claims, itself or inside it, when a tab around the group does too (see `TabClaims`).
     static func canDrop(tabID: UUID, into destGroup: TabGroup) -> Bool {
         guard let (_, sourceGroup) = locate(tabID),
               let tab = sourceGroup.tabs.first(where: { $0.id == tabID }) else { return false }
         guard !tab.contains(destGroup) else { return false }
-        return !tab.subtreeTabs.contains { $0.portBase != nil } || !isInsideTabWithPorts(destGroup)
+        return !tab.subtreeTabs.contains { !$0.claims.isEmpty } || !isInsideClaimingTab(destGroup)
     }
 
-    private static func isInsideTabWithPorts(_ group: TabGroup) -> Bool {
-        WindowController.allControllers.contains { $0.rootPane.portBase(around: group) != nil }
+    private static func isInsideClaimingTab(_ group: TabGroup) -> Bool {
+        WindowController.allControllers.contains { $0.rootPane.claimingTab(around: group) != nil }
     }
 
     /// Drop `tabID` into `destGroup` at `index` (a same-group drop reorders; a cross-group

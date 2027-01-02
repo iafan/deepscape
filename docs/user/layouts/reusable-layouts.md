@@ -25,7 +25,8 @@ browser at `http://localhost:4001`.
 
 1. Press **⌘T** for a New Tab, then **L** (or click **Layout**).
 2. Type a few letters of the layout’s name and press **Enter**.
-3. Choose the new project’s folder.
+3. Choose the new project’s folder. With the checkbox on, the tab is also [kept in a
+   file](synced-tabs.md) there, so you can close it and get it back later.
 
 The New Tab becomes the layout, named after the folder. Commands set to auto-run start right away.
 
@@ -59,4 +60,4 @@ that uses the server’s default port, turn it on and add the port to the comman
 Each layout is a file in `~/.deepscape/layouts/`. Rename or delete it there, or copy it to another Mac.
 The files use the [Session / layout config file format](../technical/config-file-format.md).
 
-Next: [Customizing the Look](../look/README.md)
+Next: [Keeping a Tab in a File](synced-tabs.md)

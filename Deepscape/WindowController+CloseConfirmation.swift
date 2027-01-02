@@ -53,8 +53,10 @@ extension WindowController {
         contentTabs >= 2 && AppSettings.shared.confirmMultiTabClose.boolValue
     }
 
-    /// Run `close` straight away, or once the user confirms it when `asksBeforeClosing`.
-    private func confirmClosing(contentTabs: Int, close: @escaping () -> Void) {
+    /// Run `close` straight away, or once the user confirms it: when `asksBeforeClosing`, or when the
+    /// latest layout of one of `tabs` isn't in the file it's kept in, and would be lost.
+    private func confirmClosing(_ tabs: [Tab], contentTabs: Int, close: @escaping () -> Void) {
+        if askAboutUnsavedSync(in: tabs, close: close) { return }
         guard Self.asksBeforeClosing(contentTabs: contentTabs), let window else {
             return close()
         }
@@ -82,7 +84,7 @@ extension WindowController {
         let contentTabs = contentTabCount(in: rootPane)
         let keepOpen = contentTabs > 0 && AppSettings.shared.replaceLastTabWithNewTab.boolValue
         sessionLog("WindowController: close button — \(contentTabs) content tab(s), keepOpen=\(keepOpen)")
-        confirmClosing(contentTabs: contentTabs) { [weak self] in
+        confirmClosing(rootPane.allGroups.flatMap(\.tabs), contentTabs: contentTabs) { [weak self] in
             guard let self else { return }
             if keepOpen { self.clearAllTabs() } else { self.window?.close() }
         }
@@ -92,7 +94,7 @@ extension WindowController {
     /// holding a layout can take several tabs with it, so only that one may ask first.
     func requestCloseTab(id tabID: UUID, in group: TabGroup) {
         guard let tab = group.tabs.first(where: { $0.id == tabID }) else { return }
-        confirmClosing(contentTabs: contentTabCount(of: tab)) { [weak self, weak group] in
+        confirmClosing([tab], contentTabs: contentTabCount(of: tab)) { [weak self, weak group] in
             guard let self, let group else { return }
             self.closeTab(id: tabID, in: group)
         }
@@ -101,7 +103,7 @@ extension WindowController {
     /// Close a group with its tab bar (leader X, the "Close Group" menu item).
     func requestCloseGroup(_ group: TabGroup) {
         guard canCloseGroup(group) else { return }
-        confirmClosing(contentTabs: contentTabCount(in: .group(group))) { [weak self, weak group] in
+        confirmClosing(group.tabs, contentTabs: contentTabCount(in: .group(group))) { [weak self, weak group] in
             guard let self, let group else { return }
             self.closeGroup(group)
         }

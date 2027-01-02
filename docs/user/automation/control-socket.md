@@ -224,8 +224,8 @@ The result holds the `layout` itself, ready for `open-layout`, or the path of th
 The result holds the `group` and the tab’s `index` in it.
 
 A tab can’t move into a group inside itself, and a tab with [its own
-ports](../technical/config-file-format.md#ports) can’t move into another one: both fail with
-`not-allowed`.
+ports](../technical/config-file-format.md#ports) or [a file it’s kept in](../layouts/synced-tabs.md) can’t
+move into another such tab: both fail with `not-allowed`.
 
 ### `edit-tab`
 

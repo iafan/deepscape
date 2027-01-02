@@ -20,6 +20,16 @@ struct TerminalLaunchSpec {
     var autorun: Bool
     var envVars: [(key: String, value: String)]
     var sendSequence: [SendStep]?
+    /// Whether it waits for the user whatever `autorun` says (see `Surface.needsApproval`).
+    var needsApproval = false
+
+    /// What the terminal would run, or type, once the user starts it: the text of its card. nil when it
+    /// starts by itself.
+    var waitingText: String? {
+        if command == nil && !(needsApproval && sendSequence != nil) { return nil }
+        if autorun && !needsApproval { return nil }
+        return command ?? SendStep.summary(sendSequence ?? [])
+    }
 }
 
 /// NSView subclass that hosts a single Ghostty terminal surface.
@@ -207,14 +217,12 @@ final class TerminalContainer: NSView {
     // MARK: Lifecycle
 
     /// Prepare this terminal with `spec`. Starts the surface immediately for an interactive
-    /// shell or an autorun command; for a manual command (`command` set, `autorun` false) it
+    /// shell or an autorun command; for one that waits (`TerminalLaunchSpec.waitingText`) it
     /// stays idle — `TerminalHostView` shows a "click to run" card and calls `start()` when
     /// the user runs it.
     func launch(_ spec: TerminalLaunchSpec) {
         launchSpec = spec
-        if spec.command == nil || spec.autorun {
-            start()
-        }
+        if spec.waitingText == nil { start() }
     }
 
     /// Replace the stored spec without touching a live surface — the next `start` uses it.

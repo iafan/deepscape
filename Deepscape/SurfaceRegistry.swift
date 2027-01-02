@@ -359,6 +359,7 @@ final class SurfaceRegistry {
     func deliverLiveURL(surfaceID: UUID, url: URL?) {
         guard let host = hostController(forSurface: surfaceID) else { return }
         host.tabViewStore?.onLiveURL?(surfaceID, url)
+        LayoutSync.shared.noteChange()
     }
 
     // MARK: - Keep-alive

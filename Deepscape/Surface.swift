@@ -42,6 +42,9 @@ struct Surface: Equatable, Identifiable {
     /// size as a multiple of the configured one. Surface-level because browser, app and
     /// terminal surfaces all zoom; inert on the kinds that don't. See `ZoomStep`.
     var zoom: Double = 1
+    /// Runtime-only: its command or page came from a synced file and hasn't been approved on this Mac
+    /// (`SyncedLayout`), so it waits behind its card whatever `autorun` or `autoOpen` say.
+    var needsApproval = false
     /// The kind-specific state. The one place a surface's kind is decided.
     var content: Content
 
@@ -104,6 +107,27 @@ struct Surface: Equatable, Identifiable {
         var sendSequence: [SendStep]?
     }
 
+    /// Replace waiting for approval with the surface's own settings for waiting (see
+    /// `Tab.disarmUnapproved`).
+    mutating func disarmIfUnapproved() {
+        guard needsApproval else { return }
+        needsApproval = false
+        switch content {
+        case .browser(var browser):
+            // Only a pinned page can wait to be opened.
+            browser.initialUrl = browser.url
+            browser.currentUrl = nil
+            browser.autoOpen = false
+            content = .browser(browser)
+        case .terminal(var terminal):
+            terminal.autorun = false
+            terminal.sendSequence = nil
+            content = .terminal(terminal)
+        case .new, .plugin, .detachedPlaceholder:
+            break
+        }
+    }
+
     init(id: UUID = UUID(), content: Content, args: [String: String] = [:],
          profileKind: ProfileKind = .default) {
         self.id = id
@@ -118,6 +142,7 @@ struct Surface: Equatable, Identifiable {
         self.targetScope = config.targetScope
         self.target = config.target
         self.zoom = config.zoom ?? 1
+        self.needsApproval = config.needsApproval
         switch config.content {
         case .new:
             self.content = .new

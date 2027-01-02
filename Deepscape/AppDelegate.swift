@@ -96,6 +96,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             self.didFinishLaunching = true
             // Begin app-wide layout undo/redo once the initial windows exist.
             AppLayoutHistory.shared.start()
+            LayoutSync.shared.start()
         }
     }
 

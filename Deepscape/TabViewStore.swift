@@ -341,7 +341,8 @@ class TabViewStore {
             if let host = reg.view(for: key) as? TerminalHostView {
                 guard oldSurface.terminal?.command != surface.terminal?.command
                     || oldSurface.terminal?.autorun != surface.terminal?.autorun
-                    || oldSurface.terminal?.initialDir != surface.terminal?.initialDir else { break }
+                    || oldSurface.terminal?.initialDir != surface.terminal?.initialDir
+                    || oldSurface.needsApproval != surface.needsApproval else { break }
                 let spec = terminalLaunchSpec(surface, projectDir: projectDir)
                 if host.terminal.hasSurface {
                     sessionLog("TabViewStore: updated launch spec of running terminal \(tab.title)")
@@ -377,7 +378,8 @@ class TabViewStore {
             autorun: surface.terminal?.autorun ?? false,
             envVars: Self.terminalEnvVars(projectDir: projectDir)
                 + (portBase.map(PortMacros.environment) ?? []),
-            sendSequence: surface.terminal?.sendSequence
+            sendSequence: surface.terminal?.sendSequence,
+            needsApproval: surface.needsApproval
         )
     }
 
@@ -675,6 +677,7 @@ class TabViewStore {
         case .terminal:
             let host = TerminalHostView()
             host.terminal.zoom = surface.zoom
+            host.onRun = { SurfaceRegistry.shared.hostController(forSurface: surfaceID)?.approve(surfaceID) }
             let spec = terminalLaunchSpec(surface, projectDir: projectDir)
             DispatchQueue.main.async {
                 host.launch(spec)

@@ -285,7 +285,10 @@ extension WindowController {
         guard let (group, index) = tabLocation(forSurface: surfaceID) else { return }
         sessionLog("WindowController: opening waiting tab \(group.tabs[index].displayTitle)")
         group.tabs[index].suspension = nil
-        group.tabs[index].updateSurface { $0.browser?.startOpened = true }
+        group.tabs[index].updateSurface {
+            $0.browser?.startOpened = true
+            $0.needsApproval = false
+        }
     }
 
     /// Load the page of the browser tab owning `surfaceID` without selecting the tab, which is
@@ -460,7 +463,7 @@ extension WindowController {
         // The detached tab keeps the source's live content, title, and style.
         let detached = Tab(title: source.title, autoTitle: source.autoTitle,
                            styleOverride: source.styleOverride, detachLinkID: link,
-                           portBase: source.portBase, pane: source.pane)
+                           claims: source.claims, pane: source.pane)
         // Open the detached window first (referencing the live surfaces) before swapping the
         // source pane, so the surfaces are never unreferenced in between. Centered at the
         // configured detached-window size (see `focusWindowFrame`).
@@ -471,7 +474,7 @@ extension WindowController {
         var placeholder = source
         placeholder.pane = .surface(Surface(content: .detachedPlaceholder))
         placeholder.detachLinkID = link
-        placeholder.portBase = nil
+        placeholder.claims = TabClaims()
         group.tabs[index] = placeholder
 
         commitLayoutChange()
@@ -507,7 +510,7 @@ extension WindowController {
         restored.title = content.title
         restored.autoTitle = content.autoTitle
         restored.styleOverride = content.styleOverride
-        restored.portBase = content.portBase
+        restored.claims = content.claims
         restored.detachLinkID = nil
         pGroup.tabs[pIndex] = restored
 
@@ -549,7 +552,7 @@ extension WindowController {
                 restored.title = tab.title
                 restored.autoTitle = tab.autoTitle
                 restored.styleOverride = tab.styleOverride
-                restored.portBase = tab.portBase
+                restored.claims = tab.claims
                 restored.detachLinkID = nil
                 pGroup.tabs[pIndex] = restored
                 pController.observeGroups()
@@ -696,6 +699,7 @@ extension WindowController {
             bringBackDetachedContent(linkID: link)
             return
         }
+        LayoutSync.shared.flush([closing])
         let wasSelected = tabID == group.selectedTabID
         SurfaceRegistry.shared.closeView(for: group.tabs[index].surfaceID)
         group.tabs.remove(at: index)
@@ -846,7 +850,7 @@ extension WindowController {
         duplicateItem.representedObject = info()
         duplicateItem.image = NSImage(systemSymbolName: "rectangle.on.rectangle", accessibilityDescription: nil)
         menu.addItem(duplicateItem)
-        menu.addItem(tabLayoutItem(info()))
+        menu.addItem(tabLayoutItem(for: tab, in: group, info()))
 
         let closeItem = NSMenuItem(title: "Close Tab", action: #selector(paneContextClose(_:)), keyEquivalent: "")
         closeItem.target = self

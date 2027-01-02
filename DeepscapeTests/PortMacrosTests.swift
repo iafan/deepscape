@@ -50,7 +50,7 @@ final class PortMacrosTests: XCTestCase {
     func testExpandsAndSavesBack() throws {
         let file = try tab(project)
         XCTAssertEqual(file.tabNode.ownPorts, true)
-        let open = file.usingPorts(7200).withPortBase(7200)
+        let open = file.usingPorts(7200).withClaims(TabClaims(portBase: 7200))
         XCTAssertEqual(url(open), "http://localhost:7200/a?b=1")
         XCTAssertEqual(open.allSurfaces[1].browser?.currentUrl?.absoluteString, "http://127.0.0.1:7201/")
         XCTAssertEqual(url(open, 2), "http://localhost:5173/")
@@ -65,14 +65,14 @@ final class PortMacrosTests: XCTestCase {
     }
 
     func testMovesToOtherPorts() throws {
-        let open = try tab(project).usingPorts(7200).withPortBase(7200)
+        let open = try tab(project).usingPorts(7200).withClaims(TabClaims(portBase: 7200))
         let moved = open.usingPorts(7210)
         XCTAssertEqual(url(moved), "http://localhost:7210/a?b=1")
         XCTAssertEqual(moved.allSurfaces[1].browser?.currentUrl?.absoluteString, "http://127.0.0.1:7211/")
     }
 
     func testKeepsPortsOfTheTabItUpdates() throws {
-        let settled = try tab(project).settlingPorts(current: 7300)
+        let settled = try tab(project).settlingClaims(current: TabClaims(portBase: 7300))
         XCTAssertEqual(settled.tabNode.portBase, 7300)
         XCTAssertNil(settled.tabNode.ownPorts)
         XCTAssertEqual(url(settled), "http://localhost:7300/a?b=1")
@@ -93,6 +93,6 @@ final class PortMacrosTests: XCTestCase {
 
     func testLayoutWithoutPortsIsUntouched() throws {
         let plain = try tab(#"{"type": "surface", "initialUrl": "http://localhost:5173/"}"#)
-        XCTAssertEqual(plain.settlingPorts(), plain)
+        XCTAssertEqual(plain.settlingClaims(), plain)
     }
 }

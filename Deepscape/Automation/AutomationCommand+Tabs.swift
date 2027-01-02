@@ -29,7 +29,7 @@ extension AutomationCommand {
         guard TabDragSession.canDrop(tabID: tab.id, into: group) else {
             throw AutomationError(code: "not-allowed",
                                   message: "a tab can’t move into a group inside itself, or a tab with its own "
-                                      + "ports into another such tab")
+                                      + "ports or file into another such tab")
         }
         TabDragSession.drop(tabID: tab.id, into: group, at: index ?? group.tabs.count, in: destination)
         return ["group": group.id.uuidString,

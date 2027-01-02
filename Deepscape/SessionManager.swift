@@ -75,6 +75,12 @@ final class SessionManager {
         }
     }
 
+    /// Write the session in the next runloop turn, rather than with the periodic timer.
+    func saveSoon() {
+        isDirty = true
+        DispatchQueue.main.async { [weak self] in self?.flush() }
+    }
+
     /// Write the session if it changed since the last write.
     private func flush() {
         guard isDirty, !isTerminating else { return }
@@ -208,6 +214,7 @@ final class SessionManager {
         sessionLog("SessionManager: termination — writing final session snapshot")
         flushTimer?.invalidate()
         flushTimer = nil
+        LayoutSync.shared.syncAll()
         saveNow()
         isTerminating = true
     }

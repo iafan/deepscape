@@ -13,6 +13,7 @@ user/README.md
     user/layouts/changing-layout.md
     user/layouts/undo-and-layout-files.md
     user/layouts/reusable-layouts.md
+    user/layouts/synced-tabs.md
   user/look/README.md
     user/look/window-and-tab-rendering.md
     user/look/keyboard-shortcuts.md

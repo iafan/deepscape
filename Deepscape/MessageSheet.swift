@@ -53,28 +53,35 @@ struct MessageSheet: View {
     /// A nil cancel title hides the cancel button, giving a one-button acknowledgement
     /// (window.alert, "up to date", an error notice).
     let cancelTitle: String?
+    /// A second choice beside the confirm button. Optional.
+    let alternateTitle: String?
     /// Whether Return presses the confirm button. Off for a question that can come up while the
     /// user is typing elsewhere, where a stray Return would answer it.
     let returnConfirms: Bool
     let onConfirm: (String) -> Void
+    let onAlternate: () -> Void
     let onCancel: () -> Void
 
     @State private var fieldText: String
     @FocusState private var fieldFocused: Bool
 
     init(title: String, message: String? = nil, detail: String? = nil, kind: Kind = .normal,
-         promptDefault: String? = nil, confirmTitle: String = "OK", cancelTitle: String? = nil,
+         promptDefault: String? = nil, confirmTitle: String = "OK", alternateTitle: String? = nil,
+         cancelTitle: String? = nil,
          returnConfirms: Bool = true,
-         onConfirm: @escaping (String) -> Void = { _ in }, onCancel: @escaping () -> Void = {}) {
+         onConfirm: @escaping (String) -> Void = { _ in }, onAlternate: @escaping () -> Void = {},
+         onCancel: @escaping () -> Void = {}) {
         self.title = title
         self.message = message
         self.detail = detail
         self.kind = kind
         self.promptDefault = promptDefault
         self.confirmTitle = confirmTitle
+        self.alternateTitle = alternateTitle
         self.cancelTitle = cancelTitle
         self.returnConfirms = returnConfirms
         self.onConfirm = onConfirm
+        self.onAlternate = onAlternate
         self.onCancel = onCancel
         _fieldText = State(initialValue: promptDefault ?? "")
     }
@@ -116,6 +123,9 @@ struct MessageSheet: View {
                 if let cancelTitle {
                     DialogButton(title: cancelTitle) { onCancel() }
                 }
+                if let alternateTitle {
+                    DialogButton(title: alternateTitle, respondsToEscape: false) { onAlternate() }
+                }
                 DialogButton(title: confirmTitle, isDefault: true, respondsToReturn: returnConfirms) {
                     onConfirm(fieldText)
                 }
@@ -129,7 +139,8 @@ struct MessageSheet: View {
         // `.fixedSize(horizontal: false, vertical: true)`), so the dialog sizes to its ideal
         // width clamped to this range — narrow for a short line, wider (and wrapping) for a long
         // message — and the hosting window sizes to fit.
-        .frame(minWidth: 280, maxWidth: 520)
+        // A sheet opens at the least width, which has to fit the buttons: they don't shrink.
+        .frame(minWidth: alternateTitle == nil ? 280 : 400, maxWidth: 520)
         // Fill whatever the hosting window gives, so one that isn't an exact fit has no untinted
         // strips around the content.
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -163,16 +174,21 @@ struct DialogButton: View {
     var isDefault: Bool = false
     /// Whether Return presses a default button (see `MessageSheet.returnConfirms`).
     var respondsToReturn: Bool = true
+    /// Whether Escape presses a button that isn't the default: on for the one that cancels.
+    var respondsToEscape: Bool = true
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Text(title).frame(minWidth: 58)
         }
-        .keyboardShortcut(isDefault ? (respondsToReturn ? .defaultAction : nil) : .cancelAction)
+        .keyboardShortcut(isDefault ? (respondsToReturn ? .defaultAction : nil)
+                                    : (respondsToEscape ? .cancelAction : nil))
         .buttonBorderShape(.capsule)
         .controlSize(.large)
         .modifier(ProminentIf(isDefault))
+        // Keeps its width, so that a narrow dialog can't cut its label off.
+        .fixedSize()
     }
 
     /// `.buttonStyle` can't be applied conditionally inline (the branches are different types),

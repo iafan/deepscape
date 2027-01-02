@@ -174,16 +174,17 @@ enum PaneNode: Identifiable, Equatable {
         return paths
     }
 
-    /// The port base of the tab around `target`, if one has ports (see `Tab.portBase`).
-    func portBase(around target: TabGroup) -> Int? {
-        (revealPath(to: target) ?? []).reversed().lazy.compactMap { step in
-            step.group.tabs.first { $0.id == step.tabID }?.portBase
+    /// The tab around `target` that has claims, with its group; nil when none does. At most one can, as
+    /// claims don't nest.
+    func claimingTab(around target: TabGroup) -> (group: TabGroup, tab: Tab)? {
+        (revealPath(to: target) ?? []).lazy.compactMap { step in
+            step.group.tabs.first { $0.id == step.tabID && !$0.claims.isEmpty }.map { (step.group, $0) }
         }.first
     }
 
     /// The port base that applies to a surface: that of its own tab or of one around it.
     func portBase(forSurface surfaceID: UUID) -> Int? {
-        tabPaths[surfaceID]?.reversed().lazy.compactMap(\.portBase).first
+        tabPaths[surfaceID]?.lazy.compactMap(\.claims.portBase).first
     }
 
     /// Every surface (leaf) id in this subtree, depth-first — the keys under which this
@@ -355,8 +356,10 @@ enum PaneBuilder {
     /// Build one tab (a group child) from a node config: the child's `title` is the
     /// tab label and the child (surface, split, or nested group) becomes its content.
     /// Nested containers start from the window defaults (a top tab bar, default size).
-    static func buildTab(_ config: PaneConfig, defaults: BuildDefaults) -> Tab {
-        let config = config.settlingPorts()
+    /// `current` has the claims of a tab this one replaces, which it keeps.
+    static func buildTab(_ config: PaneConfig, defaults: BuildDefaults,
+                         current: TabClaims = TabClaims()) -> Tab {
+        let config = config.settlingClaims(current: current)
         switch config {
         case .surface(let cfg):
             var tab = Tab(from: cfg, configKey: "")  // configKey assigned by reconcile
@@ -370,7 +373,7 @@ enum PaneBuilder {
                        autoTitle: config.autoTitle ?? (config.title == nil),
                        styleOverride: config.style,
                        detachLinkID: config.detachLinkID.flatMap(UUID.init(uuidString:)),
-                       portBase: config.tabNode.portBase, pane: pane)
+                       claims: config.tabNode.claims, pane: pane)
         }
     }
 }

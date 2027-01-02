@@ -8,6 +8,7 @@
 |---|---|
 | `visits` | Address bar history: each address you went to, its page title, how many times you visited, and when |
 | `permissions` | Your answer to each site that asked to show notifications |
+| `synced_layouts` | For each [file a tab is kept in](../layouts/synced-tabs.md): which commands and pages may start by themselves, and the tab’s last ports |
 | `https_downgraded_hosts` | Sites found to work only over plain http, so they aren’t retried over https for a while |
 
 History records only the pages you go to yourself (see [Working in a browser](../browser/README.md)), and nothing from

@@ -571,6 +571,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
             // tabs are cleared, so closing the detached window brings the content back (skipped
             // during app termination so the session persists both windows for restore).
             self.returnDetachedContentOnClose()
+            LayoutSync.shared.flush(self.allTabs)
             sessionLog("WindowController: clearing tabs on window close")
             for group in self.rootPane.allGroups { group.tabs = [] }
         }
@@ -641,7 +642,7 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
     /// place when the child is a structurally-matching container.
     private func makeTab(from child: PaneConfig, configKey: String,
                          reusing oldTab: Tab?, defaults: PaneBuilder.BuildDefaults) -> Tab {
-        let child = child.settlingPorts(current: oldTab?.portBase)
+        let child = child.settlingClaims(current: oldTab?.claims ?? TabClaims())
         let id = oldTab?.id ?? UUID()
         switch child {
         case .surface(let surface):
@@ -661,14 +662,14 @@ class WindowController: NSObject, NSMenuDelegate, ObservableObject {
                            autoTitle: child.autoTitle ?? (child.title == nil ? oldTab.autoTitle : false),
                            configKey: configKey, styleOverride: child.style,
                            detachLinkID: child.detachLinkID.flatMap(UUID.init(uuidString:)) ?? oldTab.detachLinkID,
-                           portBase: child.tabNode.portBase, pane: oldTab.pane)
+                           claims: child.tabNode.claims, pane: oldTab.pane)
             }
             let pane = PaneBuilder.build(child, defaults: defaults)
             return Tab(id: id, title: child.title ?? PaneBuilder.defaultContainerTitle,
                        autoTitle: child.autoTitle ?? (child.title == nil),
                        configKey: configKey, styleOverride: child.style,
                        detachLinkID: child.detachLinkID.flatMap(UUID.init(uuidString:)),
-                       portBase: child.tabNode.portBase, pane: pane)
+                       claims: child.tabNode.claims, pane: pane)
         }
     }
 

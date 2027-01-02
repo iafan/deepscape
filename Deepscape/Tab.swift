@@ -46,14 +46,12 @@ struct Tab: Identifiable, Hashable {
     /// Serialized as tab-level metadata (like `styleOverride`) so the link survives restart.
     /// See `WindowController.focusDetachActiveTab`.
     var detachLinkID: UUID?
-    /// The first of the block of ports assigned to this tab (`PortAllocator`), for everything in it;
-    /// nil when its layout asks for none. Belongs to the tab's slot, like its style, so splitting
-    /// the tab keeps it around both halves.
-    var portBase: Int?
+    /// The ports and the file this tab has for itself.
+    var claims: TabClaims
 
     init(id: UUID = UUID(), title: String, autoTitle: Bool = true, configKey: String = "",
          styleOverride: String? = nil, showURLBar: Bool = false, detachLinkID: UUID? = nil,
-         portBase: Int? = nil, pane: PaneNode) {
+         claims: TabClaims = TabClaims(), pane: PaneNode) {
         self.id = id
         self.title = title
         self.autoTitle = autoTitle
@@ -61,7 +59,7 @@ struct Tab: Identifiable, Hashable {
         self.styleOverride = styleOverride
         self.showURLBar = showURLBar
         self.detachLinkID = detachLinkID
-        self.portBase = portBase
+        self.claims = claims
         self.pane = pane
     }
 
@@ -83,14 +81,14 @@ struct Tab: Identifiable, Hashable {
                   autoTitle: config.autoTitle ?? (config.title == nil),
                   configKey: configKey, styleOverride: config.style,
                   detachLinkID: config.detachLinkID.flatMap(UUID.init(uuidString:)),
-                  portBase: config.portBase, pane: .surface(Surface(from: config)))
+                  claims: config.claims, pane: .surface(Surface(from: config)))
     }
 
     /// A tab carrying `other`'s surface as it moves down into a sub-pane (`splitTab`,
     /// `wrapTab`): the surface itself and the state that describes it — its automatic
     /// label, the URL bar toggle, and why it's suspended. What belongs to the tab's slot in the
     /// layout stays with `other`: a name the user gave it, its style override (which the sub-pane
-    /// inherits from it anyway), config key, detach link and ports. A renamed tab's sub-pane starts with
+    /// inherits from it anyway), config key, detach link and claims. A renamed tab's sub-pane starts with
     /// an empty automatic title, for the caller to fill from the live page.
     /// See `becomeContainer(of:)` for the tab left behind and `adoptSurface(of:)` for the way
     /// back up.
@@ -125,7 +123,7 @@ struct Tab: Identifiable, Hashable {
     }
 
     /// Take the place of `inner`, the only tab of the group this tab holds, as that group is
-    /// unwrapped: its content, and whatever of its name, style, detach link and ports this tab
+    /// unwrapped: its content, and whatever of its name, style, detach link and claims this tab
     /// doesn't have its own of.
     mutating func absorb(_ inner: Tab) {
         if inner.surface != nil {
@@ -140,7 +138,7 @@ struct Tab: Identifiable, Hashable {
         }
         styleOverride = styleOverride ?? inner.styleOverride
         detachLinkID = detachLinkID ?? inner.detachLinkID
-        portBase = portBase ?? inner.portBase
+        if claims.isEmpty { claims = inner.claims }
     }
 
     /// A fresh, empty "New Tab" — the default tab a window/pane falls back to so a
@@ -162,14 +160,15 @@ struct Tab: Identifiable, Hashable {
         return surface.map { PaneBuilder.defaultTitle(forKind: $0.app) } ?? PaneBuilder.defaultContainerTitle
     }
 
-    /// Whether the tab shows its "Enter to open" card instead of its page: it's suspended, or
-    /// it's a browser tab with a seed URL and auto-open off that hasn't been opened this
-    /// session (`startOpened`). The one rule behind both the card (`TabViewStore.syncWebHost`)
+    /// Whether the tab shows its "Enter to open" card instead of its page: it's suspended, its page
+    /// needs the user's approval (`Surface.needsApproval`), or it's a browser tab with a seed URL and
+    /// auto-open off that hasn't been opened this session (`startOpened`). The one rule behind both the card (`TabViewStore.syncWebHost`)
     /// and the pane hiding the URL bar while it shows — so a tab whose page is live must never
     /// match it, which is why turning auto-open off on a live tab also marks it opened.
     var awaitsOpen: Bool {
         if suspension != nil { return true }
-        guard let browser = surface?.browser else { return false }
+        guard let surface, let browser = surface.browser else { return false }
+        if surface.needsApproval, browser.url != nil { return true }
         return browser.initialUrl != nil && !browser.autoOpen && !browser.startOpened
     }
 
@@ -185,6 +184,15 @@ struct Tab: Identifiable, Hashable {
     /// survives the surface moving between tabs (split/collapse, and later cross-window
     /// moves), so the live view is never recreated.
     var surfaceID: UUID? { surface?.id }
+
+    /// Keep whatever still needs approval (`Surface.needsApproval`) from starting by itself, by its own
+    /// settings, everywhere in this tab.
+    mutating func disarmUnapproved() {
+        updateSurface { $0.disarmIfUnapproved() }
+        for group in pane.allGroups {
+            for index in group.tabs.indices { group.tabs[index].updateSurface { $0.disarmIfUnapproved() } }
+        }
+    }
 
     /// This tab followed by every tab nested inside it, at any depth. A tab holding a layout
     /// stands for what's inside it, so per-tab state shown on its pill — the attention ring,
@@ -243,7 +251,7 @@ struct Tab: Identifiable, Hashable {
             && lhs.showURLBar == rhs.showURLBar
             && lhs.suspension == rhs.suspension
             && lhs.detachLinkID == rhs.detachLinkID
-            && lhs.portBase == rhs.portBase
+            && lhs.claims == rhs.claims
             && lhs.pane == rhs.pane
     }
 }

@@ -135,7 +135,8 @@ Since a group’s children can be any node, a tab can hold a whole layout of its
 | `zoom` | browser, terminal, plugin app | The tab’s zoom factor — `1` is actual size, `1.2` is 120%. A terminal scales its font size. Written by Deepscape on save when you’ve zoomed the tab |
 
 Deepscape also writes `target`, `targetScope` and `detachLinkID` to keep named panes and popped-out
-tabs linked, and `portBase` to keep a tab’s ports in the session; they aren’t meant to be written by hand.
+tabs linked, and `portBase` and `syncFile` to keep a tab’s ports and
+[file](../layouts/synced-tabs.md) in the session; they aren’t meant to be written by hand.
 
 `sendSequence` is a list of steps, each one of:
 

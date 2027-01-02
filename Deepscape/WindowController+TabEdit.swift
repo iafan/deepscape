@@ -65,6 +65,8 @@ extension WindowController {
         case .titleOnly:
             break
         }
+        // What the user has just set themselves needs no approval.
+        if properties.content != current.content { tab.updateSurface { $0.needsApproval = false } }
         if resetsTitle {
             tab.title = properties.title
             tab.autoTitle = properties.title.isEmpty

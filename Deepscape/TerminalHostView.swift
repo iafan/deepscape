@@ -15,9 +15,11 @@ import SwiftUI
 final class TerminalHostView: SurfaceHostView {
     let terminal = TerminalContainer(frame: .zero)
 
-    /// The manual command waiting behind the card — nil for an interactive shell or an
-    /// autorun command, which start on their own and never show it.
+    /// The command, or the typing, waiting behind the card (`TerminalLaunchSpec.waitingText`) — nil
+    /// for a terminal that starts on its own, which never shows it.
     private var manualCommand: String?
+    /// Called as the user starts the waiting command, which approves it (`WindowController.approve`).
+    var onRun: (() -> Void)?
 
     /// The address of a hovered link, bottom-left — the browser pane's status bar
     /// (`WebViewContainer`). It lives here rather than on the terminal, which can't hold
@@ -51,7 +53,7 @@ final class TerminalHostView: SurfaceHostView {
     /// Prepare the terminal with `spec` (see `TerminalContainer.launch`). An interactive
     /// shell or autorun command starts now; a manual command waits behind the card.
     func launch(_ spec: TerminalLaunchSpec) {
-        manualCommand = spec.autorun ? nil : spec.command
+        manualCommand = spec.waitingText
         terminal.launch(spec)
         syncCard()
     }
@@ -60,7 +62,7 @@ final class TerminalHostView: SurfaceHostView {
     /// `launch` for a live surface. Its next start (the process exiting, or Reload) uses
     /// `spec`, and a manual command brings the card back on exit instead of restarting.
     func updateLaunchSpec(_ spec: TerminalLaunchSpec) {
-        manualCommand = spec.autorun ? nil : spec.command
+        manualCommand = spec.waitingText
         terminal.updateLaunchSpec(spec)
     }
 
@@ -68,6 +70,7 @@ final class TerminalHostView: SurfaceHostView {
     func run() {
         guard !terminal.hasSurface else { return }
         terminal.start()
+        onRun?()
     }
 
     /// Match the tab's content theme. The terminal ignores NSAppearance — its colors come from
