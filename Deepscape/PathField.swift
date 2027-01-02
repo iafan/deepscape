@@ -32,9 +32,13 @@ struct PathField: View {
         }
     }
 
-    /// Runs the Open panel as a sheet on the dialog's window, which is key while its button
-    /// is clicked; a free panel when there's none.
     private func choose() {
+        Self.pick(kind, startingIn: startDirectory) { text = $0 }
+    }
+
+    /// Runs the Open panel as a sheet on the dialog's window, which is key while its button
+    /// is clicked; a free panel when there's none. `onPick` gets the chosen path.
+    static func pick(_ kind: Kind, startingIn startDirectory: URL?, onPick: @escaping (String) -> Void) {
         let panel = NSOpenPanel()
         panel.canChooseFiles = kind == .file
         panel.canChooseDirectories = kind == .folder
@@ -42,7 +46,7 @@ struct PathField: View {
         panel.prompt = "Choose"
         panel.directoryURL = startDirectory
         let pick: (NSApplication.ModalResponse) -> Void = { response in
-            if response == .OK, let url = panel.url { text = url.path }
+            if response == .OK, let url = panel.url { onPick(url.path) }
         }
         if let window = NSApp.keyWindow {
             panel.beginSheetModal(for: window, completionHandler: pick)
@@ -61,7 +65,7 @@ struct PathField: View {
         return fallbackDirectory.flatMap(Self.absoluteURL)
     }
 
-    private static func absoluteURL(_ path: String) -> URL? {
+    static func absoluteURL(_ path: String) -> URL? {
         let expanded = (path.trimmingCharacters(in: .whitespaces) as NSString).expandingTildeInPath
         return expanded.hasPrefix("/") ? URL(fileURLWithPath: expanded) : nil
     }

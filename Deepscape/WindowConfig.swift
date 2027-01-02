@@ -48,6 +48,18 @@ enum SendStep: Equatable, Codable {
     private enum CodingKeys: String, CodingKey {
         case text, press, keydown, keyup, pause
     }
+
+    /// The step as a person reads it: the text, or the key in brackets. nil for one that types nothing.
+    private var label: String? {
+        switch self {
+        case .text(let text): text
+        case .press(let key), .keydown(let key): "[\(key.name)]"
+        case .keyup, .pause: nil
+        }
+    }
+
+    /// Everything `steps` type, on one line.
+    static func summary(_ steps: [SendStep]) -> String { steps.compactMap(\.label).joined(separator: " ") }
 }
 
 enum TabApp: Hashable, Codable {

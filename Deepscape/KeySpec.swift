@@ -62,18 +62,17 @@ struct KeySpec: Equatable, Codable {
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.singleValueContainer()
-        if modifiers.isEmpty {
-            // Find the name for this keycode, or fall back to raw number
-            if let name = Self.codeToKeyName[keycode] {
-                try container.encode(name)
-            } else {
-                try container.encode(keycode)
-            }
+        if modifiers.isEmpty, Self.codeToKeyName[keycode] == nil {
+            try container.encode(keycode)
         } else {
-            let modStr = modifiers.sorted(by: { $0.rawValue < $1.rawValue }).map(\.rawValue).joined(separator: "+")
-            let keyStr = Self.codeToKeyName[keycode] ?? "\(keycode)"
-            try container.encode("\(modStr)+\(keyStr)")
+            try container.encode(name)
         }
+    }
+
+    /// The key as a config writes it, such as "ctrl+c"; its raw number when it has no name.
+    var name: String {
+        let key = Self.codeToKeyName[keycode] ?? "\(keycode)"
+        return (modifiers.map(\.rawValue).sorted() + [key]).joined(separator: "+")
     }
 
     // MARK: - Mappings

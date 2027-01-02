@@ -13,59 +13,17 @@ import AppKit
 import Combine
 import SwiftUI
 
-// MARK: - Snapshot model
-
-/// One immutable node in the rendered tree. Ids come from the underlying live objects
-/// (group / split / surface / tab), so a rebuild diffs cleanly and keeps the outline's
-/// expansion state across updates.
-struct LayoutTreeNode: Identifiable {
-    enum Icon {
-        case symbol(String)
-        /// `AppGlyph`, which is a drawing of its own rather than an SF Symbol.
-        case app
-    }
-
-    let id: String
-    let label: String
-    let icon: Icon
-    let detail: String?
-    /// Optional SF Symbol shown right after the label (e.g. a group's hidden-toolbar mark).
-    var badge: String? = nil
-    /// Whether to accent the row (the focused surface's tab).
-    let accented: Bool
-    let children: [LayoutTreeNode]
-    /// Row action, when the row is clickable: a window activates itself; a group and a
-    /// tab bring their window front and focus that pane (a tab also selects itself,
-    /// revealing it through any nested parents). nil for non-interactive rows (split,
-    /// surface leaf).
-    var activate: (() -> Void)? = nil
-    /// Builds the row's context menu on right/control-click (window, split, group, and tab rows
-    /// reuse the same menus the app shows in place); nil for non-eligible rows.
-    var menu: (() -> NSMenu?)? = nil
-
-    /// nil for leaves, so `List`/`OutlineGroup` draws no disclosure triangle.
-    var childrenOrNil: [LayoutTreeNode]? { children.isEmpty ? nil : children }
-}
+// MARK: - Model
 
 /// Observable snapshot driving `LayoutTreeView`. Subscribes to `SessionManager.didChange`
 /// and rebuilds (debounced, so bursts coalesce and reads land after the mutation).
 @MainActor
 final class LayoutTreeModel: ObservableObject {
-    @Published private(set) var roots: [LayoutTreeNode] = []
+    @Published private(set) var roots: [OutlineNode] = []
     /// Ids of rows the user has collapsed. Everything is expanded by default (an empty
     /// set), and a collapse survives the live rebuilds since ids are stable.
     @Published var collapsed: Set<String> = []
     private var cancellable: AnyCancellable?
-
-    /// Two-way expansion state for a row, defaulting to expanded.
-    func expansion(_ id: String) -> Binding<Bool> {
-        Binding(
-            get: { [weak self] in !(self?.collapsed.contains(id) ?? false) },
-            set: { [weak self] expanded in
-                if expanded { self?.collapsed.remove(id) } else { self?.collapsed.insert(id) }
-            }
-        )
-    }
 
     init() {
         cancellable = SessionManager.shared.didChange
@@ -88,11 +46,10 @@ final class LayoutTreeModel: ObservableObject {
         let focusedTabID = focusController?.activeGroup.selectedTabID
 
         roots = controllers.map { controller in
-            LayoutTreeNode(
+            OutlineNode(
                 id: ObjectIdentifier(controller).debugDescription,
                 label: controller.window?.title ?? "Window",
                 icon: .symbol("macwindow"),
-                detail: nil,
                 accented: controller === focusController,
                 children: [Self.node(controller.rootPane, in: controller, focusedTabID: focusedTabID)],
                 activate: { [weak controller] in
@@ -107,26 +64,15 @@ final class LayoutTreeModel: ObservableObject {
     // MARK: Tree walk
 
     private static func node(_ pane: PaneNode, in controller: WindowController,
-                             focusedTabID: UUID?) -> LayoutTreeNode {
+                             focusedTabID: UUID?) -> OutlineNode {
         switch pane {
         case .surface(let surface):
-            return LayoutTreeNode(
-                id: surface.id.uuidString,
-                label: appName(surface.app),
-                icon: icon(surface.app),
-                detail: surface.browserURL?.absoluteString,
-                accented: false,
-                children: []
-            )
+            return OutlineNode(id: surface.id.uuidString, label: appName(surface.app), icon: icon(surface.app),
+                               detail: surface.browserURL?.absoluteString)
 
         case .split(let split):
-            let vertical = split.orientation == .vertical
-            return LayoutTreeNode(
-                id: split.id.uuidString,
-                label: "Split · \(vertical ? "Vertical" : "Horizontal")",
-                icon: .symbol(vertical ? "rectangle.split.1x2" : "rectangle.split.2x1"),
-                detail: "\(split.children.count) panes",
-                accented: false,
+            return .split(
+                id: split.id.uuidString, orientation: split.orientation,
                 children: split.children.map { node($0, in: controller, focusedTabID: focusedTabID) },
                 menu: { [weak controller, weak split] in
                     guard let controller, let split else { return nil }
@@ -135,14 +81,8 @@ final class LayoutTreeModel: ObservableObject {
             )
 
         case .group(let group):
-            let count = group.tabs.count
-            return LayoutTreeNode(
-                id: group.id.uuidString,
-                label: "Group",
-                icon: .symbol("rectangle.stack"),
-                detail: "\(count) tab\(count == 1 ? "" : "s")",
-                badge: group.toolbarHidden ? "eye.slash" : nil,
-                accented: false,
+            return .group(
+                id: group.id.uuidString, isToolbarHidden: group.toolbarHidden,
                 children: group.tabs.map { tabNode($0, in: group, controller: controller, focusedTabID: focusedTabID) },
                 // Clicking a group activates that pane (like clicking its tab bar), keeping
                 // its current tab selected.
@@ -159,23 +99,12 @@ final class LayoutTreeModel: ObservableObject {
     }
 
     private static func tabNode(_ tab: Tab, in group: TabGroup, controller: WindowController,
-                                focusedTabID: UUID?) -> LayoutTreeNode {
-        // A tab is always denoted by the pill icon, regardless of whether it holds a
-        // single surface or a nested split/group; a subdivided tab shows that layout
-        // beneath it as children. The single focused surface's tab is accented.
+                                focusedTabID: UUID?) -> OutlineNode {
+        // The single focused surface's tab is accented.
         let focused = tab.id == focusedTabID
-        let children: [LayoutTreeNode]
-        switch tab.pane {
-        case .surface: children = []
-        case .split, .group: children = [node(tab.pane, in: controller, focusedTabID: focusedTabID)]
-        }
-        return LayoutTreeNode(
-            id: tab.id.uuidString,
-            label: tab.title,
-            icon: .symbol("capsule"),
-            detail: focused ? "focused" : nil,
-            accented: focused,
-            children: children,
+        return .tab(
+            id: tab.id.uuidString, label: tab.title, detail: focused ? "focused" : nil, accented: focused,
+            children: tab.surface == nil ? [node(tab.pane, in: controller, focusedTabID: focusedTabID)] : [],
             activate: { [weak controller, weak group] in
                 guard let controller, let group else { return }
                 focus(group, selectTab: tab.id, in: controller)
@@ -194,7 +123,7 @@ final class LayoutTreeModel: ObservableObject {
         controller.revealGroup(group, selectTab: selectTab)
     }
 
-    private static func icon(_ app: TabApp) -> LayoutTreeNode.Icon {
+    private static func icon(_ app: TabApp) -> OutlineNode.Icon {
         switch app {
         case .new: return .symbol("plus.square")
         case .browser: return .symbol("globe")
@@ -220,7 +149,9 @@ final class LayoutTreeModel: ObservableObject {
 struct LayoutTreeView: View {
     @ObservedObject var model: LayoutTreeModel
 
-    private var bg: Color { AppSettings.shared.globalTheme.bg }
+    // Deepscape theme colors (not the OS system colors), so the window matches the preferred
+    // light/dark style from settings like every other Deepscape window.
+    private var theme: ThemeContext { AppSettings.shared.globalTheme }
 
     var body: some View {
         Group {
@@ -228,93 +159,14 @@ struct LayoutTreeView: View {
                 ContentUnavailableView("No Windows", systemImage: "macwindow",
                                        description: Text("Open a window to see its layout."))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(bg)
             } else {
-                List {
-                    // Explicit DisclosureGroups (rather than List's `children:`) so the tree
-                    // starts fully expanded; `model.collapsed` tracks the user's collapses.
-                    ForEach(model.roots) { node in
-                        LayoutTreeRow(node: node, model: model)
-                    }
-                }
-                .listStyle(.sidebar)
-                .scrollContentBackground(.hidden)
-                .background(bg)
+                OutlineTree(nodes: model.roots, collapsed: $model.collapsed,
+                            colors: .init(text: theme.fg, secondary: theme.fg.opacity(0.5),
+                                          accent: theme.color("colors.selectionBg")))
             }
         }
+        .background(theme.bg)
         .frame(minWidth: 260, minHeight: 200)
-    }
-}
-
-/// One row and (recursively) its subtree. A node with children is a `DisclosureGroup`
-/// bound to `model.expansion(id)`, so the whole tree is expanded by default.
-private struct LayoutTreeRow: View {
-    let node: LayoutTreeNode
-    @ObservedObject var model: LayoutTreeModel
-
-    // Deepscape theme colors (not the OS system colors), so the window matches the
-    // preferred light/dark style from settings like every other Deepscape window.
-    private var fg: Color { AppSettings.shared.globalTheme.fg }
-    private var secondary: Color { fg.opacity(0.5) }
-    private var accent: Color { AppSettings.shared.globalTheme.color("colors.selectionBg") }
-
-    var body: some View {
-        if let children = node.childrenOrNil {
-            DisclosureGroup(isExpanded: model.expansion(node.id)) {
-                ForEach(children) { LayoutTreeRow(node: $0, model: model) }
-            } label: {
-                label
-            }
-        } else {
-            label
-        }
-    }
-
-    @ViewBuilder private var label: some View {
-        if let activate = node.activate {
-            // Clickable rows (window / group / tab) focus their target.
-            Button(action: activate) { rowContent }
-                .buttonStyle(.plain)
-                .pointingHandOnHover()
-        } else {
-            rowContent
-        }
-    }
-
-    @ViewBuilder private var icon: some View {
-        switch node.icon {
-        case .symbol(let name): Image(systemName: name)
-        case .app: AppGlyph(size: 13)
-        }
-    }
-
-    private var rowContent: some View {
-        HStack(spacing: 6) {
-            icon
-                .foregroundStyle(node.accented ? accent : secondary)
-                .frame(width: 18)
-            Text(node.label)
-                .foregroundStyle(node.accented ? accent : fg)
-                .lineLimit(1)
-            if let badge = node.badge {
-                Image(systemName: badge)
-                    .font(.caption)
-                    .foregroundStyle(secondary)
-            }
-            Spacer(minLength: 4)
-            if let detail = node.detail {
-                Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-        }
-        .contentShape(Rectangle())
-        // Right/control-click shows the row's own context menu (window / split / group / tab),
-        // reusing the app's in-place menus. The catcher passes left-clicks and hover
-        // through so the row's activation button still works.
-        .overlay { if let menu = node.menu { RightClickCatcher(menu: menu) } }
     }
 }
 

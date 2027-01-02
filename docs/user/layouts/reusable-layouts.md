@@ -14,8 +14,12 @@ browser at `http://localhost:4001`.
 
 1. Right-click the tab and choose **Layout → Save as Reusable…**.
 2. Give the layout a name, such as *Website*.
-3. Check the **Project folder**. Deepscape suggests the folder that most of the tab is in.
-4. Click **Save**.
+3. Check the project root folder. Deepscape suggests the one that most of the tab is in; **Choose
+   folder…** picks another.
+4. Look over **Saved in the layout**: an outline of the splits, groups and tabs, and under each tab what it
+   starts with, such as its URL, directory and command. Change anything that should be different in the
+   layout; the open tab stays as it is. `<root>/` stands for the project folder.
+5. Click **Save**.
 
 ## Opening one
 
@@ -27,8 +31,8 @@ The New Tab becomes the layout, named after the folder. Commands set to auto-run
 
 ## What’s saved
 
-- **Paths** inside the project folder point to the same place in the new project. The dialog lists those
-  that stay the same everywhere, such as a file elsewhere on your Mac.
+- **Paths** inside the project folder point to the same place in the new project. A path to anywhere
+  else on your Mac stays the same in every project.
 - **Names** you gave to tabs are kept. Automatic ones come from the new content.
 - **Commands**, pinned addresses, the arrangement and the links between panes are kept.
 - **Terminals** start in the project folder, unless they have an initial folder of their own.
@@ -40,8 +44,8 @@ The New Tab becomes the layout, named after the folder. Commands set to auto-run
 If two projects ran their dev servers on port 4001, only one could start. So a layout can give each
 project [ports of its own](../terminal/README.md#ports-for-dev-servers).
 
-The dialog lists the ports in the tab’s addresses. Turn on **Replace 4001 with a free port in each
-project**, and the address and the command both follow:
+The dialog lists the ports in the tab’s addresses, each with the name that takes its place, such as
+`4001 → DS_PORT_BASE`. With its checkbox on, the address and the command both follow:
 
 ```
 npm run dev -- --port $DS_PORT_BASE

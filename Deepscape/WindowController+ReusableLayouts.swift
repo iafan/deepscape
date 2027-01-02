@@ -16,34 +16,25 @@ extension WindowController {
         var layout = ReusableLayout(tabLayout(of: tab, in: group)) {
             PluginManager.shared.pathKeys(appName: $0, projectDir: projectDir)
         }
-        let path: (String) -> String = {
-            ($0.trimmingCharacters(in: .whitespaces) as NSString).expandingTildeInPath
+        let properties: (String) -> [AppProperty] = {
+            PluginManager.shared.properties(appName: $0, projectDir: projectDir)
         }
         SheetPresenter.present(on: window) { dismiss in
             SaveReusableLayoutSheet(
                 name: tab.displayTitle,
-                folder: (layout.suggestedFolder.map { $0 as NSString })?.abbreviatingWithTildeInPath ?? "",
-                form: { name, folder in
-                    .init(ports: layout.ports.map {
-                              .init(number: $0.number, variable: layout.variable(for: $0.number),
-                                    isPassedOn: layout.isPassedOn($0.number))
-                          },
-                          commands: layout.commands.map { .init(id: $0.id, title: $0.title, text: $0.text) },
-                          fixedPaths: layout.fixedPaths(folder: path(folder)),
+                form: { name in
+                    .init(folder: (layout.folder as NSString).abbreviatingWithTildeInPath,
+                          ports: layout.ports.map { .init(number: $0.number, name: layout.name(for: $0.number)) },
+                          nodes: layout.outline(properties: properties) { layout.apply($0, at: $1) },
                           replaces: name.asFileName.map(LayoutLibrary.exists) ?? false)
                 },
+                onChooseFolder: { layout.setFolder($0) },
                 onSetOwn: { layout.setOwn($0, port: $1) },
-                onEditCommand: { id, text in
-                    guard let index = layout.commands.firstIndex(where: { $0.id == id }) else { return }
-                    layout.commands[index].text = text
-                },
-                onSave: { name, folder in
+                onEndEditing: { layout.refreshPorts() },
+                onSave: { name in
                     guard let fileName = name.asFileName else { return "A name can’t start with a period." }
-                    guard (path(folder) as NSString).isAbsolutePath else {
-                        return "The project folder has to be a full path, or one starting with ~."
-                    }
                     do {
-                        try LayoutLibrary.save(layout.layout(folder: path(folder)), as: fileName)
+                        try LayoutLibrary.save(layout.layout, as: fileName)
                         sessionLog("WindowController: saved reusable layout \(fileName)")
                         return nil
                     } catch {
