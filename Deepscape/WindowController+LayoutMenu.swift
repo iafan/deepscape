@@ -27,7 +27,7 @@ extension WindowController {
 
     private func layoutItem(_ commands: [(title: String, action: Selector)], representedObject: Any?) -> NSMenuItem {
         let item = NSMenuItem(title: "Layout", action: nil, keyEquivalent: "")
-        item.image = NSImage(systemSymbolName: "rectangle.3.group", accessibilityDescription: nil)
+        item.image = LayoutGlyph.menuImage()
         let sub = NSMenu()
         for (title, action) in commands {
             let subItem = NSMenuItem(title: title, action: action, keyEquivalent: "")

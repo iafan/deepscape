@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The blank tab's selector: Browser, Terminal, or an app or reusable layout found by name. It only
+/// The blank tab's selector: Browser, Terminal, or a reusable layout or app found by name. It only
 /// draws and takes clicks: its host (`NewTabHostView`) holds the tab's keyboard focus and handles its
-/// `b` / `t` / `a` / `l` keys, except while the search is open, when its field has the focus.
+/// `b` / `t` / `l` / `a` keys, except while the search is open, when its field has the focus.
 /// It fills the space it's offered and sizes itself to it (`TabTypeSelectorMetrics`).
 struct TabTypeSelector: View {
     var bgColor: Color
@@ -57,29 +57,20 @@ struct TabTypeSelector: View {
 
     private func kindButtons(_ metrics: TabTypeSelectorMetrics) -> some View {
         let iconSize = metrics.scale.iconSize
-        return HStack(spacing: metrics.buttonGap) {
+        return LazyVGrid(columns: Array(repeating: GridItem(.fixed(metrics.buttonWidth), spacing: metrics.buttonGap),
+                                        count: metrics.columns),
+                         spacing: metrics.scale.rowGap) {
             button(label: "Browser", shortcut: "B", metrics: metrics, action: onBrowser) {
-                let globeSize = iconSize * 0.8
-                ZStack {
-                    Image(systemName: "rectangle")
-                        .font(.system(size: iconSize, weight: .light))
-                    Image(systemName: "globe")
-                        .font(.system(size: globeSize, weight: .light))
-                        .offset(y: globeSize * 0.3)
-                        .frame(width: globeSize, height: globeSize)
-                        .clipped()
-                }
+                BrowserGlyph(size: iconSize, weight: .light)
             }
             button(label: "Terminal", shortcut: "T", metrics: metrics, action: onTerminal) {
-                Image(systemName: "terminal")
-                    .font(.system(size: iconSize, weight: .light))
+                TerminalGlyph(size: iconSize, weight: .light)
+            }
+            button(label: "Layout", shortcut: "L", metrics: metrics, action: { search.open(.layout) }) {
+                LayoutGlyph(size: iconSize, weight: .light)
             }
             button(label: "App", shortcut: "A", metrics: metrics, action: { search.open(.app) }) {
                 AppGlyph(size: iconSize, weight: .light)
-            }
-            button(label: "Layout", shortcut: "L", metrics: metrics, action: { search.open(.layout) }) {
-                Image(systemName: "rectangle.3.group")
-                    .font(.system(size: iconSize * 0.85, weight: .light))
             }
         }
     }

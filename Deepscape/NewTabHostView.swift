@@ -2,10 +2,10 @@
 //  NewTabHostView.swift
 //  Deepscape
 //
-//  A blank (`.new`) tab's registered surface view: its Browser / Terminal / App / Layout selector
+//  A blank (`.new`) tab's registered surface view: its Browser / Terminal / Layout / App selector
 //  (`TabTypeSelector`) as the card, with no content. Hosting the selector here, like a launch
 //  card (see `SurfaceHostView`), makes the blank tab a keyboard-focus stop — Tab reaches it and
-//  its pane follows — and its keys (`b`, `t`, `a`, `l`, ⌘O, ⌘V) are handled by the view holding
+//  its pane follows — and its keys (`b`, `t`, `l`, `a`, ⌘O, ⌘V) are handled by the view holding
 //  that focus.
 //
 

@@ -112,7 +112,7 @@ Use these terms consistently:
 | **command mode** | The state after pressing the leader key |
 | **pinned tab** | A browser tab with a starting URL, or a terminal tab with a command |
 | **project** | The folder a window belongs to when opened from `.deepscape/` with `ds open` |
-| **tab type selector** | A blank tab offering Browser (B) / Terminal (T) / App (A) / Layout (L) |
+| **tab type selector** | A blank tab offering Browser (B) / Terminal (T) / Layout (L) / App (A) |
 
 ### The leader key symbol
 

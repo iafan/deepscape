@@ -25,7 +25,7 @@ struct TabTypeSelectorPreview: View {
             Slider(value: $height, in: 40...400) { Text("Height \(Int(height))").monospacedDigit() }
             HStack(spacing: 16) {
                 Toggle("Privacy window", isOn: $privacyMode)
-                Text(verbatim: "\(metrics.scale), gap \(Int(metrics.buttonGap)), button \(Int(metrics.buttonWidth))")
+                Text(verbatim: "\(metrics.scale), \(metrics.columns) across, gap \(Int(metrics.buttonGap)), button \(Int(metrics.buttonWidth))")
                     .foregroundStyle(.secondary)
             }
             TabTypeSelector(

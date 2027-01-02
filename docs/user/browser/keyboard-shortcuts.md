@@ -36,8 +36,9 @@ navigation and resizing](../layouts/keyboard-navigation.md).
 A pinned tab waiting to open, or a suspended tab, shows a card in place of the page. **Enter**
 (with the pane focused) opens it.
 
-On a tab type selector, **B** makes a browser, **T** a terminal, **A** searches your installed apps,
-**L** searches your [reusable layouts](../layouts/reusable-layouts.md), **⌘O** loads a layout file and **⌘V** opens what you copied: a web address, a file or its path, or a
-layout. Any other short text goes into the address field — press **Enter** to search for it.
+On a tab type selector, **B** makes a browser, **T** a terminal, **L** searches your [reusable
+layouts](../layouts/reusable-layouts.md), **A** searches your installed apps, **⌘O** loads
+a layout file and **⌘V** opens what you copied: a web address, a file or its path, or a layout. Any other
+short text goes into the address field — press **Enter** to search for it.
 
 Next: [Working in the Terminal Emulator](../terminal/README.md)

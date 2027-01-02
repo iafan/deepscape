@@ -66,6 +66,7 @@
 				AppProperty.swift,
 				AppPropertyFields.swift,
 				Assets.xcassets,
+				BrowserGlyph.swift,
 				BuildDescriptor.swift,
 				BuildInfo.swift,
 				CloseButton.swift,
@@ -77,6 +78,7 @@
 				FSEventWatcher.swift,
 				HintBadgesView.swift,
 				HintBadgeView.swift,
+				LayoutGlyph.swift,
 				MessageSheet.swift,
 				NewTabSearchField.swift,
 				NewTabSearchModel.swift,
@@ -99,6 +101,7 @@
 				TabTypeSelectorMetrics.swift,
 				TabUsageIndicator.swift,
 				TabWidthStabilizer.swift,
+				TerminalGlyph.swift,
 				TimeOfDayPicker.swift,
 				Tooltip.swift,
 				"Tooltip+PaneHost.swift",
@@ -106,6 +109,7 @@
 				URLSuggestionsView.swift,
 				"View+PointingHand.swift",
 				"View+SingleLineInput.swift",
+				WindowOutline.swift,
 			);
 			target = 6BDE5C072F41000700B4C3D8 /* DeepscapePreview */;
 		};

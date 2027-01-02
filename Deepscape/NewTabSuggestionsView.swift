@@ -21,7 +21,7 @@ struct NewTabSuggestionsView: View {
     @ViewBuilder private var glyph: some View {
         switch kind {
         case .app: AppGlyph(size: 12)
-        case .layout: Image(systemName: "rectangle.3.group").font(.system(size: 11))
+        case .layout: LayoutGlyph(size: 12)
         }
     }
 
