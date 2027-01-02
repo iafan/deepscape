@@ -3,7 +3,7 @@
 //  Deepscape
 //
 //  Floats a dropdown under a text field, for the URL bar's history (`URLBarView`) and the tab
-//  type selector's app search (`AppSearchField`).
+//  type selector's search (`NewTabSearchField`).
 //
 
 import AppKit

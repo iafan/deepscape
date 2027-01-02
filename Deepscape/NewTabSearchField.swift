@@ -1,18 +1,19 @@
 //
-//  AppSearchField.swift
+//  NewTabSearchField.swift
 //  Deepscape
 //
-//  The tab type selector's app search: a field that takes focus as it appears, with the matching
-//  apps in a dropdown under it. Editing state lives in the `AppSearchModel` it's handed.
+//  The tab type selector's search for an app or a reusable layout: a field that takes focus as it
+//  appears, with the matching names in a dropdown under it. Editing state lives in the
+//  `NewTabSearchModel` it's handed.
 //
 
 import SwiftUI
 
-struct AppSearchField: View {
-    @ObservedObject var model: AppSearchModel
+struct NewTabSearchField: View {
+    @ObservedObject var model: NewTabSearchModel
     var fg: Color
     var bg: Color
-    var onOpenApp: (String) -> Void
+    var onPick: (NewTabSearchModel.Kind, String) -> Void
     /// Esc: close the search and hand keyboard focus back to the selector.
     var onCancel: () -> Void
 
@@ -23,7 +24,7 @@ struct AppSearchField: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        TextField("Search apps", text: $model.query)
+        TextField(model.kind == .app ? "Search apps" : "Search layouts", text: $model.query)
             .textFieldStyle(.plain)
             .singleLineInput($model.query)
             .font(.system(size: 13, weight: .light))
@@ -35,14 +36,15 @@ struct AppSearchField: View {
             .background(FocusGrabber(isFocused: $isFocused))
             .background(
                 SuggestionsAnchor(isVisible: isFocused && model.isOpen, fadeIn: Self.fadeIn) {
-                    AppSuggestionsView(
-                        apps: model.matches,
-                        emptyText: model.hasApps ? "No matching apps" : "No apps installed",
+                    NewTabSuggestionsView(
+                        kind: model.kind,
+                        names: model.matches,
+                        emptyText: emptyText,
                         selectedIndex: model.selectedIndex,
                         fg: fg,
                         bg: bg,
                         onHover: { model.hover($0) },
-                        onSelect: onOpenApp
+                        onSelect: { onPick(model.kind, $0) }
                     )
                 }
             )
@@ -65,7 +67,14 @@ struct AppSearchField: View {
                 return .handled
             }
             .onSubmit {
-                if let app = model.selectedApp { onOpenApp(app) }
+                if let name = model.selectedName { onPick(model.kind, name) }
             }
+    }
+
+    private var emptyText: String {
+        switch model.kind {
+        case .app: model.hasNames ? "No matching apps" : "No apps installed"
+        case .layout: model.hasNames ? "No matching layouts" : "No saved layouts"
+        }
     }
 }

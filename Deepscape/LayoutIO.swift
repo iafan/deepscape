@@ -60,14 +60,30 @@ extension WindowController {
     func exportTabLayout(id tabID: UUID, in group: TabGroup) {
         guard let tab = group.tabs.first(where: { $0.id == tabID }) else { return }
         guard let data = tabLayout(of: tab, in: group).layoutJSON() else { return }
-        presentSavePanel(data: data, suggestedName: sanitizedFileName(tab.title, fallback: "tab-layout"))
+        presentSavePanel(data: data, suggestedName: tab.title.asFileName ?? "tab-layout")
     }
 
     /// Open any JSON layout file as a tab of `group` (see `openTab(with:in:)`). Accepts a bare
-    /// tab/pane layout or a full window layout (whose scene becomes the tab's content).
+    /// tab/pane layout or a full window layout (whose scene becomes the tab's content). A reusable
+    /// layout asks for its project first.
     func importTabLayout(in group: TabGroup) {
-        presentOpenPanel { [weak self] layout in
-            self?.openTab(with: layout.asTabContent, in: group)
+        presentOpenPanel { [weak self] url in
+            guard let self else { return }
+            if LayoutLibrary.contains(url) { return openReusableLayout(at: url, in: group) }
+            openTab(from: url, in: group) {
+                try LayoutFile.decode(from: Data(contentsOf: url), baseDir: url.deletingLastPathComponent().path)
+                    .asTabContent
+            }
+        }
+    }
+
+    /// Open what `read` makes of the layout file at `url` as a tab of `group`, or tell the user why it
+    /// can't be opened.
+    func openTab(from url: URL, in group: TabGroup, _ read: () throws -> PaneConfig) {
+        do {
+            openTab(with: try read(), in: group)
+        } catch {
+            LayoutErrorDialog.show(error, file: url.path, on: window)
         }
     }
 
@@ -334,15 +350,6 @@ extension WindowController {
         }
     }
 
-    /// Strip path separators from a tab title so it's usable as a suggested file name.
-    private func sanitizedFileName(_ title: String, fallback: String) -> String {
-        let cleaned = title
-            .components(separatedBy: CharacterSet(charactersIn: "/\\:"))
-            .joined(separator: "-")
-            .trimmingCharacters(in: .whitespaces)
-        return cleaned.isEmpty ? fallback : cleaned
-    }
-
     private func presentSavePanel(data: Data, suggestedName: String) {
         guard let window else { return }
         let panel = NSSavePanel()
@@ -360,20 +367,13 @@ extension WindowController {
         }
     }
 
-    /// Asks for a layout file and hands it over, or tells the user why it can't be opened.
-    private func presentOpenPanel(completion: @escaping (LayoutFile) -> Void) {
+    private func presentOpenPanel(completion: @escaping (URL) -> Void) {
         guard let window else { return }
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = false
         panel.beginSheetModal(for: window) { response in
-            guard response == .OK, let url = panel.url else { return }
-            do {
-                let data = try Data(contentsOf: url)
-                completion(try LayoutFile.decode(from: data, baseDir: url.deletingLastPathComponent().path))
-            } catch {
-                LayoutErrorDialog.show(error, file: url.path, on: window)
-            }
+            if response == .OK, let url = panel.url { completion(url) }
         }
     }
 }

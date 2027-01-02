@@ -4,7 +4,7 @@
 //
 //  The look and mouse handling of a dropdown under a text field: a bordered menu of rows with
 //  one highlighted. What a row shows is up to its user — `URLSuggestionsView` and
-//  `AppSuggestionsView`. Purely presentational; `SuggestionsAnchor` floats it under the field.
+//  `NewTabSuggestionsView`. Purely presentational; `SuggestionsAnchor` floats it under the field.
 //
 
 import SwiftUI

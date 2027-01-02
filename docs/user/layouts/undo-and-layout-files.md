@@ -69,6 +69,9 @@ in place of the New Tab. **⌘V** also opens a copied web address or file.
 A window’s layout can also be opened as a tab: its content becomes that tab’s content. If the window has
 a single tab, that tab is what opens. The window’s size and position are kept only with **Import…**.
 
+To reuse a tab’s layout in another project, save it as a [reusable layout](reusable-layouts.md) instead: an
+exported one keeps pointing at the original folders.
+
 Saved layouts use the same format as Deepscape’s session file and project configurations, described
 in [Session / layout config file format](../technical/config-file-format.md).
 
@@ -77,4 +80,4 @@ in [Session / layout config file format](../technical/config-file-format.md).
 **Layout → Show Tree** opens an outline of every window and the groups, splits and tabs inside it,
 with each group’s selected tab highlighted. It updates as you change the layout.
 
-Next: [Customizing the Look](../look/README.md)
+Next: [Reusable Layouts](reusable-layouts.md)

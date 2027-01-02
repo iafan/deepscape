@@ -344,6 +344,8 @@ extension WindowController {
                 // Deferred past the search field's key or click handling that made the pick.
                 DispatchQueue.main.async { [weak self] in self?.editTab(id: tabID, in: group) }
             }
+        case .layout(let name):
+            openReusableLayout(at: LayoutLibrary.file(named: name), in: group)
         case .loadLayout:
             importTabLayout(in: group)
         case .paste:

@@ -264,7 +264,18 @@ struct WindowConfig: Codable {
         guard url.scheme == nil else { return url }
         let rawPath = url.relativeString.removingPercentEncoding
             ?? url.relativeString
-        return URL(fileURLWithPath: resolvePath(rawPath, configDir: configDir))
+        let whole = resolvePath(rawPath, configDir: configDir)
+        // "page.html?theme=dark" is a page and its query, unless a file really has that name.
+        guard url.query != nil || url.fragment != nil, !FileManager.default.fileExists(atPath: whole) else {
+            return URL(fileURLWithPath: whole)
+        }
+        var components = URLComponents()
+        components.scheme = "file"
+        components.host = ""
+        components.path = resolvePath(url.path, configDir: configDir)
+        components.percentEncodedQuery = url.query(percentEncoded: true)
+        components.percentEncodedFragment = url.fragment(percentEncoded: true)
+        return components.url ?? URL(fileURLWithPath: whole)
     }
 
     /// Settles a window loaded from the config file at `configPath`: fills the title (the file

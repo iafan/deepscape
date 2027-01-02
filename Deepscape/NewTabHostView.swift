@@ -2,10 +2,10 @@
 //  NewTabHostView.swift
 //  Deepscape
 //
-//  A blank (`.new`) tab's registered surface view: its Browser / Terminal / App selector
-//  (`TabTypeSelector`) as the card, with no content. Hosting the selector here, like a launch card
-//  (see `SurfaceHostView`), makes the blank tab a keyboard-focus stop — Tab reaches it and
-//  its pane follows — and its keys (`b`, `t`, `a`, ⌘O, ⌘V) are handled by the view holding
+//  A blank (`.new`) tab's registered surface view: its Browser / Terminal / App / Layout selector
+//  (`TabTypeSelector`) as the card, with no content. Hosting the selector here, like a launch
+//  card (see `SurfaceHostView`), makes the blank tab a keyboard-focus stop — Tab reaches it and
+//  its pane follows — and its keys (`b`, `t`, `a`, `l`, ⌘O, ⌘V) are handled by the view holding
 //  that focus.
 //
 
@@ -18,6 +18,8 @@ enum NewTabChoice {
     case terminal
     /// An installed plugin app, by name.
     case app(String)
+    /// A reusable layout (`LayoutLibrary`), by name.
+    case layout(String)
     /// Load a saved layout file into the tab (⌘O).
     case loadLayout
     /// Open what's on the clipboard in the tab: a URL, a file, a layout or text to search for (⌘V).
@@ -25,18 +27,18 @@ enum NewTabChoice {
 }
 
 final class NewTabHostView: SurfaceHostView {
-    private var appSearch: AppSearchModel?
+    private var search: NewTabSearchModel?
 
-    /// Show the selector. `privacyMode` marks a privacy window's selector; `installedApps` lists
-    /// what its app search finds; `onChoose` carries out a pick — a click on a kind or its key,
-    /// or an app picked in the search.
-    func showTabTypeSelector(privacyMode: Bool, installedApps: @escaping () -> [String],
+    /// Show the selector. `privacyMode` marks a privacy window's selector; `names` lists what
+    /// its search finds; `onChoose` carries out a pick — a click on a kind or its key,
+    /// or a name picked in the search.
+    func showTabTypeSelector(privacyMode: Bool, names: @escaping (NewTabSearchModel.Kind) -> [String],
                              onChoose: @escaping (NewTabChoice) -> Void) {
-        let search = AppSearchModel(loadApps: installedApps)
-        appSearch = search
+        let search = NewTabSearchModel(load: names)
+        self.search = search
         let onKey: (NSEvent) -> Bool = { event in
-            if Self.opensAppSearch(event) {
-                search.open()
+            if let kind = Self.searchKind(for: event) {
+                search.open(kind)
                 return true
             }
             guard let choice = Self.choice(for: event) else { return false }
@@ -45,30 +47,36 @@ final class NewTabHostView: SurfaceHostView {
         }
         showCard(onActivate: nil, onKey: onKey) { [weak self] theme, _ in
             AnyView(TabTypeSelector(bgColor: theme.bg, fgColor: theme.fg, privacyMode: privacyMode,
-                                    appSearch: search,
+                                    search: search,
                                     onBrowser: { onChoose(.browser) },
                                     onTerminal: { onChoose(.terminal) },
-                                    onOpenApp: { onChoose(.app($0)) },
-                                    onCancelSearch: { self?.cancelAppSearch() }))
+                                    onPick: { kind, name in
+                                        onChoose(kind == .app ? .app(name) : .layout(name))
+                                    },
+                                    onCancelSearch: { self?.cancelSearch() }))
         }
     }
 
-    /// Close the app search and take keyboard focus back from its field, so the selector's keys
+    /// Close the search and take keyboard focus back from its field, so the selector's keys
     /// work again. Focus moves a turn later, once the field's own key handling has returned.
-    private func cancelAppSearch() {
-        appSearch?.close()
+    private func cancelSearch() {
+        search?.close()
         DispatchQueue.main.async { [weak self] in self?.focusContent() }
     }
 
     // A tab switched away while searching comes back with its buttons.
     override func viewWillMove(toWindow newWindow: NSWindow?) {
         super.viewWillMove(toWindow: newWindow)
-        if newWindow == nil { appSearch?.close() }
+        if newWindow == nil { search?.close() }
     }
 
-    private static func opensAppSearch(_ event: NSEvent) -> Bool {
-        event.modifierFlags.isDisjoint(with: [.command, .control, .option])
-            && event.charactersIgnoringModifiers?.lowercased() == "a"
+    private static func searchKind(for event: NSEvent) -> NewTabSearchModel.Kind? {
+        guard event.modifierFlags.isDisjoint(with: [.command, .control, .option]) else { return nil }
+        switch event.charactersIgnoringModifiers?.lowercased() {
+        case "a": return .app
+        case "l": return .layout
+        default: return nil
+        }
     }
 
     /// The selector's keys: `b` / `t` pick a kind, ⌘O loads a layout, ⌘V opens what's on

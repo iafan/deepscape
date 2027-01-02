@@ -260,7 +260,7 @@ class PluginManager {
         }
     }
 
-    /// The names of the installed apps that can run, for the tab type selector's app search.
+    /// The names of the installed apps that can run, for the tab type selector's search.
     func installedApps(projectDir: String?) -> [String] {
         registrations(projectDir: projectDir).map(\.name)
     }

@@ -25,6 +25,7 @@ keep your setup in a dotfiles repository, or look into a problem.
 | `~/.deepscape/keyboard.json` | Your leader keymap, if you’ve replaced the built-in one |
 | `~/.deepscape/adblock-rules/` | Filter lists for ad blocking |
 | `~/.deepscape/apps/` | Installed plugin apps |
+| `~/.deepscape/layouts/` | Your reusable layouts (see [Reusable layouts](../layouts/reusable-layouts.md)) |
 | `~/.deepscape/live-wallpapers/` | Live wallpaper packs |
 | `<project>/.deepscape/*.json` | A project’s workspace configs, opened with `ds open` |
 | `<project>/.deepscape/apps/` | Plugin apps for that project only |

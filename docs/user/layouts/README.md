@@ -35,6 +35,7 @@ two terminal tabs. Each group switches tabs on its own.
 - [Changing the layout](changing-layout.md) — splitting, wrapping, moving and detaching.
 - [Undo, export and copy](undo-and-layout-files.md) — taking back layout changes, and saving or
   sharing a layout as a file.
+- [Reusable layouts](reusable-layouts.md) — making the same tab for another project.
 
 ## Where the layout commands are
 

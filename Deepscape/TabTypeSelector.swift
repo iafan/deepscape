@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The blank tab's selector: Browser, Terminal, or an app found by name. It only draws and takes
-/// clicks: its host (`NewTabHostView`) holds the tab's keyboard focus and handles its `b` / `t`
-/// / `a` keys, except while the app search is open, when the search's field has the focus.
+/// The blank tab's selector: Browser, Terminal, or an app or reusable layout found by name. It only
+/// draws and takes clicks: its host (`NewTabHostView`) holds the tab's keyboard focus and handles its
+/// `b` / `t` / `a` / `l` keys, except while the search is open, when its field has the focus.
 /// It fills the space it's offered and sizes itself to it (`TabTypeSelectorMetrics`).
 struct TabTypeSelector: View {
     var bgColor: Color
@@ -10,10 +10,10 @@ struct TabTypeSelector: View {
     /// Whether the window this selector belongs to is a privacy (incognito) window. Shows a
     /// marker above the selection buttons; tabs created here share the privacy session.
     var privacyMode: Bool = false
-    @ObservedObject var appSearch: AppSearchModel
+    @ObservedObject var search: NewTabSearchModel
     var onBrowser: () -> Void
     var onTerminal: () -> Void
-    var onOpenApp: (String) -> Void
+    var onPick: (NewTabSearchModel.Kind, String) -> Void
     var onCancelSearch: () -> Void
 
     var body: some View {
@@ -31,19 +31,19 @@ struct TabTypeSelector: View {
         }
     }
 
-    /// The buttons, or the app search in their place: they fade out as its field fades in,
+    /// The buttons, or the search in their place: they fade out as its field fades in,
     /// and fade back in when it closes.
     private func selector(_ metrics: TabTypeSelectorMetrics) -> some View {
         ZStack {
             // Hidden rather than removed, so the selector keeps its size and the privacy badge
             // above stays put.
             kindButtons(metrics)
-                .opacity(appSearch.isOpen ? 0 : 1)
-                .allowsHitTesting(!appSearch.isOpen)
-                .accessibilityHidden(appSearch.isOpen)
-            if appSearch.isOpen {
-                AppSearchField(model: appSearch, fg: fgColor, bg: bgColor,
-                               onOpenApp: onOpenApp, onCancel: onCancelSearch)
+                .opacity(search.isOpen ? 0 : 1)
+                .allowsHitTesting(!search.isOpen)
+                .accessibilityHidden(search.isOpen)
+            if search.isOpen {
+                NewTabSearchField(model: search, fg: fgColor, bg: bgColor,
+                                  onPick: onPick, onCancel: onCancelSearch)
                     .frame(width: metrics.searchWidth)
                     // Above the buttons' center, leaving room for the dropdown below.
                     .offset(y: -metrics.searchRise)
@@ -52,7 +52,7 @@ struct TabTypeSelector: View {
                     .transition(.asymmetric(insertion: .opacity, removal: .identity))
             }
         }
-        .animation(.easeOut(duration: AppSearchField.fadeIn), value: appSearch.isOpen)
+        .animation(.easeOut(duration: NewTabSearchField.fadeIn), value: search.isOpen)
     }
 
     private func kindButtons(_ metrics: TabTypeSelectorMetrics) -> some View {
@@ -74,8 +74,12 @@ struct TabTypeSelector: View {
                 Image(systemName: "terminal")
                     .font(.system(size: iconSize, weight: .light))
             }
-            button(label: "App", shortcut: "A", metrics: metrics, action: { appSearch.open() }) {
+            button(label: "App", shortcut: "A", metrics: metrics, action: { search.open(.app) }) {
                 AppGlyph(size: iconSize, weight: .light)
+            }
+            button(label: "Layout", shortcut: "L", metrics: metrics, action: { search.open(.layout) }) {
+                Image(systemName: "rectangle.3.group")
+                    .font(.system(size: iconSize * 0.85, weight: .light))
             }
         }
     }
@@ -130,29 +134,29 @@ struct TabTypeSelector: View {
 }
 
 #Preview("Regular window") {
-    let search = AppSearchModel { ["calendar", "file-browser", "live-wallpapers", "notes"] }
+    let search = NewTabSearchModel { $0 == .app ? ["calendar", "file-browser", "notes"] : ["Website"] }
     TabTypeSelector(
         bgColor: Color(white: 0.1),
         fgColor: .white,
-        appSearch: search,
+        search: search,
         onBrowser: { print("Browser") },
         onTerminal: { print("Terminal") },
-        onOpenApp: { print($0) },
+        onPick: { print($0, $1) },
         onCancelSearch: { search.close() }
     )
     .preferredColorScheme(.dark)
 }
 
 #Preview("Privacy window") {
-    let search = AppSearchModel { ["calendar", "file-browser", "live-wallpapers", "notes"] }
+    let search = NewTabSearchModel { $0 == .app ? ["calendar", "file-browser", "notes"] : ["Website"] }
     TabTypeSelector(
         bgColor: Color(white: 0.1),
         fgColor: .white,
         privacyMode: true,
-        appSearch: search,
+        search: search,
         onBrowser: { print("Browser") },
         onTerminal: { print("Terminal") },
-        onOpenApp: { print($0) },
+        onPick: { print($0, $1) },
         onCancelSearch: { search.close() }
     )
     .preferredColorScheme(.dark)

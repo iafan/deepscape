@@ -29,10 +29,10 @@ struct TabTypeSelectorMetrics: Equatable {
     let buttonGap: CGFloat
     let privacyBadge: PrivacyBadge
     let searchWidth: CGFloat
-    /// How far above the buttons' center the app search sits.
+    /// How far above the buttons' center the search sits.
     let searchRise: CGFloat
 
-    fileprivate static let buttonCount: CGFloat = 3
+    fileprivate static let buttonCount: CGFloat = 4
 
     init(size: CGSize, privacyMode: Bool = false) {
         let scale = Self.scale(for: size, privacyMode: privacyMode)

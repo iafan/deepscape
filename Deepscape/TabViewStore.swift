@@ -646,11 +646,16 @@ class TabViewStore {
             reg.acceptFileDrops(on: host, surfaceID: surfaceID)
             let isPrivacy = SurfaceRegistry.shared.hostController(forSurface: surfaceID)?.isPrivacy ?? false
             // The window is looked up on each use, since the tab may move to another one.
-            let installedApps = {
-                let controller = SurfaceRegistry.shared.hostController(forSurface: surfaceID)
-                return PluginManager.shared.installedApps(projectDir: controller?.initialDir)
+            let names = { (kind: NewTabSearchModel.Kind) -> [String] in
+                switch kind {
+                case .app:
+                    let controller = SurfaceRegistry.shared.hostController(forSurface: surfaceID)
+                    return PluginManager.shared.installedApps(projectDir: controller?.initialDir)
+                case .layout:
+                    return LayoutLibrary.names()
+                }
             }
-            host.showTabTypeSelector(privacyMode: isPrivacy, installedApps: installedApps) { choice in
+            host.showTabTypeSelector(privacyMode: isPrivacy, names: names) { choice in
                 SurfaceRegistry.shared.hostController(forSurface: surfaceID)?
                     .chooseNewTab(choice, forSurface: surfaceID)
             }

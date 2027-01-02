@@ -14,7 +14,7 @@ final class TabTypeSelectorMetricsTests: XCTestCase {
     }
 
     func testRoomyPaneIsFullSize() {
-        let m = metrics(364, 400)
+        let m = metrics(496, 400)
         XCTAssertEqual(m.scale, .regular)
         XCTAssertEqual(m.buttonWidth, 100)
         XCTAssertEqual(m.buttonGap, 32)
@@ -23,16 +23,16 @@ final class TabTypeSelectorMetricsTests: XCTestCase {
     }
 
     func testGapsCloseBeforeButtonsNarrow() {
-        XCTAssertEqual(metrics(330, 400).buttonWidth, 100)
-        XCTAssertEqual(metrics(330, 400).buttonGap, 15)
-        XCTAssertEqual(metrics(280, 400).buttonGap, 8)
-        XCTAssertEqual(metrics(280, 400).buttonWidth, 88)
+        XCTAssertEqual(metrics(445, 400).buttonWidth, 100)
+        XCTAssertEqual(metrics(445, 400).buttonGap, 15)
+        XCTAssertEqual(metrics(376, 400).buttonGap, 8)
+        XCTAssertEqual(metrics(376, 400).buttonWidth, 88)
     }
 
     func testButtonsFitEveryWidth() {
-        for width in stride(from: CGFloat(108), through: 600, by: 1) {
+        for width in stride(from: CGFloat(144), through: 600, by: 1) {
             let m = metrics(width, 400)
-            XCTAssertLessThanOrEqual(3 * m.buttonWidth + 2 * m.buttonGap, width + 0.001, "at \(width)")
+            XCTAssertLessThanOrEqual(4 * m.buttonWidth + 3 * m.buttonGap, width + 0.001, "at \(width)")
             XCTAssertLessThan(m.searchWidth, width)
         }
     }

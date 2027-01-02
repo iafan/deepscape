@@ -13,7 +13,7 @@ struct TabTypeSelectorPreview: View {
     @State private var width: CGFloat = 300
     @State private var height: CGFloat = 300
     @State private var privacyMode = false
-    @StateObject private var search = AppSearchModel { ["calendar", "file-browser", "live-wallpapers", "notes"] }
+    @StateObject private var search = NewTabSearchModel { $0 == .app ? ["calendar", "file-browser", "notes"] : ["Website"] }
 
     private var metrics: TabTypeSelectorMetrics {
         TabTypeSelectorMetrics(size: CGSize(width: width, height: height), privacyMode: privacyMode)
@@ -32,10 +32,10 @@ struct TabTypeSelectorPreview: View {
                 bgColor: Color(white: 0.1),
                 fgColor: .white,
                 privacyMode: privacyMode,
-                appSearch: search,
+                search: search,
                 onBrowser: { print("Browser") },
                 onTerminal: { print("Terminal") },
-                onOpenApp: { print($0) },
+                onPick: { print($0, $1) },
                 onCancelSearch: { search.close() }
             )
             .frame(width: width, height: height)
