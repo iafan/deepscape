@@ -840,6 +840,7 @@ extension WindowController {
         duplicateItem.representedObject = info()
         duplicateItem.image = NSImage(systemSymbolName: "rectangle.on.rectangle", accessibilityDescription: nil)
         menu.addItem(duplicateItem)
+        menu.addItem(tabLayoutItem(info()))
 
         let closeItem = NSMenuItem(title: "Close Tab", action: #selector(paneContextClose(_:)), keyEquivalent: "")
         closeItem.target = self
@@ -1097,11 +1098,11 @@ extension WindowController {
 
     // MARK: - Handlers
 
-    private func group(from sender: NSMenuItem) -> TabGroup? {
+    func group(from sender: NSMenuItem) -> TabGroup? {
         (sender.representedObject as? [String: Any])?["group"] as? TabGroup
     }
 
-    private func tabID(from sender: NSMenuItem) -> UUID? {
+    func tabID(from sender: NSMenuItem) -> UUID? {
         (sender.representedObject as? [String: Any])?["tabID"] as? UUID
     }
 

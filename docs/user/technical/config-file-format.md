@@ -3,11 +3,11 @@
 One JSON format describes every layout in Deepscape:
 
 - **the session** Deepscape saves between launches (`~/.deepscape/session.json`),
-- **exported layouts** (**Layout → Session / Window / Current Tab → Export…**, or Copy),
+- **exported layouts** (**Layout → Export…** in the menu bar, or on a tab’s or window’s menu),
 - **project workspaces** — files in a project’s `.deepscape/` folder, opened with `ds open`.
 
 So a session or an exported window can be dropped into a project as its workspace, and a
-hand-written config can be imported from the Layout menu.
+hand-written config can be opened with **Layout → Import…**.
 
 ## Project workspaces
 

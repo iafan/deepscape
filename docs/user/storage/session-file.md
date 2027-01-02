@@ -34,7 +34,7 @@ alone.
 The session file uses the same format as exported layouts and project workspace configs: a
 `windows` array, each window with its `scene` tree (see [Session / layout config file format](../technical/config-file-format.md)). That
 means a session can be inspected, edited while Deepscape isn’t running, or copied into a project as
-a starting workspace. **Layout → Session → Export…** saves a copy of the current one anywhere.
+a starting workspace. **Layout → Export…** saves a copy of the current one anywhere.
 
 The file is read only at launch; editing it while Deepscape runs has no effect, and the next save
 overwrites it.

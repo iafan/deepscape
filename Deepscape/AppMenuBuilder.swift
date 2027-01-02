@@ -173,36 +173,12 @@ enum AppMenuBuilder {
         item("Redo (􀪗 ⇧Z)", #selector(AppMenuActions.layoutRedo(_:)), in: menu)
         menu.addItem(.separator())
 
-        let session = NSMenu(title: "Session")
-        item("Export\u{2026}", #selector(AppMenuActions.sessionExport(_:)), in: session)
-        item("Import\u{2026}", #selector(AppMenuActions.sessionImport(_:)), in: session)
-        addSubmenu(session, to: menu)
-
-        let window = NSMenu(title: "Window")
-        item("Export\u{2026}", #selector(AppMenuActions.windowLayoutExport(_:)), in: window)
-        item("Import\u{2026}", #selector(AppMenuActions.windowLayoutImport(_:)), in: window)
-        window.addItem(.separator())
-        item("Copy", #selector(AppMenuActions.windowLayoutCopy(_:)), in: window)
-        item("Paste", #selector(AppMenuActions.windowLayoutPaste(_:)), in: window)
-        addSubmenu(window, to: menu)
-
-        let tab = NSMenu(title: "Current Tab")
-        item("Export\u{2026}", #selector(AppMenuActions.tabLayoutExport(_:)), in: tab)
-        item("Import\u{2026}", #selector(AppMenuActions.tabLayoutImport(_:)), in: tab)
-        tab.addItem(.separator())
-        item("Copy", #selector(AppMenuActions.tabLayoutCopy(_:)), in: tab)
-        item("Paste", #selector(AppMenuActions.tabLayoutPaste(_:)), in: tab)
-        addSubmenu(tab, to: menu)
+        item("Export\u{2026}", #selector(AppMenuActions.sessionExport(_:)), in: menu)
+        item("Import\u{2026}", #selector(AppMenuActions.layoutImport(_:)), in: menu)
 
         menu.addItem(.separator())
         item("Show Tree", #selector(AppMenuActions.showLayoutTree(_:)), in: menu)
         return menu
-    }
-
-    private static func addSubmenu(_ submenu: NSMenu, to menu: NSMenu) {
-        let carrier = NSMenuItem(title: submenu.title, action: nil, keyEquivalent: "")
-        carrier.submenu = submenu
-        menu.addItem(carrier)
     }
 
     // MARK: - View menu

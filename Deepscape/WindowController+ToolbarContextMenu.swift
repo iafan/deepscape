@@ -56,6 +56,13 @@ extension WindowController {
         return item
     }
 
+    private var windowLayoutItem: NSMenuItem {
+        if let item = toolbarMenuItems["layout"] { return item }
+        let item = makeWindowLayoutItem()
+        toolbarMenuItems["layout"] = item
+        return item
+    }
+
     private var currentPaneItem: NSMenuItem {
         if let item = toolbarMenuItems["currentPane"] { return item }
         let item = NSMenuItem(title: "Current group", action: nil, keyEquivalent: "")
@@ -95,6 +102,7 @@ extension WindowController {
         m.addItem(trafficLightsItem)
         m.addItem(styleItem)
         m.addItem(personalizeItem)
+        m.addItem(windowLayoutItem)
         m.addItem(NSMenuItem.separator())
         m.addItem(currentSplitItem)
         m.addItem(currentPaneItem)

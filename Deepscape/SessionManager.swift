@@ -166,21 +166,29 @@ final class SessionManager {
         }
     }
 
-    /// Open a session JSON file the user picks, merging its windows into the ones already
-    /// open (see `WindowManager.open`; nothing existing is closed).
-    func importSession() {
+    /// Open a layout file the user picks — a session, window or tab — as windows, closing nothing.
+    /// Several windows are a session and merge into the open ones (see `WindowManager.open`); a
+    /// single window or a tab opens as a copy.
+    func importLayout() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = false
         let complete: (NSApplication.ModalResponse) -> Void = { response in
             guard response == .OK, let url = panel.url else { return }
-            let session: Workspace
+            let opened: Int
             do {
-                session = try Workspace.read(from: Data(contentsOf: url))
+                let data = try Data(contentsOf: url)
+                let layout = try LayoutFile.decode(from: data, baseDir: url.deletingLastPathComponent().path)
+                if case .windows(let windows) = layout, windows.count > 1 {
+                    // Read as saved: the fresh target scopes of a decoded layout would cut the links
+                    // between panes of a window that's still open and only gets updated.
+                    opened = WindowManager.shared.open(try Workspace.read(from: data).windows).count
+                } else {
+                    opened = WindowController.openAsNewWindows(layout.asWindows).count
+                }
             } catch {
                 return LayoutErrorDialog.show(error, file: url.path, on: NSApp.keyWindow)
             }
-            let opened = WindowManager.shared.open(session.windows).count
             sessionLog("SessionManager: imported \(opened) window(s) from \(url.path)")
             if opened > 0 { NSApp.activate(ignoringOtherApps: true) }
         }

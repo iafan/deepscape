@@ -108,7 +108,8 @@ Drag a tab by its label:
 - anywhere off a tab bar to **detach** it into a new window.
 
 **Duplicate** on the tab menu opens a copy to the right of the tab. A tab holding a layout is copied
-with everything inside it, and a copy of a loaded web page opens at the same address.
+with everything inside it, and a copy of a loaded web page opens at the same address. To save a tab to a
+file instead, see [Undo, Export and Copy](undo-and-layout-files.md#saving-a-layout-to-a-file).
 
 ## Resizing and closing
 

@@ -45,27 +45,18 @@ extension WindowController {
         )
     }
 
-    /// Open a JSON layout file as brand-new windows. Accepts a workspace or a bare tab/pane
-    /// layout (which becomes the only tab of the new window).
-    func importWindowLayout() {
-        presentOpenPanel { Self.openAsNewWindows($0.asWindows) }
-    }
-
-    /// Save the current (selected) tab's content — a surface, or a nested split/group —
-    /// to JSON.
-    func exportCurrentTabLayout() {
-        guard let tab = activeGroup.selectedTab else { return }
+    /// Save a tab's content — a surface, or a nested split/group — to JSON.
+    func exportTabLayout(id tabID: UUID, in group: TabGroup) {
+        guard let tab = group.tabs.first(where: { $0.id == tabID }) else { return }
         guard let data = tabConfig(from: tab).layoutJSON() else { return }
         presentSavePanel(data: data, suggestedName: sanitizedFileName(tab.title, fallback: "tab-layout"))
     }
 
-    /// Open any JSON layout file as a tab of `group`, by default the active one (see
-    /// `openTab(with:in:)`). Accepts a bare tab/pane layout or a full window layout (whose scene
-    /// becomes the tab's content).
-    func importTabLayout(in group: TabGroup? = nil) {
+    /// Open any JSON layout file as a tab of `group` (see `openTab(with:in:)`). Accepts a bare
+    /// tab/pane layout or a full window layout (whose scene becomes the tab's content).
+    func importTabLayout(in group: TabGroup) {
         presentOpenPanel { [weak self] layout in
-            guard let self else { return }
-            openTab(with: layout.asTabContent, in: group ?? activeGroup)
+            self?.openTab(with: layout.asTabContent, in: group)
         }
     }
 
@@ -75,13 +66,6 @@ extension WindowController {
     func copyWindowLayout() {
         guard let data = Workspace(windows: [currentWindowConfig()]).layoutJSON() else { return }
         writeLayoutToPasteboard(data)
-    }
-
-    /// Paste a layout from the clipboard as brand-new windows. Accepts a workspace or a bare
-    /// tab/pane layout (which becomes the only tab of the new window).
-    func pasteWindowLayout() {
-        guard let layout = readLayoutFromPasteboard() else { return }
-        Self.openAsNewWindows(layout.asWindows)
     }
 
     /// Open each window as a copy: its id is dropped, so a layout copied from an open window
@@ -98,16 +82,17 @@ extension WindowController {
         return opened.compactMap { window in allControllers.first { $0.window === window } }
     }
 
-    /// Copy the current (selected) tab's content to the clipboard as JSON.
-    func copyCurrentTabLayout() {
-        guard let tab = activeGroup.selectedTab, let data = tabConfig(from: tab).layoutJSON() else { return }
+    /// Copy a tab's content to the clipboard as JSON.
+    func copyTabLayout(id tabID: UUID, in group: TabGroup) {
+        guard let tab = group.tabs.first(where: { $0.id == tabID }),
+              let data = tabConfig(from: tab).layoutJSON() else { return }
         writeLayoutToPasteboard(data)
     }
 
     /// Paste a layout from the clipboard as a tab; mirrors `importTabLayout`.
-    func pasteTabLayout(in group: TabGroup? = nil) {
+    func pasteTabLayout(in group: TabGroup) {
         guard let layout = readLayoutFromPasteboard() else { return }
-        openTab(with: layout.asTabContent, in: group ?? activeGroup)
+        openTab(with: layout.asTabContent, in: group)
     }
 
     /// Open a layout as a tab of `group` and select it: in place of the selected tab when that's

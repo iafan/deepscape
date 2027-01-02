@@ -128,17 +128,7 @@ final class AppMenuActions: NSObject, NSMenuItemValidation, NSMenuDelegate {
     @objc func layoutRedo(_ sender: Any?) { AppLayoutHistory.shared.redo() }
 
     @objc func sessionExport(_ sender: Any?) { SessionManager.shared.exportSession() }
-    @objc func sessionImport(_ sender: Any?) { SessionManager.shared.importSession() }
-
-    @objc func windowLayoutExport(_ sender: Any?) { keyController()?.exportWindowLayout() }
-    @objc func windowLayoutImport(_ sender: Any?) { keyController()?.importWindowLayout() }
-    @objc func windowLayoutCopy(_ sender: Any?) { keyController()?.copyWindowLayout() }
-    @objc func windowLayoutPaste(_ sender: Any?) { keyController()?.pasteWindowLayout() }
-
-    @objc func tabLayoutExport(_ sender: Any?) { keyController()?.exportCurrentTabLayout() }
-    @objc func tabLayoutImport(_ sender: Any?) { keyController()?.importTabLayout() }
-    @objc func tabLayoutCopy(_ sender: Any?) { keyController()?.copyCurrentTabLayout() }
-    @objc func tabLayoutPaste(_ sender: Any?) { keyController()?.pasteTabLayout() }
+    @objc func layoutImport(_ sender: Any?) { SessionManager.shared.importLayout() }
 
     @objc func showLayoutTree(_ sender: Any?) { LayoutTreeWindowController.shared.show() }
 
@@ -177,10 +167,6 @@ final class AppMenuActions: NSObject, NSMenuItemValidation, NSMenuDelegate {
         #selector(recycleTab(_:)), #selector(zoomIn(_:)), #selector(zoomOut(_:)),
         #selector(actualSize(_:)), #selector(findShow(_:)), #selector(findNext(_:)),
         #selector(findPrevious(_:)), #selector(useSelectionForFind(_:)),
-        #selector(windowLayoutExport(_:)), #selector(windowLayoutImport(_:)),
-        #selector(windowLayoutCopy(_:)), #selector(windowLayoutPaste(_:)),
-        #selector(tabLayoutExport(_:)), #selector(tabLayoutImport(_:)),
-        #selector(tabLayoutCopy(_:)), #selector(tabLayoutPaste(_:)),
     ]
 
     private static let needsSelectedTab: Set<Selector> = [

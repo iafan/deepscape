@@ -3,7 +3,7 @@
 //  Deepscape
 //
 //  Bringing a workspace's windows into the open set — the one path shared by session
-//  restore, `ds open` and Import Session.
+//  restore, `ds open` and importing a session.
 //
 
 import AppKit

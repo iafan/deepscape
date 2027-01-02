@@ -182,8 +182,8 @@ Your privacy windows are left out, and a privacy tab in a regular window is list
 ### `open-layout`
 
 - `layout` — a window or tab layout, in the [Session / layout config file
-  format](../technical/config-file-format.md). **Layout → Current Tab → Copy** and **Layout → Window
-  → Copy** give you one to start from, and so does [`save-layout`](#save-layout).
+  format](../technical/config-file-format.md). **Layout → Copy** on a tab’s or window’s menu gives
+  you one to start from, and so does [`save-layout`](#save-layout).
 - `file` — instead of `layout`: a file to read it from, as a full path or one starting with `~`.
 - `group` — optional: the group to open the layout in, as one tab. It takes the place of the
   selected tab if that’s a blank New Tab, and is added at the end otherwise. Without `group`, the

@@ -2,8 +2,8 @@
 //  AutomationCommand+Layouts.swift
 //  Deepscape
 //
-//  The automation commands that open and save layouts: the Layout menu's Import and Export, with
-//  the layout in a file or in the message itself.
+//  The automation commands that open and save layouts, in a file or in the message itself — the
+//  counterparts of a tab's and window's Layout menu (`WindowController+LayoutMenu`).
 //
 
 import Foundation
