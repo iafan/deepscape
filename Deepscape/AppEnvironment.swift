@@ -18,10 +18,16 @@ enum AppEnvironment {
     /// Name of the home support directory — the single knob every stored file derives from.
     static let supportDirName = ".deepscape"
 
+    /// Whether Xcode launched this process to run unit tests in it.
+    static let isHostingTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+
     /// `~/.deepscape`, created on access so a caller can append a filename and write straight away.
+    /// Unit tests get a temporary folder instead, so that they can't touch the user's files.
     static var supportDir: URL {
-        let dir = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(supportDirName, isDirectory: true)
+        let parent = isHostingTests
+            ? FileManager.default.temporaryDirectory.appendingPathComponent("DeepscapeTests", isDirectory: true)
+            : FileManager.default.homeDirectoryForCurrentUser
+        let dir = parent.appendingPathComponent(supportDirName, isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }

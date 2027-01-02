@@ -16,5 +16,7 @@ import AppKit
 
 let application = DeepscapeApplication.shared
 let delegate = AppDelegate()
-application.delegate = delegate
+// Unit tests run inside the app but need only its code. Without its delegate the app neither starts
+// anything up nor saves a session when it quits.
+if !AppEnvironment.isHostingTests { application.delegate = delegate }
 application.run()
